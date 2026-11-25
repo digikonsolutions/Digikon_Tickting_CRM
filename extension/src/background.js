@@ -151,37 +151,42 @@ function syncNow() {
 // One picture of the tab in front, now and then, in working hours, on any site that is not blocked. The toolbar icon flashes
 // when one is taken. A failed upload is dropped, never queued.
 function maybeSnapshot() {
+  // What the last check decided, shown in the popup so "why no picture?" can be answered without a debugger.
+  const note = (text, extra = {}) => chrome.storage.local.set({ snapshotNote: { at: Date.now(), text }, ...extra })
+
   return run(async () => {
     const store = await load()
     const config = store.status.snapshots
     // Working hours are decided by the server (it only offers snapshots then); no ticket has to be in progress.
-    if (!snapshotsOn(store) || !config?.enabled) return
+    if (!snapshotsOn(store) || !config?.enabled) { await note('Not offered by the server right now (off, outside working hours, or the notice is not accepted).'); return }
     const now = Date.now()
     const action = tickAction({ now, nextAt: store.snapshotNextAt })
     if (action === 'schedule') {
-      await chrome.storage.local.set({ snapshotNextAt: now + nextDelayMs(config.min_minutes, config.max_minutes) })
+      const wait = nextDelayMs(config.min_minutes, config.max_minutes)
+      await note(`Next picture planned in ${Math.round(wait / 60_000)} min.`, { snapshotNextAt: now + wait })
       return
     }
     if (action === 'wait') return
     // Due: but only when the person is really at the computer, in the browser window, on an approved site.
-    if ((await chrome.idle.queryState(120)) !== 'active') return
+    if ((await chrome.idle.queryState(120)) !== 'active') { await note('Picture due, skipped: no keyboard or mouse use in the last 2 minutes.'); return }
     const focused = await chrome.windows.getLastFocused().catch(() => null)
-    if (!focused?.focused) return
+    if (!focused?.focused) { await note('Picture due, skipped: the browser is not the window in front.'); return }
     const [tab] = await chrome.tabs.query({ active: true, windowId: focused.id })
     const host = capturable(tab, config.allowed_domains, config.blocked_domains)
-    if (!host) return
+    if (!host) { await note('Picture due, skipped: the tab in front is not an ordinary http(s) page, is private, or the site is blocked.'); return }
     let shot
     try {
       const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 70 })
       shot = await shrink(dataUrl)
-    } catch {
+    } catch (reason) {
       // The browser refused (permission, a protected page): try again at the next tick.
+      await note(`Picture due, the browser refused to capture: ${String(reason?.message ?? reason).slice(0, 160)}`)
       return
     }
-    if (shot.blob.size > (config.max_kb ?? 400) * 1024) { await chrome.storage.local.set({ snapshotNextAt: now + 60_000 }); return }
+    if (shot.blob.size > (config.max_kb ?? 400) * 1024) { await note('Picture was larger than allowed; trying again in a minute.', { snapshotNextAt: now + 60_000 }); return }
     const outcome = await uploadSnapshot({ apiBase: store.settings.apiBase, blob: shot.blob, meta: { domain: host, title: cleanTitle(tab.title), capturedAt: new Date(now).toISOString(), width: shot.width, height: shot.height }, cookies: chrome.cookies })
     const wait = outcome === 'retry' ? 2 * 60_000 : nextDelayMs(config.min_minutes, config.max_minutes)
-    await chrome.storage.local.set({ snapshotNextAt: Date.now() + wait, ...(outcome === 'stored' ? { snapshotLast: Date.now() } : {}) })
+    await note(outcome === 'stored' ? `Picture of ${host} sent.` : `Picture of ${host} not accepted by the server (${outcome}).`, { snapshotNextAt: Date.now() + wait, ...(outcome === 'stored' ? { snapshotLast: Date.now() } : {}) })
   })
 }
 

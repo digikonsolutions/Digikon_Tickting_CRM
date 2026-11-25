@@ -2,7 +2,7 @@ import { effectiveApiBase, readManaged } from '../src/config.js'
 const $ = (id) => document.getElementById(id)
 
 async function render() {
-  const { settings: stored = {}, queue = [], status = {}, snapshotLast = null } = await chrome.storage.local.get(['settings', 'queue', 'status', 'snapshotLast'])
+  const { settings: stored = {}, queue = [], status = {}, snapshotLast = null, snapshotNote = null } = await chrome.storage.local.get(['settings', 'queue', 'status', 'snapshotLast', 'snapshotNote'])
   // A managed install supplies the address; the popup treats it as set.
   const settings = { ...stored, apiBase: effectiveApiBase(stored, await readManaged()) }
   const enabled = settings.enabled !== false
@@ -35,7 +35,7 @@ async function render() {
   const snap = $('snap')
   snap.hidden = !(status.snapshots && enabled)
   const last = snapshotLast ? ` Last: ${new Date(snapshotLast).toLocaleTimeString()}.` : ''
-  snap.textContent = status.snapshots ? `Snapshots on in working hours: a small picture of the tab in front, every ${status.snapshots.min_minutes} to ${status.snapshots.max_minutes} minutes.${last}` : ''
+  snap.textContent = status.snapshots ? `Snapshots on in working hours: a small picture of the tab in front, every ${status.snapshots.min_minutes} to ${status.snapshots.max_minutes} minutes.${last}${snapshotNote ? ` ${snapshotNote.text} (${new Date(snapshotNote.at).toLocaleTimeString()})` : ''}` : ''
   $('hint').textContent = enabled
     ? 'Records the address (without anything after “?” or “#”), title and time of the tabs you use. Never page content, passwords or private windows.'
     : 'Nothing new is recorded while this is off.'
