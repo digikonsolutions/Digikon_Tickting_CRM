@@ -4,7 +4,7 @@
     {
       "name": "backend",
       "runtimeExecutable": "php",
-      "runtimeArgs": ["-S", "localhost:8000", "-t", "backend/public", "backend/server.php"],
+      "runtimeArgs": ["backend/artisan", "serve", "--host=localhost", "--port=8000"],
       "port": 8000
     },
     {
