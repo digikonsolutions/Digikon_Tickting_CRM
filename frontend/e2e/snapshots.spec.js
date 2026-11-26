@@ -15,9 +15,11 @@ function php(code) {
 }
 const snapshotCount = () => Number(php('echo App\\Models\\WorkSnapshot::count();').split('\n').pop())
 
-test('snapshots: the extension takes a picture of the tab in front and the server stores it', async () => {
+test('snapshots: the extension takes a picture of the tab in front and the admin sees it', async ({ browser }) => {
   test.setTimeout(300_000)
-  const employee = loadUsers().find((user) => user.email === 'employee@e2e.test')
+  const users = loadUsers()
+  const employee = users.find((user) => user.email === 'employee@e2e.test')
+  const admin = users.find((user) => user.email === 'admin@e2e.test')
 
   const extensionPath = resolve(process.cwd(), '..', 'extension')
   const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'clienthub-ext-')), {
@@ -61,4 +63,14 @@ test('snapshots: the extension takes a picture of the tab in front and the serve
   console.log('extension note:', JSON.stringify(last?.snapshotNote), 'count:', snapshotCount())
   expect(snapshotCount()).toBeGreaterThan(0)
   await context.close()
+
+  const adminContext = await browser.newContext({ baseURL: APP_ORIGIN })
+  const adminPage = await adminContext.newPage()
+  await signInExpectingSuccess(adminPage, admin.email, admin.password)
+  await adminPage.goto('/admin/history')
+  const picture = adminPage.locator('.sn-card img').first()
+  await picture.scrollIntoViewIfNeeded()
+  // A broken image has no natural size: the picture must really load from the API.
+  await expect.poll(() => picture.evaluate((img) => img.naturalWidth), { timeout: 20_000 }).toBeGreaterThan(0)
+  await adminContext.close()
 })

@@ -820,7 +820,8 @@ export const authService = {
     return request(`/admin/browser-history/snapshots?${query.toString()}`)
   },
   workSnapshotUrl(id) {
-    return `/admin/browser-history/snapshots/${encodeURIComponent(id)}/image`
+    // Used directly as an <img> source, so it needs the API address; a bare path would ask the web app for it.
+    return `${API_URL}/admin/browser-history/snapshots/${encodeURIComponent(id)}/image`
   },
   async getBrowserHistoryEvents(filters = {}, { page = 1, perPage = 50 } = {}) {
     if (AUTH_MODE === 'mock') return { events: [], pagination: { current_page: 1, last_page: 1, per_page: perPage, total: 0 } }

@@ -5,8 +5,8 @@ import { Alert, Button, Card, EmptyState, Modal, Pagination, Skeleton } from '..
 import { formatDateTime } from '../../../lib/format'
 import './snapshots.css'
 
-// Pictures of the browser tab in front, taken now and then while an employee worked a ticket (only when switched on, only
-// on approved work sites). Administrators only, read-only; every picture opened is written to the audit log.
+// Pictures of the browser tab in front, taken now and then in working hours (only when switched on, never on blocked
+// sites). Administrators only, read-only; every picture opened is written to the audit log.
 export function SnapshotGallery({ employeeId = '', ticketId = '', from = '', to = '' }) {
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState(null)
@@ -15,7 +15,7 @@ export function SnapshotGallery({ employeeId = '', ticketId = '', from = '', to 
   const items = data?.snapshots ?? []
 
   return (
-    <Card title="Work snapshots" description="A small picture of the browser tab in front, only on approved work sites and only while a ticket is in progress. Opening a picture is recorded.">
+    <Card title="Work snapshots" description="A small picture of the browser tab in front, taken now and then in working hours on any site that is not blocked. Opening a picture is recorded.">
       {error && <Alert variant="error" title="Could not load snapshots">{error.message}<div className="ui-retry"><Button type="button" size="sm" variant="secondary" onClick={reload}>Try again</Button></div></Alert>}
       {isLoading && !data && <div className="sn-grid" role="status" aria-label="Loading snapshots"><Skeleton variant="card" /><Skeleton variant="card" /><Skeleton variant="card" /></div>}
       {data && items.length === 0 && <EmptyState title="No snapshots">None match these filters. Snapshots are only taken when the feature is switched on and employees have accepted the current notice.</EmptyState>}
