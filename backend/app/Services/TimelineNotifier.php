@@ -25,7 +25,8 @@ class TimelineNotifier
     {
         return match ($kind) {
             'admin' => "/admin/timeline-reviews/{$project->id}",
-            'employee' => "/my-work/timeline/{$project->id}",
+            // Employees have no scheduling screen: their links open their own project page.
+            'employee' => "/my-work/projects/{$project->id}",
             default => "/agency/projects/{$project->id}",
         };
     }
@@ -130,7 +131,7 @@ class TimelineNotifier
                 'body' => "You have been assigned to “{$project->title}”. The timeline is pending review; you can start once it is confirmed. ".$this->facts($project).'.',
                 'url_path' => $this->frontendPath('employee', $project),
                 'actor_name' => $creator->name,
-                'action_text' => 'Open timeline',
+                'action_text' => 'Open project',
             ]);
         }
         // Agency side: "sent for review" and nothing about who reviews it. The creator is told directly, the rest of the account is kept in the loop.
@@ -201,7 +202,7 @@ class TimelineNotifier
                 'body' => "The timeline of “{$project->title}” was confirmed by {$by->name}. ".$this->facts($project, true).'.',
                 'url_path' => $this->frontendPath($kind, $project),
                 'actor_name' => $by->name,
-                'action_text' => 'View timeline',
+                'action_text' => $kind === 'employee' ? 'View project' : 'View timeline',
             ]);
         }
     }

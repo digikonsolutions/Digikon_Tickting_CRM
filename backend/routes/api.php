@@ -273,7 +273,7 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/browser-history'
 });
 
 // Reports: computed in SQL, scoped by the signed-in user. ?format=csv streams an export.
-// Timeline review: the admin queue and actions, the employee's own work, and the agency's read-only view and reply.
+// Timeline review: the admin queue and scheduling actions, and the agency's read-only view and reply. Nothing for employees.
 Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->whereNumber('workItem')->group(function () {
     Route::get('/timeline-reviews', [TimelineController::class, 'queue']);
     Route::get('/timeline-reviews/count', [TimelineController::class, 'count']);
@@ -288,12 +288,6 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->whereNumber('
     // Ticket hours: change one ticket's hours, or move hours between two tickets of a project (a reason is required).
     Route::patch('/tickets/{ticket}/hours', [\App\Http\Controllers\AdminTicketHoursController::class, 'update'])->whereNumber('ticket')->middleware('throttle:work-order');
     Route::post('/projects/{workItem}/hours/move', [\App\Http\Controllers\AdminTicketHoursController::class, 'move'])->middleware('throttle:work-order');
-});
-Route::middleware(['web', 'auth', 'role:employee'])->prefix('work-items')->whereNumber('workItem')->group(function () {
-    Route::get('/awaiting-timeline', [TimelineController::class, 'employeeAwaiting']);
-    Route::get('/{workItem}/timeline', [TimelineController::class, 'employeeShow']);
-    Route::patch('/{workItem}/timeline', [TimelineController::class, 'employeeUpdate']);
-    Route::post('/{workItem}/timeline/confirm', [TimelineController::class, 'employeeConfirm']);
 });
 Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active'])->prefix('agency/projects')->whereNumber('workItem')->group(function () {
     Route::get('/{workItem}/timeline', [TimelineController::class, 'agencyShow']);

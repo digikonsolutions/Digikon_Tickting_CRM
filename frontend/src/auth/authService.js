@@ -621,7 +621,7 @@ export const authService = {
   requestAttachmentUrl(id) {
     return `${API_URL}/agency/request-attachments/${encodeURIComponent(id)}/download`
   },
-  // Timeline review. `scope` is 'admin', 'employee' or 'agency' and picks the audience's own endpoints.
+  // Timeline review. `scope` is 'admin' or 'agency' and picks the audience's own endpoints; only admins schedule.
   async listTimelineReviews({ status, agency, search, page = 1, perPage = 25 } = {}) {
     if (AUTH_MODE === 'mock') return { reviews: [], pagination: { current_page: 1, last_page: 1, per_page: perPage, total: 0 }, summary: { pending: 0, overdue: 0 } }
     const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
@@ -634,12 +634,8 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { pending: 0, overdue: 0 }
     return request('/admin/timeline-reviews/count')
   },
-  async listAwaitingTimelines() {
-    if (AUTH_MODE === 'mock') return { awaiting: [] }
-    return request('/work-items/awaiting-timeline')
-  },
   timelinePath(scope, id) {
-    const base = scope === 'admin' ? '/admin/projects' : scope === 'employee' ? '/work-items' : '/agency/projects'
+    const base = scope === 'admin' ? '/admin/projects' : '/agency/projects'
     return `${base}/${encodeURIComponent(id)}/timeline`
   },
   async getTimeline(scope, id) {
@@ -649,11 +645,12 @@ export const authService = {
   async startTimelineReview(id) {
     return request(`${this.timelinePath('admin', id)}/start-review`, { method: 'POST' })
   },
-  async saveTimeline(scope, id, { days, dueDate, note }) {
-    return request(this.timelinePath(scope, id), { method: 'PATCH', body: JSON.stringify({ days, ...(dueDate ? { due_date: dueDate } : {}), ...(note ? { note } : {}) }) })
+  // `days` (the full list) and `tickets` ([{id, hours}], changed ones only) are saved together; either may be left out.
+  async saveTimeline(id, { days, dueDate, note, tickets }) {
+    return request(this.timelinePath('admin', id), { method: 'PATCH', body: JSON.stringify({ days, tickets, ...(dueDate ? { due_date: dueDate } : {}), ...(note ? { note } : {}) }) })
   },
-  async confirmTimeline(scope, id) {
-    return request(`${this.timelinePath(scope, id)}/confirm`, { method: 'POST' })
+  async confirmTimeline(id) {
+    return request(`${this.timelinePath('admin', id)}/confirm`, { method: 'POST' })
   },
   async requestTimelineChanges(id, message) {
     return request(`${this.timelinePath('admin', id)}/request-changes`, { method: 'POST', body: JSON.stringify({ message }) })

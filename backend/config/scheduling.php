@@ -14,10 +14,10 @@ return [
     // Work goes to our own check (admin) before the agency sees it, and must come with a review package.
     'internal_review' => (bool) env('INTERNAL_REVIEW', true),
 
-    // Timeline review: new projects and tickets are scheduled provisionally and an admin (or the assigned employee)
+    // Timeline review: new projects and tickets are scheduled provisionally and an admin
     // confirms the dates before work can start. Turn off for local setups and tests.
     'require_timeline_review' => env('SCHEDULING_REQUIRE_TIMELINE_REVIEW', true),
-    // Only admins (and the assigned employee, in their own review) set days. Agency owners and clients submit a request
+    // Only admins set days. Agency owners and clients submit a request
     // with its details and an optional estimate; nothing is scheduled for them. Off = the older behaviour where an
     // agency's own start and due dates are auto-scheduled on save.
     'admin_only_scheduling' => env('SCHEDULING_ADMIN_ONLY', true),

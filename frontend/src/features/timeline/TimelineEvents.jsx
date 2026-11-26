@@ -12,6 +12,7 @@ function sentence(event) {
       return event.after?.response ? `${who} replied and sent it back for review` : `${who} proposed a timeline for ${what}`
     case 'review_started': return `${who} started the review and is the project manager`
     case 'edited': return `${who} edited the days${event.before && event.after ? `: ${daysText(event.after.days)}` : ''}`
+    case 'ticket_hours': return `${who} set ticket hours: ${(event.after?.tickets ?? []).map((ticket) => `${ticket.key ?? ticket.title} ${hrs(ticket.from)} → ${hrs(ticket.to)}`).join(', ')}`
     case 'changes_requested': return `${who} requested changes`
     case 'confirmed': return `${who} confirmed the timeline for ${what}`
     case 'reopened': return `The timeline was reopened for review`

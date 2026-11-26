@@ -263,35 +263,12 @@ class TimelineReviewTest extends TestCase
         $this->actingAs($this->admin)->postJson("/api/admin/projects/{$project->id}/timeline/confirm")->assertUnprocessable();    // nothing left to confirm
     }
 
-    public function test_the_assigned_employee_can_review_edit_and_confirm_only_their_own_work(): void
-    {
-        $project = $this->create();
-        $rival = $this->makeEmployee('Rita Rival');
-
-        $this->actingAs($this->employee)->getJson("/api/work-items/{$project->id}/timeline")->assertOk()->assertJsonPath('timeline.can_edit', true);
-        $this->getJson('/api/work-items/awaiting-timeline')->assertOk()->assertJsonCount(1, 'awaiting');
-        $this->actingAs($rival)->getJson("/api/work-items/{$project->id}/timeline")->assertNotFound();
-        $this->actingAs($rival)->postJson("/api/work-items/{$project->id}/timeline/confirm")->assertNotFound();
-        $this->actingAs($rival)->patchJson("/api/work-items/{$project->id}/timeline", ['days' => [['date' => $this->monday()->toDateString(), 'hours' => 6]]])->assertNotFound();
-
-        $this->actingAs($this->employee)->patchJson("/api/work-items/{$project->id}/timeline", ['days' => [['date' => $this->monday()->addDay()->toDateString(), 'hours' => 6], ['date' => $this->monday()->addDays(2)->toDateString(), 'hours' => 6]]])->assertOk();
-        $this->postJson("/api/work-items/{$project->id}/timeline/confirm")->assertOk()->assertJsonPath('timeline.status', 'confirmed');
-        $this->assertNull($project->fresh()->project_manager_id);                       // an employee confirming does not make anyone project manager
-        $this->getJson('/api/work-items/awaiting-timeline')->assertJsonCount(0, 'awaiting');
-
-        // An ended assignment closes the door.
-        $other = $this->create(['title' => 'Other', 'estimated_hours' => 6, 'start_date' => $this->monday()->addDays(14)->toDateString(), 'due_date' => $this->monday()->addDays(15)->toDateString()]);
-        $this->assignment->update(['status' => 'ended', 'active_employee_id' => null]);
-        $this->actingAs($this->employee)->getJson("/api/work-items/{$other->id}/timeline")->assertNotFound();
-    }
-
-    public function test_an_employee_cannot_confirm_while_changes_are_requested(): void
+    public function test_an_admin_can_confirm_while_changes_are_requested(): void
     {
         $project = $this->create();
         $this->actingAs($this->admin)->postJson("/api/admin/projects/{$project->id}/timeline/request-changes", ['message' => 'Needs a rethink.'])->assertOk();
 
-        $this->actingAs($this->employee)->postJson("/api/work-items/{$project->id}/timeline/confirm")->assertUnprocessable();
-        $this->actingAs($this->admin)->postJson("/api/admin/projects/{$project->id}/timeline/confirm")->assertOk();                  // the admin still can
+        $this->postJson("/api/admin/projects/{$project->id}/timeline/confirm")->assertOk();
     }
 
     public function test_a_ticket_added_to_a_confirmed_project_is_proposed_on_its_own(): void
@@ -393,15 +370,14 @@ class TimelineReviewTest extends TestCase
         $this->postJson("/api/agency/projects/{$project->id}/timeline/respond", [])->assertNotFound();
         // a client sees only projects they created
         $this->actingAs($otherClient)->getJson("/api/agency/projects/{$project->id}/timeline")->assertNotFound();
-        // agency users never reach admin or employee routes
+        // agency users never reach admin routes
         foreach ([$this->owner, $this->client] as $user) {
             $this->actingAs($user)->getJson('/api/admin/timeline-reviews')->assertForbidden();
             $this->postJson("/api/admin/projects/{$project->id}/timeline/confirm")->assertForbidden();
-            $this->getJson("/api/work-items/{$project->id}/timeline")->assertForbidden();
         }
-        // employees never reach admin routes, admins never the employee ones
+        // employees never reach admin routes, and there is no employee timeline route at all
         $this->actingAs($this->employee)->getJson('/api/admin/timeline-reviews')->assertForbidden();
-        $this->actingAs($this->admin)->getJson("/api/work-items/{$project->id}/timeline")->assertForbidden();
+        $this->getJson("/api/work-items/{$project->id}/timeline")->assertNotFound();
         // the owner reads the thread read-only and cannot confirm or request changes
         $this->actingAs($this->owner)->getJson("/api/agency/projects/{$project->id}/timeline")->assertOk()->assertJsonPath('timeline.can_confirm', false)->assertJsonPath('timeline.can_request_changes', false);
         // the creator client sees their own
@@ -432,7 +408,7 @@ class TimelineReviewTest extends TestCase
         $this->assertSame('[ClientHub] Timeline review needed: Website build', $admin->subject);
         $this->assertSame("https://app.example.test/admin/timeline-reviews/{$project->id}", $admin->actionUrl);
         $this->assertSame('Review timeline', $admin->actionText);
-        $this->assertSame("https://app.example.test/my-work/timeline/{$project->id}", $mails['employee']->actionUrl);
+        $this->assertSame("https://app.example.test/my-work/projects/{$project->id}", $mails['employee']->actionUrl);
         $this->assertSame("https://app.example.test/agency/projects/{$project->id}", $mails['agency_owner']->actionUrl);
         foreach ($mails as $mail) {
             $text = implode(' ', $mail->introLines);

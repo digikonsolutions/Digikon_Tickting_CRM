@@ -112,6 +112,7 @@ const BREADCRUMB_PARENTS = [
   [/^\/agency\/employees\/\d+\/activity$/, { label: 'Employees', to: '/agency/employees' }],
   [/^\/agency\/employees\/\d+$/, { label: 'Employees', to: '/agency/employees' }],
   [/^\/admin\/projects\/\d+$/, { label: 'All projects', to: '/admin/projects' }],
+  [/^\/admin\/timeline-reviews\/\d+$/, { label: 'Timeline reviews', to: '/admin/timeline-reviews' }],
   [/^\/admin\/agencies\/\d+$/, { label: 'Agencies', to: '/admin/agencies' }],
   [/^\/admin\/employees\/\d+(\/activity)?$/, { label: 'Employees', to: '/admin/employees' }],
   [/^\/admin\/(employees|agency-owners)\/new$/, null],
@@ -168,6 +169,8 @@ export function AppLayout() {
       ? 'Employee'
       : /^\/admin\/agencies\/\d+$/.test(location.pathname)
       ? 'Agency'
+      : /^\/admin\/timeline-reviews\/\d+$/.test(location.pathname)
+      ? 'Scheduling'
       : /^\/agency\/clients\/\d+$/.test(location.pathname)
       ? 'Client'
       : /^\/agency\/employees\/\d+\/activity$/.test(location.pathname)
@@ -195,6 +198,7 @@ export function AppLayout() {
       '/admin/tickets': 'All tickets',
       '/admin/reports': 'Business reports',
       '/admin/assignments': 'Assignments',
+      '/admin/timeline-reviews': 'Timeline reviews',
       '/admin/rush-requests': 'Urgent requests',
       '/admin/time': 'Time report',
       '/agency/time': 'Time summary',

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { AppLayout, HomeRedirect, ProtectedRoute, PublicOnlyRoute, RoleRoute } from '../auth/RouteGuards'
 import { isAgencyRole, ROLES } from '../auth/roles'
 import { useAuth } from '../auth/useAuth'
@@ -128,7 +128,8 @@ export function AppRoutes() {
               <Route path="week" element={<WeekPage />} />
               <Route path="time" element={<TimePage />} />
             </Route>
-            <Route path="/my-work/timeline/:id" element={<TimelineReviewPage />} />
+            {/* Employees have no scheduling screen; older notifications and emails still point here. */}
+            <Route path="/my-work/timeline/:id" element={<OldEmployeeTimelineLink />} />
             <Route path="/my-feedback" element={<MyFeedbackPage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER, ROLES.AGENCY_MEMBER, ROLES.AGENCY_CLIENT]} />}>
@@ -181,6 +182,11 @@ export function AppRoutes() {
 function PortalGate() {
   const { user } = useAuth()
   return user && isAgencyRole(user.role) ? <PublicOnlyRoute /> : <Outlet />
+}
+
+function OldEmployeeTimelineLink() {
+  const { id } = useParams()
+  return <Navigate to={`/my-work/projects/${id}`} replace />
 }
 
 // Signed-in users get a real 404; signed-out users are sent to sign in as before.

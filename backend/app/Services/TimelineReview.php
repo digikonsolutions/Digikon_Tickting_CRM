@@ -31,7 +31,7 @@ class TimelineReview
 {
     public const PENDING = ['proposed', 'in_review', 'changes_requested'];
 
-    public function __construct(private TimelineNotifier $notifier, private TicketPlanner $planner, private AttachmentService $files) {}
+    public function __construct(private TimelineNotifier $notifier, private TicketPlanner $planner, private AttachmentService $files, private TicketEventRecorder $recorder) {}
 
     public static function required(): bool
     {
@@ -148,31 +148,49 @@ class TimelineReview
         });
     }
 
-    public function canEdit(User $user, WorkItem $project): bool
+    /** Scheduling belongs to administrators only: employees never plan, change or confirm a timeline. */
+    public function canEdit(User $user): bool
     {
-        if ($user->role === Role::Admin) {
-            return true;
-        }
+        return $user->role === Role::Admin;
+    }
 
-        return $user->role === Role::Employee
-            && $project->employee_id === $user->id
-            && $project->assignment()->where('status', 'active')->exists();
+    /** Days can be rearranged only while nobody has started on a ticket. */
+    public function daysLocked(WorkItem $project): bool
+    {
+        return $project->tickets()->whereNotIn('status', ['todo', 'cancelled'])->exists();
     }
 
     /**
-     * Replace the project's day-by-day schedule. `$days` is the FULL desired list. Every rule is checked on the
-     * server, and errors come back per day (`days.N.hours`, `days.N.date`) plus `days` for totals and weeks.
+     * Save the schedule: the project's days, the hours of its tickets, or both together in one transaction, so the
+     * total and the tickets can be changed at once without passing through an invalid state in between.
      *
-     * @param  list<array{date?: mixed, hours?: mixed}>  $days
+     * `$days` is the FULL desired list (null leaves the days alone). `$ticketHours` lists only tickets to set.
+     * Every rule is checked on the server; errors come back per day (`days.N.hours`, `days.N.date`), `days` for
+     * totals and weeks, per ticket (`tickets.N.hours`), `tickets` for the project total, and `note`.
+     *
+     * @param  list<array{date?: mixed, hours?: mixed}>|null  $days
+     * @param  list<array{id: int|string, hours: int|float|string}>  $ticketHours
      */
-    public function editDays(WorkItem $project, User $actor, array $days, ?string $dueDate, ?string $note): WorkItem
+    public function editSchedule(WorkItem $project, User $actor, ?array $days, ?string $dueDate, ?string $note, array $ticketHours = []): WorkItem
     {
-        abort_unless($this->canEdit($actor, $project), 404);
+        abort_unless($this->canEdit($actor), 404);
 
-        return DB::transaction(function () use ($project, $actor, $days, $dueDate, $note): WorkItem {
+        return DB::transaction(function () use ($project, $actor, $days, $dueDate, $note, $ticketHours): WorkItem {
             $locked = WorkItem::query()->lockForUpdate()->findOrFail($project->id);
             abort_unless(in_array($locked->status, ['scheduled', 'in_progress'], true), 422, 'Only an open project has a timeline to edit.');
-            abort_if($locked->tickets()->whereNotIn('status', ['todo', 'cancelled'])->exists(), 422, 'Work has already started on this project, so its days can no longer be rearranged here.');
+            $changes = $this->ticketHourChanges($locked, $ticketHours, $note);
+
+            if ($days === null) {
+                if ($changes !== []) {
+                    $this->applyTicketHours($actor, $changes, (string) $note);
+                    $this->replan($locked, $actor, 'ticket_updated');
+                    $this->logTicketHours($locked, $actor, $changes, trim((string) $note));
+                }
+
+                return $locked;
+            }
+
+            abort_if($this->daysLocked($locked), 422, 'Work has already started on this project, so its days can no longer be rearranged here.');
             $employee = User::query()->findOrFail($locked->employee_id);
 
             $due = $dueDate ?? $locked->due_date->toDateString();
@@ -193,7 +211,10 @@ class TimelineReview
                 'planned_note' => $differs ? ($cleanNote ?? $locked->planned_note) : null,
                 'awaiting_schedule' => false,
             ])->save();
-            $this->planner->plan($locked, null, ['type' => 'timeline_edit', 'actor' => $actor, 'actor_name' => $actor->name]);
+            if ($changes !== []) {
+                $this->applyTicketHours($actor, $changes, (string) $note);
+            }
+            $this->replan($locked, $actor, 'timeline_edit');
 
             $after = ['days' => $this->days($locked), 'start' => $rows[0]['date'], 'due' => $due, 'planned_hours' => $plannedUnits / 100, 'requested_hours' => (float) $locked->estimated_hours];
             $wasConfirmed = $locked->timeline_status === 'confirmed';
@@ -205,9 +226,100 @@ class TimelineReview
             if ($before['due'] !== $due) {
                 $this->log($locked, 'due_date_changed', $actor, ['before' => ['due' => $before['due']], 'after' => ['due' => $due], 'note' => $note]);
             }
+            if ($changes !== []) {
+                $this->logTicketHours($locked, $actor, $changes);
+            }
 
             return $locked;
         });
+    }
+
+    /**
+     * The requested ticket hours that really differ, each checked: a ticket of this project, still open, not below
+     * the time already logged on it. A change needs a reason, which the agency can read.
+     *
+     * @param  list<array{id: int|string, hours: int|float|string}>  $requested
+     * @return list<array{ticket: Ticket, from: float, to: float}>
+     */
+    private function ticketHourChanges(WorkItem $project, array $requested, ?string $note): array
+    {
+        if ($requested === []) {
+            return [];
+        }
+        $tickets = $project->tickets()->lockForUpdate()->get()->keyBy('id');
+        $errors = [];
+        $changes = [];
+        foreach ($requested as $i => $row) {
+            $ticket = $tickets->get((int) $row['id']);
+            if ($ticket === null) {
+                $errors["tickets.{$i}.id"] = 'This ticket is not part of this project.';
+
+                continue;
+            }
+            $from = round((float) $ticket->estimated_hours, 2);
+            $to = round((float) $row['hours'], 2);
+            if (abs($from - $to) < 0.005) {
+                continue;
+            }
+            if (in_array($ticket->status, ['done', 'cancelled'], true)) {
+                $errors["tickets.{$i}.hours"] = 'This ticket is closed, so its hours cannot change.';
+
+                continue;
+            }
+            $logged = ((int) $ticket->timeEntries()->whereNotNull('minutes')->sum('minutes')) / 60;
+            if ($to + 0.0001 < $logged) {
+                $errors["tickets.{$i}.hours"] = 'This ticket already has '.number_format($logged, 2, '.', '').' h logged. The hours cannot go below that.';
+
+                continue;
+            }
+            $changes[] = ['ticket' => $ticket, 'from' => $from, 'to' => $to];
+        }
+        $length = mb_strlen(trim((string) $note));
+        if ($changes !== [] && ($length < 5 || $length > 500)) {
+            $errors['note'] = 'Say why the ticket hours are changing, in 5 to 500 characters. The agency can read it.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $changes;
+    }
+
+    /** @param  list<array{ticket: Ticket, from: float, to: float}>  $changes */
+    private function applyTicketHours(User $actor, array $changes, string $reason): void
+    {
+        foreach ($changes as $change) {
+            $change['ticket']->update(['estimated_hours' => WorkItemScheduler::unitsToHours((int) round($change['to'] * 100))]);
+            $this->recorder->record($change['ticket'], 'hours_adjusted', [
+                'from' => number_format($change['from'], 2, '.', ''), 'to' => number_format($change['to'], 2, '.', ''), 'reason' => trim($reason),
+            ], $actor);
+        }
+    }
+
+    /** @param  list<array{ticket: Ticket, from: float, to: float}>  $changes */
+    private function logTicketHours(WorkItem $project, User $actor, array $changes, ?string $note = null): void
+    {
+        $this->log($project, 'ticket_hours', $actor, ['note' => $note, 'after' => ['tickets' => array_map(fn (array $c): array => [
+            'key' => $c['ticket']->key, 'title' => $c['ticket']->title, 'from' => $c['from'], 'to' => $c['to'],
+        ], $changes)]]);
+    }
+
+    /** The tickets have to fit in the project's total; then their dates are laid out over the project's days again. */
+    private function replan(WorkItem $project, User $actor, string $cause): void
+    {
+        $open = $project->tickets()->where('status', '!=', 'cancelled')->get(['id', 'status', 'estimated_hours']);
+        $inTickets = (int) $open->sum(fn (Ticket $t): int => (int) round((float) $t->estimated_hours * 100));
+        $total = (int) round($project->scheduledHours() * 100);
+        if ($open->where('status', '!=', 'done')->isNotEmpty() && $inTickets > $total) {
+            throw ValidationException::withMessages(['tickets' => $total === 0
+                ? 'Plan the project days first, then give hours to the tickets.'
+                : 'The tickets add up to '.WorkItemScheduler::unitsToHours($inTickets).' h but the project has '.WorkItemScheduler::unitsToHours($total).' h. Lower the ticket hours or plan more days.']);
+        }
+        try {
+            $this->planner->plan($project, null, ['type' => $cause, 'actor' => $actor, 'actor_name' => $actor->name]);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(['tickets' => $e->errors()['estimated_hours'][0] ?? 'The ticket hours do not fit the planned days.']);
+        }
     }
 
     /**
@@ -220,8 +332,12 @@ class TimelineReview
         $today = CarbonImmutable::now(config('app.timezone'))->toDateString();
         $cap = WorkItemScheduler::dailyCapacityUnits();
         $weekCap = (int) round((float) config('scheduling.weekly_capacity_hours', 36) * 100);
-        $first = $days === [] ? $today : (string) ($days[0]['date'] ?? $today);
         $others = $this->othersBooked($project, $employee);
+        $current = [];
+        foreach ($this->days($project) as $day) {
+            $current[$day['date']] = (int) round($day['hours'] * 100);
+        }
+        $changedWeeks = [];
         $rows = [];
         $seen = [];
 
@@ -262,6 +378,13 @@ class TimelineReview
 
                 continue;
             }
+            // A past day is locked: sent back exactly as it is stored, it is kept without further checks.
+            if ($date < $today && ($current[$date] ?? null) === $units) {
+                $rows[] = ['date' => $date, 'units' => $units, 'index' => $i];
+
+                continue;
+            }
+            $changedWeeks[$parsed->startOfWeek(CarbonImmutable::MONDAY)->toDateString()] = true;
             if (! in_array($parsed->dayOfWeekIso, config('scheduling.working_days', [1, 2, 3, 4, 5, 6]), true)) {
                 $errors["days.{$i}.date"] = $parsed->dayOfWeek === CarbonImmutable::SUNDAY ? 'Sundays cannot hold work.' : 'This is not a working day.';
 
@@ -303,6 +426,9 @@ class TimelineReview
             $byWeek[$monday] = ($byWeek[$monday] ?? 0) + $row['units'];
         }
         foreach ($byWeek as $monday => $units) {
+            if (! isset($changedWeeks[$monday])) {
+                continue;
+            }
             $monDate = CarbonImmutable::parse($monday);
             $otherWeek = 0;
             for ($d = 0; $d < 7; $d++) {
@@ -318,7 +444,6 @@ class TimelineReview
             throw ValidationException::withMessages($errors);
         }
         usort($rows, fn (array $a, array $b): int => strcmp($a['date'], $b['date']));
-        unset($first);
 
         return array_map(fn (array $r): array => ['date' => $r['date'], 'units' => $r['units']], $rows);
     }
@@ -333,23 +458,20 @@ class TimelineReview
             ->pluck('h', 'd')->map(fn ($h): int => (int) round((float) $h * 100))->all();
     }
 
-    /** Admin or the assigned employee confirms; everything still waiting in the project is confirmed with it. */
+    /** An admin confirms; everything still waiting in the project is confirmed with it. */
     public function confirm(WorkItem $project, User $actor): WorkItem
     {
-        abort_unless($this->canEdit($actor, $project), 404);
+        abort_unless($this->canEdit($actor), 404);
 
         $locked = DB::transaction(function () use ($project, $actor): WorkItem {
             $locked = WorkItem::query()->lockForUpdate()->findOrFail($project->id);
             abort_unless(in_array($locked->status, ['scheduled', 'in_progress'], true), 422, 'Only an open project can be confirmed.');
             abort_unless($this->isPending($locked), 422, 'There is nothing waiting for confirmation.');
-            if ($actor->role === Role::Employee) {
-                abort_if($locked->timeline_status === 'changes_requested', 422, 'Changes were requested; the owner has to reply before this can be confirmed.');
-            }
             $projectPending = in_array($locked->timeline_status, self::PENDING, true);
             if ($projectPending) {
                 $locked->forceFill(['timeline_status' => 'confirmed', 'timeline_confirmed_at' => now(), 'timeline_confirmed_by' => $actor->id, 'timeline_review_due_at' => null])->save();
             }
-            if ($actor->role === Role::Admin && $locked->project_manager_id === null) {
+            if ($locked->project_manager_id === null) {
                 $locked->forceFill(['project_manager_id' => $actor->id])->save();
             }
             foreach ($this->pendingTickets($locked) as $ticket) {
