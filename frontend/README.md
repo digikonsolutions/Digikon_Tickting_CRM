@@ -58,7 +58,7 @@ An agency owner customises the workspace at `/agency/branding`; everyone in that
 - Themes: `theme_mode` is `light`, `dark` or `system`. Dark neutrals live in `index.css` under `[data-theme="dark"]`; brand-coloured text on dark surfaces uses `--brand-text` (see the end of `src/branding/agency-branding.css`). Corner style sets `--radius-*`.
 - Contrast is enforced in the UI and the API: the primary and accent colours need at least 4.5:1 against white. The stock teal `#0D9488` is 3.7:1, so the teal preset is `#0F766E`.
 - SVG uploads are rejected (see `backend/README.md`); logos are png, jpg or webp and the favicon png or ico.
-- The login page is not branded: the agency is unknown before sign-in. A possible follow-up is a per-agency login URL (for example `/a/{slug}/login`).
+- The default login (`/login`, forgot and reset password) is branded Digikon Solutions: the logo is `src/assets/digikon-logo.png`, and its colours (ink `#1d3338`, green `#7dd77f`) are scoped to `.auth-page.is-digikon` in `App.css`. An agency's own login is `/a/{slug}/login`; it shows that agency's name, logo and colour from the public branding endpoint (see `backend/README.md`).
 - The settings page uses `useBlocker` for its unsaved-changes guard, which needs a data router, so `main.jsx` uses `createBrowserRouter` with a single `*` route that renders `<App />`.
 - Styles for the shell and the settings page are in `src/branding/agency-branding.css` (`ab-` prefix).
 

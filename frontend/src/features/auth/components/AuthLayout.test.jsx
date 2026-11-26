@@ -79,10 +79,14 @@ describe('AuthLayout', () => {
 
     expect(container.querySelector('.auth-form-footer .portal-help a[href="mailto:help@northwind.test"]')).not.toBeNull()
   })
-  it('on the platform pages keeps the ClientHub brand (the control case)', () => {
+  it('on the default pages shows the Digikon Solutions brand and no agency or ClientHub name (the control case)', () => {
     const { container } = renderLayout(null)
 
-    expect(container.textContent).toMatch(/ClientHub/)
-    expect(container.querySelector('.auth-preview-card')).not.toBeNull()
+    expect(container.textContent).toMatch(/Digikon Solutions/)
+    expect(container.textContent).not.toMatch(/clienthub/i)
+    expect(container.textContent).not.toMatch(/websites that work/i)
+    expect(container.querySelector('.auth-preview-card')).toBeNull()
+    expect(screen.getAllByAltText('Digikon Solutions').length).toBeGreaterThan(0)
+    expect(container.querySelector('.auth-shell')).toHaveAttribute('aria-label', 'Digikon Solutions account access')
   })
 })

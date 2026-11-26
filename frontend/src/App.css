@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    Auth / Login ("Clear Teal" Design Language)
    ========================================================================== */
 
@@ -115,112 +115,6 @@
   color: var(--color-text-soft);
   font-size: 0.95rem;
   line-height: 1.6;
-}
-
-/* Product Preview Mock (CSS-only) */
-.auth-preview-card {
-  margin-top: 1.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: var(--color-card);
-  padding: 1.25rem;
-  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
-}
-
-.preview-card-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.preview-card-title {
-  color: var(--color-heading);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.preview-card-hours {
-  color: var(--color-muted);
-  font-size: 0.8rem;
-}
-
-.preview-card-hours strong {
-  color: var(--color-heading);
-  font-size: 0.88rem;
-  font-weight: 750;
-}
-
-.preview-progress-track {
-  height: 8px;
-  overflow: hidden;
-  margin: 0.6rem 0 1rem;
-  border-radius: 9999px;
-  background: var(--color-border);
-}
-
-.preview-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-accent-600);
-}
-
-.preview-ticket-list {
-  display: grid;
-  gap: 0;
-}
-
-.preview-ticket-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.55rem 0;
-  border-top: 1px solid var(--color-surface-sunken);
-}
-
-.preview-ticket-row:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.preview-ticket-name {
-  color: var(--color-heading);
-  font-size: 0.8rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.preview-badge {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  border: 1px solid transparent;
-  border-radius: 9999px;
-  padding: 0.15rem 0.55rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.preview-badge-in-progress {
-  border-color: var(--brand-border-soft);
-  background: var(--color-accent-50);
-  color: var(--color-accent-600);
-}
-
-.preview-badge-in-review {
-  border-color: var(--color-violet-200);
-  background: var(--color-violet-50);
-  color: var(--color-violet-700);
-}
-
-.preview-badge-done {
-  border-color: var(--color-success-200);
-  background: var(--color-success-50);
-  color: var(--color-success-700);
 }
 
 .showcase-caption {
@@ -1311,6 +1205,96 @@
 .portal-help a { color: var(--brand-hover); font-weight: 600; }
 .is-agency .auth-copyright { margin: 0; text-align: center; font-size: .8rem; color: var(--color-muted); }
 .is-agency .auth-form-footer { display: grid; gap: .1rem; }
+/* ---------- Digikon Solutions default sign-in ---------- */
+/* Colours read from the logo: ink #1d3338, green #7dd77f. The green is decoration only (it is too light for text or
+   focus on white); text, links, buttons and focus rings use the ink. */
+.auth-page.is-digikon {
+  --dk-ink: #1d3338;
+  --dk-ink-deep: #14262a;
+  --dk-green: #7dd77f;
+  --brand: var(--dk-ink);
+  --brand-hover: var(--dk-ink-deep);
+  --brand-soft: #eef8ef;
+  --brand-ring: rgb(29 51 56 / 22%);
+  --brand-shadow: 0 4px 12px rgb(29 51 56 / 22%);
+  --brand-shadow-hover: 0 6px 16px rgb(29 51 56 / 28%);
+  --color-accent-400: var(--dk-green);
+  --color-accent-600: var(--dk-ink);
+  --color-accent-700: var(--dk-ink-deep);
+  --focus-ring: var(--dk-ink);
+  --color-auth-bg-start: #f3faf4;
+  --color-auth-bg-end: #f8fafc;
+  background:
+    radial-gradient(ellipse at 8% 8%, rgb(125 215 127 / 18%), transparent 30rem),
+    linear-gradient(160deg, var(--color-auth-bg-start) 0%, var(--color-auth-bg-end) 100%);
+}
+.auth-page.is-digikon::before { background: radial-gradient(circle, rgb(125 215 127 / 30%) 0%, transparent 70%); }
+.auth-page.is-digikon .auth-shell { box-shadow: 0 24px 60px rgb(29 51 56 / 14%); }
+
+.auth-showcase.is-digikon {
+  overflow: hidden;
+  border-right: 0;
+  background: linear-gradient(165deg, #24434a 0%, var(--dk-ink) 55%, var(--dk-ink-deep) 100%);
+  color: #fff;
+}
+.auth-showcase.is-digikon::before,
+.auth-showcase.is-digikon::after {
+  position: absolute; border-radius: 50%; content: ""; pointer-events: none;
+}
+.auth-showcase.is-digikon::before { right: -7rem; top: -7rem; width: 19rem; height: 19rem; background: radial-gradient(circle, rgb(125 215 127 / 30%) 0%, transparent 68%); }
+.auth-showcase.is-digikon::after { left: -6rem; bottom: -8rem; width: 18rem; height: 18rem; background: radial-gradient(circle, rgb(125 215 127 / 14%) 0%, transparent 70%); }
+
+/* The logo's dark text needs a light plate on the dark panel. */
+.dk-logo-chip { padding: 0.8rem 1.1rem; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 20%); }
+.dk-logo-chip img { display: block; width: clamp(9.5rem, 15vw, 12rem); height: auto; }
+.dk-logo-mobile { margin-bottom: 1.5rem; }
+.dk-logo-mobile img { display: block; width: 11.5rem; max-width: 100%; height: auto; }
+
+.auth-showcase.is-digikon .showcase-content { position: relative; z-index: 1; }
+.auth-showcase.is-digikon .showcase-title { max-width: 14ch; color: #fff; font-size: clamp(1.9rem, 2.9vw, 2.5rem); font-weight: 700; text-wrap: balance; }
+.auth-showcase.is-digikon .showcase-title span { color: var(--dk-green); }
+.auth-showcase.is-digikon .showcase-subtitle { max-width: 30ch; color: rgb(255 255 255 / 82%); }
+.auth-showcase.is-digikon .showcase-caption { position: relative; z-index: 1; color: rgb(255 255 255 / 70%); font-size: 0.78rem; letter-spacing: 0.04em; }
+
+.dk-points { display: grid; gap: 0.8rem; margin: 1.75rem 0 0; padding: 0; list-style: none; }
+.dk-points li { display: flex; align-items: flex-start; gap: 0.65rem; color: rgb(255 255 255 / 92%); font-size: 0.9rem; line-height: 1.4; }
+.dk-points svg { flex: 0 0 auto; margin-top: 0.1rem; padding: 2px; box-sizing: content-box; border-radius: 50%; background: var(--dk-green); color: var(--dk-ink); }
+
+.auth-page.is-digikon .auth-eyebrow { color: var(--dk-ink); }
+.auth-page.is-digikon .auth-status-dot { background: var(--dk-green); box-shadow: 0 0 0 3px rgb(125 215 127 / 30%); }
+.auth-page.is-digikon .auth-heading h1 { color: var(--dk-ink); }
+.auth-page.is-digikon .auth-card .inline-link,
+.auth-page.is-digikon .auth-card .auth-footer a { color: var(--dk-ink); font-weight: 650; text-decoration: underline; text-decoration-color: var(--dk-green); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.auth-page.is-digikon .auth-card .inline-link:hover,
+.auth-page.is-digikon .auth-card .auth-footer a:hover { color: var(--dk-ink-deep); text-decoration-color: var(--dk-ink); }
+.auth-page.is-digikon .auth-card .inline-link:focus-visible,
+.auth-page.is-digikon .auth-card .auth-footer a:focus-visible { outline: 2px solid var(--dk-ink); outline-offset: 3px; }
+.auth-page.is-digikon .auth-lock-icon { color: var(--dk-ink); }
+
+:root[data-theme="dark"] .auth-page.is-digikon { --color-auth-bg-start: #0f1b1d; --color-auth-bg-end: #0b1220; }
+:root[data-theme="dark"] .auth-page.is-digikon .auth-heading h1,
+:root[data-theme="dark"] .auth-page.is-digikon .auth-eyebrow,
+:root[data-theme="dark"] .auth-page.is-digikon .auth-card .inline-link,
+:root[data-theme="dark"] .auth-page.is-digikon .auth-card .auth-footer a,
+:root[data-theme="dark"] .auth-page.is-digikon .auth-lock-icon { color: var(--dk-green); }
+
+/* ---------- Agency sign-in: the agency's own colour fills the panel ---------- */
+.auth-showcase.is-agency {
+  border-right: 0;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--brand) 88%, white) 0%, var(--brand) 55%, color-mix(in srgb, var(--brand) 78%, black) 100%);
+  color: var(--color-on-brand, #fff);
+}
+.auth-showcase.is-agency::after { background: radial-gradient(circle, rgb(255 255 255 / 16%) 0%, transparent 68%); }
+.auth-showcase.is-agency .brand,
+.auth-showcase.is-agency .brand-name,
+.auth-showcase.is-agency .showcase-title { color: var(--color-on-brand, #fff); }
+.auth-showcase.is-agency .showcase-subtitle,
+.auth-showcase.is-agency .portal-secure { color: color-mix(in srgb, var(--color-on-brand, #fff) 85%, transparent); }
+.auth-showcase.is-agency .brand-mark { background: var(--color-on-brand, #fff); color: var(--brand); box-shadow: none; }
+/* Logos are drawn for light backgrounds, so they sit on a light plate. */
+.auth-showcase.is-agency .brand.has-logo { padding: 0.6rem 0.9rem; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 18%); }
+.auth-page.is-agency .auth-heading h1 { color: var(--color-heading); }
+
 /* On phones the tagline panel is hidden, so the card carries the tagline instead. */
 .portal-tagline { display: none; margin: .4rem 0 0; color: var(--brand-hover); font-size: .85rem; font-weight: 600; }
 @media (max-width: 899px) { .portal-tagline { display: block; } }

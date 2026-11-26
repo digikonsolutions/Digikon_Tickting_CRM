@@ -46,7 +46,7 @@ export function LoginPage() {
     <AuthLayout
       eyebrow="Welcome back"
       title={portal ? `Sign in to ${portal.brand.display_name}` : 'Sign in to your workspace'}
-      description={portal ? 'Use the email and password for your account.' : 'Keep every conversation, client, and ticket moving forward.'}
+      description={portal ? 'Use the email and password for your account.' : 'Use your Digikon Solutions account to continue.'}
     >
       <form onSubmit={submit}>
         <Input
