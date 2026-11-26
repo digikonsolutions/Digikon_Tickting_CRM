@@ -77,7 +77,9 @@ class StaffTicketController extends Controller
         $query = $this->search->apply($this->view(clone $base, $f['view'] ?? 'all', $user), $f, true)->with(['agency', 'endClient', 'relatedProject', 'assignee', 'slaClocks']);
         $query = match ($f['sort'] ?? 'updated') {
             // Closest running deadline first (breached ones are the oldest), tickets with no running clock last.
-            'sla' => $query->orderByRaw("coalesce((select min(due_at) from ticket_sla_clocks c where c.ticket_id = tickets.id and c.met_at is null and c.paused_at is null), '9999-12-31')")->orderByDesc('updated_at'),
+            // Finished includes the older project-ticket statuses (done, cancelled) that read as closed or rejected.
+            'sla' => $query->orderByRaw("case when status in ('resolved', 'closed', 'rejected', 'done', 'cancelled') then 1 else 0 end")
+                ->orderByRaw("coalesce((select min(due_at) from ticket_sla_clocks c where c.ticket_id = tickets.id and c.met_at is null and c.paused_at is null), '9999-12-31')")->orderByDesc('updated_at'),
             'created' => $query->orderByDesc('created_at'),
             'priority' => $query->orderByRaw("case priority when 'urgent' then 1 when 'high' then 2 when 'normal' then 3 else 4 end")->orderByDesc('updated_at'),
             default => $query->orderByDesc('updated_at'),

@@ -42,6 +42,17 @@ class TicketPresenter
         ];
     }
 
+    /** The type's questions with what was answered, in the order the form asks them. @return list<array{label: string, value: string}> */
+    private static function answers(Ticket $t): array
+    {
+        $details = is_array($t->details) ? $t->details : [];
+
+        return collect(config("support.type_fields.{$t->type}", []))
+            ->filter(fn (array $field, string $key): bool => is_scalar($details[$key] ?? null) && trim((string) $details[$key]) !== '')
+            ->map(fn (array $field, string $key): array => ['label' => $field[0], 'value' => (string) $details[$key]])
+            ->values()->all();
+    }
+
     /** @return array<string, mixed> */
     public static function agencySummary(Ticket $t): array
     {
@@ -60,6 +71,7 @@ class TicketPresenter
             'description' => $t->description,
             'expected_result' => $t->expected_result,
             'details' => $t->details,
+            'answers' => self::answers($t),
             'requested_deadline' => $t->requested_deadline?->toDateString(),
             // The owner by name, as the spec asks; unassigned tickets show the brand's support team.
             'owner' => $t->usesLifecycle() ? ['name' => $t->relationLoaded('assignee') && $t->assignee ? $t->assignee->name : $brand] : null,
@@ -105,6 +117,7 @@ class TicketPresenter
             'description' => $t->description,
             'expected_result' => $t->expected_result,
             'details' => $t->details,
+            'answers' => self::answers($t),
             'impact' => $t->impact,
             'requested_deadline' => $t->requested_deadline?->toDateString(),
             'issue_started_at' => $t->issue_started_at?->toISOString(),

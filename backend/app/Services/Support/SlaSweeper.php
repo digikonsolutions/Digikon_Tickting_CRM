@@ -33,9 +33,11 @@ class SlaSweeper
         ];
     }
 
-    private function once(Ticket $ticket, string $type): bool
+    /** Whether this event has not happened yet, optionally only counting those since a moment (such as the current wait). */
+    private function once(Ticket $ticket, string $type, ?\DateTimeInterface $since = null): bool
     {
-        return ! TicketEvent::query()->where('ticket_id', $ticket->id)->where('type', $type)->exists();
+        return ! TicketEvent::query()->where('ticket_id', $ticket->id)->where('type', $type)
+            ->when($since, fn ($query) => $query->where('created_at', '>=', $since))->exists();
     }
 
     private function flagClocks(CarbonImmutable $now, string $wanted): int
@@ -86,7 +88,7 @@ class SlaSweeper
     {
         $count = 0;
         foreach (Ticket::query()->whereNotNull('type')->where('status', 'waiting_agency')->get() as $ticket) {
-            if ($this->waitingBusinessDays($ticket, $now) >= (int) config('support.waiting_agency_reminder_business_days', 2) && $this->once($ticket, 'waiting_reminder')) {
+            if ($this->waitingBusinessDays($ticket, $now) >= (int) config('support.waiting_agency_reminder_business_days', 2) && $this->once($ticket, 'waiting_reminder', $ticket->waiting_since)) {
                 $this->recorder->record($ticket, 'waiting_reminder', ['reason' => $ticket->waiting_reason], null, 'public');
                 $count++;
             }
@@ -99,7 +101,7 @@ class SlaSweeper
     {
         $count = 0;
         foreach (Ticket::query()->whereNotNull('type')->where('status', 'waiting_agency')->get() as $ticket) {
-            if ($this->waitingBusinessDays($ticket, $now) >= (int) config('support.waiting_agency_stalled_business_days', 5) && $this->once($ticket, 'waiting_stalled')) {
+            if ($this->waitingBusinessDays($ticket, $now) >= (int) config('support.waiting_agency_stalled_business_days', 5) && $this->once($ticket, 'waiting_stalled', $ticket->waiting_since)) {
                 $this->recorder->record($ticket, 'waiting_stalled', [], null, 'internal');
                 $count++;
             }

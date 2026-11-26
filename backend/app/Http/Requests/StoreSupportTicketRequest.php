@@ -38,7 +38,8 @@ class StoreSupportTicketRequest extends FormRequest
             'impact.live_broken' => ['nullable', 'boolean'],
             'impact.revenue_affected' => ['nullable', 'boolean'],
             'impact.workaround' => ['nullable', 'boolean'],
-            'details' => ['nullable', 'array'],
+            // Only the questions this type asks; anything else would be stored and shown as it came.
+            'details' => ['nullable', rtrim('array:'.implode(',', array_keys(config("support.type_fields.{$type}", []))), ':')],
         ];
         foreach (config("support.type_fields.{$type}", []) as $key => [$label, $required]) {
             $rules["details.{$key}"] = [$required ? 'required' : 'nullable', 'string', 'max:5000'];

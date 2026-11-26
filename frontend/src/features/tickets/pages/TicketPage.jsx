@@ -4,8 +4,8 @@ import { useAuth } from '../../../auth/useAuth'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import {
-  Alert, Button, Card, CommentForm, DayStrip, EmptyState, FormActions, Modal, NeedsInputBanner, PlainText,
-  PriorityBadge, RelativeTime, Skeleton, StatusBadge, StatusStepper, Tabs, TicketKey, Textarea, Timeline, useToast,
+  Alert, Button, Card, CommentForm, DayStrip, EmptyState, FormActions, Modal, NeedsInputBanner,
+  PriorityBadge, RelativeTime, Skeleton, StatusBadge, StatusStepper, StructuredText, Tabs, TicketKey, Textarea, Timeline, useToast,
 } from '../../../components/ui'
 import { formatDate, formatElapsed, formatHours } from '../../../lib/format'
 import { getAgencyLabels } from '../../../lib/labels'
@@ -329,7 +329,7 @@ export function TicketPage() {
           <Card>
             {tab === 'overview' && (
               <div className="ticket-overview">
-                <PlainText text={ticket.description || 'No description provided.'} />
+                <StructuredText text={ticket.description} />
                 <TicketBriefView brief={ticket.brief} related={data.related_tickets} />
                 <dl className="ticket-facts">
                   <div><dt>{labels.dueDate}</dt><dd>{formatDate(ticket.due_date)}</dd></div>

@@ -22,8 +22,9 @@ class SupportWorkflow
         'triage' => ['assigned', 'waiting_agency', 'waiting_third_party', 'rejected'],
         'assigned' => ['in_progress', 'waiting_agency', 'waiting_third_party', 'triage'],
         'in_progress' => ['waiting_agency', 'waiting_third_party', 'qa', 'resolved', 'assigned'],
-        'waiting_agency' => ['in_progress'],
-        'waiting_third_party' => ['in_progress'],
+        // A waiting ticket goes back to its owner, or to triage when nobody owns it yet (see fitsOwner()).
+        'waiting_agency' => ['in_progress', 'triage'],
+        'waiting_third_party' => ['in_progress', 'triage'],
         'qa' => ['resolved', 'in_progress'],
         'resolved' => ['closed', 'triage'],
         'closed' => ['triage'],
@@ -56,13 +57,23 @@ class SupportWorkflow
             if ($to === 'triage' && in_array($ticket->status, ['resolved', 'closed'], true) && $actor->role->isAgencyRole() && ! $this->insideReopenWindow($ticket)) {
                 continue;
             }
-            if (! $this->mayDo($ticket, $ticket->status, $to, $actor)) {
+            if (! $this->mayDo($ticket, $ticket->status, $to, $actor) || ! $this->fitsOwner($ticket, $ticket->status, $to)) {
                 continue;
             }
             $out[] = ['to' => $to, 'label' => $this->label($ticket->status, $to), 'needs' => $this->needs($ticket->status, $to)];
         }
 
         return $out;
+    }
+
+    /** Leaving a wait: with an owner the work resumes; without one the ticket goes back to triage. */
+    private function fitsOwner(Ticket $ticket, string $from, string $to): bool
+    {
+        if (! in_array($from, ['waiting_agency', 'waiting_third_party'], true)) {
+            return true;
+        }
+
+        return $to === ($ticket->assigned_to_id === null ? 'triage' : 'in_progress');
     }
 
     private function label(string $from, string $to): string
@@ -146,9 +157,12 @@ class SupportWorkflow
             $locked = Ticket::query()->lockForUpdate()->findOrFail($ticket->id);
             $from = $locked->status;
             if (! in_array($to, self::MAP[$from] ?? [], true)) {
-                throw ValidationException::withMessages(['status' => "A ticket that is {$from} cannot move to {$to}."]);
+                throw ValidationException::withMessages(['status' => 'A ticket that is '.TicketStatus::label($from).' cannot move to '.TicketStatus::label($to).'.']);
             }
             abort_unless($this->mayDo($locked, $from, $to, $actor), 403, 'You do not have permission to make this change.');
+            if (! $this->fitsOwner($locked, $from, $to)) {
+                throw ValidationException::withMessages(['status' => $locked->assigned_to_id === null ? 'Nobody owns this ticket. Move it to triage and assign it first.' : 'This ticket has an owner, so it goes back to In progress.']);
+            }
             $reopen = $to === 'triage' && in_array($from, ['resolved', 'closed'], true);
             if ($reopen && $actor->role->isAgencyRole() && ! $this->insideReopenWindow($locked)) {
                 throw ValidationException::withMessages(['status' => 'This ticket can no longer be reopened. Please open a new ticket.']);
@@ -279,10 +293,12 @@ class SupportWorkflow
         if ($from === 'waiting_agency') {
             $this->sla->resume($ticket);
         }
-        if ($to === 'resolved') {
+        // A resolution or a rejection is an answer to the agency, so neither clock keeps running after it.
+        if (in_array($to, ['resolved', 'closed', 'rejected'], true)) {
+            $this->sla->met($ticket, 'response');
             $this->sla->met($ticket, 'resolution');
         }
-        if ($reopen) {
+        if ($reopen || ($from === 'rejected' && $to === 'triage')) {
             $this->sla->restartResolution($ticket);
         }
     }

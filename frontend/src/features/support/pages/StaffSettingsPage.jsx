@@ -15,18 +15,29 @@ function AgencyPackage() {
   const [agencyId, setAgencyId] = useState('')
   const [values, setValues] = useState({ included_revisions_per_month: '', support_minutes_per_month: '' })
   const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState(null)
   async function choose(id) {
     setAgencyId(id)
+    setFailure(null)
+    // Cleared first, so one agency's numbers are never shown (or saved) against another.
+    setValues({ included_revisions_per_month: '', support_minutes_per_month: '' })
     if (!id) return
-    const { entitlement } = await authService.getAgencyEntitlement(id)
-    setValues({ included_revisions_per_month: entitlement?.included_revisions_per_month ?? '', support_minutes_per_month: entitlement?.support_minutes_per_month ?? '' })
+    try {
+      const { entitlement } = await authService.getAgencyEntitlement(id)
+      setValues({ included_revisions_per_month: entitlement?.included_revisions_per_month ?? '', support_minutes_per_month: entitlement?.support_minutes_per_month ?? '' })
+    } catch (reason) {
+      setFailure(reason)
+    }
   }
   async function save(event) {
     event.preventDefault()
     setBusy(true)
+    setFailure(null)
     try {
       await authService.saveAgencyEntitlement(agencyId, Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === '' ? null : Number(value)])))
       showToast('Package saved.')
+    } catch (reason) {
+      setFailure(reason)
     } finally {
       setBusy(false)
     }
@@ -43,6 +54,7 @@ function AgencyPackage() {
             <Input label="Support minutes per month" type="number" min="0" value={values.support_minutes_per_month} onChange={(event) => setValues({ ...values, support_minutes_per_month: event.target.value })} />
           </FieldRow>
         )}
+        <ApiErrorMessage error={failure} />
         {agencyId && <FormActions submitLabel="Save package" loadingLabel="Saving…" loading={busy} />}
       </form>
     </Card>
@@ -113,6 +125,7 @@ export function StaffSettingsPage() {
           </FieldRow>
         </Card>
         <ApiErrorMessage error={failure && !failure.errors ? failure : null} />
+        {failure?.errors && <Alert variant="error">{Object.values(failure.errors).flat()[0]}</Alert>}
         <FormActions submitLabel="Save settings" loadingLabel="Saving…" loading={busy} />
       </form>
       <AgencyPackage />

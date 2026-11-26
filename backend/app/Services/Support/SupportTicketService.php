@@ -110,6 +110,12 @@ class SupportTicketService
                     if ($data[$field] && ($user === null || ! StaffCapability::isStaff($user) || ! $user->is_active)) {
                         throw ValidationException::withMessages([$field => 'Choose an active member of staff.']);
                     }
+                    if ($field === 'reviewer_id' && $user !== null && ! StaffCapability::has($user, 'qa')) {
+                        throw ValidationException::withMessages([$field => 'The reviewer needs the QA capability.']);
+                    }
+                    if ($field === 'assigned_to_id' && $user === null && $locked->usesLifecycle() && in_array($locked->status, ['assigned', 'in_progress', 'qa'], true)) {
+                        throw ValidationException::withMessages([$field => 'Work in hand needs an owner. Choose someone else, or move the ticket back first.']);
+                    }
                     $changes[$field] = $user?->id;
                 }
             }

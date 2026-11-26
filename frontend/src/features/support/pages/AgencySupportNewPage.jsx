@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
+import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Alert, Button, CopyButton, FormActions, FormSection, Input, LifecyclePriorityBadge, PageHeader, Select, Skeleton, Textarea } from '../../../components/ui'
+import { Alert, Button, CopyButton, FormActions, FormSection, Input, LifecyclePriorityBadge, PageHeader, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { FilePicker, uploadErrorMessage } from '../../briefs'
 import '../support.css'
 
-const DRAFT_KEY = 'support-ticket-draft'
-const readDraft = () => { try { return JSON.parse(window.localStorage.getItem(DRAFT_KEY) ?? 'null') } catch { return null } }
-const writeDraft = (value) => { try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify(value)) } catch { /* storage blocked: the form still works */ } }
-const clearDraft = () => { try { window.localStorage.removeItem(DRAFT_KEY) } catch { /* nothing to clear */ } }
+// One draft per person, so people who share a browser never see each other's unfinished ticket.
+const draftKey = (userId) => `support-ticket-draft:${userId ?? 'anonymous'}`
+const readDraft = (key) => { try { return JSON.parse(window.localStorage.getItem(key) ?? 'null') } catch { return null } }
+const writeDraft = (key, value) => { try { window.localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage blocked: the form still works */ } }
+const clearDraft = (key) => { try { window.localStorage.removeItem(key) } catch { /* nothing to clear */ } }
 const BLANK = { type: '', title: '', description: '', expected_result: '', service: '', end_client_id: '', related_project_id: '', requested_deadline: '', details: {}, impact: { live_broken: false, revenue_affected: false, workaround: false }, priority: '', links: [] }
 
 // One page, no wizard: choose what you need, answer the questions that type needs, add evidence, review and send.
@@ -18,8 +20,15 @@ export function AgencySupportNewPage() {
   const loadForm = useCallback(() => authService.getSupportForm(), [])
   const form = useAsync(loadForm)
   const [params] = useSearchParams()
+  const { user } = useAuth()
+  const { showToast } = useToast()
+  const key = draftKey(user?.id)
   // A choice on the help page arrives with its type; it wins over an old saved draft's type.
-  const [values, setValues] = useState(() => ({ ...BLANK, ...(readDraft() ?? {}), ...(params.get('type') ? { type: params.get('type'), details: {} } : {}) }))
+  const [values, setValues] = useState(() => {
+    const draft = { ...BLANK, ...(readDraft(key) ?? {}) }
+    const wanted = params.get('type')
+    return wanted && wanted !== draft.type ? { ...draft, type: wanted, details: {} } : draft
+  })
   const [files, setFiles] = useState([])
   const [fileNotice, setFileNotice] = useState(null)
   const [link, setLink] = useState('')
@@ -37,7 +46,7 @@ export function AgencySupportNewPage() {
   const fieldError = (name) => error?.errors?.[name]?.[0]
 
   // Draft autosave and a guard against losing the form by accident.
-  useEffect(() => { if (dirty.current) writeDraft(values) }, [values])
+  useEffect(() => { if (dirty.current) writeDraft(key, values) }, [key, values])
   useEffect(() => {
     const guard = (event) => { if (dirty.current && !done) { event.preventDefault(); event.returnValue = '' } }
     window.addEventListener('beforeunload', guard)
@@ -68,6 +77,10 @@ export function AgencySupportNewPage() {
 
   const priority = values.priority || hint?.priority || 'normal'
   const projects = useMemo(() => form.data?.projects ?? [], [form.data])
+  const missing = [
+    ['Subject', values.title], ['Description', values.description], ['Expected result', values.expected_result],
+    ...(type?.fields ?? []).filter((field) => field.required).map((field) => [field.label, values.details[field.key]]),
+  ].filter(([, value]) => !String(value ?? '').trim()).map(([label]) => label)
 
   async function submit(event) {
     event.preventDefault()
@@ -89,7 +102,7 @@ export function AgencySupportNewPage() {
       if (files.length) {
         try { await authService.uploadTicketAttachments(result.ticket.id, { files }) } catch (reason) { notes.push(`Files were not uploaded: ${uploadErrorMessage(reason)}`) }
       }
-      clearDraft()
+      clearDraft(key)
       dirty.current = false
       setDone({ ticket: result.ticket, notes, warnings: result.warnings })
     } catch (reason) {
@@ -179,8 +192,8 @@ export function AgencySupportNewPage() {
 
                 <ApiErrorMessage error={error && !error.errors ? error : null} />
                 {error?.errors && <Alert variant="error">Some answers need attention. They are marked above.</Alert>}
-                <FormActions submitLabel="Submit ticket" loadingLabel="Sending…" loading={saving} disabled={!values.title.trim() || !values.description.trim()} disabledReason="Add a subject and a description.">
-                  <Button type="button" variant="ghost" onClick={() => { writeDraft(values); dirty.current = false }}>Save draft</Button>
+                <FormActions submitLabel="Submit ticket" loadingLabel="Sending…" loading={saving} disabled={missing.length > 0} disabledReason={`Still needed: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''}.`}>
+                  <Button type="button" variant="ghost" onClick={() => { writeDraft(key, values); dirty.current = false; showToast('Draft saved on this device.') }}>Save draft</Button>
                 </FormActions>
               </>
             )}

@@ -20,7 +20,7 @@ class RunRecurringTickets extends Command
         $made = 0;
         foreach (DB::table('recurring_ticket_schedules')->where('active', true)->where('next_run_on', '<=', $today->toDateString())->get() as $row) {
             $user = User::query()->find($row->created_by);
-            if ($user === null || ! $user->is_active || $user->agency_id !== $row->agency_id) {
+            if ($user === null || ! $user->is_active || $user->agency_id !== $row->agency_id || $user->agency?->status !== 'active') {
                 continue;
             }
             try {

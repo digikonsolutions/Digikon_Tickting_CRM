@@ -11,9 +11,6 @@
 .admin-dashboard .ui-button-primary:hover:not(:disabled) { border-color: var(--color-accent-700); background: color-mix(in srgb, var(--color-accent-700) 82%, black); }
 .admin-dashboard .ui-chip:hover:not([aria-pressed="true"]) { border-color: var(--adm-accent); color: var(--adm-accent); }
 .admin-dashboard .ui-chips { margin: 0; }
-/* The chip-input rules in ui.css reuse .ui-chip; restore the filter chip's even padding and plain background. */
-.admin-dashboard .ui-chips .ui-chip:not([aria-pressed="true"]) { background: var(--color-card); color: var(--color-text); }
-.admin-dashboard .ui-chips .ui-chip { justify-content: center; padding: 0 var(--space-4); }
 .admin-dashboard .adm-link { color: var(--adm-accent); }
 /* Teal tints have no dark token, so mix them from the card colour. */
 :root[data-theme="dark"] .admin-dashboard .ui-badge-primary,

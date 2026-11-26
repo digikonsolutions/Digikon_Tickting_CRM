@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Button, EmptyState, Input, LifecyclePriorityBadge, LifecycleStatusBadge, PageHeader, Pagination, PRIORITY_OPTIONS, RelativeTime, SavedViewTabs, Select, Skeleton, TypeBadge, LIFECYCLE_STATUSES } from '../../../components/ui'
+import { Button, EmptyState, LifecyclePriorityBadge, LifecycleStatusBadge, PageHeader, Pagination, PRIORITY_OPTIONS, RelativeTime, SavedViewTabs, Select, Skeleton, TypeBadge, LIFECYCLE_STATUSES } from '../../../components/ui'
+import { SearchField } from '../components/SearchField'
 import '../support.css'
 
 const TABS = [{ id: 'open', label: 'Open' }, { id: 'waiting', label: 'Waiting on me' }, { id: 'resolved', label: 'Resolved' }, { id: 'all', label: 'All' }]
@@ -29,7 +30,7 @@ export function AgencySupportListPage() {
       <PageHeader eyebrow="Support" title="Your tickets" subtitle="Ask for help, report a problem or request work. We show you the status and what happens next." action={<span className="sup-detail-head"><Link className="ui-button ui-button-secondary" to="/agency/support/recurring">Recurring</Link><Link className="ui-button ui-button-primary" to="/agency/support/help">Get support</Link></span>} />
       <SavedViewTabs views={TABS} active={tab} onChange={(next) => set({ tab: next === 'open' ? undefined : next })} counts={data?.counts ?? {}} label="Ticket groups" />
       <div className="sup-filters" role="search">
-        <Input label="Search" type="search" placeholder="ID, title or text" defaultValue={query.q ?? ''} onChange={(event) => set({ q: event.target.value || undefined })} />
+        <SearchField value={query.q ?? ''} onSearch={(q) => set({ q: q || undefined })} placeholder="ID, title or text" />
         <Select label="Status" value={query.status ?? ''} onChange={(event) => set({ status: event.target.value })}>
           <option value="">Any status</option>{LIFECYCLE_STATUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
         </Select>

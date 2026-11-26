@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Button, Card, EmptyState, FormActions, Input, PageHeader, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
+import { Button, Card, EmptyState, FormActions, Input, Modal, PageHeader, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
 import '../support.css'
 
@@ -14,8 +14,11 @@ export function AgencyRecurringPage() {
   const load = useCallback(() => authService.listRecurringTickets(), [])
   const { data, error, isLoading, reload } = useAsync(load)
   const form = useAsync(useCallback(() => authService.getSupportForm(), []))
-  const [today] = useState(() => new Date().toISOString().slice(0, 10))
-  const [values, setValues] = useState(() => ({ type: 'technical_support', title: '', description: '', expected_result: '', frequency: 'weekly', start_on: new Date().toISOString().slice(0, 10), details: {} }))
+  // The person's own calendar date: the UTC date is still yesterday for part of the morning east of Greenwich.
+  const [today] = useState(() => new Date().toLocaleDateString('en-CA'))
+  const [values, setValues] = useState(() => ({ type: 'technical_support', title: '', description: '', expected_result: '', frequency: 'weekly', start_on: new Date().toLocaleDateString('en-CA'), details: {} }))
+  const [stopping, setStopping] = useState(null)
+  const [stopError, setStopError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
   const type = (form.data?.types ?? []).find((item) => item.key === values.type)
@@ -37,6 +40,20 @@ export function AgencyRecurringPage() {
     }
   }
 
+  async function stop() {
+    setStopError(null)
+    try {
+      await authService.deleteRecurringTicket(stopping.id)
+      showToast('Stopped.')
+      setStopping(null)
+      await reload()
+    } catch (reason) {
+      setStopError(reason)
+    }
+  }
+  const missing = !values.title.trim() || !values.description.trim() || !values.expected_result.trim()
+    || (type?.fields ?? []).some((field) => field.required && !String(values.details[field.key] ?? '').trim())
+
   return (
     <section className="page">
       <PageHeader eyebrow={<Link to="/agency/support">Support</Link>} title="Recurring tickets" subtitle="We create these for you on the schedule you choose." />
@@ -48,7 +65,7 @@ export function AgencyRecurringPage() {
             {data.schedules.map((item) => (
               <li className="sup-row" key={item.id}><span className="sup-ref">{item.frequency}</span>
                 <div><strong>{item.title}</strong><div className="sup-row-meta"><span>Next on {formatDate(item.next_run_on)}</span></div></div>
-                <Button type="button" variant="ghost" size="sm" aria-label={`Stop ${item.title}`} onClick={async () => { await authService.deleteRecurringTicket(item.id); reload() }}>Stop</Button>
+                <Button type="button" variant="ghost" size="sm" aria-label={`Stop ${item.title}`} onClick={() => { setStopError(null); setStopping(item) }}>Stop</Button>
               </li>
             ))}
           </ul>
@@ -63,9 +80,14 @@ export function AgencyRecurringPage() {
           <Select label="Repeats" value={values.frequency} onChange={(event) => setValues({ ...values, frequency: event.target.value })}><option value="weekly">Every week</option><option value="monthly">Every month</option></Select>
           <Input label="First ticket on" type="date" min={today} value={values.start_on} onChange={(event) => setValues({ ...values, start_on: event.target.value })} error={err('start_on')} />
           <ApiErrorMessage error={failure && !failure.errors ? failure : null} />
-          <FormActions submitLabel="Schedule" loadingLabel="Saving…" loading={busy} disabled={!values.title.trim() || !values.description.trim()} disabledReason="Add a subject and a description." />
+          <FormActions submitLabel="Schedule" loadingLabel="Saving…" loading={busy} disabled={missing} disabledReason="Fill in every field marked with a star." />
         </form>
       </Card>
+      <Modal open={Boolean(stopping)} onClose={() => setStopping(null)} title="Stop this recurring ticket?" footer={null}>
+        <p>No more tickets will be created from &ldquo;{stopping?.title}&rdquo;. Tickets already created stay as they are.</p>
+        <ApiErrorMessage error={stopError} />
+        <div className="sup-detail-head"><Button type="button" variant="danger" onClick={stop}>Stop it</Button><Button type="button" variant="ghost" onClick={() => setStopping(null)}>Keep it</Button></div>
+      </Modal>
     </section>
   )
 }
