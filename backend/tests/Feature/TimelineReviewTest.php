@@ -405,7 +405,7 @@ class TimelineReviewTest extends TestCase
         }
 
         $admin = $mails['admin'];
-        $this->assertSame('[ClientHub] Timeline review needed: Website build', $admin->subject);
+        $this->assertSame('[Digikon] Timeline review needed: Website build', $admin->subject);
         $this->assertSame("https://app.example.test/admin/timeline-reviews/{$project->id}", $admin->actionUrl);
         $this->assertSame('Review timeline', $admin->actionText);
         $this->assertSame("https://app.example.test/my-work/projects/{$project->id}", $mails['employee']->actionUrl);

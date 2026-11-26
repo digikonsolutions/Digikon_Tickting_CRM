@@ -1,4 +1,4 @@
-# Deploying the ClientHub extension to employees (force install)
+# Deploying the Digikon extension to employees (force install)
 
 Employees do **not** use "Load unpacked". The browser installs the extension from company policy: it appears by itself,
 is pinned to the toolbar, cannot be removed or turned off by the person, and already knows the API address.
@@ -61,7 +61,7 @@ Restart the browser, then open `chrome://policy` and check the extension is list
 
 ## 4. Check it works (do this once with one real employee)
 
-1. The employee signs in to ClientHub in Chrome and accepts the work activity notice.
+1. The employee signs in to Digikon in Chrome and accepts the work activity notice.
 2. The toolbar icon shows **REC** while a ticket is in progress.
 3. Open the extension popup: it says "Recording for ..." and nothing asks for an address.
 4. Admin, Browser history shows the tabs. If snapshots are switched on, a picture appears 5 to 15 minutes into working hours,\n   on whatever site is in front (the icon shows **CAM** for a moment). A ticket does not have to be in progress.
@@ -84,5 +84,5 @@ before the first picture is taken. Run the scheduler so `snapshots:prune` delete
 ## Known points to verify before launch
 
 - Pictures show whatever is on the page (email, chats, personal accounts). The notice tells employees this, but get a legal\n  review of consent and local rules, and consider a block list for banking and password-manager sites.\n- The extension asks for the `<all_urls>` permission (needed to photograph any site). A Chrome Web Store listing with it\n  needs a clear justification; a company force-install is not affected.
-- Cookies: the extension signs in with the employee's own ClientHub session. Test one login on the production domains
+- Cookies: the extension signs in with the employee's own Digikon session. Test one login on the production domains
   (the API and the app should share a parent domain, with `SESSION_DOMAIN` set).

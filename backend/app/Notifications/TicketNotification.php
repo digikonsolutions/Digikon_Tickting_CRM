@@ -58,7 +58,7 @@ abstract class TicketNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $frontend = rtrim((string) config('app.frontend_url'), '/');
-        $key = $this->payload['ticket_key'] ?? (\App\Support\MailBrand::for($notifiable)['name'] ?? 'ClientHub');
+        $key = $this->payload['ticket_key'] ?? (\App\Support\MailBrand::for($notifiable)['name'] ?? 'Digikon');
         $brand = \App\Support\MailBrand::for($notifiable);
         $message = \App\Support\MailBrand::apply((new MailMessage)
             ->subject("[{$key}] {$this->payload['title']}")
@@ -71,11 +71,11 @@ abstract class TicketNotification extends Notification
         }
 
         $url = ! empty($this->payload['url_path']) ? $frontend.$this->payload['url_path'] : $frontend;
-        $actionText = ! empty($this->payload['action_text']) ? $this->payload['action_text'] : (! empty($this->payload['ticket_key']) ? 'Open ticket' : 'View in ClientHub');
+        $actionText = ! empty($this->payload['action_text']) ? $this->payload['action_text'] : (! empty($this->payload['ticket_key']) ? 'Open ticket' : 'View in Digikon');
 
         return $message
             ->action($actionText, $url)
-            ->line('You are receiving this because of activity in your '.(\App\Support\MailBrand::for($notifiable)['name'] ?? 'ClientHub').' workspace.')
+            ->line('You are receiving this because of activity in your '.(\App\Support\MailBrand::for($notifiable)['name'] ?? 'Digikon').' workspace.')
             ->line('[Manage notification settings]('.$frontend.'/settings/notifications)');
     }
 }

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Force-installs the ClientHub extension on this Windows computer for Chrome and/or Edge, and sets its API address.
+  Force-installs the Digikon extension on this Windows computer for Chrome and/or Edge, and sets its API address.
 
 .DESCRIPTION
   Writes the browser's own enterprise policy (ExtensionInstallForcelist plus the extension's managed storage). After a

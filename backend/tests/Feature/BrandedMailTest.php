@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
-/** Emails to agency users carry only that agency's brand; staff keep the ClientHub brand. */
+/** Emails to agency users carry only that agency's brand; staff keep the Digikon brand. */
 class BrandedMailTest extends TestCase
 {
     use RefreshDatabase;
@@ -47,7 +47,7 @@ class BrandedMailTest extends TestCase
         $this->assertStringContainsString('The Northwind team', $html);
         foreach ([$html, $text] as $body) {
             $this->assertStringNotContainsStringIgnoringCase('laravel', $body);
-            $this->assertStringNotContainsStringIgnoringCase('clienthub', $body);
+            $this->assertStringNotContainsStringIgnoringCase('digikon', $body);
             $this->assertStringNotContainsString('Legal Ltd', $body);
         }
     }
@@ -124,7 +124,7 @@ class BrandedMailTest extends TestCase
 
             $this->assertSame('Set your password', $mail->subject);
             $this->assertStringStartsWith('https://app.example.test/reset-password?', $mail->actionUrl);
-            $this->assertStringContainsString('ClientHub', $html);
+            $this->assertStringContainsString('Digikon', $html);
             $this->assertStringNotContainsString('Northwind', $html);
             $this->assertStringNotContainsStringIgnoringCase('laravel', $html);
         }
@@ -141,7 +141,7 @@ class BrandedMailTest extends TestCase
         $this->assertSame('Set your password – Plain Co', $mail->subject);
         $this->assertSame([], $mail->replyTo);
         $this->assertStringContainsString('Plain Co', $html);
-        $this->assertStringNotContainsStringIgnoringCase('clienthub', $html);
+        $this->assertStringNotContainsStringIgnoringCase('digikon', $html);
         $this->assertStringNotContainsStringIgnoringCase('laravel', $html);
     }
 }

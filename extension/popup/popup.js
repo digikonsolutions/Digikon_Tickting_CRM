@@ -13,15 +13,15 @@ async function render() {
   const state = $('state')
   state.className = ''
   if (!settings.apiBase) {
-    state.textContent = 'Not set up: open Settings and add your ClientHub address.'
+    state.textContent = 'Not set up: open Settings and add your Digikon address.'
     state.className = 'bad'
   } else if (status.error === 'offline') {
     state.textContent = 'Offline: will send when the connection returns.'
   } else if (!status.signedIn) {
-    state.textContent = 'Sign in to ClientHub in this browser.'
+    state.textContent = 'Sign in to Digikon in this browser.'
     state.className = 'bad'
   } else if (!status.allowed) {
-    state.textContent = 'Paused: accept the work activity notice in ClientHub.'
+    state.textContent = 'Paused: accept the work activity notice in Digikon.'
     state.className = 'bad'
   } else if (!enabled) {
     state.textContent = 'Tracking is switched off.'

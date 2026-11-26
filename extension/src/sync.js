@@ -1,4 +1,4 @@
-// Talks to the ClientHub API. Authentication is the employee's own signed-in ClientHub session (cookies);
+// Talks to the Digikon API. Authentication is the employee's own signed-in Digikon session (cookies);
 // the extension never stores a password or token, and never logs one.
 
 export const BATCH = 200

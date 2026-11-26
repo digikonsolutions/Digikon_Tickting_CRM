@@ -5,7 +5,7 @@ import { BrandingProvider } from '../branding/BrandingProvider'
 import { ToastProvider } from '../components/ui'
 
 // What an agency owner or client reads must never mention the platform, the admin side, other agencies or a shared pool.
-const FORBIDDEN = /clienthub|administrator|\badmin\b|shared|another agency|other agency|\bplatform\b|specialist/i
+const FORBIDDEN = /digikon|administrator|\badmin\b|shared|another agency|other agency|\bplatform\b|specialist/i
 
 const mocks = vi.hoisted(() => {
   const dashboard = {
@@ -151,7 +151,7 @@ describe('agency-facing copy', () => {
   })
 
   it('the pattern itself catches the words it is meant to catch', () => {
-    for (const bad of ['Welcome to ClientHub', 'Ask your Administrator', 'a Shared employee', 'another agency', 'the platform team', 'Specialists']) {
+    for (const bad of ['Welcome to Digikon', 'Ask your Administrator', 'a Shared employee', 'another agency', 'the platform team', 'Specialists']) {
       expect(bad).toMatch(FORBIDDEN)
     }
     for (const good of ['Request an employee', 'Northwind Support', 'Team member', 'Your account manager']) {

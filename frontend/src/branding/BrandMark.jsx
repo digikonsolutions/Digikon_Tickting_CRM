@@ -12,7 +12,7 @@ export function BrandMark({ collapsed = false }) {
   const [failedUrl, setFailedUrl] = useState(null)
   const url = wanted && wanted !== failedUrl ? wanted : null
 
-  const name = displayName || 'ClientHub'
+  const name = displayName || 'Digikon'
 
   if (url) {
     return (

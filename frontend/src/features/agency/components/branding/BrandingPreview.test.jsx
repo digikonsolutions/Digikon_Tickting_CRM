@@ -37,7 +37,7 @@ describe('BrandingPreview sign-in view', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign-in page' }))
 
     expect(screen.getByTestId('signin-preview').textContent).not.toContain('Need help?')
-    expect(container.textContent).not.toMatch(/clienthub/i)
+    expect(container.textContent).not.toMatch(/digikon/i)
   })
 
   it('falls back to the agency record name while the display name is empty', () => {

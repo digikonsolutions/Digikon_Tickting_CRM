@@ -1,6 +1,6 @@
-# ClientHub Tab History (Chrome extension)
+# Digikon Tab History (Chrome extension)
 
-Reports browser tab activity of **employees** to ClientHub so it can be reviewed, read-only: administrators in
+Reports browser tab activity of **employees** to Digikon so it can be reviewed, read-only: administrators in
 **Admin → Browser history**, and the owner of the agency an employee is assigned to in **Work history** (only for that
 assignment, and only what was recorded after the employee accepted notice version 4.0 or later).
 It is separate from the React app and uses Manifest V3.
@@ -12,10 +12,10 @@ later) that lists *Browser tab history*. The same text is in the invite email an
 
 1. Open `chrome://extensions`, switch on **Developer mode**.
 2. **Load unpacked** and choose this `extension/` folder.
-3. Open the extension's **Settings** (toolbar icon → Settings) and enter your ClientHub API address, e.g.
+3. Open the extension's **Settings** (toolbar icon → Settings) and enter your Digikon API address, e.g.
    `https://clienthub.example.com/api` (or `http://localhost:8000/api` for development). Chrome then asks to
    allow access to that one address.
-4. Sign in to ClientHub in the same browser profile and accept the notice. The popup then shows
+4. Sign in to Digikon in the same browser profile and accept the notice. The popup then shows
    *Tracking and syncing*.
 
 ## What it records
@@ -42,8 +42,8 @@ Never recorded: page content, typed text, form fields, passwords, private (incog
 | `webNavigation` | Detect page changes, including single-page apps |
 | `storage` | Keep the unsent queue and settings so a restart loses nothing |
 | `alarms` | Sync once a minute while the browser is open |
-| `cookies` | Read ClientHub's CSRF cookie to send a signed request. The extension uses your existing ClientHub sign-in; it stores no password or token |
-| optional host access | Granted at run time for the **one** ClientHub address you enter |
+| `cookies` | Read Digikon's CSRF cookie to send a signed request. The extension uses your existing Digikon sign-in; it stores no password or token |
+| optional host access | Granted at run time for the **one** Digikon address you enter |
 
 ## When it records
 

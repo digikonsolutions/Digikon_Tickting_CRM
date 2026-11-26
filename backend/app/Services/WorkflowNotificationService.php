@@ -78,7 +78,7 @@ class WorkflowNotificationService
                 return;
             }
 
-            $agencyName = $workItem->agency?->name ?? 'ClientHub';
+            $agencyName = $workItem->agency?->name ?? 'Digikon';
             $dates = $workItem->start_date && $workItem->due_date
                 ? " ({$workItem->start_date->format('Y-m-d')} to {$workItem->due_date->format('Y-m-d')})"
                 : '';
@@ -181,7 +181,7 @@ class WorkflowNotificationService
                 return;
             }
 
-            $agencyName = $assignment->agency?->name ?? 'ClientHub';
+            $agencyName = $assignment->agency?->name ?? 'Digikon';
             $payload = [
                 'assignment_id' => $assignment->id,
                 'title' => 'New team assignment',

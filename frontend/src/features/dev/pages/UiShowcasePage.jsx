@@ -42,7 +42,7 @@ export function UiShowcasePage() {
     <main className="ui-showcase">
       <PageHeader
         eyebrow="Developer preview"
-        title="ClientHub UI"
+        title="Digikon UI"
         subtitle="Reusable components and states using the current login-page visual language."
       />
 

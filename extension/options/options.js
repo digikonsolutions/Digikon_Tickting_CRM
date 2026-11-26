@@ -31,7 +31,7 @@ form.addEventListener('submit', async (event) => {
   // Least privilege: ask the browser for access to this one origin only.
   const granted = await chrome.permissions.request({ origins: [`${new URL(apiBase).origin}/*`] })
   if (!granted) {
-    say('Access was not granted, so the extension cannot reach ClientHub.', true)
+    say('Access was not granted, so the extension cannot reach Digikon.', true)
     return
   }
   const { settings = {} } = await chrome.storage.local.get('settings')

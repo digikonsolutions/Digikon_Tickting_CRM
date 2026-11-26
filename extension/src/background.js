@@ -1,4 +1,4 @@
-// Service worker: listens to tab events, queues records locally and syncs them to ClientHub.
+// Service worker: listens to tab events, queues records locally and syncs them to Digikon.
 // Everything it keeps lives in chrome.storage.local so a restart of the worker or the browser loses nothing
 // that was already recorded.
 import { activate, adoptTab, closeTab, createState, focusWindow, isEmpty, navigate, openTab, setPending } from './tracker.js'

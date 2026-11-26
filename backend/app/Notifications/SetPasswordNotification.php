@@ -12,7 +12,7 @@ class SetPasswordNotification extends ResetPassword
 {
     private bool $isEmployee = false;
 
-    /** The agency brand of the recipient (null for staff, who keep the ClientHub brand). */
+    /** The agency brand of the recipient (null for staff, who keep the Digikon brand). */
     private ?array $brand = null;
 
     public function __construct($token, public bool $invite = false, public ?string $welcomeLine = null)

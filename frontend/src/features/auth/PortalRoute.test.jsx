@@ -77,7 +77,7 @@ describe('PortalRoute', () => {
 
     await waitFor(() => expect(screen.getByText('Page not found')).toBeInTheDocument())
     expect(screen.queryByText('portal child')).not.toBeInTheDocument()
-    expect(container.textContent).not.toMatch(/clienthub|northwind/i)
+    expect(container.textContent).not.toMatch(/digikon|northwind/i)
     expect(document.title).toBe('Loading…')
     expect(document.documentElement.style.getPropertyValue('--brand')).toBe('')
   })

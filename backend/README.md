@@ -7,7 +7,7 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
-## ClientHub API and authentication
+## Digikon API and authentication
 
 The API uses Laravel's server-side session guard for the first-party React SPA. Authentication endpoints are under `/api/auth`; the browser must first request `/api/auth/csrf-cookie`, then send the `X-XSRF-TOKEN` header on state-changing requests. The frontend auth service handles this when `VITE_AUTH_MODE=api`. Public registration is disabled: only an authenticated administrator can create accounts.
 
@@ -314,7 +314,7 @@ php artisan storage:link
 
 **SVG is rejected, not sanitised.** An SVG can carry `<script>`, `on*` handlers, `javascript:` links and `foreignObject`, and a regex or DOM strip is easy to bypass and hard to prove complete; a stored file served from the app's origin would be stored XSS. Logos accept png, jpg and webp; the favicon accepts png and ico. Files are validated by content (`mimes` sniffs the real type) and by dimensions, which works without the GD extension. Revisit SVG only with a maintained sanitiser (for example `enshrined/svg-sanitize`) and a `Content-Security-Policy`/`nosniff` response for the storage path.
 
-**Colours** must be `#RRGGBB`. The primary colour carries white button text and the accent colour may be used as text on white, so both must reach a WCAG contrast ratio of at least 4.5:1 against white (422 otherwise). The stock ClientHub teal `#0D9488` is only 3.7:1, so use `#0F766E` (5.5:1) for a teal brand. A colour left empty means "use the ClientHub default".
+**Colours** must be `#RRGGBB`. The primary colour carries white button text and the accent colour may be used as text on white, so both must reach a WCAG contrast ratio of at least 4.5:1 against white (422 otherwise). The stock Digikon teal `#0D9488` is only 3.7:1, so use `#0F766E` (5.5:1) for a teal brand. A colour left empty means "use the Digikon default".
 
 ### Reports
 

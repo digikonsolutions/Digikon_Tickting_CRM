@@ -174,11 +174,11 @@ class QueueNotificationsTest extends TestCase
         $sent = Notification::sent($this->owner, RushUpdated::class)->first();
         $json = json_encode($sent->toArray($this->owner));
         $this->assertStringContainsString('No team member is available for this request.', $json);
-        foreach (['ClientHub', 'Adam Admin', 'Pool', 'shared', 'Acme Internal Name'] as $forbidden) {
+        foreach (['Digikon', 'Adam Admin', 'Pool', 'shared', 'Acme Internal Name'] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $json);
         }
         $mail = $sent->toMail($this->owner);
-        $this->assertStringNotContainsString('ClientHub', implode(' ', array_merge($mail->introLines, [$mail->subject, $mail->actionText ?? ''])));
+        $this->assertStringNotContainsString('Digikon', implode(' ', array_merge($mail->introLines, [$mail->subject, $mail->actionText ?? ''])));
     }
 
     public function test_the_expire_quotes_command_expires_and_notifies(): void

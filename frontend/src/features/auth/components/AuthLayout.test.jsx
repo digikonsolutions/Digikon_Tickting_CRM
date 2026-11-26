@@ -25,7 +25,7 @@ describe('AuthLayout', () => {
     expect(container.textContent).toMatch(/Northwind/)
     expect(container.textContent).toMatch(/Websites that work/)
     expect(container.textContent).toContain(`© ${new Date().getFullYear()} Northwind`)
-    expect(container.textContent).not.toMatch(/clienthub/i)
+    expect(container.textContent).not.toMatch(/digikon/i)
     expect(container.textContent).not.toMatch(/built for better teamwork|every request, in the right hands|this week/i)
     expect(container.querySelector('.auth-preview-card')).toBeNull()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()

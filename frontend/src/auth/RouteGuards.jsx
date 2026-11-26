@@ -224,11 +224,11 @@ export function AppLayout() {
 
   const breadcrumb = breadcrumbParent(location.pathname)
 
-  // "Agencies · ClientHub" in the tab and in history; falls back to the plain name when the page has no title.
+  // "Agencies · Digikon" in the tab and in history; falls back to the plain name when the page has no title.
   useEffect(() => {
-    const brand = displayName || 'ClientHub'
+    const brand = displayName || 'Digikon'
     document.title = pageTitle && pageTitle !== 'Workspace' ? `${pageTitle} · ${brand}` : brand
-    return () => { document.title = 'ClientHub' }
+    return () => { document.title = 'Digikon' }
   }, [pageTitle, displayName])
 
   async function handleSignOut() {
@@ -305,7 +305,7 @@ export function AppLayout() {
       {isNavOpen && <button className="sidebar-backdrop" type="button" aria-label="Close navigation" onClick={() => setIsNavOpen(false)} />}
       <aside className="sidebar" id="primary-navigation">
         <div className="sidebar-brand-row">
-          <NavLink className="brand" to={ROLE_HOME[user.role]} aria-label={`${displayName || 'ClientHub'} home`}>
+          <NavLink className="brand" to={ROLE_HOME[user.role]} aria-label={`${displayName || 'Digikon'} home`}>
             <BrandMark collapsed={isSidebarCollapsed} />
           </NavLink>
           <button

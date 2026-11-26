@@ -51,7 +51,7 @@ VITE_AUTH_MODE=api
 
 ## Agency branding
 
-An agency owner customises the workspace at `/agency/branding`; everyone in that agency (owner, client, legacy member) sees it, and employees and admins keep the default ClientHub look.
+An agency owner customises the workspace at `/agency/branding`; everyone in that agency (owner, client, legacy member) sees it, and employees and admins keep the default Digikon look.
 
 - The API sends the branding in `user.branding` (`/auth/me` and login), so the app themes itself before the first render. `AuthContext` keeps it in state; `updateBranding(branding)` replaces it after an edit.
 - `BrandingProvider` (`useBranding()`) turns it into CSS variables on `<html>` (`brandingVariables.js`, shade scale from `colorUtils.js`), sets `data-theme` and `data-sidebar`, swaps the favicon and `document.title`, and resets all of it on logout. The last branding is cached in `localStorage` (`clienthub.branding`) so a reload does not flash the default look; the server response replaces it. It re-reads the branding when the tab regains focus (at most every 30 seconds), so a client sees an owner's change without signing in again.

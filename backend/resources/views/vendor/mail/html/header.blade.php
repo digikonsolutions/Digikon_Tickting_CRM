@@ -1,4 +1,4 @@
-@props(['url', 'logo' => null, 'name' => 'ClientHub'])
+@props(['url', 'logo' => null, 'name' => 'Digikon'])
 <tr>
 <td class="header">
 <a href="{{ $url }}" style="display: inline-block;">
