@@ -7,7 +7,7 @@ import { plannedRange } from '../queueFormat'
 import { DEFAULT_CAPACITY } from '../../../lib/constants'
 
 /** The employee's own queue, read-only: what is on now, what is next and when they are free. No prices, ever. */
-export function MyQueueSection({ queue: given }) {
+export function MyQueueSection({ queue: given, compact = false }) {
   const load = useCallback(() => (given ? Promise.resolve(given) : authService.getMyQueue()), [given])
   const { data, error, isLoading } = useAsync(load)
   const queue = given ?? data
@@ -18,7 +18,7 @@ export function MyQueueSection({ queue: given }) {
   const now = queue.now
   const capacity = queue.capacity ?? {}
   return (
-    <Card className="queue-card my-queue" title="My queue" description="The order your projects will be worked on. Your agency sets it.">
+    <Card className="queue-card my-queue" title="My queue" description={compact ? undefined : 'The order your projects will be worked on. Your agency sets it.'}>
       <section aria-label="Now working on">
         <h3 className="queue-section-title">Now</h3>
         {!now && <p className="queue-muted">Nothing in progress right now.</p>}
