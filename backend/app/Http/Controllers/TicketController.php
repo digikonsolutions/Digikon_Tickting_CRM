@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Http\Controllers\Concerns\GuardsProjectAccess;
+use App\Http\Requests\AssignTicketRequest;
 use App\Http\Requests\DuplicateTicketRequest;
 use App\Http\Requests\ListAdminTicketsRequest;
 use App\Http\Requests\ReorderTicketsRequest;
@@ -23,6 +24,7 @@ use App\Services\Attachments\AttachmentPresenter;
 use App\Services\TicketAccess;
 use App\Services\TicketDetailsService;
 use App\Services\TicketEventRecorder;
+use App\Services\TicketMover;
 use App\Services\TicketPlanner;
 use App\Services\TicketWorkflow;
 use App\Services\TimeTracker;
@@ -222,6 +224,32 @@ class TicketController extends Controller
         return response()->json([
             'ticket' => $this->ticketPayload($ticket->fresh()->load(['agency', 'allocations', 'creator']), $user),
             'rescheduled' => $rescheduled,
+        ]);
+    }
+
+    /**
+     * Give a ticket to another employee of the agency by moving it to that employee's open project. Owners may move any
+     * ticket of the agency; clients only the ones they created.
+     */
+    public function assign(AssignTicketRequest $request, Ticket $ticket, TicketMover $mover): JsonResponse
+    {
+        $user = $request->user();
+        $this->refuseSupportTicket($ticket);
+        $source = $ticket->workItem;
+        $this->authorizeProject($user, $source, requireOpen: true, requireActiveAssignment: true);
+        abort_unless($user->role === Role::AgencyOwner || $ticket->created_by === $user->id, 403, 'You can only give your own tickets to another employee.');
+
+        // Same agency only, and the same 404 for another agency's project as for one that does not exist.
+        $target = WorkItem::query()->where('agency_id', $user->agency_id)->find($request->validated('work_item_id'));
+        abort_if($target === null, 404);
+        $this->authorizeProject($user, $target, requireOpen: true, requireActiveAssignment: true);
+        abort_if($target->id === $source->id, 422, 'The ticket is already in that project.');
+        abort_if(($reason = TicketMover::blockedReason($ticket)) !== null, 422, $reason);
+
+        $moved = $mover->move($ticket, $target, $user);
+
+        return response()->json([
+            'ticket' => $this->ticketPayload($moved->load(['agency', 'allocations', 'creator']), $user),
         ]);
     }
 
@@ -938,6 +966,8 @@ class TicketController extends Controller
             'number' => $ticket->number,
             'work_item_id' => $ticket->work_item_id,
             'created_by' => $ticket->created_by,
+            'created_by_name' => $ticket->creator?->name,
+            'created_by_role' => $ticket->creator?->role?->value,
             'creator' => $ticket->creator ? ['id' => $ticket->creator->id, 'name' => $ticket->creator->name] : null,
             'title' => $ticket->title,
             'description' => $ticket->description,

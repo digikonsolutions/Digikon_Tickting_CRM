@@ -68,7 +68,7 @@ class ProjectReport extends TabularReport
             ->leftJoin('users as em', 'em.id', '=', 'wi.employee_id')
             ->selectRaw(
                 'wi.id AS id, wi.title AS title, ag.name AS agency_name, cl.name AS client_name, em.name AS employee_name, '
-                .'wi.estimated_hours AS estimated_hours, wi.start_date AS start_date, wi.due_date AS due_date, wi.status AS status, wi.updated_at AS updated_at, '
+                .'COALESCE(wi.planned_hours, wi.estimated_hours) AS estimated_hours, wi.start_date AS start_date, wi.due_date AS due_date, wi.status AS status, wi.updated_at AS updated_at, '
                 ."COALESCE((SELECT SUM(t.estimated_hours) FROM tickets t WHERE t.work_item_id = wi.id AND t.status <> 'cancelled'), 0) AS ticketed_hours, "
                 ."(SELECT COUNT(*) FROM tickets t WHERE t.work_item_id = wi.id AND t.status NOT IN ('done', 'cancelled')) AS tickets_open, "
                 ."(SELECT COUNT(*) FROM tickets t WHERE t.work_item_id = wi.id AND t.status <> 'cancelled') AS tickets_total"

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Avatar, Badge, DueText, ProjectStatusBadge, ScheduleSummary } from '../../../components/ui'
-import { formatHours, formatTicketProgress } from '../../../lib/format'
+import { formatHours, formatTicketProgress, projectHoursTotal } from '../../../lib/format'
 
 const SERVICES_SHOWN = 2
 
@@ -14,7 +14,9 @@ export function AdminProjectCard({ project }) {
   const confirmed = (project.schedule_state ?? 'confirmed') === 'confirmed'
   const total = Number(project.tickets_total) || 0
   const done = Number(project.tickets_done) || 0
+  // What the agency estimated; without an estimate, what has been planned since.
   const estimated = Number(project.estimated_hours) > 0 ? formatHours(project.estimated_hours) : null
+  const planned = projectHoursTotal(project)
 
   return (
     <article className={`apj-card is-${project.status}`}>
@@ -52,7 +54,7 @@ export function AdminProjectCard({ project }) {
             ? <><Avatar name={employee} size="sm" /><span>{employee}</span></>
             : <span className="apj-muted">Unassigned</span>}
         </span>
-        <span className="apj-muted">{estimated ? `Estimate ${estimated}` : 'No estimate'}</span>
+        <span className="apj-muted">{estimated ? `Estimate ${estimated}` : planned ? `Planned ${formatHours(planned)}` : 'No estimate'}</span>
       </footer>
     </article>
   )

@@ -33,7 +33,7 @@ function SummaryStrip({ project, tickets }) {
       <div className="aps-item">
         <span className="aps-label">Hours</span>
         <span className="aps-value">{formatHours(logged)} logged</span>
-        <span className="aps-sub">{formatHours(inTickets)} in tickets, of {formatHours(total)} for the project</span>
+        <span className="aps-sub">{total > 0 ? `${formatHours(inTickets)} in tickets, of ${formatHours(total)} for the project` : `${formatHours(inTickets)} in tickets · project hours not planned yet`}</span>
       </div>
       <div className="aps-item">
         <span className="aps-label">Dates</span>

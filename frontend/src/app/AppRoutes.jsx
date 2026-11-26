@@ -34,7 +34,7 @@ import { NotificationSettingsPage, NotificationsPage } from '../features/notific
 import { EmployeeProjectPage, OverviewPage, ProjectsPage, RequestsPage, TicketsPage, TimePage, WeekPage } from '../features/employee'
 import { AdminEmployeePage } from '../features/activity'
 import { AdminTimelineReviewsPage, TimelineReviewPage } from '../features/timeline'
-import { AdminHistoryPage } from '../features/history'
+import { AdminHistoryPage, AgencyWorkHistoryPage } from '../features/history'
 import { TimeSummaryPage } from '../features/time'
 import { TicketPage } from '../features/tickets'
 import { MyFeedbackPage } from '../features/feedback'
@@ -143,6 +143,7 @@ export function AppRoutes() {
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER]} />}>
             <Route path="/agency/employees/:id/activity" element={<AdminEmployeePage scope="agency" />} />
             <Route path="/agency/time" element={<TimeSummaryPage scope="agency" />} />
+            <Route path="/agency/work-history" element={<AgencyWorkHistoryPage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT]} />}>
             <Route path="/agency/reports" element={<AgencyReportsPage />} />

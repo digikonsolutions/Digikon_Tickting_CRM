@@ -98,6 +98,7 @@ Available routes:
 | PATCH | `/api/agency/projects/{workItem}/tickets/reorder` | Reorders a project's tickets and recalculates their dates |
 | PATCH | `/api/agency/tickets/{ticket}` | Agency clients and owners update tickets on projects in their agency |
 | DELETE | `/api/agency/tickets/{ticket}` | Agency owner/client cancels a ticket and replans remaining tickets |
+| POST | `/api/agency/tickets/{ticket}/assign` | `{work_item_id}`: gives a ticket to another employee by moving it to that employee's open project in the same agency (a project is the unit of assignment). Owners may move any ticket, clients only their own; only `todo` tickets with no logged time. Planned in the target project (its hours must have room, else 422 and nothing changes), the old project is replanned, a `assigned` ticket event is recorded and the ticket is proposed for timeline review. Another agency's project is a 404. Throttled (`work-order`) |
 | PATCH | `/api/agency/projects/{workItem}/brief` | `{ghl_brief}`: edit the project's GoHighLevel brief. Whole sections are replaced; sections not sent are kept; `null` clears one. Agency owner/client, own agency, open project, active assignment (same guards as editing a ticket). 422 keys are nested (`ghl_brief.client.email`) |
 | POST | `/api/agency/projects/{workItem}/tickets/{ticket}/duplicate` | `{title?, estimated_hours?}`: copies a ticket and its work order (fresh undone checklist; delivery, blocked and review are not copied). Planned like any new ticket, so project hours and capacity apply |
 | GET | `/api/agency/ticket-templates` | The work-type templates (`key`, `label`, `brief_section`, `recommended`, `acceptance`, `checklist`) from `config/ticket_templates.php` |
@@ -332,6 +333,10 @@ Indexes added for these queries are in `2026_11_18_200000_add_report_indexes.php
 ### Assistant ("Ask" button)
 
 `GET /api/assistant/questions` returns the signed-in role's preset questions as `{categories: [{name, questions: [{key, label, description, params}]}]}`; `POST /api/assistant/ask` with `{question_key, params}` returns `{question_key, title, generated_at, blocks, empty_message}`. Blocks are typed (`stats`, `list`, `progress`, `table`, `text`) and every answer is read from the database when it is asked; no language model is involved. Question sets live in `app/Services/Assistant/` (one class per role: admin, agency owner, agency client, agency member, employee, plus `my_account` for everyone, including team leads and QA). A role asking another role's question gets 404; a `select` parameter must be one of the options offered to that user (an owner can only ask about specialists their agency holds), otherwise 422. Data is scoped with the same `ReportScope` as the reports, so the same tenant rules apply. Suspended agencies and deactivated users get 403. Rate limit: `throttle:insights` (60 a minute per user).
+
+### Agency work history (agency owner, read only)
+
+`GET /api/agency/monitoring/{overview,browsing,snapshots,activity}` (`from`, `to` up to 93 days, default the last 7; `employee_id`) and `GET /api/agency/monitoring/snapshots/{id}/image`. All scoping is in `App\Services\AgencyMonitoring`: employees the agency holds now, from the start of that assignment, never anything linked to another agency's project or ticket. Browser history and snapshots additionally start at the moment the employee accepted a monitoring notice at or above `monitoring.agency_sharing_since`; nothing recorded under an earlier notice is shown. IP addresses and browser names are never returned. Each picture opened is written to the audit log.
 
 ### Employee activity (admin only)
 

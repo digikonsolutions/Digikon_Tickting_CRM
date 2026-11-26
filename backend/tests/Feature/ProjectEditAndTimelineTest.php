@@ -85,13 +85,15 @@ class ProjectEditAndTimelineTest extends TestCase
         $this->assertSame('scheduled', $this->project->fresh()->status);
     }
 
-    public function test_only_the_agency_owner_of_that_agency_may_edit(): void
+    public function test_only_the_agency_owner_and_clients_of_that_agency_may_edit(): void
     {
-        foreach (['client', 'employee', 'admin'] as $who) {
+        $this->actingAs($this->u['client'])->patchJson($this->url(), ['title' => 'By client'])->assertOk();
+        $this->assertSame('By client', $this->project->fresh()->title);
+        foreach (['employee', 'admin'] as $who) {
             $this->actingAs($this->u[$who])->patchJson($this->url(), ['title' => 'Nope'])->assertForbidden();
         }
         $this->actingAs($this->outsider())->patchJson($this->url(), ['title' => 'Cross agency'])->assertNotFound();
-        $this->assertSame('Project', $this->project->fresh()->title);
+        $this->assertSame('By client', $this->project->fresh()->title);
     }
 
     public function test_changing_hours_replans_the_open_project(): void

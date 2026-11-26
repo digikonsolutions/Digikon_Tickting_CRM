@@ -43,6 +43,7 @@ class QueuePresenter
                 'client_name' => $item->client?->name,
                 'created_by_id' => $item->client_id,
                 'estimated_hours' => $item->estimated_hours,
+                'planned_hours' => $item->scheduledHours(),
                 'planned_start' => $rows->isEmpty() ? null : $rows->first()->work_date->toDateString(),
                 'planned_end' => $end,
                 'due_date' => $item->due_date->toDateString(),

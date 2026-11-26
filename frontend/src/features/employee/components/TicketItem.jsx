@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { WorkOrderBadges } from '../../workorder/WorkOrderView'
 import { Badge, Button, DueText, PriorityBadge, StatusBadge, TicketKey } from '../../../components/ui'
-import { formatHours } from '../../../lib/format'
+import { formatHoursOf } from '../../../lib/format'
 import { WaitingChip } from '../../tickets'
 import { TimerButton } from '../../time'
 import { useWorkspace } from '../useWorkspace'
@@ -44,7 +44,7 @@ export function TicketItem({ ticket, showProject = true }) {
           <p className="ew-ticket-reason"><strong>Reason:</strong> {ticket.status_reason}</p>
         )}
         <p className="ew-muted ew-ticket-numbers">
-          {formatHours(ticket.logged_hours)} logged of {formatHours(ticket.estimated_hours)}
+          {formatHoursOf(ticket.logged_hours, ticket.estimated_hours, { between: ' logged of ' })}
           {ticket.over_estimate && <> · <strong className="ew-over">Over estimate</strong></>}
           {' · '}{comments} {comments === 1 ? 'comment' : 'comments'}
         </p>

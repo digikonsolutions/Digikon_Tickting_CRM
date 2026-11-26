@@ -909,6 +909,17 @@ export const authService = {
     return request(`/agency/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) })
   },
   // The project's employee timeline (agency owners, own agency only).
+  // The agency owner's work history of their own employees: `section` is overview, browsing, snapshots or activity.
+  async getAgencyMonitoring(section, filters = {}) {
+    if (AUTH_MODE === 'mock') return { range: filters, snapshots_enabled: false, totals: { employees: 0, sharing: 0, active_seconds: 0, idle_seconds: 0, browsing_seconds: 0, pages: 0, snapshots: 0 }, employees: [], top_sites: [], latest_snapshots: [], visits: [], snapshots: [], events: [], pagination: { current_page: 1, last_page: 1, per_page: 50, total: 0 } }
+    const query = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => { if (value) query.set(key, String(value)) })
+    return request(`/agency/monitoring/${section}?${query}`)
+  },
+  agencySnapshotUrl(id) {
+    // Used directly as an <img> source, so it needs the API address.
+    return `${API_URL}/agency/monitoring/snapshots/${encodeURIComponent(id)}/image`
+  },
   async getProjectActivity(id, { eventType, page = 1 } = {}) {
     if (AUTH_MODE === 'mock') return { employee: { id: 0, name: '', photo_url: null }, project: { id, title: '' }, events: [], pagination: { current_page: 1, last_page: 1, per_page: 50, total: 0 } }
     const query = new URLSearchParams({ page: String(page) })
@@ -1187,6 +1198,11 @@ export const authService = {
   async duplicateTicket(projectId, ticketId, data = {}) {
     if (AUTH_MODE === 'mock') return { ticket: { id: Date.now() } }
     return request(`/agency/projects/${encodeURIComponent(projectId)}/tickets/${encodeURIComponent(ticketId)}/duplicate`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  // Give a ticket to another employee: moves it to that employee's project (workItemId).
+  async assignTicket(ticketId, workItemId) {
+    if (AUTH_MODE === 'mock') return { ticket: { id: ticketId, work_item_id: workItemId } }
+    return request(`/agency/tickets/${encodeURIComponent(ticketId)}/assign`, { method: 'POST', body: JSON.stringify({ work_item_id: workItemId }) })
   },
   async updateTicketDelivery(id, data) {
     if (AUTH_MODE === 'mock') return { work_order: { delivery: data } }

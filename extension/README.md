@@ -1,7 +1,9 @@
 # ClientHub Tab History (Chrome extension)
 
-Reports browser tab activity of **employees** to ClientHub so administrators can review it (read-only) in
-**Admin → Browser history**. It is separate from the React app and uses Manifest V3.
+Reports browser tab activity of **employees** to ClientHub so it can be reviewed, read-only: administrators in
+**Admin → Browser history**, and the owner of the agency an employee is assigned to in **Work history** (only for that
+assignment, and only what was recorded after the employee accepted notice version 4.0 or later).
+It is separate from the React app and uses Manifest V3.
 
 Nothing is recorded or sent until the signed-in employee has accepted the work activity notice (version 2.0 or
 later) that lists *Browser tab history*. The same text is in the invite email and the consent screen.

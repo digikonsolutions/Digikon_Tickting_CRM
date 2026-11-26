@@ -67,6 +67,16 @@ Route::middleware('web')->prefix('agency')->group(function () {
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     Route::post('/requests', [AgencyRequestController::class, 'store'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:agency-requests']);
+    // Work history of the employees the agency holds: owner only, read only (App\Services\AgencyMonitoring decides what shows).
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active', 'throttle:insights'])->prefix('monitoring')->group(function () {
+        Route::get('/overview', [\App\Http\Controllers\AgencyMonitoringController::class, 'overview']);
+        Route::get('/browsing', [\App\Http\Controllers\AgencyMonitoringController::class, 'browsing']);
+        Route::get('/activity', [\App\Http\Controllers\AgencyMonitoringController::class, 'activity']);
+        Route::get('/snapshots', [\App\Http\Controllers\AgencyMonitoringController::class, 'snapshots']);
+    });
+    // Pictures load as images, many to a page, so they have no shared request limit.
+    Route::get('/monitoring/snapshots/{id}/image', [\App\Http\Controllers\AgencyMonitoringController::class, 'image'])
+        ->whereNumber('id')->middleware(['auth', 'role:agency_owner', 'agency.active']);
     // Employees' requests for more hours on a ticket: the owner and clients answer.
     Route::middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->prefix('hours-requests')->whereNumber('id')->group(function () {
         Route::get('/', [HoursRequestController::class, 'agencyIndex']);
@@ -147,7 +157,7 @@ Route::middleware('web')->prefix('agency')->group(function () {
     Route::post('/projects', [WorkItemController::class, 'store'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:project-create']);
     Route::patch('/projects/{workItem}', [WorkItemController::class, 'update'])
-        ->middleware(['auth', 'role:agency_owner', 'agency.active']);
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     Route::patch('/projects/{workItem}/cancel', [WorkItemController::class, 'cancel'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     // The project's employee timeline: the same activity data as the admin page, filtered to this project.
@@ -165,6 +175,9 @@ Route::middleware('web')->prefix('agency')->group(function () {
         ->middleware(['auth', 'role:agency_owner,agency_client']);
     Route::delete('/tickets/{ticket}', [TicketController::class, 'cancel'])
         ->middleware(['auth', 'role:agency_owner,agency_client']);
+    // Give a ticket to another employee of the agency (moves it to that employee's project).
+    Route::post('/tickets/{ticket}/assign', [TicketController::class, 'assign'])->whereNumber('ticket')
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
     // Support module (agency portal): submit, list, read, reply (through the shared comment route), confirm or reopen.
     Route::prefix('support')->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->group(function () {
         Route::get('/form', [SupportTicketController::class, 'form']);

@@ -72,12 +72,12 @@ export function ProjectsTab({
     },
     {
       key: 'hours',
-      label: 'Hours (Ticketed / Est)',
+      label: 'Hours (ticketed / project)',
       sortKey: 'estimated_hours',
       align: 'right',
       render: (_, row) => (
         <span>
-          <strong>{row.ticketed_hours}</strong> / {row.estimated_hours} h
+          <strong>{row.ticketed_hours}</strong>{row.estimated_hours > 0 ? ` / ${row.estimated_hours} h` : ' h · not planned'}
         </span>
       ),
     },
@@ -106,7 +106,7 @@ export function ProjectsTab({
           )}
         </td>
         <td style={{ textAlign: 'right' }}>
-          <strong>{t.ticketed_hours}</strong> / {t.estimated_hours} h
+          <strong>{t.ticketed_hours}</strong>{t.estimated_hours > 0 ? ` / ${t.estimated_hours} h` : ' h'}
         </td>
         <td colSpan={2}>—</td>
       </tr>

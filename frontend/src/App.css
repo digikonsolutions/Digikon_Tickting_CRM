@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    Auth / Login ("Clear Teal" Design Language)
    ========================================================================== */
 
@@ -791,43 +791,119 @@
   top: calc(100% + 0.65rem);
   right: 0;
   display: grid;
-  width: min(15rem, calc(100vw - 2rem));
-  gap: 0.35rem;
+  width: min(18rem, calc(100vw - 2rem));
+  gap: 0.25rem;
   border: 1px solid var(--color-border);
-  border-radius: 0.85rem;
-  padding: 0.85rem;
+  border-radius: 1rem;
+  padding: 0.5rem;
   background: var(--color-card);
   box-shadow: var(--shadow-card-hover);
 }
 
-.header-user-menu-popover > strong {
+.hum-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  background: var(--brand-soft);
+}
+
+.hum-avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.05rem;
+}
+
+.hum-who {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.hum-who strong {
   overflow: hidden;
   color: var(--color-heading);
-  font-size: 0.84rem;
+  font-size: 0.95rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.header-user-menu-popover > span {
+.hum-email {
+  overflow: hidden;
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hum-role {
+  justify-self: start;
+  margin-top: 0.25rem;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  background: var(--color-card);
+  color: var(--brand-hover);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.hum-links {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.header-user-menu-popover .hum-link {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.6rem;
+  padding: 0 0.75rem;
+  color: var(--color-text);
+  font-size: 0.88rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.header-user-menu-popover .hum-link .ui-icon {
+  color: var(--color-muted);
+}
+
+.header-user-menu-popover .hum-link:hover,
+.header-user-menu-popover .hum-link:focus-visible {
+  background: var(--color-surface-sunken);
+  color: var(--color-heading);
+}
+
+.header-user-menu-popover .hum-link:focus-visible,
+.header-user-menu-popover > button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 
 .header-user-menu-popover > button {
   display: flex;
+  min-height: 2.75rem;
   align-items: center;
-  gap: 0.55rem;
-  margin-top: 0.45rem;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
   border: 0;
   border-top: 1px solid var(--color-border);
-  padding: 0.7rem 0.1rem 0.1rem;
+  border-radius: 0 0 0.6rem 0.6rem;
+  padding: 0.25rem 0.75rem 0;
   background: transparent;
   color: var(--color-danger-700);
   cursor: pointer;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 650;
   text-align: left;
+}
+
+.header-user-menu-popover > button:hover:not(:disabled) {
+  background: var(--color-danger-50);
 }
 
 .header-user-menu-popover > button:disabled {

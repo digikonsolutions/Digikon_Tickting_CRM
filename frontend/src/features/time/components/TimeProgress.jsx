@@ -1,7 +1,7 @@
-import { formatHours } from '../../../lib/format'
+import { formatHoursOf } from '../../../lib/format'
 
 // Logged versus estimated hours. Amber above 90 %, "Over estimate" above 100 %.
-// Renders nothing useful without an estimate beyond the logged figure.
+// Without an estimate only the logged figure shows.
 export function TimeProgress({ logged = 0, estimated = 0, compact = false }) {
   const loggedHours = Number(logged) || 0
   const estimate = Number(estimated) || 0
@@ -12,7 +12,7 @@ export function TimeProgress({ logged = 0, estimated = 0, compact = false }) {
   return (
     <div className={`time-progress time-progress-${tone}${compact ? ' is-compact' : ''}`}>
       <div className="time-progress-text">
-        <span>{formatHours(loggedHours)} of {formatHours(estimate)}</span>
+        <span>{formatHoursOf(loggedHours, estimate)}</span>
         {over && <span className="time-progress-badge">Over estimate</span>}
       </div>
       {percent !== null && (

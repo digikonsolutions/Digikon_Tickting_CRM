@@ -15,18 +15,22 @@ export function ProjectHoursPanel({ hours, tickets = [], admin = false, projectI
   const [moving, setMoving] = useState(false)
   if (!hours) return null
   const open = tickets.filter((ticket) => ticket.status !== 'cancelled')
-  const none = hours.remaining <= 0 && hours.total > 0
+  // A project nobody has estimated or planned has no total, so there is nothing to fill a bar or count down from.
+  const planned = hours.total > 0
+  const none = planned && hours.remaining <= 0
 
   return (
     <Card title="Hours" description="What the project has, what the tickets use, and what is left.">
-      <div className="ph-bar" role="img" aria-label={`${formatHours(hours.allocated)} of ${formatHours(hours.total)} given to tickets`}>
-        <span className="ph-bar-fill" style={{ width: `${pct(hours.allocated, hours.total)}%` }} />
-        {hours.logged != null && <span className="ph-bar-logged" style={{ width: `${pct(hours.logged, hours.total)}%` }} />}
-      </div>
+      {planned ? (
+        <div className="ph-bar" role="img" aria-label={`${formatHours(hours.allocated)} of ${formatHours(hours.total)} given to tickets`}>
+          <span className="ph-bar-fill" style={{ width: `${pct(hours.allocated, hours.total)}%` }} />
+          {hours.logged != null && <span className="ph-bar-logged" style={{ width: `${pct(hours.logged, hours.total)}%` }} />}
+        </div>
+      ) : <p className="ui-field-help">No hours are planned for this project yet.</p>}
       <dl className="ph-figures">
-        <div><dt>Project total</dt><dd>{formatHours(hours.total)}</dd></div>
+        <div><dt>Project total</dt><dd>{planned ? formatHours(hours.total) : 'Not planned yet'}</dd></div>
         <div><dt>Given to tickets</dt><dd>{formatHours(hours.allocated)}</dd></div>
-        <div><dt>Left to give</dt><dd className={none ? 'ph-none' : undefined}>{formatHours(hours.remaining)}</dd></div>
+        <div><dt>Left to give</dt><dd className={none ? 'ph-none' : undefined}>{planned ? formatHours(hours.remaining) : '—'}</dd></div>
         {hours.logged != null && <div><dt>Logged so far</dt><dd>{formatHours(hours.logged)}</dd></div>}
       </dl>
 

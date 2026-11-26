@@ -67,7 +67,7 @@ export function AdminAgencyDetailPage() {
     { key: 'status', label: 'Status', render: (value) => <StatusBadge status={value} /> },
     { key: 'employee_name', label: 'Employee', render: (value) => value ?? <span className="adm-muted">Unassigned</span> },
     { key: 'due_date', label: 'Due', render: (value) => (value ? formatDate(value) : '—') },
-    { key: 'estimated_hours', label: 'Hours', render: (value) => formatHours(value) },
+    { key: 'estimated_hours', label: 'Hours', render: (value) => (Number(value) > 0 ? formatHours(value) : 'Not planned') },
   ]
 
   return (

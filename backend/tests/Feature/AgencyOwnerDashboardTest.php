@@ -108,6 +108,29 @@ class AgencyOwnerDashboardTest extends TestCase
         $this->assertContains('no_employee', array_column($this->dashboard($owner)['needs_attention'], 'type'));
     }
 
+    public function test_quotes_and_support_tickets_waiting_on_the_owner_are_urgent_and_stay_inside_the_agency(): void
+    {
+        $agency = $this->makeAgency('Northwind');
+        $owner = $this->makeOwner($agency);
+        $client = $this->makeClient($agency);
+        $other = $this->makeAgency('Other');
+        foreach ([[$agency, 'DG-9001', now()->addDays(3)], [$other, 'DG-9002', now()->addDays(3)]] as [$for, $ref, $until]) {
+            $ticket = \App\Models\Ticket::create(['agency_id' => $for->id, 'number' => (int) substr($ref, 3), 'created_by' => $client->id, 'title' => $ref, 'description' => 'x', 'priority' => 'normal', 'status' => 'waiting_agency', 'ref' => $ref, 'type' => 'technical_support', 'position' => 1, 'estimated_hours' => 0]);
+            \Illuminate\Support\Facades\DB::table('ticket_quotes')->insert(['ticket_id' => $ticket->id, 'amount' => 10, 'currency' => 'USD', 'description' => 'x', 'status' => 'pending', 'valid_until' => $until->toDateString(), 'created_by' => $client->id, 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $items = collect($this->dashboard($owner)['needs_attention'])->keyBy('type');
+
+        $this->assertSame(1, $items['support_quotes']['count']);
+        $this->assertSame('danger', $items['support_quotes']['severity']);
+        $this->assertSame('/agency/support/DG-9001', $items['support_quotes']['action']['to']);
+        $this->assertSame(1, $items['support_waiting']['count']);
+
+        // An expired quote is no longer something to answer.
+        \Illuminate\Support\Facades\DB::table('ticket_quotes')->update(['valid_until' => now()->subDay()->toDateString()]);
+        $this->assertNull(collect($this->dashboard($owner)['needs_attention'])->firstWhere('type', 'support_quotes'));
+    }
+
     public function test_activity_lists_recent_ticket_events_and_new_clients_for_this_agency_only(): void
     {
         $agency = $this->makeAgency('Northwind');

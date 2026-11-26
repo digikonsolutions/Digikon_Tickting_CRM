@@ -121,6 +121,17 @@ export function formatHours(value) {
   return `${Number(number.toFixed(2))} h`
 }
 
+// The hours a project has to work with: the planned total, else the agency's estimate. Null while nobody has said.
+export function projectHoursTotal(project) {
+  const total = Number(project?.hours?.total ?? project?.planned_hours ?? project?.estimated_hours)
+  return total > 0 ? total : null
+}
+
+// "3 h of 8 h", or only "3 h logged" while there is nothing to measure against: never "3 h of 0 h".
+export function formatHoursOf(part, total, { between = ' of ', alone = ' logged' } = {}) {
+  return Number(total) > 0 ? `${formatHours(part)}${between}${formatHours(total)}` : `${formatHours(part)}${alone}`
+}
+
 function plural(count, word) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }

@@ -4,8 +4,8 @@ import { useAuth } from '../../../auth/useAuth'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Alert, Button, Card, EmptyState, FieldRow, FormActions, FormSection, Input, Modal, PageHeader, PriorityBadge, ProjectStatusBadge, ScheduleSummary, Select, StatusBadge, TicketKey, Textarea, useToast } from '../../../components/ui'
-import { formatDate, formatDateRange, formatHours, formatTicketProgress } from '../../../lib/format'
+import { Alert, Button, Card, CreatedByChip, EmptyState, FieldRow, FormActions, FormSection, Input, Modal, PageHeader, PriorityBadge, ProjectStatusBadge, ScheduleSummary, Select, StatusBadge, TicketKey, Textarea, useToast } from '../../../components/ui'
+import { formatDate, formatDateRange, formatHours, formatHoursOf, formatTicketProgress, projectHoursTotal } from '../../../lib/format'
 import { getAgencyLabels } from '../../../lib/labels'
 import { can } from '../../../lib/permissions'
 import { WaitingChip } from '../../tickets'
@@ -17,6 +17,7 @@ import { BriefForm } from '../../workorder/BriefForm'
 import { GhlBriefView } from '../../workorder/BriefView'
 import { useProjectBrief } from '../../workorder/useProjectBrief'
 import { WorkOrderBadges } from '../../workorder/WorkOrderView'
+import { AssignTicketModal } from '../components/AssignTicketModal'
 import { TicketForm } from '../components/TicketForm'
 import { ProjectHoursPanel } from '../components/ProjectHoursPanel'
 import { ProjectEmployee } from '../components/ProjectEmployee'
@@ -37,6 +38,7 @@ export function ProjectDetailPage() {
   const [isSaving, setIsSaving] = useState(false)
   const [briefEditor, setBriefEditor] = useState(false)
   const [briefError, setBriefError] = useState(null)
+  const [assigning, setAssigning] = useState(null)
   const brief = useProjectBrief(null)
   const loadData = useCallback(async () => {
     const [projectResponse, ticketResponse] = await Promise.all([
@@ -58,6 +60,7 @@ export function ProjectDetailPage() {
   // Follow-up tickets can still be created once a project is completed (it stays completed).
   const canAddTicket = canManage && ['scheduled', 'in_progress', 'completed'].includes(project?.status)
   const isOwner = user.role === 'agency_owner'
+  const canEditProject = isOwner || user.role === 'agency_client'
   const canSchedule = can(user, 'schedule.set')
   // Dates and planned hours are only shown once the schedule is confirmed; before that the project is awaiting our team.
   const scheduleState = project?.schedule_state ?? 'confirmed'
@@ -66,7 +69,9 @@ export function ProjectDetailPage() {
   const projectTicketHours = tickets
     .filter((ticket) => ticket.status !== 'cancelled')
     .reduce((sum, ticket) => sum + Number(ticket.estimated_hours), 0)
-  const progress = project ? Math.min(100, (projectTicketHours / Number(project.estimated_hours)) * 100) : 0
+  // Null until the agency gives an estimate or our team plans the days.
+  const hoursTotal = projectHoursTotal(project)
+  const progress = hoursTotal ? Math.min(100, (projectTicketHours / hoursTotal) * 100) : 0
   // Latest delivery date among tickets that are still open.
   const expectedDelivery = tickets
     .filter((ticket) => !['done', 'cancelled'].includes(ticket.status) && ticket.due_date)
@@ -138,7 +143,7 @@ export function ProjectDetailPage() {
   useEffect(() => {
     if (!wanted || !project) return
     setSearchParams({}, { replace: true })
-    if (wanted === 'edit' && isOwner) openProjectEditor()
+    if (wanted === 'edit' && canEditProject) openProjectEditor()
     if (wanted === 'ticket' && canAddTicket) { setMutationError(null); setEditor({ ticket: null }) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, project?.id])
@@ -225,7 +230,7 @@ export function ProjectDetailPage() {
         subtitle={`${project.employee?.name ?? 'Employee'} · due ${formatDate(project.due_date)}`}
         action={(
           <div className="project-header-actions">
-            {isOwner && <Button type="button" size="sm" onClick={openProjectEditor}>Edit project</Button>}
+            {canEditProject && <Button type="button" size="sm" onClick={openProjectEditor}>Edit project</Button>}
             <Link className="ui-button ui-button-secondary ui-button-sm" to="/agency/projects">Back to projects</Link>
           </div>
         )}
@@ -252,8 +257,10 @@ export function ProjectDetailPage() {
             </dl>
           </div>
           <div className="project-ticket-progress">
-            <div><strong>Ticket hours</strong><span>{formatHours(projectTicketHours)} / {formatHours(project.estimated_hours)}</span></div>
-            <progress value={progress} max="100" aria-label="Ticket hours versus project hours" />
+            <div><strong>Ticket hours</strong><span>{formatHoursOf(projectTicketHours, hoursTotal, { between: ' / ', alone: '' })}</span></div>
+            {hoursTotal
+              ? <progress value={progress} max="100" aria-label="Ticket hours versus project hours" />
+              : <p className="ui-field-help">No project hours planned yet.</p>}
             <p>{formatTicketProgress(project)}</p>
           </div>
         </div>
@@ -291,7 +298,7 @@ export function ProjectDetailPage() {
                   <div className="project-ticket-title">
                     <span className="project-ticket-position">{index + 1}</span>
                     <div>
-                      <TicketKey ticketKey={ticket.key} />
+                      <TicketKey ticketKey={ticket.key} /> <CreatedByChip role={ticket.created_by_role} name={ticket.created_by_name} />
                       <h3><Link className="project-ticket-link" to={`/tickets/${ticket.key}`}>{ticket.title}</Link></h3>
                       <p>{ticket.description}</p>
                     </div>
@@ -300,7 +307,7 @@ export function ProjectDetailPage() {
                     <PriorityBadge priority={ticket.priority} />
                     <StatusBadge status={ticket.status} role={user.role} />
                     <WaitingChip ticket={ticket} role={user.role} />
-                    <strong title="Logged of estimated hours">{formatHours(ticket.logged_hours)} / {formatHours(ticket.estimated_hours)}</strong>
+                    <strong title="Logged of estimated hours">{formatHoursOf(ticket.logged_hours, ticket.estimated_hours, { between: ' / ' })}</strong>
                     {ticket.over_estimate && <span className="time-progress-badge">Over estimate</span>}
                     <WorkOrderBadges summary={ticket.details_summary} />
                   </div>
@@ -315,6 +322,9 @@ export function ProjectDetailPage() {
                     <Button type="button" variant="ghost" size="sm" disabled={index === tickets.length - 1 || isSaving} aria-label={`Move ${ticket.title} down`} onClick={() => moveTicket(ticket, 1)}>↓</Button>
                     <Button type="button" variant="secondary" size="sm" onClick={() => setEditor({ ticket })}>Edit</Button>
                     <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={() => duplicateTicket(ticket)}>Duplicate</Button>
+                    {ticket.status === 'todo' && (isOwner || ticket.created_by === user.id) && (
+                      <Button type="button" variant="secondary" size="sm" disabled={isSaving} onClick={() => setAssigning(ticket)}>Give to…</Button>
+                    )}
                     <Button type="button" variant="danger" size="sm" onClick={() => mutate(() => authService.cancelTicket(ticket.id))}>Cancel</Button>
                   </div>
                 )}
@@ -337,6 +347,14 @@ export function ProjectDetailPage() {
       )}
       <EmployeeProfileDrawer employeeId={profileId} onClose={() => setProfileId(null)} />
       {editor && <TicketForm key={editor.ticket?.id ?? 'new'} project={project} tickets={tickets} ticket={editor.ticket} onClose={() => setEditor(null)} onSaved={ticketSaved} />}
+      {assigning && (
+        <AssignTicketModal
+          ticket={assigning}
+          currentProjectId={project.id}
+          onClose={() => setAssigning(null)}
+          onAssigned={async (employeeName) => { setAssigning(null); showToast(`${assigning.key} was given to ${employeeName}. Our team will review the new dates.`); await reload() }}
+        />
+      )}
       <Modal
         open={briefEditor}
         onClose={() => !isSaving && setBriefEditor(false)}

@@ -6,7 +6,8 @@ import { formatDateTime } from '../../../lib/format'
 import './snapshots.css'
 
 // Pictures of the browser tab in front, taken now and then in working hours (only when switched on, never on blocked
-// sites). Administrators only, read-only; every picture opened is written to the audit log.
+// sites). This is the administrator's gallery (agency owners have their own, in Work history); read-only, and every
+// picture opened is written to the audit log.
 export function SnapshotGallery({ employeeId = '', ticketId = '', from = '', to = '' }) {
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState(null)

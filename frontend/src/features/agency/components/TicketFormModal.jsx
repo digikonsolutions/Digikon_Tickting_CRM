@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
+import { projectHoursTotal } from '../../../lib/format'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, FieldRow, FormActions, FormSection, Input, Modal, Select, Textarea } from '../../../components/ui'
 import { FilePicker } from '../../briefs/components/FilePicker'
@@ -45,7 +46,8 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
 
   const project = (projects.data?.projects ?? []).find((item) => String(item.id) === projectId)
   const used = (siblings.data?.tickets ?? []).filter((item) => item.status !== 'cancelled' && item.id !== ticket?.id).reduce((sum, item) => sum + Number(item.estimated_hours), 0)
-  const remaining = project ? Number(project.estimated_hours) - used : null
+  const total = projectHoursTotal(project)
+  const remaining = total !== null ? total - used : null
   const typed = Number(values.estimated_hours)
   const over = remaining !== null && typed > remaining + 1e-9
   const set = (field) => (event) => {
@@ -112,7 +114,7 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
         <FormSection title="Planning">
           <FieldRow>
             <Input id="ticket-hours" label="Estimated hours" type="number" inputMode="decimal" min="0.01" step="0.01" required value={values.estimated_hours} onChange={set('estimated_hours')} error={fieldError('estimated_hours') ?? (over ? `Only ${hours(Math.max(0, remaining))} are left on this project.` : undefined)}
-              helperText={remaining !== null ? `${hours(Math.max(0, remaining))} left of ${hours(project.estimated_hours)} on this project` : 'Choose a project to see its remaining hours.'} />
+              helperText={remaining !== null ? `${hours(Math.max(0, remaining))} left of ${hours(total)} on this project` : project ? 'This project has no planned hours yet.' : 'Choose a project to see its remaining hours.'} />
             <Select id="ticket-priority" label="Priority" value={values.priority} onChange={set('priority')} error={fieldError('priority')}>
               {PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority[0].toUpperCase() + priority.slice(1)}</option>)}
             </Select>

@@ -50,26 +50,29 @@ export function TimelinePanel({ projectId, onChanged }) {
 
   return (
     <Card title="Timeline & tracking" description="When the work is planned, and where it stands.">
-      <p><TimelineChip status={timeline.status} /></p>
-      <p className="tl-explain">{TIMELINE[timeline.status].explain}</p>
+      <div className="tl-panel">
+      <div className="tl-status">
+        <TimelineChip status={timeline.status} />
+        <p className="tl-explain">{TIMELINE[timeline.status].explain}</p>
+      </div>
       <dl className="tl-facts">
         <div><small>Project manager</small><strong>{timeline.project_manager?.name ?? 'Not assigned yet'}</strong></div>
-        <div><small>Hours you proposed</small><strong>{hrs(project.estimated_hours)}</strong></div>
+        <div><small>Hours you proposed</small><strong>{Number(project.estimated_hours) > 0 ? hrs(project.estimated_hours) : 'Not given'}</strong></div>
         {timeline.status === 'confirmed' && <div><small>Confirmed hours</small><strong>{hrs(project.planned_hours ?? project.estimated_hours)}</strong></div>}
         <div><small>Dates</small><strong>{formatShortDate(project.start_date)} – {formatShortDate(project.due_date)}</strong></div>
         {timeline.confirmed_at && <div><small>Confirmed</small><strong>{formatShortDate(timeline.confirmed_at)} by {timeline.confirmed_by}</strong></div>}
       </dl>
       {timeline.status === 'confirmed' && project.hours_differ && (
-        <Alert variant="info" className="ui-form-callout" title="Final hours differ from your proposal">
-          You proposed {hrs(project.estimated_hours)}. Our team confirmed {hrs(project.planned_hours)} based on the actual work needed.
+        <Alert variant="info" className="ui-form-callout" title={Number(project.estimated_hours) > 0 ? 'Final hours differ from your proposal' : 'Hours planned by our team'}>
+          {Number(project.estimated_hours) > 0 && <>You proposed {hrs(project.estimated_hours)}. </>}Our team confirmed {hrs(project.planned_hours)} based on the actual work needed.
           {project.planned_note && <> Their note: “{project.planned_note}”</>}
         </Alert>
       )}
       {planned.length > 0 && (
-        <>
+        <section className="tl-section">
           <h3>Planned days</h3>
-          <ul className="tl-files">{planned.map((day) => <li key={day.date}>{formatDate(day.date)}: {hrs(day.hours)}</li>)}</ul>
-        </>
+          <ul className="tl-days">{planned.map((day) => <li key={day.date}><span>{formatDate(day.date)}</span><strong>{hrs(day.hours)}</strong></li>)}</ul>
+        </section>
       )}
       {tickets.some((ticket) => ticket.timeline_status !== 'confirmed') && (
         <Alert variant="info" className="ui-form-callout">New tickets on this project are waiting for their own timeline review; the confirmed work is not affected.</Alert>
@@ -83,8 +86,11 @@ export function TimelinePanel({ projectId, onChanged }) {
           <div className="tl-panel-actions"><Button type="submit" loading={sending} loadingText="Sending…">Send reply</Button></div>
         </form>
       )}
-      <h3>Activity</h3>
-      <TimelineEvents events={events} />
+      <section className="tl-section">
+        <h3>Activity</h3>
+        <TimelineEvents events={events} />
+      </section>
+      </div>
     </Card>
   )
 }

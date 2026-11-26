@@ -161,13 +161,13 @@ class AgencyInsights
             ->where('w.agency_id', $agencyId)
             ->when($clientId !== null, fn ($query) => $query->where('w.client_id', $clientId))
             ->orderByDesc('w.created_at')->orderByDesc('w.id')->limit($limit)
-            ->get(['w.id', 'w.title', 'w.status', 'w.due_date', 'w.estimated_hours', 'e.name as employee_name'])
+            ->get(['w.id', 'w.title', 'w.status', 'w.due_date', 'w.estimated_hours', 'w.planned_hours', 'e.name as employee_name'])
             ->map(fn (object $row): array => [
                 'id' => (int) $row->id,
                 'title' => $row->title,
                 'status' => $row->status,
                 'due_date' => $row->due_date ? CarbonImmutable::parse($row->due_date)->toDateString() : null,
-                'estimated_hours' => (float) $row->estimated_hours,
+                'estimated_hours' => (float) ($row->planned_hours ?? $row->estimated_hours),
                 'employee_name' => $row->employee_name,
             ])->values()->all();
     }

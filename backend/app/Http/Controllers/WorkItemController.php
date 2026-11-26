@@ -279,7 +279,7 @@ class WorkItemController extends Controller
         $user = $request->user();
         $agency = $user->agency;
         abort_unless(
-            $user->role === Role::AgencyOwner && $agency !== null && $workItem->agency_id === $agency->id,
+            in_array($user->role, [Role::AgencyOwner, Role::AgencyClient], true) && $agency !== null && $workItem->agency_id === $agency->id,
             404
         );
 
@@ -797,6 +797,8 @@ class WorkItemController extends Controller
             'client' => $item->client ? [
                 'id' => $item->client->id,
                 'name' => $item->client->name,
+                // Owner and clients share every project; this tells the agency who created it.
+                'role' => $item->client->role->value,
             ] : null,
             'employee' => $item->employee ? [
                 'id' => $item->employee->id,

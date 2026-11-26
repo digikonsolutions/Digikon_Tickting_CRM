@@ -58,6 +58,7 @@ const AGENCY_NAV = Object.freeze([
   { to: '/agency/support', label: 'Support', icon: 'chat', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
   { to: '/agency/employees', label: 'Employees', icon: 'users', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], badgeKey: 'rush' },
   { to: '/agency/reports', label: 'Reports', icon: 'chart', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  { to: '/agency/work-history', label: 'Work history', icon: 'image', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
   { to: '/agency/time', label: 'Time summary', icon: 'clock', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
   { to: '/agency/branding', label: 'Branding', icon: 'palette', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
 ])
@@ -202,6 +203,7 @@ export function AppLayout() {
       '/admin/rush-requests': 'Urgent requests',
       '/admin/time': 'Time report',
       '/agency/time': 'Time summary',
+      '/agency/work-history': 'Work history',
       '/agency/dashboard': 'Dashboard',
       '/agency/projects': 'Projects',
       '/agency/reports': 'Reports',
@@ -423,11 +425,21 @@ export function AppLayout() {
                   : <span className="header-menu-avatar" aria-hidden="true">{userInitial}</span>}
               </summary>
               <div className="header-user-menu-popover">
-                <strong>{user.name}</strong>
-                <span>{ROLE_LABELS[user.role]}</span>
-                <Link to="/profile">My profile</Link>
-                <Link to="/notifications">Notifications</Link>
-                <Link to="/settings/notifications">Notification settings</Link>
+                <div className="hum-head">
+                  {user.photo_url
+                    ? <img className="header-menu-avatar hum-avatar" src={user.photo_url} alt="" />
+                    : <span className="header-menu-avatar hum-avatar" aria-hidden="true">{userInitial}</span>}
+                  <div className="hum-who">
+                    <strong>{user.name}</strong>
+                    {user.email && <span className="hum-email">{user.email}</span>}
+                    <span className="hum-role">{ROLE_LABELS[user.role]}</span>
+                  </div>
+                </div>
+                <nav className="hum-links" aria-label="Account" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>
+                  <Link className="hum-link" to="/profile"><Icon name="user" size={17} />My profile</Link>
+                  <Link className="hum-link" to="/notifications"><Icon name="bell" size={17} />Notifications</Link>
+                  <Link className="hum-link" to="/settings/notifications"><Icon name="settings" size={17} />Notification settings</Link>
+                </nav>
                 <button type="button" onClick={handleSignOut} disabled={isSigningOut}>
                   <Icon name="logout" size={17} />
                   {isSigningOut ? 'Signing out…' : 'Logout'}

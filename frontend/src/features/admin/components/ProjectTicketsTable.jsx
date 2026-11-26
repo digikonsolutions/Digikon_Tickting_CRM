@@ -39,8 +39,8 @@ function HoursCell({ ticket }) {
   const share = estimated > 0 ? Math.min(100, (logged / estimated) * 100) : 0
   return (
     <div className="apt-hours" title="Logged of estimated hours">
-      <span>{formatHours(logged)} <small>of {formatHours(estimated)}</small></span>
-      <span className={`apt-bar${ticket.over_estimate ? ' is-over' : ''}`} aria-hidden="true"><i style={{ width: `${share}%` }} /></span>
+      <span>{formatHours(logged)} <small>{estimated > 0 ? `of ${formatHours(estimated)}` : 'logged · no estimate'}</small></span>
+      {estimated > 0 && <span className={`apt-bar${ticket.over_estimate ? ' is-over' : ''}`} aria-hidden="true"><i style={{ width: `${share}%` }} /></span>}
       {ticket.over_estimate && <small className="apt-over">Over estimate</small>}
     </div>
   )

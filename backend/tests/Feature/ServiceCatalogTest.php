@@ -170,8 +170,8 @@ class ServiceCatalogTest extends TestCase
 
         $this->patchJson($url, ['service_type' => 'funnel'])->assertOk()->assertJsonPath('project.service_type', 'funnel')->assertJsonPath('project.details', null);
         $this->patchJson($url, ['service_type' => 'crm', 'details' => ['pipeline_type' => 'sales']])->assertOk()->assertJsonPath('project.details.pipeline_type', 'sales');
-        // Only owners edit.
-        $this->actingAs($this->client)->patchJson($url, ['details' => ['pipeline_type' => 'support']])->assertForbidden();
+        // Clients of the agency edit too; employees do not.
+        $this->actingAs($this->client)->patchJson($url, ['details' => ['pipeline_type' => 'support']])->assertOk();
     }
 
     public function test_changing_the_estimate_while_editing_replans_the_hours(): void

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { Alert, Button, Card, EmptyState, StatusBadge, TicketKey, useToast } from '../../../components/ui'
-import { formatDate, formatHours } from '../../../lib/format'
+import { formatDate, formatHours, projectHoursTotal } from '../../../lib/format'
 import { ProjectFormModal } from './ProjectFormModal'
 import { TicketFormModal } from './TicketFormModal'
 import '../../services/services.css'
@@ -74,7 +74,7 @@ export function EditWorkCard({ isOwner, onChanged }) {
                       <li key={project.id} className="dash-work-item">
                         <span className="dash-work-main">
                           <Link to={`/agency/projects/${project.id}`}><strong>{project.title}</strong></Link>
-                          <small>Due {formatDate(project.due_date)} · {project.estimated_hours} h</small>
+                          <small>Due {formatDate(project.due_date)} · {projectHoursTotal(project) ? formatHours(projectHoursTotal(project)) : 'hours not planned yet'}</small>
                         </span>
                         <span className="dash-work-actions">
                           <StatusBadge status={project.status} />
