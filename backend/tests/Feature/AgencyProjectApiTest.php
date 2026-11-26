@@ -262,6 +262,27 @@ class AgencyProjectApiTest extends TestCase
             ->assertJsonPath('summary.completed', 1);
     }
 
+    public function test_admin_project_list_filters_by_status_together_with_search_and_pagination(): void
+    {
+        [$agency, , $client, $employee, $assignment] = $this->agencyFixture();
+        $this->makeProject($agency, $client, $employee, $assignment, title: 'Alpha site');
+        $this->makeProject($agency, $client, $employee, $assignment, title: 'Beta app', status: 'completed');
+        $this->makeProject($agency, $client, $employee, $assignment, title: 'Gamma app', status: 'completed');
+        $this->actingAs(User::factory()->create(['role' => Role::Admin]));
+
+        $titles = fn (string $query): array => collect($this->getJson('/api/admin/projects?'.$query)->assertOk()->json('projects'))
+            ->pluck('title')->sort()->values()->all();
+
+        $this->assertSame(['Beta app', 'Gamma app'], $titles('status=completed'));
+        $this->assertSame(['Alpha site'], $titles('status=scheduled'));
+        $this->assertSame([], $titles('status=cancelled'));
+        $this->assertSame(['Gamma app'], $titles('status=completed&search=gamma'));
+        $this->getJson('/api/admin/projects?status=completed&per_page=1')->assertOk()
+            ->assertJsonPath('pagination.total', 2)
+            ->assertJsonPath('pagination.last_page', 2);
+        $this->getJson('/api/admin/projects?status=bogus')->assertUnprocessable()->assertJsonValidationErrors('status');
+    }
+
     public function test_project_list_requires_authentication_and_an_agency_role(): void
     {
         [, , , $employee] = $this->agencyFixture();

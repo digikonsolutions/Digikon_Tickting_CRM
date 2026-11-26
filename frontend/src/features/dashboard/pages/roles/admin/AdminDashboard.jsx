@@ -5,23 +5,10 @@ import { useAsync } from '../../../../../hooks/useAsync'
 import { Alert, Button, DropdownMenu, Icon, PageHeader } from '../../../../../components/ui'
 import { AgencyStatusModal } from '../../../../admin/agencies/AgencyStatusModal'
 import {
-  AgenciesCard, AttentionCard, ContractsCard, DashboardSkeleton, EmployeeCapacityCard, KpiRow, QuickActionsCard, RecentProjectsCard, SupportActivityCard, SupportBand,
+  AttentionCard, ContractsCard, DashboardSkeleton, DirectoryCard, RecentProjectsCard, StatPanels, SupportActivityCard,
 } from './AdminDashboardCards'
 import { useUrgentCounts } from '../../../../admin/pages/useUrgentCounts'
 import './adminDashboard.css'
-
-// Urgent requests waiting for a quote or for the agency's answer. Hidden when there is nothing to do.
-function UrgentRequestsStrip() {
-  const counts = useUrgentCounts(true)
-  if (!counts.pending && !counts.quoted) return null
-  return (
-    <Alert variant={counts.pending ? 'warning' : 'info'} title="Urgent requests">
-      {counts.pending > 0 && <span>{counts.pending} waiting for a quote. </span>}
-      {counts.quoted > 0 && <span>{counts.quoted} quoted, waiting for the agency. </span>}
-      <Link to="/admin/rush-requests">Open urgent requests</Link>
-    </Alert>
-  )
-}
 
 const NEW_ITEMS = [
   { label: 'Employee', to: '/admin/employees/new' },
@@ -30,8 +17,8 @@ const NEW_ITEMS = [
 
 const timeLabel = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')
 
-// One request feeds the whole page. Order: KPIs, attention and quick actions, agencies with contracts and
-// recent projects, then employee capacity.
+// One request feeds the whole page. Order: headline numbers, then what needs attention and contracts, recent
+// projects and support activity, and last the employee and agency lists behind tabs.
 export const AdminDashboard = () => {
   const [filter, setFilter] = useState('all')
   const [agencyAction, setAgencyAction] = useState(null)
@@ -39,20 +26,18 @@ export const AdminDashboard = () => {
   // screen while that is in flight (useAsync keeps it), so the page never flashes back to a skeleton.
   const load = useCallback(() => authService.getAdminDashboard({ employeeFilter: filter }), [filter])
   const { data, error, isLoading, reload } = useAsync(load)
+  const urgent = useUrgentCounts(true)
   const refreshing = isLoading && Boolean(data)
 
   return (
     <section className="page dashboard admin-dashboard">
-      <nav className="adm-breadcrumb" aria-label="Breadcrumb">
-        <ol><li>Admin</li><li aria-current="page">Dashboard</li></ol>
-      </nav>
       <PageHeader
         eyebrow="Administration"
         title="Workspace overview"
-        subtitle="Support, employees, agencies and capacity at a glance."
+        subtitle={<span aria-live="polite">{data ? `Last updated ${timeLabel(data.generated_at)}` : 'Support, projects and people at a glance.'}</span>}
         action={(
           <div className="adm-header-actions">
-            {data && <span className="adm-updated" aria-live="polite">Last updated {timeLabel(data.generated_at)}</span>}
+            <Link className="ui-button ui-button-secondary ui-button-md" to="/admin/reports">Reports</Link>
             <Button type="button" variant="secondary" loading={refreshing} loadingText="Refreshing…" onClick={reload}>Refresh</Button>
             <DropdownMenu label="Create new" triggerLabel="New" triggerIcon={<Icon name="plus" size={17} />} items={NEW_ITEMS} />
           </div>
@@ -76,22 +61,14 @@ export const AdminDashboard = () => {
 
       {data && (
         <>
-          <UrgentRequestsStrip />
-          {data.support && <SupportBand support={data.support} />}
-          <KpiRow data={data} />
-          <div className="adm-cols">
-            <div className="adm-col">
-              {data.support && <SupportActivityCard support={data.support} />}
-              <AttentionCard items={data.attention} />
-              <AgenciesCard data={data} onToggle={setAgencyAction} />
-              <RecentProjectsCard projects={data.recent_projects ?? []} />
-            </div>
-            <div className="adm-col">
-              <QuickActionsCard />
-              <ContractsCard contracts={data.contracts} />
-            </div>
+          <StatPanels data={data} />
+          <div className="adm-grid">
+            <AttentionCard items={data.attention} urgent={urgent} />
+            <ContractsCard contracts={data.contracts} />
+            <RecentProjectsCard projects={data.recent_projects ?? []} />
+            {data.support && <SupportActivityCard support={data.support} />}
           </div>
-          <EmployeeCapacityCard data={data} filter={filter} onFilter={setFilter} busy={refreshing} />
+          <DirectoryCard data={data} filter={filter} onFilter={setFilter} busy={refreshing} onToggle={setAgencyAction} />
         </>
       )}
 

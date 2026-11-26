@@ -3,7 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Button, Card, FilterChips, Input, PageHeader, Pagination, ProjectCardList } from '../../../components/ui'
+import { Button, EmptyState, FilterChips, Input, PageHeader, Pagination, Skeleton } from '../../../components/ui'
+import { pluralize } from '../../../lib/format'
+import { AdminProjectCard } from '../components/AdminProjectCard'
+import './adminProjects.css'
 
 const STATUS_FILTERS = [
   { value: '', label: 'All' },
@@ -35,10 +38,18 @@ export function AdminProjectsPage() {
     setPage(1)
   }
 
+  function clearFilters() {
+    setSearchInput('')
+    setSearch('')
+    setStatus('')
+    setPage(1)
+  }
+
   return (
-    <section className="page">
-      <PageHeader eyebrow="Administration" title="All projects" subtitle="View projects, client agencies, assignments, schedules, and progress across the system." />
-      <Card title="Project directory" description={`${pagination.total} project${pagination.total === 1 ? '' : 's'}${filtered ? ' match' : ' total'}. Read-only.`}>
+    <section className="page admin-projects">
+      <PageHeader eyebrow="Administration" title="All projects" subtitle="Every agency's projects, newest first. Open one to see its tickets and hours." />
+
+      <div className="apj-controls">
         <form className="ui-toolbar" onSubmit={submitSearch} role="search">
           <Input
             id="admin-project-search"
@@ -51,29 +62,42 @@ export function AdminProjectsPage() {
           <Button type="submit" variant="secondary" loading={isLoading && Boolean(searchInput)} loadingText="Searching…">Search</Button>
         </form>
         <FilterChips label="Filter by status" options={STATUS_FILTERS} value={status} disabled={isLoading} onChange={(value) => { setStatus(value); setPage(1) }} />
-        <ApiErrorMessage error={error} />
-        {error && <Button type="button" variant="secondary" onClick={reload}>Try again</Button>}
-        {isLoading && !data
-          ? <p role="status">Loading projects…</p>
-          : (
-            <ProjectCardList
-              projects={projects}
-              routeFor={(project) => `/admin/projects/${project.id}`}
-              showAgency
-              emptyTitle={filtered ? 'No matching projects' : 'No projects found'}
-              emptyText={filtered ? 'Try a different status or search.' : 'Projects will appear here when an agency creates them.'}
-            />
-          )}
-        <Pagination
-          page={pagination.current_page}
-          lastPage={pagination.last_page}
-          total={pagination.total}
-          noun="project"
-          loading={isLoading}
-          onPrevious={() => setPage((value) => value - 1)}
-          onNext={() => setPage((value) => value + 1)}
-        />
-      </Card>
+        {data && <p className="apj-count" role="status">{pagination.total} {pluralize(pagination.total, 'project')}{filtered ? ' found' : ''}</p>}
+      </div>
+
+      <ApiErrorMessage error={error} />
+      {error && <div><Button type="button" variant="secondary" onClick={reload}>Try again</Button></div>}
+
+      {isLoading && !data && (
+        <div className="apj-grid" role="status" aria-label="Loading projects">
+          {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} variant="card" className="apj-skeleton" />)}
+        </div>
+      )}
+
+      {data && projects.length === 0 && (
+        <EmptyState
+          title={filtered ? 'No matching projects' : 'No projects found'}
+          action={filtered ? <Button type="button" variant="secondary" size="sm" onClick={clearFilters}>Clear search and filters</Button> : null}
+        >
+          {filtered ? 'Try a different status or search.' : 'Projects will appear here when an agency creates them.'}
+        </EmptyState>
+      )}
+
+      {projects.length > 0 && (
+        <ul className="apj-grid" aria-label="Projects" aria-busy={isLoading}>
+          {projects.map((project) => <li key={project.id}><AdminProjectCard project={project} /></li>)}
+        </ul>
+      )}
+
+      <Pagination
+        page={pagination.current_page}
+        lastPage={pagination.last_page}
+        total={pagination.total}
+        noun="project"
+        loading={isLoading}
+        onPrevious={() => setPage((value) => value - 1)}
+        onNext={() => setPage((value) => value + 1)}
+      />
     </section>
   )
 }

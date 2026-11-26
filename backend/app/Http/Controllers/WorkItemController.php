@@ -492,6 +492,7 @@ class WorkItemController extends Controller
     {
         $filters = $request->validate([
             'search' => ['sometimes', 'string', 'max:120'],
+            'status' => ['sometimes', 'in:scheduled,in_progress,completed,cancelled'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
@@ -499,6 +500,7 @@ class WorkItemController extends Controller
         $items = WorkItem::query()
             ->with(['agency', 'client', 'employee', 'assignment', 'allocations', 'ghlBrief', 'services'])
             ->withTicketProgress()
+            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
             ->when($filters['search'] ?? null, function ($query, string $search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('title', 'like', '%'.$search.'%')
