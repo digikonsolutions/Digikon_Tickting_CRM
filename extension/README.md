@@ -13,7 +13,7 @@ later) that lists *Browser tab history*. The same text is in the invite email an
 1. Open `chrome://extensions`, switch on **Developer mode**.
 2. **Load unpacked** and choose this `extension/` folder.
 3. Open the extension's **Settings** (toolbar icon → Settings) and enter your Digikon API address, e.g.
-   `https://clienthub.example.com/api` (or `http://localhost:8000/api` for development). Chrome then asks to
+   `https://digikon.example.com/api` (or `http://localhost:8000/api` for development). Chrome then asks to
    allow access to that one address.
 4. Sign in to Digikon in the same browser profile and accept the notice. The popup then shows
    *Tracking and syncing*.

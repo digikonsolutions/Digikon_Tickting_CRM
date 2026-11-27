@@ -3,8 +3,8 @@
 <x-mail::layout :brand="$brand">
 {{-- Header --}}
 <x-slot:header>
-<x-mail::header :url="$brand['url'] ?? config('app.frontend_url', config('app.url'))" :logo="$brand['logo_url'] ?? null" :name="$brand['name'] ?? 'Digikon'">
-{{ $brand['name'] ?? 'Digikon' }}
+<x-mail::header :url="$brand['url'] ?? config('app.frontend_url', config('app.url'))" :logo="$brand['logo_url'] ?? null" :name="$brand['name'] ?? 'Digikon Solutions'">
+{{ $brand['name'] ?? 'Digikon Solutions' }}
 </x-mail::header>
 </x-slot:header>
 
@@ -23,7 +23,7 @@
 {{-- Footer --}}
 <x-slot:footer>
 <x-mail::footer>
-&copy; {{ date('Y') }} {{ $brand['name'] ?? 'Digikon' }}
+&copy; {{ date('Y') }} {{ $brand['name'] ?? 'Digikon Solutions' }}
 </x-mail::footer>
 </x-slot:footer>
 </x-mail::layout>

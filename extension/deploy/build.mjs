@@ -1,8 +1,8 @@
 // Builds the production extension into dist/ for company-managed (force) installation.
 //
-//   API_BASE=https://api.clienthub.example.com/api \
+//   API_BASE=https://api.digikon.example.com/api \
 //   SNAPSHOT_DOMAINS=gohighlevel.com,leadconnectorhq.com,msgsndr.com \
-//   KEY_FILE=./key.pem UPDATE_BASE=https://updates.clienthub.example.com/extension \
+//   KEY_FILE=./key.pem UPDATE_BASE=https://updates.digikon.example.com/extension \
 //   node deploy/build.mjs
 //
 // - API_BASE (required): the https API address. It becomes the only API host the extension may talk to.
@@ -21,7 +21,7 @@ const fail = (message) => { console.error(`Build stopped: ${message}`); process.
 
 const apiBase = (process.env.API_BASE ?? '').trim().replace(/\/+$/, '')
 let api
-try { api = new URL(apiBase) } catch { fail('set API_BASE to the https API address, for example https://api.clienthub.example.com/api') }
+try { api = new URL(apiBase) } catch { fail('set API_BASE to the https API address, for example https://api.digikon.example.com/api') }
 if (api.protocol !== 'https:') fail('API_BASE must be https://')
 // '*' (the default) means snapshots may be taken on any website; a list narrows the browser permission to those sites.
 const anySite = (process.env.SNAPSHOT_DOMAINS ?? '*').trim() === '*'
@@ -58,7 +58,7 @@ if (extensionId) {
   const updateUrl = updateBase ? `${updateBase}/update.xml` : 'https://clients2.google.com/service/update2/crx'
   writeFileSync(join(dist, 'policy', 'extension-settings.json'), `${JSON.stringify({ [extensionId]: { installation_mode: 'force_installed', update_url: updateUrl, toolbar_pin: 'force_pinned' } }, null, 2)}\n`)
   if (updateBase) {
-    writeFileSync(join(dist, 'update.xml'), `<?xml version='1.0' encoding='UTF-8'?>\n<gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>\n  <app appid='${extensionId}'>\n    <updatecheck codebase='${updateBase}/clienthub-extension.crx' version='${manifest.version}' />\n  </app>\n</gupdate>\n`)
+    writeFileSync(join(dist, 'update.xml'), `<?xml version='1.0' encoding='UTF-8'?>\n<gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>\n  <app appid='${extensionId}'>\n    <updatecheck codebase='${updateBase}/digikon-extension.crx' version='${manifest.version}' />\n  </app>\n</gupdate>\n`)
   }
 }
 console.log(`Built dist/ (version ${manifest.version})`)

@@ -226,9 +226,9 @@ export function AppLayout() {
 
   // "Agencies · Digikon" in the tab and in history; falls back to the plain name when the page has no title.
   useEffect(() => {
-    const brand = displayName || 'Digikon'
+    const brand = displayName || 'Digikon Solutions'
     document.title = pageTitle && pageTitle !== 'Workspace' ? `${pageTitle} · ${brand}` : brand
-    return () => { document.title = 'Digikon' }
+    return () => { document.title = 'Digikon Solutions' }
   }, [pageTitle, displayName])
 
   async function handleSignOut() {
@@ -305,7 +305,7 @@ export function AppLayout() {
       {isNavOpen && <button className="sidebar-backdrop" type="button" aria-label="Close navigation" onClick={() => setIsNavOpen(false)} />}
       <aside className="sidebar" id="primary-navigation">
         <div className="sidebar-brand-row">
-          <NavLink className="brand" to={ROLE_HOME[user.role]} aria-label={`${displayName || 'Digikon'} home`}>
+          <NavLink className="brand" to={ROLE_HOME[user.role]} aria-label={`${displayName || 'Digikon Solutions'} home`}>
             <BrandMark collapsed={isSidebarCollapsed} />
           </NavLink>
           <button

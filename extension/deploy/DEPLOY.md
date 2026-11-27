@@ -15,11 +15,11 @@ is pinned to the toolbar, cannot be removed or turned off by the person, and alr
 
 ```powershell
 cd extension
-$env:API_BASE        = 'https://api.clienthub.example.com/api'
+$env:API_BASE        = 'https://api.digikon.example.com/api'
 $env:SNAPSHOT_DOMAINS = '*'        # any website; or a comma list to limit it
 # Self-hosted only (skip both lines for the Web Store):
-$env:KEY_FILE    = 'C:\secure\clienthub-extension-key.pem'
-$env:UPDATE_BASE = 'https://updates.clienthub.example.com/extension'
+$env:KEY_FILE    = 'C:\secure\digikon-extension-key.pem'
+$env:UPDATE_BASE = 'https://updates.digikon.example.com/extension'
 node deploy/build.mjs
 ```
 
@@ -37,7 +37,7 @@ no localhost. Keep the private key out of git and safe: losing it changes the ex
 
 1. Pack `dist/` into a `.crx` with the same key:
    `chrome.exe --pack-extension="<full path>\dist" --pack-extension-key="<key.pem>"`
-2. Host `clienthub-extension.crx` and `dist/update.xml` at `UPDATE_BASE` over https.
+2. Host `digikon-extension.crx` and `dist/update.xml` at `UPDATE_BASE` over https.
 3. The id was printed by the build. Use it below.
 
 ## 3. Push the policy to employee computers
@@ -45,8 +45,8 @@ no localhost. Keep the private key out of git and safe: losing it changes the ex
 Windows, one computer (administrator PowerShell):
 
 ```powershell
-.\deploy\install-policy.ps1 -ExtensionId <id> -ApiBase https://api.clienthub.example.com/api
-# self-hosted: add  -UpdateUrl https://updates.clienthub.example.com/extension/update.xml
+.\deploy\install-policy.ps1 -ExtensionId <id> -ApiBase https://api.digikon.example.com/api
+# self-hosted: add  -UpdateUrl https://updates.digikon.example.com/extension/update.xml
 ```
 
 Many computers: set the same values with Group Policy or your MDM (Intune and others):

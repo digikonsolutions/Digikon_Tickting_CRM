@@ -207,7 +207,7 @@ export function reviewWarnings(values, mode) {
 
 // Draft recovery. Stored only for this browser tab, never the tax number, and always inside try/catch because
 // storage can be unavailable (private windows, blocked cookies).
-const DRAFT_KEY = 'clienthub.agencyWizard.draft'
+const DRAFT_KEY = 'digikon.agencyWizard.draft'
 
 export function loadDraft() {
   try {

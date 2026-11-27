@@ -3,7 +3,7 @@
   "properties": {
     "apiBase": {
       "title": "Digikon API address",
-      "description": "The https address of the Digikon API, for example https://api.clienthub.example.com/api. Set by the organisation so employees do not type it.",
+      "description": "The https address of the Digikon API, for example https://api.digikon.example.com/api. Set by the organisation so employees do not type it.",
       "type": "string"
     }
   }

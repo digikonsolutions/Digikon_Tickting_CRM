@@ -9,11 +9,11 @@
 
 .EXAMPLE
   # Chrome Web Store (unlisted) listing:
-  .\install-policy.ps1 -ExtensionId abcdefghijklmnopabcdefghijklmnop -ApiBase https://api.clienthub.example.com/api
+  .\install-policy.ps1 -ExtensionId abcdefghijklmnopabcdefghijklmnop -ApiBase https://api.digikon.example.com/api
 
 .EXAMPLE
   # Self-hosted update.xml (needs a managed / domain-joined computer):
-  .\install-policy.ps1 -ExtensionId ... -ApiBase ... -UpdateUrl https://updates.clienthub.example.com/extension/update.xml
+  .\install-policy.ps1 -ExtensionId ... -ApiBase ... -UpdateUrl https://updates.digikon.example.com/extension/update.xml
 
 .EXAMPLE
   .\install-policy.ps1 -ExtensionId ... -Remove

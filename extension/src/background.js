@@ -7,11 +7,11 @@ import { runSync, trimQueue, uploadSnapshot } from './sync.js'
 import { capturable, cleanTitle, nextDelayMs, shrink, tickAction } from './snapshot.js'
 
 const DEFAULTS = { enabled: true, apiBase: '' }
-const SYNC_ALARM = 'clienthub-sync'
+const SYNC_ALARM = 'digikon-sync'
 // Check in twice a minute, so recording starts and stops soon after a ticket is started or sent for review.
 const SYNC_MINUTES = 0.5
 // Work snapshots are decided once a minute; the server says how often and on which sites.
-const SNAPSHOT_ALARM = 'clienthub-snapshot'
+const SNAPSHOT_ALARM = 'digikon-snapshot'
 
 let chain = Promise.resolve()
 

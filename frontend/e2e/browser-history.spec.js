@@ -37,7 +37,7 @@ test('browser history: recorded only while the ticket is in progress, linked to 
   `).split('\n').pop())
 
   const extensionPath = resolve(process.cwd(), '..', 'extension')
-  const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'clienthub-ext-')), {
+  const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'digikon-ext-')), {
     channel: CHANNEL,
     baseURL: APP_ORIGIN,
     args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],

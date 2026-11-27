@@ -4,7 +4,7 @@ import { authService } from '../auth/authService'
 import { BrandingContext } from './BrandingContext'
 import { brandingVariables, resolveTheme } from './brandingVariables'
 
-const CACHE_KEY = 'clienthub.branding'
+const CACHE_KEY = 'digikon.branding'
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 function readCache() {

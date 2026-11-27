@@ -1,0 +1,144 @@
+/* Sign-in, forgot and reset password: one centred card on a clean page. The brand sits at the top of the card. */
+
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background: var(--color-auth-bg, var(--color-page));
+  overflow-x: hidden;
+}
+
+.auth-card {
+  width: min(100%, 26rem);
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-card, var(--color-white));
+  box-shadow: 0 16px 48px rgb(15 23 42 / 8%);
+  animation: auth-card-entrance 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes auth-card-entrance {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Brand ---------- */
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  align-self: center;
+  margin-bottom: 1.75rem;
+  color: var(--color-heading);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.auth-brand:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 8px; }
+.auth-brand img { display: block; width: auto; height: auto; max-width: 12rem; max-height: 3.25rem; object-fit: contain; }
+.auth-brand-mark {
+  display: inline-grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 0.7rem;
+  background: var(--brand);
+  color: var(--color-on-brand, #fff);
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
+/* ---------- Heading ---------- */
+.auth-heading { margin: 0 0 1.5rem; text-align: center; }
+.auth-heading h1 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.auth-heading p { margin: 0.5rem 0 0; color: var(--color-text-soft); font-size: 0.95rem; line-height: 1.5; }
+.auth-heading .portal-tagline { color: var(--brand-hover); font-size: 0.85rem; font-weight: 600; }
+
+/* ---------- Form ---------- */
+.auth-card form { display: grid; gap: 20px; }
+.auth-card .ui-input { min-height: 3rem; }
+.auth-card .ui-password-wrap .ui-input { padding-right: 3.25rem; }
+.auth-card .ui-button { width: 100%; min-height: 3rem; }
+
+.auth-card .auth-form-meta { display: flex; justify-content: flex-end; margin-top: -8px; }
+.auth-card .inline-link,
+.auth-card .auth-footer a {
+  color: var(--brand-hover);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.auth-card .inline-link:hover,
+.auth-card .auth-footer a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.auth-card .inline-link:focus-visible,
+.auth-card .auth-footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+
+.auth-alert-area { display: grid; gap: 0.65rem; }
+.auth-alert-area:empty { display: none; }
+
+.auth-card .auth-footer { margin: 1rem 0 0; color: var(--color-muted); font-size: 0.85rem; text-align: center; }
+
+.auth-form-footer { margin-top: 1.75rem; display: grid; gap: 0.4rem; text-align: center; }
+.portal-help { margin: 0; color: var(--color-muted); font-size: 0.85rem; }
+.portal-help a { color: var(--brand-hover); font-weight: 600; }
+.auth-copyright { margin: 0; color: var(--color-muted); font-size: 0.75rem; }
+
+/* ---------- Digikon Solutions (default and admin sign-in) ----------
+   Colours read from the logo: ink #1d3338, green #7dd77f. The green is decoration only (too light for text or focus on
+   white); text, links, buttons and focus rings use the ink. */
+.auth-page.is-digikon {
+  --dk-ink: #1d3338;
+  --dk-ink-deep: #14262a;
+  --dk-green: #7dd77f;
+  --brand: var(--dk-ink);
+  --brand-hover: var(--dk-ink-deep);
+  --brand-soft: #eef8ef;
+  --brand-ring: rgb(29 51 56 / 22%);
+  --brand-shadow: 0 4px 12px rgb(29 51 56 / 22%);
+  --brand-shadow-hover: 0 6px 16px rgb(29 51 56 / 28%);
+  --color-accent-400: var(--dk-green);
+  --color-accent-600: var(--dk-ink);
+  --color-accent-700: var(--dk-ink-deep);
+  --focus-ring: var(--dk-ink);
+  --color-auth-bg: #f4f8f5;
+}
+.auth-page.is-digikon .auth-card { border-top: 4px solid var(--dk-green); }
+.auth-page.is-digikon .auth-heading h1 { color: var(--dk-ink); }
+.auth-page.is-digikon .auth-card .inline-link,
+.auth-page.is-digikon .auth-card .auth-footer a { color: var(--dk-ink); text-decoration: underline; text-decoration-color: var(--dk-green); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.auth-page.is-digikon .auth-card .inline-link:hover,
+.auth-page.is-digikon .auth-card .auth-footer a:hover { text-decoration-color: var(--dk-ink); }
+
+:root[data-theme="dark"] .auth-page.is-digikon { --color-auth-bg: #0b1220; }
+:root[data-theme="dark"] .auth-page.is-digikon .auth-heading h1,
+:root[data-theme="dark"] .auth-page.is-digikon .auth-card .inline-link,
+:root[data-theme="dark"] .auth-page.is-digikon .auth-card .auth-footer a { color: var(--dk-green); }
+:root[data-theme="dark"] .auth-page.is-digikon .auth-brand img { padding: 0.5rem 0.75rem; border-radius: 10px; background: #fff; }
+
+/* ---------- Agency sign-in: the agency's own colour is the accent ---------- */
+.auth-page.is-agency { --color-auth-bg: color-mix(in srgb, var(--brand) 6%, var(--color-page)); }
+.auth-page.is-agency .auth-card { border-top: 4px solid var(--brand); }
+
+@media (max-width: 380px) {
+  .auth-page { padding: 1rem 0.75rem; }
+  .auth-card { padding: 1.25rem; }
+  .auth-heading h1 { font-size: 1.4rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card { animation: none !important; }
+}

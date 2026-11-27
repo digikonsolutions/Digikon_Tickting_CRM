@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 // Tells the header timer pill (and anything else listening) that the running timer changed,
 // so it refetches straight away instead of waiting for its minute-long resync.
-const EVENT = 'clienthub:timer-changed'
+const EVENT = 'digikon:timer-changed'
 
 export function announceTimerChanged() {
   window.dispatchEvent(new Event(EVENT))

@@ -40,7 +40,7 @@
 {{ $salutation }}
 @else
 @lang('Regards,')<br>
-{{ $brand['name'] ?? 'Digikon' }}
+{{ $brand['name'] ?? 'Digikon Solutions' }}
 @endif
 
 {{-- Subcopy --}}

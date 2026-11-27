@@ -22,7 +22,7 @@ test('snapshots: the extension takes a picture of the tab in front and the admin
   const admin = users.find((user) => user.email === 'admin@e2e.test')
 
   const extensionPath = resolve(process.cwd(), '..', 'extension')
-  const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'clienthub-ext-')), {
+  const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'digikon-ext-')), {
     channel: CHANNEL,
     baseURL: APP_ORIGIN,
     args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],

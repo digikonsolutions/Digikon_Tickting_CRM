@@ -58,7 +58,7 @@ export function AssistantWidget() {
   const panelRef = useRef(null)
   const endRef = useRef(null)
   const panelId = useId()
-  const name = displayName || 'Digikon'
+  const name = displayName || 'Digikon Solutions'
 
   const loadQuestions = useCallback(async () => {
     setCatalog((c) => ({ ...c, state: 'loading', error: null }))
