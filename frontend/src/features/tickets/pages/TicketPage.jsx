@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../auth/useAuth'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
@@ -188,7 +188,9 @@ export function TicketPage() {
   const [version, setVersion] = useState(0)
   const [busyAction, setBusyAction] = useState(null)
   const [dialogAction, setDialogAction] = useState(null)
-  const [packageOpen, setPackageOpen] = useState(false)
+  // ?package=1 (from a ticket list) opens the review package form straight away.
+  const [searchParams] = useSearchParams()
+  const [packageOpen, setPackageOpen] = useState(() => searchParams.get('package') === '1')
   const [actionError, setActionError] = useState(null)
   const load = useCallback(() => authService.getTicketByKey(key), [key])
   const { data, error, isLoading, reload } = useAsync(load)

@@ -442,3 +442,14 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Attendance
+
+Employees check in and out, take breaks, request corrections and leave; administrators see the day board, edit records, review requests, set the rules and export reports. Plan, rules and definitions: [`docs/attendance-module.md`](../docs/attendance-module.md).
+
+- Routes: `/api/attendance/*` (employee) and `/api/admin/attendance/*` (admin): see the plan for the list.
+- Server-timed and account-based: no camera, location, biometrics or activity tracking. Every action is an idempotent transition on one locked employee-day.
+- Settings live in `attendance_settings` (one row, defaults in `config/attendance.php`), personal shifts in `attendance_schedules`, holidays in `attendance_holidays`, leave allowances in `leave_allowances`.
+- Scheduler: `attendance:close-stale` (every 15 minutes) closes days nobody checked out of; `attendance:remind` (every 5 minutes) sends the check-in and check-out reminders once each. Both need `php artisan schedule:work` or a cron entry.
+- Notification types `attendance` (reminders, missed check-out, requests and decisions) and `attendance_activity` (check-in, check-out and break confirmations) appear in Notification settings.
+- Tests: `tests/Feature/AttendanceTest.php`.

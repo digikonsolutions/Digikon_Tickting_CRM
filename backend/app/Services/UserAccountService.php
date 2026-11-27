@@ -73,6 +73,7 @@ class UserAccountService
     public function userPayload(User $user): array
     {
         $user->loadMissing('agency');
+        $brandAgency = $user->brandAgency();
 
         $payload = [
             'id' => $user->id,
@@ -81,15 +82,15 @@ class UserAccountService
             'role' => $user->role->value,
             'agency_id' => $user->agency_id,
             // Agency users only ever see their own brand name, never the internal agency record's name.
-            'agency_name' => $user->agency && $user->role->isAgencyRole() ? AgencyBrandingPresenter::displayName($user->agency) : $user->agency?->name,
+            'agency_name' => $brandAgency ? AgencyBrandingPresenter::displayName($brandAgency) : $user->agency?->name,
             'photo_url' => $user->photoUrl(),
         ];
 
-        // Agency-scoped users (owner, client, legacy member) get their agency's branding on every session
-        // load so the app can theme itself before first paint. Everyone else keeps the default look.
-        $payload['agency'] = $user->role->isAgencyRole() && $user->agency ? AgencyBrandingPresenter::present($user->agency) : null;
-        $payload['branding'] = $user->role->isAgencyRole() && $user->agency
-            ? app(AgencyBrandingService::class)->payload($user->agency)
+        // Agency-scoped users (owner, client, legacy member) and employees tied to an agency get that agency's branding
+        // on every session load so the app can theme itself before first paint. Everyone else keeps the default look.
+        $payload['agency'] = $brandAgency ? AgencyBrandingPresenter::present($brandAgency) : null;
+        $payload['branding'] = $brandAgency
+            ? app(AgencyBrandingService::class)->payload($brandAgency)
             : null;
 
         // Employees must accept the monitoring notice before using the app.

@@ -2,7 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The Digikon mark is the tab icon for the platform only. An agency portal (/a/...) and a signed-in agency user (cached
+         branding) get their own icon from the app, so the Digikon mark never flashes there. -->
+    <script>
+      (function () {
+        var agency = location.pathname.indexOf("/a/") === 0
+        try { agency = agency || Boolean(localStorage.getItem("digikon.branding")) } catch (e) { /* storage blocked */ }
+        if (agency) return
+        var link = document.createElement("link")
+        link.rel = "icon"
+        link.type = "image/svg+xml"
+        link.href = "/favicon.svg"
+        document.head.appendChild(link)
+      })()
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Digikon Solutions</title>
   </head>

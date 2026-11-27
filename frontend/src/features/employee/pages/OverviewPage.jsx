@@ -1,11 +1,36 @@
 import { Link } from 'react-router-dom'
 import { Badge, CapacityBar, Card, EmptyState, PageHeader, ProjectStatusBadge } from '../../../components/ui'
 import { formatDate, formatHours, getDueInfo } from '../../../lib/format'
+import { AttendanceSnapshot } from '../../attendance/components/AttendanceSnapshot'
 import { MyQueueSection } from '../../queue/components/MyQueueSection'
 import { ProjectActions } from '../components/ProjectActions'
 import { TicketList } from '../components/TicketItem'
-import { OPEN_PROJECT, workspaceKpis } from '../workspace'
+import { OPEN_PROJECT, plannedByDay, sumHours, weekDays, workspaceKpis } from '../workspace'
 import { useWorkspace } from '../useWorkspace'
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+// Planned hours for each working day of this week as small bars; today is highlighted, overloaded days turn warm.
+function WeekBars({ workspace, clock }) {
+  const dates = weekDays(clock.today, clock.working_days)
+  const byDay = plannedByDay(workspace, dates)
+  const perDay = clock.weekly_hours / Math.max(dates.length, 1)
+  const rows = dates.map((date) => ({ date, hours: sumHours(byDay.get(date) ?? []) }))
+  const scale = Math.max(perDay, ...rows.map((row) => row.hours), 1)
+  return (
+    <Card title="This week">
+      <ul className="ew-week" aria-label="Planned hours per day">
+        {rows.map(({ date, hours }) => (
+          <li key={date} className={`ew-week-day${date === clock.today ? ' is-today' : ''}${hours > perDay + 0.01 ? ' is-over' : ''}`}>
+            <span className="ew-week-hours">{hours ? formatHours(hours) : '–'}</span>
+            <span className="ew-week-bar"><span style={{ height: `${Math.round((hours / scale) * 100)}%` }} /></span>
+            <span className="ew-week-name">{DAY_NAMES[new Date(`${date}T00:00:00`).getDay()]}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
 
 // One labelled group inside the "Today" feed. The explanation is a tooltip, not a paragraph above every list.
 function Group({ title, count, hint, children }) {
@@ -33,6 +58,9 @@ export function OverviewPage() {
   return (
     <section className="page ew-page">
       <PageHeader eyebrow="Employee" title="My work" subtitle={`Today is ${formatDate(clock.today)}. Here is what needs you.`} />
+
+      <AttendanceSnapshot />
+
 
       <section className="ew-summary" aria-label="This week">
         <div className="ew-summary-hours">
@@ -73,9 +101,27 @@ export function OverviewPage() {
               )}
             </div>
           )}
+          {openProjects.length > 0 && (
+            <Card title="My projects">
+              <ul className="ew-project-rows">
+                {openProjects.map((project) => (
+                  <li key={project.id}>
+                    <span className="ew-project-row-main">
+                      <Link to={`/my-work/projects/${project.id}`}><strong>{project.title}</strong></Link>
+                      <small className="ew-muted">{project.agency_name ?? 'Agency'} · due {formatDate(project.due_date)}</small>
+                    </span>
+                    <ProjectStatusBadge project={project} />
+                    <ProjectActions project={project} compact />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
         </div>
 
         <aside className="ew-column ew-side" aria-label="Deadlines, projects and queue">
+          <WeekBars workspace={workspace} clock={clock} />
+
           <Card title="Due in the next 7 days">
             {workspace.upcoming.length === 0 ? <p className="ew-muted">No deadlines this week.</p> : (
               <ul className="ew-deadlines">
@@ -96,23 +142,6 @@ export function OverviewPage() {
               </ul>
             )}
           </Card>
-
-          {openProjects.length > 0 && (
-            <Card title="My projects">
-              <ul className="ew-project-rows">
-                {openProjects.map((project) => (
-                  <li key={project.id}>
-                    <span className="ew-project-row-main">
-                      <Link to={`/my-work/projects/${project.id}`}><strong>{project.title}</strong></Link>
-                      <small className="ew-muted">{project.agency_name ?? 'Agency'} · due {formatDate(project.due_date)}</small>
-                    </span>
-                    <ProjectStatusBadge project={project} />
-                    <ProjectActions project={project} compact />
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
 
           <MyQueueSection compact />
         </aside>

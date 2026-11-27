@@ -156,7 +156,7 @@ export function ContractsCard({ contracts }) {
 }
 
 // Both cards of the second row show this many lines, so they end level with each other.
-const FEED_LIMIT = 4
+const FEED_LIMIT = 6
 
 export function RecentProjectsCard({ projects }) {
   const rows = projects.slice(0, FEED_LIMIT)

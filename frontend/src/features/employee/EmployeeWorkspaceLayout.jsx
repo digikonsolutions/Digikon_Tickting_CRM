@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useNavigate } from 'react-router-dom'
 import { authService } from '../../auth/authService'
 import { useAsync } from '../../hooks/useAsync'
 import { Alert, Button, Skeleton, useToast } from '../../components/ui'
@@ -15,6 +15,7 @@ import '../queue/queue.css'
  */
 export function EmployeeWorkspaceLayout() {
   const { showToast } = useToast()
+  const navigate = useNavigate()
   const [drawerId, setDrawerId] = useState(null)
   const [busyTicket, setBusyTicket] = useState(null)
   const [busyProject, setBusyProject] = useState(null)
@@ -45,6 +46,12 @@ export function EmployeeWorkspaceLayout() {
   }, [showToast])
 
   const runAction = useCallback(async (ticket, action) => {
+    // Sending for review always comes with a review package (what you did, where to see it, how to test it), which is
+    // filled in on the ticket page. Firing the transition alone is refused by the server.
+    if (action.action === 'send_to_review') {
+      navigate(`/tickets/${ticket.key}?package=1`)
+      return
+    }
     setBusyTicket(ticket.id)
     setActionError(null)
     try {
@@ -56,7 +63,7 @@ export function EmployeeWorkspaceLayout() {
     } finally {
       setBusyTicket(null)
     }
-  }, [reload, say])
+  }, [navigate, reload, say])
 
   const runProject = useCallback(async (project, kind) => {
     setBusyProject(project.id)

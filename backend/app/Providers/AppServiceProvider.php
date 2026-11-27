@@ -66,6 +66,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('work-snapshots', fn (Request $request) => Limit::perMinute(6)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('browser-history-sync', fn (Request $request) => Limit::perMinute(30)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        // Check-in, check-out and break actions: 30 a minute per signed-in user (a retry or a second device is fine, a flood is not).
+        RateLimiter::for('attendance', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         RateLimiter::for('notifications', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         // "Request more hours / upgrade / renewal": a few a minute per signed-in user, so admins are never flooded.
@@ -85,8 +87,8 @@ class AppServiceProvider extends ServiceProvider
             ], '', '&', PHP_QUERY_RFC3986);
 
             // Agency users set and reset their password on their own portal; staff use the platform address.
-            if ($user instanceof \App\Models\User && $user->role->isAgencyRole() && $user->agency?->slug) {
-                return \App\Support\MailBrand::portalUrl($user->agency->slug, '/reset-password?'.$query);
+            if ($user instanceof \App\Models\User && ($brandAgency = $user->brandAgency())?->slug) {
+                return \App\Support\MailBrand::portalUrl($brandAgency->slug, '/reset-password?'.$query);
             }
 
             return rtrim(config('app.frontend_url'), '/').'/reset-password?'.$query;

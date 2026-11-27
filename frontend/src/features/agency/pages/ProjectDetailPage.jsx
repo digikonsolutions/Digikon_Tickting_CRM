@@ -8,6 +8,7 @@ import { Alert, Button, Card, CreatedByChip, EmptyState, FieldRow, FormActions, 
 import { formatDate, formatDateRange, formatHours, formatHoursOf, formatTicketProgress, projectHoursTotal } from '../../../lib/format'
 import { getAgencyLabels } from '../../../lib/labels'
 import { can } from '../../../lib/permissions'
+import { guardSunday } from '../../../lib/workdays'
 import { WaitingChip } from '../../tickets'
 import { ProjectBriefFields, ProjectBriefView, ProjectFiles, readProjectBrief } from '../../briefs'
 import { ActivityTimeline } from '../../activity'
@@ -395,8 +396,8 @@ export function ProjectDetailPage() {
               </FieldRow>
               {canSchedule && (
                 <FieldRow>
-                  <Input name="start_date" label="Start date" type="date" defaultValue={project.start_date} disabled={!isOpen} error={mutationError?.errors?.start_date?.[0]} />
-                  <Input name="due_date" label="Deadline" type="date" defaultValue={project.due_date} disabled={!isOpen} error={mutationError?.errors?.due_date?.[0]} />
+                  <Input name="start_date" label="Start date" type="date" defaultValue={project.start_date} disabled={!isOpen} onChange={guardSunday}error={mutationError?.errors?.start_date?.[0]} />
+                  <Input name="due_date" label="Deadline" type="date" defaultValue={project.due_date} disabled={!isOpen} onChange={guardSunday}error={mutationError?.errors?.due_date?.[0]} />
                 </FieldRow>
               )}
               <p className="project-edit-status">Status: <ProjectStatusBadge project={project} /> — unchanged by editing.</p>

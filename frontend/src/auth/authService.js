@@ -556,6 +556,164 @@ export const authService = {
   agencyContractDocumentUrl() {
     return `${API_URL}/agency/contract/document`
   },
+
+  // ---- Attendance (employee self-service). The server clock is the only source of a punch time. ----
+  async getAttendanceToday() {
+    return request('/attendance/today')
+  },
+  // action: 'check-in' | 'check-out' | 'break/start' | 'break/end'. Repeating one is safe: the server answers with the current state.
+  // `extra` carries what the access rules asked for: { reason } outside the network, { day_note } at check-out.
+  async attendanceAction(action, extra = {}) {
+    return request(`/attendance/${action}`, { method: 'POST', body: JSON.stringify(extra) })
+  },
+  async listAttendanceDevices() {
+    return request('/attendance/devices')
+  },
+  async removeAttendanceDevice(id) {
+    return request(`/attendance/devices/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async getAttendanceDays({ from, to } = {}) {
+    const query = new URLSearchParams()
+    if (from) query.set('from', from)
+    if (to) query.set('to', to)
+    return request(`/attendance/days${query.size ? `?${query}` : ''}`)
+  },
+  async listAttendanceCorrections() {
+    return request('/attendance/corrections')
+  },
+  async requestAttendanceCorrection(data) {
+    return request('/attendance/corrections', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async cancelAttendanceCorrection(id) {
+    return request(`/attendance/corrections/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async getLeave(year) {
+    return request(`/attendance/leave${year ? `?year=${encodeURIComponent(year)}` : ''}`)
+  },
+  async requestLeave(data) {
+    return request('/attendance/leave', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async cancelLeave(id) {
+    return request(`/attendance/leave/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+
+  // ---- Attendance (administrators) ----
+  async getAdminAttendanceOverview(date) {
+    return request(`/admin/attendance/overview${date ? `?date=${encodeURIComponent(date)}` : ''}`)
+  },
+  async listAdminAttendanceEmployees() {
+    return request('/admin/attendance/employees')
+  },
+  async getAdminAttendanceMonth(employeeId, month) {
+    return request(`/admin/attendance/employees/${encodeURIComponent(employeeId)}${month ? `?month=${encodeURIComponent(month)}` : ''}`)
+  },
+  async listAdminAttendanceRecords(params = {}) {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') query.set(key, String(value)) })
+    return request(`/admin/attendance/records${query.size ? `?${query}` : ''}`)
+  },
+  async saveAdminAttendanceRecord(data) {
+    return request('/admin/attendance/records', { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async deleteAdminAttendanceRecord(data) {
+    return request('/admin/attendance/records', { method: 'DELETE', body: JSON.stringify(data) })
+  },
+  async listAdminAttendanceCorrections(status) {
+    return request(`/admin/attendance/corrections${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+  },
+  async reviewAdminAttendanceCorrection(id, decision, note) {
+    return request(`/admin/attendance/corrections/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async listAdminLeave(status) {
+    return request(`/admin/attendance/leave${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+  },
+  async reviewAdminLeave(id, decision, note) {
+    return request(`/admin/attendance/leave/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async cancelAdminLeave(id) {
+    return request(`/admin/attendance/leave/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async getAdminAllowances(year) {
+    return request(`/admin/attendance/allowances${year ? `?year=${encodeURIComponent(year)}` : ''}`)
+  },
+  async saveAdminAllowance(data) {
+    return request('/admin/attendance/allowances', { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async getAdminAttendanceSettings() {
+    return request('/admin/attendance/settings')
+  },
+  async saveAdminAttendanceSettings(data) {
+    return request('/admin/attendance/settings', { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async saveAdminHoliday(data) {
+    return request('/admin/attendance/holidays', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteAdminHoliday(id) {
+    return request(`/admin/attendance/holidays/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async saveAdminSchedule(employeeId, data) {
+    return request(`/admin/attendance/schedules/${encodeURIComponent(employeeId)}`, { method: 'PUT', body: JSON.stringify(data) })
+  },
+  // ---- Attendance access rules (administrators): policy groups, allowed networks, devices, review queue ----
+  async getAdminAccess() {
+    return request('/admin/attendance/access')
+  },
+  async setAdminAccessEnabled(enabled) {
+    return request('/admin/attendance/access/enabled', { method: 'PUT', body: JSON.stringify({ enabled }) })
+  },
+  async createAccessGroup(name) {
+    return request('/admin/attendance/access/groups', { method: 'POST', body: JSON.stringify({ name }) })
+  },
+  async updateAccessGroup(id, data) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async deleteAccessGroup(id) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async setAccessMembers(id, userIds) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(id)}/members`, { method: 'PUT', body: JSON.stringify({ user_ids: userIds }) })
+  },
+  async addAccessNetwork(groupId, data) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(groupId)}/networks`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteAccessNetwork(id) {
+    return request(`/admin/attendance/access/networks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async getAccessPreview(groupId) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(groupId)}/preview`)
+  },
+  async testAccessIp(groupId, ip) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(groupId)}/test`, { method: 'POST', body: JSON.stringify({ ip }) })
+  },
+  async listAccessReview(status = 'pending') {
+    return request(`/admin/attendance/access/review?status=${encodeURIComponent(status)}`)
+  },
+  async decideAccessReview(id, decision, note) {
+    return request(`/admin/attendance/access/review/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async listAccessDevices({ pending } = {}) {
+    return request(`/admin/attendance/access/devices${pending ? '?pending=1' : ''}`)
+  },
+  async approveAccessDevice(id) {
+    return request(`/admin/attendance/access/devices/${encodeURIComponent(id)}/approve`, { method: 'POST', body: JSON.stringify({}) })
+  },
+  async revokeAccessDevice(id) {
+    return request(`/admin/attendance/access/devices/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async listAccessAudits() {
+    return request('/admin/attendance/access/audits')
+  },
+  async getAdminAttendanceReport({ from, to, userId } = {}) {
+    const query = new URLSearchParams({ from, to })
+    if (userId) query.set('user_id', String(userId))
+    return request(`/admin/attendance/report?${query}`)
+  },
+  // A link the browser can download (the session cookie goes with it).
+  adminAttendanceReportUrl({ from, to, userId, type = 'summary' }) {
+    const query = new URLSearchParams({ from, to, type, format: 'csv' })
+    if (userId) query.set('user_id', String(userId))
+    return `${API_URL}/admin/attendance/report?${query}`
+  },
   async uploadAgencyLogo(agencyId, file, { onProgress, signal } = {}) {
     if (AUTH_MODE === 'mock') return { logo_url: null }
     const form = new FormData()

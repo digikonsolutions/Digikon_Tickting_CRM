@@ -65,8 +65,22 @@
 .ew-deadlines li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border-soft); }
 .ew-deadlines li:last-child { padding-bottom: 0; border-bottom: 0; }
 /* The side column: tighter cards with one padding and one gap, so the three blocks read as one rail. */
+.ew-week { display: flex; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.ew-week-day { flex: 1; display: grid; grid-template-rows: auto 4.5rem auto; gap: .25rem; justify-items: center; min-width: 0; }
+.ew-week-hours { color: var(--color-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.ew-week-bar { display: flex; align-items: flex-end; width: 100%; max-width: 1.6rem; height: 100%; border-radius: 6px; background: var(--color-border); overflow: hidden; }
+.ew-week-bar > span { display: block; width: 100%; border-radius: 6px; background: var(--color-primary, #1d3338); }
+.ew-week-day.is-over .ew-week-bar > span { background: var(--color-warning, #d9822b); }
+.ew-week-name { color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
+.ew-week-day.is-today .ew-week-name { color: var(--color-heading); }
+.ew-week-day.is-today .ew-week-hours { color: var(--color-heading); font-weight: 700; }
 .ew-side { gap: var(--space-3); }
 .ew-side .ui-card, .ew-side .queue-card { margin: 0; }
+.ew-side .ui-card-header { padding: .6rem .9rem; }
+.ew-side .ui-card-header h2, .ew-side .ui-card-header h3 { margin: 0; font-size: var(--text-sm); }
+.ew-side .ui-card-body { padding: .75rem .9rem; }
+.ew-side .ew-muted { margin: 0; }
+.ew-side .ew-week-day { grid-template-rows: auto 3.25rem auto; }
 .ew-project-row-main { gap: 0; }
 .ew-project-rows li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-2); }
 .ew-project-rows li .ew-project-actions { grid-column: 1 / -1; }

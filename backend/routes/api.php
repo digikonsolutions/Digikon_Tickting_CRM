@@ -487,3 +487,65 @@ Route::middleware(['web', 'auth', 'throttle:insights'])->prefix('assistant')->gr
     Route::get('/questions', [AssistantController::class, 'questions']);
     Route::post('/ask', [AssistantController::class, 'ask']);
 });
+
+// Attendance. Employees: their own check-in, check-out, breaks, history, corrections and leave. Admins: the board, records,
+// requests, settings and reports. See docs/attendance-module.md.
+Route::middleware(['web', 'auth', 'role:employee'])->prefix('attendance')->group(function () {
+    Route::get('/today', [\App\Http\Controllers\AttendanceController::class, 'today']);
+    Route::post('/check-in', [\App\Http\Controllers\AttendanceController::class, 'checkIn'])->middleware('throttle:attendance');
+    Route::post('/check-out', [\App\Http\Controllers\AttendanceController::class, 'checkOut'])->middleware('throttle:attendance');
+    Route::post('/break/start', [\App\Http\Controllers\AttendanceController::class, 'startBreak'])->middleware('throttle:attendance');
+    Route::post('/break/end', [\App\Http\Controllers\AttendanceController::class, 'endBreak'])->middleware('throttle:attendance');
+    Route::get('/days', [\App\Http\Controllers\AttendanceController::class, 'days']);
+    Route::get('/corrections', [\App\Http\Controllers\AttendanceController::class, 'corrections']);
+    Route::post('/corrections', [\App\Http\Controllers\AttendanceController::class, 'storeCorrection'])->middleware('throttle:work-order');
+    Route::delete('/corrections/{correction}', [\App\Http\Controllers\AttendanceController::class, 'cancelCorrection'])->whereNumber('correction');
+    Route::get('/leave', [\App\Http\Controllers\AttendanceController::class, 'leave']);
+    Route::post('/leave', [\App\Http\Controllers\AttendanceController::class, 'storeLeave'])->middleware('throttle:work-order');
+    Route::delete('/leave/{leave}', [\App\Http\Controllers\AttendanceController::class, 'cancelLeave'])->whereNumber('leave');
+    Route::get('/devices', [\App\Http\Controllers\AttendanceController::class, 'devices']);
+    Route::delete('/devices/{device}', [\App\Http\Controllers\AttendanceController::class, 'removeDevice'])->whereNumber('device');
+});
+Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/attendance')->group(function () {
+    $c = \App\Http\Controllers\AdminAttendanceController::class;
+    Route::get('/overview', [$c, 'overview']);
+    Route::get('/employees', [$c, 'employees']);
+    Route::get('/employees/{employee}', [$c, 'employeeMonth'])->whereNumber('employee');
+    Route::get('/records', [$c, 'records']);
+    Route::put('/records', [$c, 'saveRecord'])->middleware('throttle:work-order');
+    Route::delete('/records', [$c, 'deleteRecord'])->middleware('throttle:work-order');
+    Route::get('/corrections', [$c, 'corrections']);
+    Route::post('/corrections/{correction}/approve', [$c, 'approveCorrection'])->whereNumber('correction')->middleware('throttle:work-order');
+    Route::post('/corrections/{correction}/reject', [$c, 'rejectCorrection'])->whereNumber('correction')->middleware('throttle:work-order');
+    Route::get('/leave', [$c, 'leave']);
+    Route::post('/leave/{leave}/approve', [$c, 'approveLeave'])->whereNumber('leave')->middleware('throttle:work-order');
+    Route::post('/leave/{leave}/reject', [$c, 'rejectLeave'])->whereNumber('leave')->middleware('throttle:work-order');
+    Route::delete('/leave/{leave}', [$c, 'cancelLeave'])->whereNumber('leave')->middleware('throttle:work-order');
+    Route::get('/allowances', [$c, 'allowances']);
+    Route::put('/allowances', [$c, 'saveAllowance']);
+    Route::get('/settings', [$c, 'settings']);
+    Route::put('/settings', [$c, 'updateSettings']);
+    Route::post('/holidays', [$c, 'saveHoliday']);
+    Route::delete('/holidays/{holiday}', [$c, 'deleteHoliday'])->whereNumber('holiday');
+    Route::put('/schedules/{employee}', [$c, 'saveSchedule'])->whereNumber('employee');
+    Route::get('/report', [$c, 'report'])->middleware('throttle:insights');
+
+    // Punch access rules: policy groups, allowed networks, devices and the review queue.
+    $a = \App\Http\Controllers\AdminAttendanceAccessController::class;
+    Route::get('/access', [$a, 'index']);
+    Route::put('/access/enabled', [$a, 'setEnabled']);
+    Route::post('/access/groups', [$a, 'storeGroup']);
+    Route::put('/access/groups/{group}', [$a, 'updateGroup'])->whereNumber('group');
+    Route::delete('/access/groups/{group}', [$a, 'deleteGroup'])->whereNumber('group');
+    Route::put('/access/groups/{group}/members', [$a, 'setMembers'])->whereNumber('group');
+    Route::post('/access/groups/{group}/networks', [$a, 'addNetwork'])->whereNumber('group');
+    Route::delete('/access/networks/{network}', [$a, 'deleteNetwork'])->whereNumber('network');
+    Route::get('/access/groups/{group}/preview', [$a, 'preview'])->whereNumber('group');
+    Route::post('/access/groups/{group}/test', [$a, 'test'])->whereNumber('group');
+    Route::get('/access/review', [$a, 'review']);
+    Route::post('/access/review/{event}/{decision}', [$a, 'decide'])->whereNumber('event')->middleware('throttle:work-order');
+    Route::get('/access/devices', [$a, 'devices']);
+    Route::post('/access/devices/{device}/approve', [$a, 'approveDevice'])->whereNumber('device');
+    Route::delete('/access/devices/{device}', [$a, 'revokeDevice'])->whereNumber('device');
+    Route::get('/access/audits', [$a, 'audits']);
+});

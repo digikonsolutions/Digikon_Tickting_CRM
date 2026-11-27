@@ -19,10 +19,10 @@ class MailBrand
     /** @return array{name: string, logo_url: string|null, color: string|null, url: string, slug: string, from_name: string, reply_to: string|null}|null */
     public static function for(object $notifiable): ?array
     {
-        if (! $notifiable instanceof User || ! $notifiable->role->isAgencyRole()) {
+        if (! $notifiable instanceof User) {
             return null;
         }
-        $agency = $notifiable->agency;
+        $agency = $notifiable->brandAgency();
         if ($agency === null) {
             return null;
         }

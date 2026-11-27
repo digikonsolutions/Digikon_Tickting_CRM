@@ -1,0 +1,215 @@
+<?php
+
+namespace App\Services\Attendance;
+
+use App\Models\AttendanceDevice;
+use App\Models\AttendanceEvent;
+use App\Models\AttendancePolicyGroup;
+use App\Models\AttendanceSetting;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\IpUtils;
+
+/**
+ * The access rules around a punch: which network it came from and which browser (device) it came from, judged by the
+ * employee's policy group. Only the IP address and a cookie token are used: no location, camera or fingerprinting.
+ *
+ * Modes per rule: off (nothing), flag (accept and mark for review), reason (ask why, then accept and mark), block (refuse).
+ * `evaluate` runs before the punch and throws when it must be refused; `record` writes the event after a real (non-repeated) punch.
+ */
+class AccessGuard
+{
+    public const COOKIE = 'att_device';
+
+    private const NETWORK_MESSAGE = 'You are not on an approved network. Connect to the office network, or request a correction if you worked elsewhere.';
+
+    private const DEVICE_MESSAGE = 'This device is not approved yet. Ask your team lead or an administrator to approve it, or request a correction.';
+
+    public static function clientIp(Request $request): ?string
+    {
+        $ip = $request->ip();
+        if ($ip !== null && str_starts_with(strtolower($ip), '::ffff:') && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $ip = substr($ip, 7); // an IPv4 address that arrived wrapped in IPv6
+        }
+
+        return $ip !== null && filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
+    }
+
+    public static function networkStatus(AttendancePolicyGroup $group, ?string $ip): string
+    {
+        $cidrs = $group->networks()->pluck('cidr')->all();
+        if ($cidrs === []) {
+            return 'exempt'; // nothing configured: never lock people out
+        }
+        if ($ip === null) {
+            return 'unknown';
+        }
+
+        return IpUtils::checkIp($ip, $cidrs) ? 'inside' : 'outside';
+    }
+
+    /**
+     * Judge a punch. Returns the decision to hand to `record`; throws a 422 when the punch must not go ahead.
+     *
+     * @return array<string, mixed>
+     */
+    public function evaluate(Request $request, User $user, string $action): array
+    {
+        $group = AttendancePolicyGroup::forUser($user);
+        $enabled = AttendanceSetting::current()->access_enabled;
+        $enforced = $enabled && $group->checks($action);
+        $ip = self::clientIp($request);
+        $reason = $this->clean($request->input('reason'));
+        $dayNote = $this->clean($request->input('day_note'));
+
+        $network = self::networkStatus($group, $ip);
+        $device = null;
+        $deviceStatus = 'exempt';
+        $newToken = null;
+        if ($enforced && $group->device_mode !== 'off') {
+            [$device, $deviceStatus, $newToken] = $this->resolveDevice($request, $user, $group);
+        }
+
+        // Which rules were broken, and how hard each one bites.
+        $broken = [];
+        if ($enforced && $group->network_mode !== 'off' && in_array($network, ['outside', 'unknown'], true)) {
+            $broken[] = [$group->network_mode, self::NETWORK_MESSAGE];
+        }
+        if ($enforced && in_array($deviceStatus, ['unregistered', 'revoked'], true)) {
+            $broken[] = [$group->device_mode, self::DEVICE_MESSAGE];
+        }
+
+        $decision = [
+            'user_id' => $user->id, 'group_id' => $group->id, 'device_id' => $device?->id, 'action' => $action, 'ip' => $ip,
+            'network_status' => $network, 'device_status' => $deviceStatus, 'reason' => $reason, 'day_note' => $dayNote,
+            'review' => $broken !== [] || $deviceStatus === 'new',
+        ];
+        if ($newToken !== null) {
+            Cookie::queue(Cookie::make(self::COOKIE, $newToken, 60 * 24 * 730, '/', null, null, true, false, 'lax'));
+        }
+
+        foreach ($broken as [$mode, $message]) {
+            if ($mode === 'block') {
+                $this->log($decision, 'blocked');
+                throw ValidationException::withMessages(['access' => [$message]]);
+            }
+        }
+        foreach ($broken as [$mode]) {
+            if ($mode === 'reason' && $reason === null) {
+                throw ValidationException::withMessages(['reason' => ['Tell us briefly why you are punching from here.']]);
+            }
+        }
+        if ($action === 'check_out' && $enabled && $group->require_day_note && $dayNote === null) {
+            throw ValidationException::withMessages(['day_note' => ['Add a short end-of-day note: what you finished and anything blocked.']]);
+        }
+
+        return $decision;
+    }
+
+    /** @param array<string, mixed> $decision */
+    public function record(array $decision): void
+    {
+        $this->log($decision, 'accepted');
+    }
+
+    /**
+     * What the employee would see right now, without registering anything.
+     *
+     * @return array<string, mixed>
+     */
+    public function preview(Request $request, User $user): array
+    {
+        $group = AttendancePolicyGroup::forUser($user);
+        $enabled = AttendanceSetting::current()->access_enabled;
+        $network = self::networkStatus($group, self::clientIp($request));
+        $token = $request->cookie(self::COOKIE);
+        $device = is_string($token) && $token !== '' ? AttendanceDevice::query()->where('user_id', $user->id)->where('token_hash', hash('sha256', $token))->first() : null;
+        $deviceStatus = match (true) {
+            $group->device_mode === 'off' || ! $enabled => 'exempt',
+            $device === null => 'unregistered',
+            $device->revoked_at !== null => 'revoked',
+            $device->approved_at === null => 'unregistered',
+            default => 'known',
+        };
+
+        return [
+            'enabled' => $enabled,
+            'group' => $group->name,
+            'network' => ['mode' => $enabled ? $group->network_mode : 'off', 'status' => $network],
+            'device' => ['mode' => $enabled ? $group->device_mode : 'off', 'status' => $deviceStatus],
+            'require_day_note' => $enabled && $group->require_day_note,
+        ];
+    }
+
+    /** @return array{0: ?AttendanceDevice, 1: string, 2: ?string} the device, its status and a new cookie token to set */
+    private function resolveDevice(Request $request, User $user, AttendancePolicyGroup $group): array
+    {
+        $token = $request->cookie(self::COOKIE);
+        $device = is_string($token) && $token !== '' ? AttendanceDevice::query()->where('user_id', $user->id)->where('token_hash', hash('sha256', $token))->first() : null;
+
+        if ($device !== null) {
+            $device->forceFill(['last_seen_at' => now()])->save();
+
+            return [$device, match (true) {
+                $device->revoked_at !== null => 'revoked',
+                $device->approved_at === null => 'unregistered',
+                default => 'known',
+            }, null];
+        }
+
+        $active = AttendanceDevice::query()->where('user_id', $user->id)->whereNotNull('approved_at')->whereNull('revoked_at')->count();
+        $fresh = Str::random(48);
+        $within = $active < max(1, (int) $group->device_limit);
+        $device = AttendanceDevice::query()->create([
+            'user_id' => $user->id, 'token_hash' => hash('sha256', $fresh), 'label' => self::label((string) $request->userAgent()),
+            'approved_at' => $within ? now() : null, 'first_seen_at' => now(), 'last_seen_at' => now(),
+        ]);
+
+        // The first device is trusted as it is. Further ones within the limit are accepted but shown for review once.
+        return [$device, $within ? ($active === 0 ? 'known' : 'new') : 'unregistered', $fresh];
+    }
+
+    /** "Chrome on Windows" from a user agent: a label for people, not an identifier. */
+    public static function label(string $agent): string
+    {
+        $browser = match (true) {
+            str_contains($agent, 'Edg/') => 'Edge',
+            str_contains($agent, 'OPR/') || str_contains($agent, 'Opera') => 'Opera',
+            str_contains($agent, 'Firefox/') => 'Firefox',
+            str_contains($agent, 'Chrome/') => 'Chrome',
+            str_contains($agent, 'Safari/') => 'Safari',
+            default => 'Browser',
+        };
+        $system = match (true) {
+            str_contains($agent, 'Windows') => 'Windows',
+            str_contains($agent, 'Android') => 'Android',
+            str_contains($agent, 'iPhone') || str_contains($agent, 'iPad') => 'iOS',
+            str_contains($agent, 'Mac OS') => 'macOS',
+            str_contains($agent, 'Linux') => 'Linux',
+            default => 'unknown system',
+        };
+
+        return "{$browser} on {$system}";
+    }
+
+    /** @param array<string, mixed> $decision */
+    private function log(array $decision, string $outcome): void
+    {
+        AttendanceEvent::query()->create([
+            'user_id' => $decision['user_id'], 'group_id' => $decision['group_id'], 'device_id' => $decision['device_id'], 'action' => $decision['action'],
+            'outcome' => $outcome, 'ip' => $decision['ip'], 'network_status' => $decision['network_status'], 'device_status' => $decision['device_status'],
+            'reason' => $decision['reason'], 'day_note' => $decision['day_note'],
+            'review_status' => $outcome === 'accepted' && $decision['review'] ? 'pending' : 'none',
+        ]);
+    }
+
+    private function clean(mixed $value): ?string
+    {
+        $text = is_string($value) ? trim($value) : '';
+
+        return $text === '' ? null : mb_substr($text, 0, 500);
+    }
+}

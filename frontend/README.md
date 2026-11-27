@@ -102,3 +102,7 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the Oxlint configuration
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+
+## Attendance
+
+`src/features/attendance/`: the employee area (`/my-work/attendance`: Today, Calendar, History, Requests) and the administrator area (`/admin/attendance`: Today board, Records, Requests, Reports, Settings, and `/admin/attendance/employees/:id`). Wording and number formatting are in `attendanceFormat.js`, statuses are coloured by `att-s-*` classes in `attendance.css` and always carry a text label. The live counter uses the server's clock (`useServerNow`). See `docs/attendance-module.md`.

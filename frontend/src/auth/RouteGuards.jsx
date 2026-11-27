@@ -73,6 +73,7 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/admin/agency-owners', label: 'Agency owners', icon: 'shield', section: 'People' },
     { to: '/admin/agency-clients', label: 'Agency clients', icon: 'users', section: 'People' },
     { to: '/admin/assignments', label: 'Assignments', icon: 'calendar', section: 'People' },
+    { to: '/admin/attendance', label: 'Attendance', icon: 'check', section: 'People' },
     { to: '/staff/tickets', label: 'Support queue', icon: 'inbox', section: 'Support' },
     { to: '/admin/rush-requests', label: 'Urgent requests', icon: 'alert', section: 'Support', badgeKey: 'urgent' },
     { to: '/staff/reports', label: 'Support reports', icon: 'chart', section: 'Support' },
@@ -87,14 +88,16 @@ const SIDEBAR_ITEMS = Object.freeze({
   [ROLES.TEAM_LEAD]: [{ to: '/profile', label: 'My profile', icon: 'user' }],
   [ROLES.QA]: [{ to: '/profile', label: 'My profile', icon: 'user' }],
   [ROLES.EMPLOYEE]: [
-    { to: '/my-work', label: 'Overview', icon: 'dashboard', section: 'My work', end: true },
+    // Day first (where am I, am I checked in), then the work in the order it is done, then time, help and feedback.
+    { to: '/my-work', label: 'Overview', icon: 'dashboard', section: 'My day', end: true },
+    { to: '/my-work/attendance', label: 'Attendance', icon: 'check', section: 'My day' },
+    { to: '/my-work/week', label: 'Week', icon: 'calendar', section: 'My day' },
+    { to: '/my-work/time', label: 'Time', icon: 'clock', section: 'My day' },
     { to: '/my-work/tickets', label: 'Tickets', icon: 'ticket', section: 'My work' },
-    { to: '/staff/tickets', label: 'Support queue', icon: 'inbox', section: 'My work' },
     { to: '/my-work/projects', label: 'Projects', icon: 'briefcase', section: 'My work' },
     { to: '/my-work/requests', label: 'Requests', icon: 'chat', section: 'My work' },
-    { to: '/my-work/week', label: 'Week', icon: 'calendar', section: 'My work' },
-    { to: '/my-work/time', label: 'Time', icon: 'clock', section: 'My work' },
-    { to: '/my-feedback', label: 'My feedback', icon: 'chat', section: 'My work' },
+    { to: '/staff/tickets', label: 'Support queue', icon: 'inbox', section: 'Help' },
+    { to: '/my-feedback', label: 'My feedback', icon: 'chat', section: 'Help' },
   ],
   [ROLES.AGENCY_OWNER]: agencyNav(ROLES.AGENCY_OWNER),
   [ROLES.AGENCY_MEMBER]: [
@@ -113,6 +116,7 @@ const BREADCRUMB_PARENTS = [
   [/^\/agency\/employees\/\d+\/activity$/, { label: 'Employees', to: '/agency/employees' }],
   [/^\/agency\/employees\/\d+$/, { label: 'Employees', to: '/agency/employees' }],
   [/^\/admin\/projects\/\d+$/, { label: 'All projects', to: '/admin/projects' }],
+  [/^\/admin\/attendance\/employees\/\d+$/, { label: 'Attendance', to: '/admin/attendance' }],
   [/^\/admin\/timeline-reviews\/\d+$/, { label: 'Timeline reviews', to: '/admin/timeline-reviews' }],
   [/^\/admin\/agencies\/\d+$/, { label: 'Agencies', to: '/admin/agencies' }],
   [/^\/admin\/employees\/\d+(\/activity)?$/, { label: 'Employees', to: '/admin/employees' }],
@@ -202,6 +206,16 @@ export function AppLayout() {
       '/admin/timeline-reviews': 'Timeline reviews',
       '/admin/rush-requests': 'Urgent requests',
       '/admin/time': 'Time report',
+      '/my-work/attendance': 'Attendance',
+      '/my-work/attendance/calendar': 'Attendance calendar',
+      '/my-work/attendance/history': 'Attendance history',
+      '/my-work/attendance/requests': 'Attendance requests',
+      '/admin/attendance': 'Attendance',
+      '/admin/attendance/records': 'Attendance records',
+      '/admin/attendance/requests': 'Attendance requests',
+      '/admin/attendance/reports': 'Attendance reports',
+      '/admin/attendance/access': 'Attendance access',
+      '/admin/attendance/settings': 'Attendance settings',
       '/agency/time': 'Time summary',
       '/agency/work-history': 'Work history',
       '/agency/dashboard': 'Dashboard',
@@ -242,7 +256,9 @@ export function AppLayout() {
       setSignOutError(reason)
     } finally {
       setIsSigningOut(false)
-      navigate(isAgencyRole(user.role) ? portalPath(user.agency?.slug ?? getStoredPortal()) : '/login', {
+      // Agency users, and employees tied to an agency (their payload carries that agency), go back to the agency's own sign-in.
+      const portalSlug = isAgencyRole(user.role) ? (user.agency?.slug ?? getStoredPortal()) : (user.agency?.slug ?? null)
+      navigate(portalSlug ? portalPath(portalSlug) : '/login', {
         replace: true,
         state: error ? { message: error.message } : undefined,
       })

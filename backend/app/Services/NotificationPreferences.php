@@ -92,6 +92,18 @@ class NotificationPreferences
             'email_default' => true,
             'locked' => false,
         ],
+        'attendance' => [
+            'label' => 'Attendance and leave',
+            'description' => 'Reminders, missed check-outs, corrections and leave requests and their decisions.',
+            'email_default' => false,
+            'locked' => false,
+        ],
+        'attendance_activity' => [
+            'label' => 'Attendance confirmations',
+            'description' => 'A confirmation each time you check in, check out or take a break.',
+            'email_default' => false,
+            'locked' => false,
+        ],
         'assignment' => [
             'label' => 'Team assignments',
             'description' => 'Employee holds and assignment updates.',
