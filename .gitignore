@@ -1,0 +1,2 @@
+# Project archives hold local .env files and databases: never commit them.
+/client.zip

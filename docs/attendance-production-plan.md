@@ -5,9 +5,9 @@ This file mentions open security problems. Share it only with the people who run
 
 ## 1. Urgent: do this first
 
-`client.zip` is saved in the repository and has been pushed to the remote (`origin/main`, added 18 November). Its file list includes `backend/.env`, `backend/.env.e2e` and two database files. Only the file names were checked, not their contents.
+`client.zip` was saved in the repository and pushed to the remote (`origin/main`, added 18 November). Its file list includes `backend/.env`, `backend/.env.e2e` and two database files. Only the file names were checked, not their contents.
 
-Treat every password and key in those files as exposed until changed. Deleting the file in a new commit does **not** remove it from history. This is task T001.
+The file is now removed and ignored on `feat/profile-management`, locally only; the copy on this computer is kept. **It is still on the remote and in git history.** Treat every password and key in those files as exposed until changed. This is task T001.
 
 ## 2. What "complete" means
 
@@ -58,7 +58,7 @@ A task is **Done** only when its check below is true, `php artisan test`, `npm r
 
 | ID | Task | Status | Days | Needs | Done when |
 |---|---|---|---|---|---|
-| T001 | Remove `client.zip`, change every secret and password it held, decide whether to clean history | To do | 0.5-1 | Owner of the servers and repository | Old secrets no longer work; stored encrypted data still opens |
+| T001 | Remove `client.zip` (done locally), push the removal to `main`, change every secret and password it held, decide whether to clean history | In progress | 0.5-1 | Owner of the servers and repository | Old secrets no longer work; stored encrypted data still opens |
 | T002 | Stop tracking cache files in git | To do | 0.25 | | Running the app leaves git clean |
 | T003 | Run all tests, lint and build on every push; make the two snapshot tests independent of local settings | To do | 0.5-1 | | A failing test blocks the merge |
 
