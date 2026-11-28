@@ -678,6 +678,7 @@ class WorkItemController extends Controller
             $locked = WorkItem::query()->lockForUpdate()->findOrFail($workItem->id);
             abort_unless($user->role === Role::Employee && $locked->employee_id === $user->id, 404);
             abort_unless($locked->status === 'scheduled', 422, 'Only a scheduled project can be started.');
+            app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'status');
             if ($locked->isAwaitingSchedule() || (TimelineReview::required() && $locked->timeline_status !== 'confirmed')) {
                 throw ValidationException::withMessages(['status' => 'This project can be started once its schedule is confirmed.']);
             }

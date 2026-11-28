@@ -219,19 +219,19 @@ function ReviewTab({ onChanged }) {
   return (
     <Card title="Punches to review" description="Punches the rules let through but marked: outside the network, a new browser, or with a reason.">
       <div className="att-filter-row">
-        {['pending', 'approved', 'rejected', 'all'].map((value) => <Button key={value} type="button" size="sm" variant={status === value ? 'primary' : 'secondary'} onClick={() => setStatus(value)}>{value[0].toUpperCase() + value.slice(1)}</Button>)}
+        {['pending', 'approved', 'rejected', 'blocked', 'all'].map((value) => <Button key={value} type="button" size="sm" variant={status === value ? 'primary' : 'secondary'} onClick={() => setStatus(value)}>{value[0].toUpperCase() + value.slice(1)}</Button>)}
       </div>
       {data.events.length === 0 ? <EmptyState title="Nothing here">No punches {status === 'all' ? 'recorded' : status} right now.</EmptyState> : (
         <ul className="att-review">
           {data.events.map((event) => (
             <li key={event.id}>
               <div className="att-review-main">
-                <strong>{event.employee.name}</strong>
+                <strong>{event.employee.name}{event.outcome === 'blocked' && ' (refused)'}</strong>
                 <span>{ACTIONS.find((a) => a.value === event.action)?.label ?? event.action} · {when(event.at)}</span>
                 <span className="att-muted">{STATUS_TEXT[event.network_status]}{event.ip ? ` (${event.ip})` : ''} · {DEVICE_TEXT[event.device_status]}{event.device ? `: ${event.device}` : ''}</span>
                 {event.reason && <span>Reason: “{event.reason}”</span>}
                 {event.day_note && <span>Day note: “{event.day_note}”</span>}
-                {event.review_status !== 'pending' && <span className="att-muted">{event.review_status}{event.review_note ? `: ${event.review_note}` : ''}</span>}
+                {event.review_status !== 'pending' && event.review_status !== 'none' && <span className="att-muted">{event.review_status}{event.review_note ? `: ${event.review_note}` : ''}</span>}
               </div>
               {event.review_status === 'pending' && (
                 <div className="att-review-actions">

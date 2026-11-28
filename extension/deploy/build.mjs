@@ -31,6 +31,8 @@ if (domains.some((domain) => !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain))) fail('SN
 rmSync(dist, { recursive: true, force: true })
 mkdirSync(dist, { recursive: true })
 for (const entry of ['src', 'popup', 'options']) cpSync(join(root, entry), join(dist, entry), { recursive: true })
+// The address goes into the build itself: whoever installs it has nothing to type.
+writeFileSync(join(dist, 'src', 'defaults.js'), `export const BUILT_API_BASE = ${JSON.stringify(apiBase)}\n`)
 mkdirSync(join(dist, 'deploy'), { recursive: true })
 cpSync(join(root, 'deploy', 'managed_schema.json'), join(dist, 'deploy', 'managed_schema.json'))
 

@@ -14,6 +14,7 @@ use App\Services\Attendance\LeaveService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** The signed-in employee's own attendance. Everything is for `$request->user()` and nobody else. */
 class AttendanceController extends Controller
@@ -32,7 +33,7 @@ class AttendanceController extends Controller
 
     public function checkOut(Request $request): JsonResponse
     {
-        return $this->punch($request, 'check_out', fn () => $this->attendance->checkOut($request->user()));
+        return $this->punch($request, 'check_out', fn () => $this->attendance->checkOut($request->user(), $request->boolean('confirm_long_day')));
     }
 
     public function startBreak(Request $request): JsonResponse
@@ -76,7 +77,9 @@ class AttendanceController extends Controller
     public function removeDevice(Request $request, AttendanceDevice $device): JsonResponse
     {
         abort_unless($device->user_id === $request->user()->id, 403);
-        $device->delete(); // gone for good: the next punch from that browser registers it again, as a new device
+        // Kept but switched off: the history stays, and the next new browser needs an administrator's approval.
+        $device->forceFill(['revoked_at' => $device->revoked_at ?? now()])->save();
+        DB::table('attendance_access_audits')->insert(['actor_id' => $request->user()->id, 'action' => 'device_removed_by_employee', 'summary' => mb_substr("{$request->user()->name} removed {$device->label}", 0, 300), 'created_at' => now()]);
 
         return response()->json(['ok' => true]);
     }

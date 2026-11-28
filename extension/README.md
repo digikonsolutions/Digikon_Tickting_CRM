@@ -47,13 +47,13 @@ Never recorded: page content, typed text, form fields, passwords, private (incog
 
 ## When it records
 
-Only while the employee has a ticket in progress (or a project without tickets that they started). The extension checks in every 30 seconds; the server answers whether to record and for which ticket, and the toolbar icon shows **REC** while recording. The server also links every record to the ticket that was in progress at that moment (from the ticket's status history, not from anything the extension sends) and drops records from outside working time, so pressing **Send to review**, **Mark blocked** or finishing the work stops it. The employee's My work page says plainly when recording is on, for which ticket, and warns when a ticket is in progress but the extension is not connected.
+Only while the employee has a ticket in progress (or a project without tickets that they started). The extension checks in every 30 seconds; the server answers whether to record and for which ticket, and the toolbar icon shows **REC** while recording. The server also links every record to the ticket that was in progress at that moment (from the ticket's status history, not from anything the extension sends) and drops records from outside working time, so pressing **Send to review**, **Mark blocked** or finishing the work stops it. The extension popup says when recording is on and for which ticket. Where the extension is required, the web app warns an employee who has not connected it.
 
 For development, http://localhost and http://127.0.0.1 are host permissions in the manifest, so a local API works right after loading the extension; production addresses (https) are still requested at run time for the one address entered in Settings.
 
 ## Behaviour
 
-- **Off switch:** the toolbar popup toggles tracking. While off, nothing new is recorded.
+- **No off switch:** it records whenever the server asks it to. The server can require it for starting work (`REQUIRE_EXTENSION_FOR_WORK=true`); it counts as connected while it checks in.
 - **Offline:** records wait in a local queue (max 5,000) and are sent when the connection returns, in batches of 200.
 - **No duplicates:** each record has a client-generated id and the server ignores ids it already has, so
   re-sending a batch (lost response, restart) is safe.

@@ -1,6 +1,15 @@
 <?php
 
 return [
+    // Behind a host's load balancer the real visitor address arrives in X-Forwarded-For, and the network rules depend
+    // on it. List the proxy addresses (or "*" on a host where only the proxy can reach the app).
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    // Employees start tickets, projects and timers only while checked in, and add time only to days they attended.
+    'require_check_in_for_work' => (bool) env('ATTENDANCE_REQUIRE_CHECK_IN', true),
+    // Checking out after more working time than this asks "did you really work until now?".
+    'confirm_after_minutes' => 600,
+
     // Leave types and their yearly allowance in days (null = not limited). Per-employee overrides live in `leave_allowances`.
     'leave_types' => [
         'annual' => ['label' => 'Annual leave', 'days' => 14],
@@ -15,19 +24,19 @@ return [
     // Defaults for the single settings row (admins change them in the app).
     'defaults' => [
         // The team's working timezone: shifts, "today" and the clock times shown to people. It is not the server's timezone
-        // (APP_TIMEZONE is often UTC), so a 09:00 shift is 09:00 for the team. Admins can change it in attendance settings,
+        // (APP_TIMEZONE is often UTC), so a 10:00 shift is 10:00 for the team. Admins can change it in attendance settings,
         // and an employee profile timezone still wins for that person.
         'timezone' => env('ATTENDANCE_TIMEZONE', 'Asia/Karachi'),
-        'workdays' => [1, 2, 3, 4, 5],
-        'start_time' => '09:00',
-        'end_time' => '18:00',
+        'workdays' => [1, 2, 3, 4, 5, 6], // Sunday is the only weekly off: 36 working hours a week
+        'start_time' => '10:00',
+        'end_time' => '17:00', // 6 working hours and an hour for breaks
         'expected_minutes' => 360, // 6 working hours a day, the same as the scheduling capacity
         'grace_minutes' => 15,
         'half_day_minutes' => 180,
         'break_allowed_minutes' => 60,
         'overtime_enabled' => true,
         'overtime_threshold_minutes' => 30,
-        'auto_close_hours' => 4,
+        'auto_close_hours' => 16, // a forgotten day stays open until shortly before the next shift
         'reminders_enabled' => true,
         'checkin_reminder_minutes' => 15,
         'checkout_reminder_minutes' => 30,

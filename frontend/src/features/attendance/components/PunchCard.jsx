@@ -1,5 +1,5 @@
 import { Button } from '../../../components/ui'
-import { clockLabel, dateLabel, minutesLabel, timeLabel } from '../attendanceFormat'
+import { clockLabel, dateLabel, extraText, minutesLabel, timeLabel } from '../attendanceFormat'
 import { liveSeconds } from '../punchMath'
 import { AccessLine } from './AccessParts'
 import { ProgressBar, StatusPill } from './AttendanceParts'
@@ -65,6 +65,8 @@ export function PunchCard({ today, now, busy, onAction }) {
               <strong>{minutesLabel(record.worked_minutes)}</strong>
               <span>worked · {minutesLabel(record.break_minutes)} on breaks</span>
               <small>Checked out at {timeLabel(record.check_out_at, timezone)}</small>
+              {extraText(record) && <small className="is-warn">{extraText(record)}</small>}
+              {canDo('check_in') && <Button type="button" variant="secondary" loading={busyAction === 'check-in'} loadingText="Checking in…" disabled={Boolean(busyAction)} onClick={() => onAction('check-in')}>Check in again</Button>}
             </div>
           ) : (
             <>
@@ -90,7 +92,7 @@ export function PunchCard({ today, now, busy, onAction }) {
 
       {state === 'not_started' && KIND_COPY[kind] && <p className="att-callout">{KIND_COPY[kind](note)}</p>}
       {note && kind === 'workday' && <p className="att-callout">{note}</p>}
-      {state === 'finished' && record.auto_closed && <p className="att-callout is-warn">This day was closed automatically because there was no check-out. Request a correction so it is right.</p>}
+      {state === 'finished' && record.auto_closed && <p className="att-callout is-warn">This day was closed automatically because there was no check-out, so no working hours are counted. Request a correction with the time you finished.</p>}
       <AccessLine access={today.access} />
       <p className="att-fine">Times use the server clock in {timezone}. Nothing is recorded about where you are or what you do on your computer.</p>
     </section>

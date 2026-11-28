@@ -19,6 +19,9 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="SNAPSHOTS_TIMEZONE" value="UTC"/>
+        <!-- Many suites log time without attendance; WorkRulesTest switches this on. -->
+        <env name="ATTENDANCE_REQUIRE_CHECK_IN" value="false"/>
         <!-- The suite predates admin-only scheduling: tests of the older auto-scheduling flow rely on this; the new flow is tested with the setting turned on. -->
         <env name="SCHEDULING_ADMIN_ONLY" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

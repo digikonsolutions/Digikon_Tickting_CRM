@@ -20,7 +20,7 @@ export function usePunch({ onDone, onError }) {
       onDone(next, action)
     } catch (reason) {
       const errors = reason.errors ?? {}
-      const field = errors.reason ? 'reason' : errors.day_note ? 'day_note' : null
+      const field = errors.reason ? 'reason' : errors.day_note ? 'day_note' : errors.confirm_long_day ? 'confirm_long_day' : null
       if (field) {
         setAsking({ action, field, message: errors[field][0], extra })
       } else {
@@ -33,7 +33,7 @@ export function usePunch({ onDone, onError }) {
   }, [onDone, onError])
 
   const prompt = asking
-    ? <PunchPrompt key={`${asking.action}-${asking.field}`} prompt={asking} busy={busy} onClose={() => setAsking(null)} onSubmit={(text) => run(asking.action, { ...asking.extra, [asking.field]: text })} />
+    ? <PunchPrompt key={`${asking.action}-${asking.field}`} prompt={asking} busy={busy} onClose={() => setAsking(null)} onSubmit={(value) => run(asking.action, { ...asking.extra, [asking.field]: value })} />
     : null
 
   return { busy, run, prompt }

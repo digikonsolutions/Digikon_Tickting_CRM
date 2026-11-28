@@ -135,6 +135,50 @@ class SupportWorkflow
         };
     }
 
+    /** Whether this person may send the ticket back as "not mine": only its owner, while it is unfinished. */
+    public function canReturn(Ticket $ticket, User $actor): bool
+    {
+        return $ticket->usesLifecycle() && $this->isOwner($ticket, $actor) && ! in_array($ticket->status, ['resolved', 'closed', 'rejected'], true);
+    }
+
+    /**
+     * "Not mine": the owner gives the ticket back with a reason. It loses its owner and returns to triage, so an
+     * administrator assigns it again. The reason is internal; the agency only sees the status change.
+     */
+    public function returnToDispatch(Ticket $ticket, User $actor, string $reason): Ticket
+    {
+        $returned = DB::transaction(function () use ($ticket, $actor, $reason): Ticket {
+            $locked = Ticket::query()->lockForUpdate()->findOrFail($ticket->id);
+            abort_unless($this->canReturn($locked, $actor), 403, 'Only the owner of an unfinished ticket can send it back.');
+            $from = $locked->status;
+            app(\App\Services\TimeTracker::class)->stopForTickets([$locked->id], 'returned');
+
+            $changes = ['assigned_to_id' => null];
+            if (! in_array($from, ['new', 'triage'], true)) {
+                $changes += ['status' => 'triage', 'waiting_reason' => null, 'waiting_kind' => null, 'follow_up_date' => null, 'waiting_since' => null];
+            }
+            $locked->forceFill($changes)->save();
+            if ($from === 'waiting_agency') {
+                $this->sla->resume($locked);
+            }
+            if (isset($changes['status'])) {
+                $this->recorder->record($locked, 'status_changed', ['from' => $from, 'to' => 'triage', 'from_label' => TicketStatus::label($from), 'to_label' => TicketStatus::label('triage')], $actor, 'public');
+            }
+            $this->recorder->record($locked, 'returned', ['reason' => $reason], $actor, 'internal');
+
+            return $locked->fresh();
+        });
+
+        foreach (User::query()->where('role', \App\Enums\Role::Admin->value)->where('is_active', true)->get() as $admin) {
+            rescue(fn () => $admin->notifyNow(new \App\Notifications\SupportReturnedNotice([
+                'ticket_id' => $returned->id, 'ticket_key' => $returned->ref, 'title' => 'A support ticket was sent back',
+                'body' => "{$actor->name}: {$reason}", 'url_path' => "/staff/tickets/{$returned->ref}", 'actor_name' => $actor->name,
+            ])));
+        }
+
+        return $returned;
+    }
+
     public function insideReopenWindow(Ticket $ticket): bool
     {
         $since = $ticket->status === 'closed' ? $ticket->closed_at : $ticket->resolved_at;
@@ -160,6 +204,9 @@ class SupportWorkflow
                 throw ValidationException::withMessages(['status' => 'A ticket that is '.TicketStatus::label($from).' cannot move to '.TicketStatus::label($to).'.']);
             }
             abort_unless($this->mayDo($locked, $from, $to, $actor), 403, 'You do not have permission to make this change.');
+            if ($to === 'in_progress') {
+                app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($actor, 'status');
+            }
             if (! $this->fitsOwner($locked, $from, $to)) {
                 throw ValidationException::withMessages(['status' => $locked->assigned_to_id === null ? 'Nobody owns this ticket. Move it to triage and assign it first.' : 'This ticket has an owner, so it goes back to In progress.']);
             }

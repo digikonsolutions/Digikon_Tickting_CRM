@@ -8,7 +8,7 @@ export const STATUS = Object.freeze({
   on_leave: { label: 'On leave', hint: 'Approved leave.' },
   holiday: { label: 'Holiday', hint: 'A company holiday.' },
   weekly_off: { label: 'Weekly off', hint: 'Not a working day in this schedule.' },
-  incomplete: { label: 'Incomplete', hint: 'Not checked out. The day was closed automatically: request a correction.' },
+  incomplete: { label: 'Incomplete', hint: 'Not checked out. No working hours count until a correction is approved.' },
 })
 
 export const STATUS_ORDER = ['present', 'late', 'half_day', 'incomplete', 'absent', 'on_leave', 'holiday', 'weekly_off']
@@ -117,4 +117,13 @@ export function describeDay(day) {
   if (day.status === 'weekly_off') return 'Weekly off.'
   if (day.status === 'absent') return 'No attendance was recorded. If you worked, request a correction.'
   return ''
+}
+
+const EXTRA_STATUS = { pending: 'waiting for approval', approved: 'approved', rejected: 'not approved' }
+
+// "2h overtime, waiting for approval": a day's time beyond the ordinary week, or null when there is none.
+export function extraText(record) {
+  if (!record?.extra_minutes) return null
+  const kind = record.off_day_work ? 'day off' : 'overtime'
+  return `${minutesLabel(record.extra_minutes)} ${kind}, ${EXTRA_STATUS[record.extra_status] ?? record.extra_status}`
 }

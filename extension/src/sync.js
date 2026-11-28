@@ -4,6 +4,9 @@
 export const BATCH = 200
 const MAX_QUEUE = 5000
 
+// Sent with the check-in so the server knows the extension itself is running (and which version).
+const extensionVersion = () => globalThis.chrome?.runtime?.getManifest?.().version ?? 'dev'
+
 export function normalizeApiBase(value) {
   try {
     const url = new URL(String(value).trim())
@@ -29,20 +32,23 @@ async function csrfHeader(apiBase, cookies, fetchImpl) {
  * One sync pass. Returns the new status and the ids that the server stored (or already had).
  * `status.allowed` is only true while the signed-in employee has accepted the current notice.
  */
-export async function runSync({ apiBase, queue, cookies, fetchImpl = fetch }) {
+export async function runSync({ apiBase, queue, cookies, computer = null, fetchImpl = fetch }) {
   const status = { signedIn: false, allowed: false, recording: false, activeWork: null, snapshots: null, error: null }
   const stored = new Set()
 
   let check
   try {
-    check = await fetchImpl(`${apiBase}/browser-history/status`, { credentials: 'include', headers: { Accept: 'application/json' } })
+    check = await fetchImpl(`${apiBase}/browser-history/status`, { credentials: 'include', headers: { Accept: 'application/json', 'X-Digikon-Extension': extensionVersion(), ...(computer ? { 'X-Digikon-Computer': computer } : {}) } })
   } catch {
     return { status: { ...status, error: 'offline' }, stored, offline: true }
   }
   if (check.status === 401 || check.status === 419) return { status, stored }
-  if (check.status === 403) return { status: { ...status, signedIn: true }, stored }
+  // Signed in, but not as someone who is tracked (an administrator or an agency account, for example).
+  if (check.status === 403) return { status: { ...status, signedIn: true, error: 'not employee' }, stored }
   if (!check.ok) return { status: { ...status, error: `server ${check.status}` }, stored }
-  const body = await check.json().catch(() => ({}))
+  const body = await check.json().catch(() => null)
+  // A page instead of data: the address points at the website, not at the API.
+  if (body === null) return { status: { ...status, error: 'not api' }, stored }
   status.signedIn = true
   status.allowed = body.tracking_allowed === true
   // The server says when to record: only while the employee has a ticket (or a ticket-less project) in progress.

@@ -23,7 +23,7 @@ final class AttendanceCalculator
      * @param  iterable<object{started_at: CarbonInterface, ended_at: CarbonInterface|null}>  $breaks
      * @return array{span_minutes: int, break_minutes: int, worked_minutes: int, is_late: bool, late_minutes: int, overtime_minutes: int}
      */
-    public static function metrics(AttendancePolicy $policy, CarbonInterface $in, ?CarbonInterface $out, iterable $breaks, CarbonInterface $now): array
+    public static function metrics(AttendancePolicy $policy, CarbonInterface $in, ?CarbonInterface $out, iterable $breaks, CarbonInterface $now, ?string $workDate = null): array
     {
         $end = $out ?? $now;
         if ($end->getTimestamp() < $in->getTimestamp()) {
@@ -31,18 +31,25 @@ final class AttendanceCalculator
         }
 
         $break = 0;
+        $away = 0; // between checking out and checking in again the same day
         foreach ($breaks as $item) {
             $from = $item->started_at->getTimestamp() < $in->getTimestamp() ? $in : $item->started_at;
             $to = $item->ended_at ?? $end;
             $to = $to->getTimestamp() > $end->getTimestamp() ? $end : $to;
-            $break += self::minutes($from, $to);
+            if (($item->source ?? null) === 'gap') {
+                $away += self::minutes($from, $to);
+            } else {
+                $break += self::minutes($from, $to);
+            }
         }
 
         $span = self::minutes($in, $end);
-        $worked = max(0, $span - $break);
+        $worked = max(0, $span - $break - $away);
 
-        $start = $policy->shiftStart($policy->localDate($in));
-        $isLate = $in->getTimestamp() > $start->getTimestamp() + $policy->grace * 60;
+        $date = $workDate ?? $policy->workDate($in);
+        $start = $policy->shiftStart($date);
+        // Nobody is late on a day they were not scheduled to work.
+        $isLate = $policy->isWorkday($date) && $in->getTimestamp() > $start->getTimestamp() + $policy->grace * 60;
         $late = $isLate ? self::minutes($start, $in) : 0;
 
         $overtime = $policy->overtimeEnabled && $worked > $policy->expected + $policy->overtimeThreshold

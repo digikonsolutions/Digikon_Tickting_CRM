@@ -43,7 +43,7 @@ class TicketAccess
     /** Staff on a support-module ticket: anyone holding a capability, or the person it is assigned to. */
     public function isSupportStaff(User $user, Ticket $ticket): bool
     {
-        return $ticket->usesLifecycle() && StaffCapability::isStaff($user) && (StaffCapability::any($user) || $ticket->assigned_to_id === $user->id);
+        return $ticket->usesLifecycle() && StaffCapability::isStaff($user) && (StaffCapability::seesQueue($user) || $ticket->assigned_to_id === $user->id || $ticket->reviewer_id === $user->id);
     }
 
     public function isAssignedEmployee(User $user, Ticket $ticket): bool

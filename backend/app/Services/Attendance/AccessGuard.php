@@ -161,10 +161,21 @@ class AccessGuard
         }
 
         $active = AttendanceDevice::query()->where('user_id', $user->id)->whereNotNull('approved_at')->whereNull('revoked_at')->count();
+        // Once a browser has been revoked or removed, a replacement waits for an administrator: otherwise clearing the
+        // cookies (or removing a device) would quietly open the door again.
+        $replaced = AttendanceDevice::query()->where('user_id', $user->id)->whereNotNull('revoked_at')->exists();
         $fresh = Str::random(48);
-        $within = $active < max(1, (int) $group->device_limit);
+        $within = ! $replaced && $active < max(1, (int) $group->device_limit);
+        $label = self::label((string) $request->userAgent());
+        // One waiting entry per kind of browser: repeated refused tries reuse it instead of piling up new ones.
+        $waiting = $within ? null : AttendanceDevice::query()->where('user_id', $user->id)->where('label', $label)->whereNull('approved_at')->whereNull('revoked_at')->first();
+        if ($waiting !== null) {
+            $waiting->forceFill(['token_hash' => hash('sha256', $fresh), 'last_seen_at' => now()])->save();
+
+            return [$waiting, 'unregistered', $fresh];
+        }
         $device = AttendanceDevice::query()->create([
-            'user_id' => $user->id, 'token_hash' => hash('sha256', $fresh), 'label' => self::label((string) $request->userAgent()),
+            'user_id' => $user->id, 'token_hash' => hash('sha256', $fresh), 'label' => $label,
             'approved_at' => $within ? now() : null, 'first_seen_at' => now(), 'last_seen_at' => now(),
         ]);
 

@@ -10,6 +10,8 @@ import { Badge, Button, Icon, Loader } from '../components/ui'
 import { NotificationBell } from '../features/notifications'
 import { TimerPill } from '../features/time'
 import { MonitoringConsent, useHeartbeat } from '../features/activity'
+import { ExtensionNotice } from '../features/activity/components/ExtensionNotice'
+import { SignOutGuard } from '../features/attendance/components/SignOutGuard'
 import { AssistantWidget } from '../features/assistant'
 import { useUrgentCounts } from '../features/admin/pages/useUrgentCounts'
 import { useOpenRushCount } from '../features/queue/useOpenRushCount'
@@ -79,6 +81,10 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/staff/reports', label: 'Support reports', icon: 'chart', section: 'Support' },
     { to: '/staff/workload', label: 'Support workload', icon: 'users', section: 'Support' },
     { to: '/staff/settings', label: 'Support settings', icon: 'settings', section: 'Support' },
+    { to: '/admin/private-reports', label: 'Private reports', icon: 'shield', section: 'People' },
+    { to: '/admin/requests', label: 'Employee requests', icon: 'inbox', section: 'People' },
+    { to: '/admin/announcements', label: 'Announcements', icon: 'bell', section: 'People' },
+    { to: '/admin/presence', label: 'Presence and notices', icon: 'alert', section: 'People' },
     // Less-used pages: tucked behind the "More" toggle instead of crowding the main list.
     { to: '/admin/reports', label: 'Business reports', icon: 'chart', section: 'More' },
     { to: '/admin/time', label: 'Time report', icon: 'clock', section: 'More' },
@@ -88,16 +94,23 @@ const SIDEBAR_ITEMS = Object.freeze({
   [ROLES.TEAM_LEAD]: [{ to: '/profile', label: 'My profile', icon: 'user' }],
   [ROLES.QA]: [{ to: '/profile', label: 'My profile', icon: 'user' }],
   [ROLES.EMPLOYEE]: [
-    // Day first (where am I, am I checked in), then the work in the order it is done, then time, help and feedback.
-    { to: '/my-work', label: 'Overview', icon: 'dashboard', section: 'My day', end: true },
+    // Day first (where am I, am I checked in), then the work, then what to ask for, pay, the team and about me.
+    { to: '/my-work', label: 'Home', icon: 'dashboard', section: 'My day', end: true },
     { to: '/my-work/attendance', label: 'Attendance', icon: 'check', section: 'My day' },
-    { to: '/my-work/week', label: 'Week', icon: 'calendar', section: 'My day' },
-    { to: '/my-work/time', label: 'Time', icon: 'clock', section: 'My day' },
+    { to: '/my-work/help', label: 'Requests', icon: 'inbox', section: 'My day' },
     { to: '/my-work/tickets', label: 'Tickets', icon: 'ticket', section: 'My work' },
     { to: '/my-work/projects', label: 'Projects', icon: 'briefcase', section: 'My work' },
-    { to: '/my-work/requests', label: 'Requests', icon: 'chat', section: 'My work' },
-    { to: '/staff/tickets', label: 'Support queue', icon: 'inbox', section: 'Help' },
-    { to: '/my-feedback', label: 'My feedback', icon: 'chat', section: 'Help' },
+    { to: '/staff/tickets', label: 'My support tickets', icon: 'inbox', section: 'My work' },
+    { to: '/my-work/week', label: 'Week', icon: 'calendar', section: 'My work' },
+    { to: '/my-work/time', label: 'Time', icon: 'clock', section: 'My work' },
+    { to: '/my-work/requests', label: 'Waiting on others', icon: 'chat', section: 'My work' },
+    { to: '/my-work/documents', label: 'Pay and documents', icon: 'file', section: 'Company' },
+    { to: '/my-work/announcements', label: 'Announcements', icon: 'bell', section: 'Company' },
+    { to: '/my-work/team', label: 'Team', icon: 'users', section: 'Company' },
+    { to: '/my-work/notices', label: 'Questions and notices', icon: 'alert', section: 'Me' },
+    { to: '/my-feedback', label: 'My feedback', icon: 'chat', section: 'Me' },
+    { to: '/my-work/data', label: 'My data', icon: 'search', section: 'Me' },
+    { to: '/my-work/private-reports', label: 'Private reports', icon: 'shield', section: 'Me' },
   ],
   [ROLES.AGENCY_OWNER]: agencyNav(ROLES.AGENCY_OWNER),
   [ROLES.AGENCY_MEMBER]: [
@@ -118,6 +131,10 @@ const BREADCRUMB_PARENTS = [
   [/^\/admin\/projects\/\d+$/, { label: 'All projects', to: '/admin/projects' }],
   [/^\/admin\/attendance\/employees\/\d+$/, { label: 'Attendance', to: '/admin/attendance' }],
   [/^\/admin\/timeline-reviews\/\d+$/, { label: 'Timeline reviews', to: '/admin/timeline-reviews' }],
+  [/^\/admin\/private-reports\/\d+$/, { label: 'Private reports', to: '/admin/private-reports' }],
+  [/^\/my-work\/private-reports\/\d+$/, { label: 'Private reports', to: '/my-work/private-reports' }],
+  [/^\/my-work\/help\/\d+$/, { label: 'Requests', to: '/my-work/help' }],
+  [/^\/admin\/requests\/\d+$/, { label: 'Employee requests', to: '/admin/requests' }],
   [/^\/admin\/agencies\/\d+$/, { label: 'Agencies', to: '/admin/agencies' }],
   [/^\/admin\/employees\/\d+(\/activity)?$/, { label: 'Employees', to: '/admin/employees' }],
   [/^\/admin\/(employees|agency-owners)\/new$/, null],
@@ -134,6 +151,8 @@ export function AppLayout() {
   const navigate = useNavigate()
   const [signOutError, setSignOutError] = useState(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
+  // Employees are asked first, in case they are still checked in or a timer is running.
+  const [isLeaving, setIsLeaving] = useState(false)
   const [isNavOpen, setIsNavOpen] = useState(false)
   // Silent for employees only: no panel, no indicator. Everything it records is visible to admins alone.
   useHeartbeat(user.role === ROLES.EMPLOYEE)
@@ -176,6 +195,10 @@ export function AppLayout() {
       ? 'Agency'
       : /^\/admin\/timeline-reviews\/\d+$/.test(location.pathname)
       ? 'Scheduling'
+      : /\/private-reports\/\d+$/.test(location.pathname)
+      ? 'Report'
+      : /\/(my-work\/help|admin\/requests)\/\d+$/.test(location.pathname)
+      ? 'Request'
       : /^\/agency\/clients\/\d+$/.test(location.pathname)
       ? 'Client'
       : /^\/agency\/employees\/\d+\/activity$/.test(location.pathname)
@@ -264,6 +287,8 @@ export function AppLayout() {
       })
     }
   }
+
+  const requestSignOut = () => (user.role === ROLES.EMPLOYEE ? setIsLeaving(true) : handleSignOut())
 
   // The mobile drawer behaves like a dialog: focus moves in and stays in, Escape closes it, the page behind does
   // not scroll, and focus returns to the Menu button when it closes.
@@ -399,7 +424,7 @@ export function AppLayout() {
             type="button"
             aria-label={isSigningOut ? 'Signing out' : 'Logout'}
             title="Logout"
-            onClick={handleSignOut}
+            onClick={requestSignOut}
             disabled={isSigningOut}
           >
             <Icon name="logout" size={18} />
@@ -456,7 +481,7 @@ export function AppLayout() {
                   <Link className="hum-link" to="/notifications"><Icon name="bell" size={17} />Notifications</Link>
                   <Link className="hum-link" to="/settings/notifications"><Icon name="settings" size={17} />Notification settings</Link>
                 </nav>
-                <button type="button" onClick={handleSignOut} disabled={isSigningOut}>
+                <button type="button" onClick={requestSignOut} disabled={isSigningOut}>
                   <Icon name="logout" size={17} />
                   {isSigningOut ? 'Signing out…' : 'Logout'}
                 </button>
@@ -466,10 +491,12 @@ export function AppLayout() {
         </header>
         <main className="dashboard-content">
           <ApiErrorMessage error={signOutError} />
+          {user.role === ROLES.EMPLOYEE && <ExtensionNotice />}
           <Outlet />
         </main>
       </div>
       <AssistantWidget />
+      {isLeaving && <SignOutGuard onClose={() => setIsLeaving(false)} onSignOut={() => { setIsLeaving(false); handleSignOut() }} />}
     </div>
   )
 }

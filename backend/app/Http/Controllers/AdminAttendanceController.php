@@ -21,7 +21,9 @@ use App\Services\Attendance\LeaveService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Administrators: the board, records, requests, settings and reports. Routes are admin-only. */
@@ -102,6 +104,11 @@ class AdminAttendanceController extends Controller
 
         $in = $policy->at($date, $data['check_in']);
         $out = filled($data['check_out'] ?? null) ? $policy->at(($data['check_out_next_day'] ?? false) ? CarbonImmutable::parse($date)->addDay()->toDateString() : $date, $data['check_out']) : null;
+        foreach (['check_in' => $in, 'check_out' => $out] as $field => $at) {
+            if ($at !== null && $at->getTimestamp() > now()->getTimestamp()) {
+                throw ValidationException::withMessages([$field => 'That time has not happened yet.']);
+            }
+        }
         $record = $this->attendance->applyTimes($employee, $date, $in, $out, 'admin_edit', $data['reason'], $request->user());
 
         return response()->json(['record' => $this->attendance->payload($record, $policy)]);
@@ -190,9 +197,56 @@ class AdminAttendanceController extends Controller
             'type' => ['required', Rule::in(array_keys($this->leave->types()))],
             'days' => ['required', 'numeric', 'between:0,366'],
         ]);
-        LeaveAllowance::query()->updateOrCreate(['user_id' => $data['user_id'], 'year' => $data['year'], 'type' => $data['type']], ['days' => $data['days']]);
+        $key = ['user_id' => $data['user_id'], 'year' => $data['year'], 'type' => $data['type']];
+        $before = LeaveAllowance::query()->where($key)->value('days');
+        LeaveAllowance::query()->updateOrCreate($key, ['days' => $data['days']]);
+        $this->audit($request, 'allowance_saved', 'Leave allowance of '.User::query()->find($data['user_id'])?->name." ({$data['type']} {$data['year']}): ".($before === null ? 'default' : (float) $before).' to '.(float) $data['days']);
 
         return response()->json(['saved' => true]);
+    }
+
+    // ---------------------------------------------------------- extra hours
+
+    /** Overtime and day-off work, waiting first. */
+    public function extra(Request $request): JsonResponse
+    {
+        $status = $request->query('status');
+        $rows = AttendanceRecord::query()->with('user')->where('extra_status', '!=', 'none')
+            ->when(in_array($status, ['pending', 'approved', 'rejected'], true), fn ($q) => $q->where('extra_status', $status))
+            ->orderByRaw("extra_status = 'pending' desc")->orderByDesc('work_date')->orderByDesc('id')->limit(200)->get();
+        $reviewers = User::query()->whereIn('id', $rows->pluck('extra_reviewed_by')->filter())->pluck('name', 'id');
+
+        return response()->json(['extra' => $rows->map(fn (AttendanceRecord $r): array => $this->extraPayload($r, $reviewers[$r->extra_reviewed_by] ?? null))->values()]);
+    }
+
+    public function decideExtra(Request $request, AttendanceRecord $record, string $decision): JsonResponse
+    {
+        abort_unless(in_array($decision, ['approve', 'reject'], true), 404);
+        $note = $request->validate(['note' => $decision === 'reject' ? ['required', 'string', 'min:3', 'max:500'] : ['nullable', 'string', 'max:500']])['note'] ?? null;
+        $record = $this->attendance->decideExtra($record, $request->user(), $decision === 'approve', $note);
+
+        return response()->json(['extra' => $this->extraPayload($record->load('user'), $request->user()->name)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function extraPayload(AttendanceRecord $record, ?string $reviewer): array
+    {
+        $policy = $this->attendance->policy($record->user);
+
+        return [
+            'id' => $record->id,
+            'employee' => ['id' => $record->user_id, 'name' => $record->user?->name],
+            'work_date' => $record->work_date->toDateString(),
+            'kind' => $record->off_day_work ? 'day_off' : 'overtime',
+            'extra_minutes' => $record->extraMinutes(),
+            'worked_minutes' => $record->worked_minutes,
+            'check_in_at' => $record->check_in_at?->toIso8601String(),
+            'check_out_at' => $record->check_out_at?->toIso8601String(),
+            'timezone' => $policy->timezone,
+            'status' => $record->extra_status,
+            'note' => $record->extra_note,
+            'reviewed_by' => $reviewer,
+        ];
     }
 
     // ------------------------------------------------------------- settings
@@ -212,7 +266,21 @@ class AdminAttendanceController extends Controller
     {
         $data = $request->validated();
         $data['workdays'] = array_values($data['workdays']);
-        AttendanceSetting::current()->update($data);
+        $setting = AttendanceSetting::current();
+        $before = $setting->only(array_keys($data));
+        // A change of working days starts today: earlier days keep being judged by the old ones.
+        $sorted = fn (array $days): array => collect($days)->map(fn ($d) => (int) $d)->sort()->values()->all();
+        $today = CarbonImmutable::now(AttendancePolicy::validTimezone($setting->timezone))->toDateString();
+        $history = [];
+        if ($sorted($data['workdays']) !== $sorted($setting->workdays) && $setting->workdays_since?->toDateString() !== $today) {
+            $history = ['previous_workdays' => $setting->workdays, 'workdays_since' => $today];
+        }
+        $setting->update($data + $history);
+        $changed = collect($data)->filter(fn ($value, $key) => $value != $before[$key])
+            ->map(fn ($value, $key) => "{$key} ".json_encode($before[$key]).' to '.json_encode($value))->values();
+        if ($changed->isNotEmpty()) {
+            $this->audit($request, 'settings_saved', 'Rules changed: '.$changed->implode(', '));
+        }
 
         return $this->settings();
     }
@@ -221,12 +289,14 @@ class AdminAttendanceController extends Controller
     {
         $data = $request->validate(['date' => ['required', 'date_format:Y-m-d'], 'name' => ['required', 'string', 'max:120']]);
         AttendanceHoliday::query()->updateOrCreate(['date' => $data['date']], ['name' => $data['name']]);
+        $this->audit($request, 'holiday_saved', "Holiday {$data['date']} saved: {$data['name']}");
 
         return $this->settings();
     }
 
-    public function deleteHoliday(AttendanceHoliday $holiday): JsonResponse
+    public function deleteHoliday(Request $request, AttendanceHoliday $holiday): JsonResponse
     {
+        $this->audit($request, 'holiday_deleted', "Holiday {$holiday->date->toDateString()} removed: {$holiday->name}");
         $holiday->delete();
 
         return $this->settings();
@@ -246,8 +316,15 @@ class AdminAttendanceController extends Controller
             'grace_minutes' => ['nullable', 'integer', 'between:0,180'],
         ]);
         $values = array_filter($data, fn ($value) => $value !== null && $value !== []);
+        $this->audit($request, 'shift_saved', "Shift of {$employee->name}: ".($values === [] ? 'back to the organisation shift' : json_encode($values)));
         if ($values === []) {
-            AttendanceSchedule::query()->where('user_id', $employee->id)->delete();
+            // Only the shift is cleared: the person stays in their access-rule group.
+            $own = AttendanceSchedule::query()->where('user_id', $employee->id)->first();
+            if ($own?->policy_group_id !== null) {
+                $own->forceFill(['timezone' => null, 'workdays' => null, 'start_time' => null, 'end_time' => null, 'expected_minutes' => null, 'grace_minutes' => null])->save();
+            } else {
+                $own?->delete();
+            }
         } else {
             AttendanceSchedule::query()->updateOrCreate(['user_id' => $employee->id], [
                 'timezone' => $data['timezone'] ?? null, 'workdays' => ! empty($data['workdays']) ? array_values($data['workdays']) : null,
@@ -257,6 +334,12 @@ class AdminAttendanceController extends Controller
         }
 
         return $this->settings();
+    }
+
+    /** Changes to the rules go in the same log as access changes: who, what and when. */
+    private function audit(Request $request, string $action, string $summary): void
+    {
+        DB::table('attendance_access_audits')->insert(['actor_id' => $request->user()->id, 'action' => $action, 'summary' => mb_substr($summary, 0, 300), 'created_at' => now()]);
     }
 
     // -------------------------------------------------------------- reports
@@ -284,14 +367,14 @@ class AdminAttendanceController extends Controller
             $out = fopen('php://output', 'w');
             $cell = fn ($value) => is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value; // spreadsheet formulas are not run
             if ($daily) {
-                fputcsv($out, ['Employee', 'Date', 'Status', 'Check in', 'Check out', 'Timezone', 'Working minutes', 'Break minutes', 'Late minutes', 'Overtime minutes', 'Tracked on tickets (minutes)', 'Adjusted', 'Note']);
+                fputcsv($out, ['Employee', 'Date', 'Status', 'Check in', 'Check out', 'Timezone', 'Working minutes', 'Break minutes', 'Late minutes', 'Overtime minutes', 'Tracked on tickets (minutes)', 'Adjusted', 'Note', 'Day off', 'Extra minutes', 'Extra approval']);
                 foreach ($report['daily'] as $row) {
-                    fputcsv($out, array_map($cell, [$row['employee'], $row['date'], $row['status'], $row['check_in'], $row['check_out'], $row['timezone'], $row['worked_minutes'], $row['break_minutes'], $row['late_minutes'], $row['overtime_minutes'], $row['tracked_minutes'], $row['adjusted'], $row['note']]));
+                    fputcsv($out, array_map($cell, [$row['employee'], $row['date'], $row['status'], $row['check_in'], $row['check_out'], $row['timezone'], $row['worked_minutes'], $row['break_minutes'], $row['late_minutes'], $row['overtime_minutes'], $row['tracked_minutes'], $row['adjusted'], $row['note'], $row['day_off'], $row['extra_minutes'], $row['extra_status']]));
                 }
             } else {
-                fputcsv($out, ['Employee', 'Email', 'Scheduled days', 'Present', 'On time', 'Late', 'Half day', 'Incomplete', 'Absent', 'On leave', 'Holidays', 'Working minutes', 'Break minutes', 'Overtime minutes', 'Tracked on tickets (minutes)', 'Expected minutes']);
+                fputcsv($out, ['Employee', 'Email', 'Scheduled days', 'Present', 'On time', 'Late', 'Half day', 'Incomplete', 'Absent', 'On leave', 'Holidays', 'Working minutes', 'Break minutes', 'Overtime minutes', 'Tracked on tickets (minutes)', 'Expected minutes', 'Rejected punches', 'Normal minutes', 'Approved overtime minutes', 'Approved day-off minutes', 'Extra minutes waiting', 'Target minutes']);
                 foreach ($report['rows'] as $row) {
-                    fputcsv($out, array_map($cell, [$row['employee']['name'], $row['employee']['email'], $row['scheduled_days'], $row['present'], $row['on_time'], $row['late'], $row['half_day'], $row['incomplete'], $row['absent'], $row['on_leave'], $row['holidays'], $row['worked_minutes'], $row['break_minutes'], $row['overtime_minutes'], $row['tracked_minutes'], $row['expected_minutes']]));
+                    fputcsv($out, array_map($cell, [$row['employee']['name'], $row['employee']['email'], $row['scheduled_days'], $row['present'], $row['on_time'], $row['late'], $row['half_day'], $row['incomplete'], $row['absent'], $row['on_leave'], $row['holidays'], $row['worked_minutes'], $row['break_minutes'], $row['overtime_minutes'], $row['tracked_minutes'], $row['expected_minutes'], $row['rejected_punches'], $row['normal_minutes'], $row['overtime_approved_minutes'], $row['day_off_approved_minutes'], $row['extra_pending_minutes'], $row['target_minutes']]));
                 }
             }
             fclose($out);

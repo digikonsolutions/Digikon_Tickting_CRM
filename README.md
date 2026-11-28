@@ -205,7 +205,7 @@ This is the part to read carefully. The notice you accept at first sign-in, the 
 
 **Who can see it:** Digikon administrators, and the **owner of the agency you are currently assigned to**, only for the time you work for that agency and only what was recorded after you accepted the sharing version of the notice. The owner never sees your IP address or browser name. **You cannot see these dashboards in your own account**, and nobody (not even an admin) can edit the data. Records are kept for 365 days by default and then deleted.
 
-**Browser extension:** install it from `extension/` (see `extension/README.md`), enter your Digikon API address in its settings, sign in to Digikon in the same browser profile, and accept the notice. The toolbar popup has an **on/off switch**. The toolbar icon shows **REC** while recording, and your *My work* page says when recording is on and for which ticket, and warns when a ticket is in progress but the extension is not connected. It never records private windows and sends nothing until you have accepted the notice.
+**Browser extension:** install it from `extension/` (see `extension/README.md`), enter your Digikon API address in its settings, sign in to Digikon in the same browser profile, and accept the notice. The toolbar popup shows when recording is on and for which ticket; there is no off switch. With `REQUIRE_EXTENSION_FOR_WORK=true` in the API `.env`, an employee can start work only while the extension is connected, and the web app says so when it is not. It never records private windows and sends nothing until you have accepted the notice.
 
 ### Profile and password
 

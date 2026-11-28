@@ -1,12 +1,11 @@
 import { effectiveApiBase, readManaged } from '../src/config.js'
+import { problemText } from '../src/problem.js'
 const $ = (id) => document.getElementById(id)
 
 async function render() {
   const { settings: stored = {}, queue = [], status = {}, snapshotLast = null, snapshotNote = null } = await chrome.storage.local.get(['settings', 'queue', 'status', 'snapshotLast', 'snapshotNote'])
   // A managed install supplies the address; the popup treats it as set.
   const settings = { ...stored, apiBase: effectiveApiBase(stored, await readManaged()) }
-  const enabled = settings.enabled !== false
-  $('enabled').checked = enabled
   $('queue').textContent = String(queue.length)
   $('last').textContent = status.lastSync ? new Date(status.lastSync).toLocaleTimeString() : '—'
 
@@ -15,16 +14,15 @@ async function render() {
   if (!settings.apiBase) {
     state.textContent = 'Not set up: open Settings and add your Digikon address.'
     state.className = 'bad'
-  } else if (status.error === 'offline') {
-    state.textContent = 'Offline: will send when the connection returns.'
+  } else if (problemText(status, settings.apiBase)) {
+    state.textContent = problemText(status, settings.apiBase)
+    state.className = 'bad'
   } else if (!status.signedIn) {
-    state.textContent = 'Sign in to Digikon in this browser.'
+    state.textContent = `Sign in to Digikon in this browser. The extension is using ${settings.apiBase}`
     state.className = 'bad'
   } else if (!status.allowed) {
     state.textContent = 'Paused: accept the work activity notice in Digikon.'
     state.className = 'bad'
-  } else if (!enabled) {
-    state.textContent = 'Tracking is switched off.'
   } else if (!status.recording) {
     state.textContent = 'Not recording: no ticket or project is in progress.'
   } else {
@@ -33,20 +31,10 @@ async function render() {
     state.className = 'ok'
   }
   const snap = $('snap')
-  snap.hidden = !(status.snapshots && enabled)
+  snap.hidden = !status.snapshots
   const last = snapshotLast ? ` Last: ${new Date(snapshotLast).toLocaleTimeString()}.` : ''
   snap.textContent = status.snapshots ? `Snapshots on in working hours: a small picture of the tab in front, every ${status.snapshots.min_minutes} to ${status.snapshots.max_minutes} minutes.${last}${snapshotNote ? ` ${snapshotNote.text} (${new Date(snapshotNote.at).toLocaleTimeString()})` : ''}` : ''
-  $('hint').textContent = enabled
-    ? 'Records the address (without anything after “?” or “#”), title and time of the tabs you use. Never page content, passwords or private windows.'
-    : 'Nothing new is recorded while this is off.'
 }
-
-$('enabled').addEventListener('change', async (event) => {
-  const { settings = {} } = await chrome.storage.local.get('settings')
-  await chrome.storage.local.set({ settings: { ...settings, enabled: event.target.checked } })
-  await chrome.runtime.sendMessage({ type: 'settings-changed' })
-  render()
-})
 
 $('sync').addEventListener('click', async (event) => {
   event.target.disabled = true
@@ -55,10 +43,6 @@ $('sync').addEventListener('click', async (event) => {
   render()
 })
 
-$('clear').addEventListener('click', async () => {
-  await chrome.runtime.sendMessage({ type: 'clear-queue' })
-  render()
-})
 
 $('options').addEventListener('click', (event) => {
   event.preventDefault()

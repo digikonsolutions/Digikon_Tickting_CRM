@@ -232,7 +232,7 @@ class StaffSupportToolsController extends Controller
             'assigned_to_id' => ['required_if:action,assign', 'nullable', 'integer'], 'priority' => ['required_if:action,priority', Rule::in(['low', 'normal', 'high', 'urgent'])],
             'to' => ['required_if:action,transition', Rule::in(\App\Support\TicketStatus::LIFECYCLE)], 'reason' => ['nullable', 'string', 'max:2000'], 'waiting_reason' => ['nullable', 'string', 'max:500'], 'follow_up_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
-        abort_unless(StaffCapability::any($request->user()), 403);
+        abort_unless(StaffCapability::seesQueue($request->user()), 403);
         $results = [];
         foreach (array_unique($data['refs']) as $ref) {
             $ticket = Ticket::query()->where('ref', $ref)->first();

@@ -19,7 +19,7 @@ location, and no use of browser activity or project time as proof. The server's 
 - **Day** = the employee's local calendar date of the check-in (`work_date`). One record per employee per day.
 
 ## 3. Policy (admin, `attendance_settings`; per-employee overrides in `attendance_schedules`)
-Defaults: 6 expected working hours a day (360 min, half-day line 180 min), shift 09:00-18:00, Monday to Friday, 15 min grace. Timezone · workdays (ISO weekdays; the rest are weekly offs) · shift start/end · expected minutes · late grace ·
+Defaults: 6 expected working hours a day (360 min, half-day line 180 min), 36 a week, shift 10:00-17:00, Monday to Saturday (Sunday off), 15 min grace. Changing the working days applies from that day; earlier dates keep the old ones. Timezone · workdays (ISO weekdays; the rest are weekly offs) · shift start/end · expected minutes · late grace ·
 half-day threshold (working time below it = half day) · break allowance · overtime on/off and threshold · auto-close
 window after shift end · reminder timings · how many days back a correction may be requested.
 Company holidays: `attendance_holidays`. Leave: types and yearly allowances in `config/attendance.php`, per-employee
@@ -37,7 +37,24 @@ Working on a weekly off or holiday is allowed and counts as present (flagged "wo
 - Check-in after check-out the same day is refused with a pointer to "request a correction" (no duplicate days).
 - Check-out ends any open break at that moment. Only one break is open at a time; breaks need an active check-in.
 - Forgotten check-out: `attendance:close-stale` closes the day at the scheduled shift end (or the check-in if later) once the
-  auto-close window passes, marks it **incomplete + auto-closed**, and notifies the employee to request a correction.
+  auto-close window passes (and always before the next shift starts), marks it **incomplete + auto-closed**, counts **no
+  working hours or overtime** for it, and notifies the employee to request a correction.
+- **Work needs attendance.** Employees start tickets, projects and timers only while checked in, add time by hand only to
+  days they attended, and start nothing on approved leave. `ATTENDANCE_REQUIRE_CHECK_IN=false` switches this off.
+- A forgotten day stays open until an hour before the next shift. Checking out after more than 10 working hours asks for
+  confirmation. Checking in again the same day reopens the record; the time away is not counted.
+- **Normal hours, overtime and day-off work are separate.** Overtime (workdays, beyond the expected time plus the
+  threshold) and all work on a weekly off or holiday wait for an administrator's approval (Requests, Extra hours).
+  Changing a day's hours asks for a new decision. The week is measured against 36 normal hours.
+- Times typed in the team timezone are stored as the real moment (earlier versions stored them shifted).
+- **Signing out is not checking out.** An employee who is checked in (or has a ticket timer running) is asked: check out and
+  sign out, sign out and stay checked in, or cancel. Signing out while open also sends a notice. Checking out stops a
+  running ticket timer.
+- On a shift that runs past midnight, a punch before that shift ends belongs to the day it started.
+- Nobody is late on a weekly off or holiday. A half day of leave still allows check-in. Leave cannot be approved for a day
+  that already has attendance. Admins cannot record a time that has not happened.
+- Reports count a person from their joining date and keep deactivated employees for the days they worked. An account with
+  attendance or leave history cannot be deleted, only deactivated.
 - Corrections: one pending request per employee per date; approving applies it with a before/after audit row; admins can
   also edit directly (reason required, audited). Leave blocks self check-in on approved leave days.
 
@@ -73,10 +90,11 @@ Built from `docs/attendance-roadmap.md` phases 0-2 (first slice). Admin: Attenda
 - **Networks** (`attendance_networks`): IPv4/IPv6 CIDR; ranges wider than /16 (IPv4) or /32 (IPv6) are refused.
 - **Devices** (`attendance_devices`): an HttpOnly cookie `att_device`; only its SHA-256 is stored. The first browser is trusted,
   more within the limit are accepted and shown once for review, beyond the limit they wait for approval (and follow the group's mode).
-  Employees can remove their own browsers; admins approve or revoke.
+  Employees can remove their own browsers; admins approve or revoke. After any removal or revocation, a new browser waits
+  for an administrator. Removals and rule changes (settings, shifts, holidays, allowances) are written to the access audit log.
 - **Events** (`attendance_events`): one row per real punch (IP, network/device status, reason, day note, review state), plus blocked
   attempts. Repeated punches write nothing. Admin-only; employees never see addresses.
 - Judged in `AccessGuard` before the punch; auto-close and corrections are not punches and are never blocked.
-- Behind a host's proxy set `TRUSTED_PROXIES` (comma list or `*`) so `X-Forwarded-For` gives the real visitor address.
+- Behind a host's proxy set `TRUSTED_PROXIES` (comma list or `*`, in `.env` or the server) so `X-Forwarded-For` gives the real visitor address.
 - Team timezone: `ATTENDANCE_TIMEZONE` (default Asia/Karachi); an employee profile timezone still wins.
 Not built yet: team-lead approvals, alerts/digests, attended-vs-tracked report, multiple sessions per day, offline retry.

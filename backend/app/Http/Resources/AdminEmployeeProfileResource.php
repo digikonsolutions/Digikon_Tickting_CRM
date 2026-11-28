@@ -128,6 +128,8 @@ class AdminEmployeeProfileResource extends JsonResource
             'verified_at' => $document->verified_at?->toISOString(),
             'verified_by' => $document->verifier?->name,
             'created_at' => $document->created_at?->toISOString(),
+            'period' => $document->period,
+            'shared' => $document->shared_at !== null,
         ];
     }
 }

@@ -1,5 +1,5 @@
 import { Button, Drawer } from '../../../components/ui'
-import { dateLabel, describeDay, minutesLabel, STATUS, timeLabel } from '../attendanceFormat'
+import { dateLabel, describeDay, extraText, minutesLabel, STATUS, timeLabel } from '../attendanceFormat'
 import { StatusPill } from './AttendanceParts'
 
 /** One day in a side panel: the status and why, the punches, the breaks and what was tracked on tickets. */
@@ -19,13 +19,13 @@ export function DayDetail({ day, timezone, onClose, onCorrect, canCorrect, extra
                 <div><dt>Attendance duration</dt><dd>{minutesLabel(record.span_minutes)}</dd></div>
                 <div><dt>Breaks</dt><dd>{minutesLabel(record.break_minutes)}</dd></div>
                 <div><dt>Working time</dt><dd><strong>{minutesLabel(record.worked_minutes)}</strong></dd></div>
-                <div><dt>Overtime</dt><dd>{record.overtime_minutes ? minutesLabel(record.overtime_minutes) : '–'}</dd></div>
+                <div><dt>Extra time</dt><dd>{extraText(record) ?? '–'}{record.extra_note ? <small> · {record.extra_note}</small> : null}</dd></div>
               </dl>
               {record.breaks.length > 0 && (
                 <section>
-                  <h3>Breaks</h3>
+                  <h3>Breaks and time away</h3>
                   <ul className="att-list">
-                    {record.breaks.map((item) => <li key={item.id}><span>{timeLabel(item.started_at, timezone)} – {item.ended_at ? timeLabel(item.ended_at, timezone) : 'now'}</span><strong>{minutesLabel(item.minutes)}</strong></li>)}
+                    {record.breaks.map((item) => <li key={item.id}><span>{timeLabel(item.started_at, timezone)} – {item.ended_at ? timeLabel(item.ended_at, timezone) : 'now'}{item.away ? ' (checked out)' : ''}</span><strong>{minutesLabel(item.minutes)}</strong></li>)}
                   </ul>
                 </section>
               )}

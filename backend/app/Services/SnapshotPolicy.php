@@ -60,10 +60,10 @@ class SnapshotPolicy
         return $allowed === [] || $this->matches($domain, $allowed);
     }
 
-    /** Working hours: the configured days and time window in the application timezone. */
+    /** Working hours: the configured days and time window in the team's timezone, not the server's. */
     public function inWorkingHours(?\Carbon\CarbonInterface $at = null): bool
     {
-        $at = ($at ?? now())->copy()->setTimezone(config('app.timezone'));
+        $at = ($at ?? now())->copy()->setTimezone(config('activity.snapshots.timezone'));
         if (! in_array($at->dayOfWeekIso, (array) config('activity.snapshots.days'), true)) {
             return false;
         }

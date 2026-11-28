@@ -117,6 +117,18 @@ class WorkSnapshotTest extends TestCase
         $this->assertSame(1, WorkSnapshot::count());
     }
 
+    public function test_working_hours_follow_the_team_timezone_not_the_servers(): void
+    {
+        config(['app.timezone' => 'UTC', 'activity.snapshots.timezone' => 'Asia/Karachi', 'activity.snapshots.hours_start' => '10:00', 'activity.snapshots.hours_end' => '17:00', 'activity.snapshots.days' => [1, 2, 3, 4, 5, 6]]);
+        $policy = app(\App\Services\SnapshotPolicy::class);
+        $at = fn (string $time) => \Carbon\CarbonImmutable::parse($time, 'Asia/Karachi')->utc();
+
+        $this->assertTrue($policy->inWorkingHours($at('2026-12-09 10:00')));   // 05:00 on a UTC server
+        $this->assertTrue($policy->inWorkingHours($at('2026-12-09 16:59')));
+        $this->assertFalse($policy->inWorkingHours($at('2026-12-09 17:00')));
+        $this->assertFalse($policy->inWorkingHours($at('2026-12-13 12:00')));  // Sunday
+    }
+
     public function test_only_the_employee_uploads_and_the_status_says_when_to_take_them(): void
     {
         foreach (['owner', 'client', 'admin'] as $who) {

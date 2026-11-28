@@ -172,6 +172,7 @@ class EmployeeActivityTest extends TestCase
 
     public function test_performance_combines_sessions_time_schedule_and_logins(): void
     {
+        config(['activity.workday_start' => '09:00']);
         $employee = $this->u['employee'];
         $day = CarbonImmutable::now(config('app.timezone'))->subDays(2)->startOfDay();
         WorkSession::create(['employee_id' => $employee->id, 'started_at' => $day->setTime(9, 40), 'last_heartbeat_at' => $day->setTime(12, 0), 'ended_at' => $day->setTime(12, 0), 'active_seconds' => 7200, 'idle_seconds' => 1800]);

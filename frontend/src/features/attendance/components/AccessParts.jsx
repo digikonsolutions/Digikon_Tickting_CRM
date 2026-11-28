@@ -51,7 +51,7 @@ export function DevicesCard({ access }) {
   }
 
   return (
-    <Card title="Your devices" description="Browsers you punch from. Remove one you no longer use; it registers again next time you punch from it.">
+    <Card title="Your devices" description="Browsers you punch from. Remove one you no longer use. After that, a new browser waits for an administrator to approve it.">
       {data.devices.length === 0 ? <p className="att-muted">No device registered yet. The browser you check in from is registered automatically.</p> : (
         <ul className="att-devices">
           {data.devices.map((device) => (

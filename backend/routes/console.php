@@ -35,3 +35,7 @@ Schedule::command('tickets:run-recurring')->dailyAt('06:00')->timezone(config('s
 // Attendance: close days left open after the shift, and send the check-in and check-out reminders (each once).
 Schedule::command('attendance:close-stale')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('attendance:remind')->everyFiveMinutes()->withoutOverlapping();
+
+// Employee requests past their reply date, and (when PRESENCE_MODE is on) attendance compared with activity.
+Schedule::command('requests:remind')->hourly()->withoutOverlapping();
+Schedule::command('presence:check')->everyFiveMinutes()->withoutOverlapping();

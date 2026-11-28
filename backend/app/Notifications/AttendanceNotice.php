@@ -6,7 +6,7 @@ namespace App\Notifications;
  * Attendance and leave news that matters: a missed check-out, a reminder, a correction or leave request and its decision.
  * Stored with an optional `dedupe_key` so the scheduler can never send the same reminder twice.
  */
-class AttendanceNotice extends TicketNotification
+class AttendanceNotice extends CompanyNotice
 {
     public static function type(): string
     {

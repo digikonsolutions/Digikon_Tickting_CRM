@@ -13,6 +13,8 @@ class AttendanceSetting extends Model
     {
         return [
             'workdays' => 'array',
+            'previous_workdays' => 'array',
+            'workdays_since' => 'date:Y-m-d',
             'overtime_enabled' => 'boolean',
             'reminders_enabled' => 'boolean',
             'access_enabled' => 'boolean',

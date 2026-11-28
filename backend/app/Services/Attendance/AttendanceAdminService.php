@@ -105,6 +105,7 @@ class AttendanceAdminService
                 'worked_minutes' => (int) $rows->sum(fn ($row) => $row['record']['worked_minutes'] ?? 0),
                 'pending_corrections' => \App\Models\AttendanceCorrection::query()->where('status', 'pending')->count(),
                 'pending_leave' => LeaveRequest::query()->where('status', 'pending')->count(),
+                'pending_extra' => AttendanceRecord::query()->where('extra_status', 'pending')->count(),
             ],
             'rows' => $rows->all(),
         ];
@@ -127,10 +128,18 @@ class AttendanceAdminService
             'month' => $from->format('Y-m'),
             'schedule' => $policy->toArray(),
             'days' => $days,
-            'summary' => $this->attendance->summarize($days, $policy),
+            'summary' => $this->attendance->summarize($days, $policy) + ['rejected_punches' => (int) ($this->rejectedPunches($from->toDateString(), $to->toDateString())[$employee->id] ?? 0)],
             'audits' => \App\Models\AttendanceAudit::query()->with('actor')->where('user_id', $employee->id)->whereBetween('work_date', [$from->toDateString(), $to->toDateString()])->orderByDesc('id')->limit(50)->get()
                 ->map(fn ($audit) => ['id' => $audit->id, 'work_date' => $audit->work_date->toDateString(), 'action' => $audit->action, 'reason' => $audit->reason, 'actor' => $audit->actor?->name, 'before' => $audit->before, 'after' => $audit->after, 'created_at' => $audit->created_at?->toIso8601String()])->all(),
         ];
+    }
+
+    /** @return Collection<int, int> punches an administrator rejected, counted per employee */
+    private function rejectedPunches(string $from, string $to): Collection
+    {
+        return \App\Models\AttendanceEvent::query()->where('review_status', 'rejected')
+            ->whereBetween('created_at', [CarbonImmutable::parse($from)->startOfDay(), CarbonImmutable::parse($to)->endOfDay()])
+            ->selectRaw('user_id, COUNT(*) AS total')->groupBy('user_id')->pluck('total', 'user_id');
     }
 
     /**
@@ -142,17 +151,22 @@ class AttendanceAdminService
     {
         $rows = [];
         $daily = [];
-        foreach ($this->employees()->when($userId, fn ($employees) => $employees->where('id', $userId)) as $employee) {
+        // People who have since left still appear for the days they worked.
+        $leavers = User::query()->with('employeeProfile')->where('role', Role::Employee->value)->where('is_active', false)
+            ->whereIn('id', AttendanceRecord::query()->whereBetween('work_date', [$from, $to])->select('user_id'))->get();
+        $people = $this->employees()->concat($leavers)->sortBy('name')->values();
+        $rejected = $this->rejectedPunches($from, $to);
+        foreach ($people->when($userId, fn ($employees) => $employees->where('id', $userId)) as $employee) {
             $policy = $this->attendance->policy($employee);
             $days = $this->attendance->days($employee, $from, $to);
             $summary = $this->attendance->summarize($days, $policy);
-            $rows[] = ['employee' => ['id' => $employee->id, 'name' => $employee->name, 'email' => $employee->email], ...$summary];
+            $rows[] = ['employee' => ['id' => $employee->id, 'name' => $employee->name, 'email' => $employee->email], ...$summary, 'rejected_punches' => (int) ($rejected[$employee->id] ?? 0)];
             if ($withDaily) {
                 foreach ($days as $day) {
                     if ($day['is_future']) {
                         continue;
                     }
-                    $daily[] = ['employee' => $employee->name, 'date' => $day['date'], 'status' => $day['status'] ?? '', 'check_in' => $day['record']['check_in_at'] ?? null, 'check_out' => $day['record']['check_out_at'] ?? null, 'timezone' => $policy->timezone, 'worked_minutes' => $day['record']['worked_minutes'] ?? 0, 'break_minutes' => $day['record']['break_minutes'] ?? 0, 'late_minutes' => $day['record']['late_minutes'] ?? 0, 'overtime_minutes' => $day['record']['overtime_minutes'] ?? 0, 'tracked_minutes' => $day['tracked_minutes'], 'adjusted' => ($day['record']['adjusted'] ?? false) ? 'yes' : '', 'note' => $day['holiday'] ?? ($day['leave']['type'] ?? '')];
+                    $daily[] = ['employee' => $employee->name, 'date' => $day['date'], 'status' => $day['status'] ?? '', 'check_in' => $day['record']['check_in_at'] ?? null, 'check_out' => $day['record']['check_out_at'] ?? null, 'timezone' => $policy->timezone, 'worked_minutes' => $day['record']['worked_minutes'] ?? 0, 'break_minutes' => $day['record']['break_minutes'] ?? 0, 'late_minutes' => $day['record']['late_minutes'] ?? 0, 'overtime_minutes' => $day['record']['overtime_minutes'] ?? 0, 'tracked_minutes' => $day['tracked_minutes'], 'adjusted' => ($day['record']['adjusted'] ?? false) ? 'yes' : '', 'note' => $day['holiday'] ?? ($day['leave']['type'] ?? ''), 'day_off' => ($day['record']['off_day_work'] ?? false) ? 'yes' : '', 'extra_minutes' => $day['record']['extra_minutes'] ?? 0, 'extra_status' => ($day['record']['extra_status'] ?? 'none') === 'none' ? '' : $day['record']['extra_status']];
                 }
             }
         }

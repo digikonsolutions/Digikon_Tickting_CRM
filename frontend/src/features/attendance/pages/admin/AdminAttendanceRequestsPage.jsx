@@ -23,19 +23,19 @@ function Person({ employee, when }) {
   )
 }
 
-/** Corrections and leave waiting for a decision, with the facts needed to decide in one place. */
+/** Corrections, leave and extra hours waiting for a decision, with the facts needed to decide in one place. */
 export function AdminAttendanceRequestsPage() {
   const { pending, refreshPending } = useOutletContext()
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'leave' ? 'leave' : 'corrections'
+  const tab = ['leave', 'extra'].includes(params.get('tab')) ? params.get('tab') : 'corrections'
   const [status, setStatus] = useState('pending')
   const [review, setReview] = useState(null)
   const [busy, setBusy] = useState(null)
 
   const load = useCallback(async () => {
-    const [corrections, leave] = await Promise.all([authService.listAdminAttendanceCorrections(status), authService.listAdminLeave(status)])
-    return { corrections: corrections.corrections, leave: leave.requests }
+    const [corrections, leave, extra] = await Promise.all([authService.listAdminAttendanceCorrections(status), authService.listAdminLeave(status), authService.listAdminExtraHours(status)])
+    return { corrections: corrections.corrections, leave: leave.requests, extra: extra.extra }
   }, [status])
   const { data, error, isLoading, reload } = useAsync(load)
   const done = () => { setReview(null); reload(); refreshPending() }
@@ -56,6 +56,7 @@ export function AdminAttendanceRequestsPage() {
   const tabs = [
     { id: 'corrections', label: 'Corrections', count: pending.corrections || undefined },
     { id: 'leave', label: 'Leave', count: pending.leave || undefined },
+    { id: 'extra', label: 'Extra hours', count: pending.extra || undefined },
   ]
   const kindLabel = (kind) => CORRECTION_KINDS.find((item) => item.value === kind)?.label ?? kind
 
@@ -63,7 +64,7 @@ export function AdminAttendanceRequestsPage() {
     <div className="att-stack">
       <Card>
         <div className="att-filters">
-          <Tabs tabs={tabs} activeTab={tab} onChange={(id) => setParams(id === 'leave' ? { tab: 'leave' } : {})} label="Request type" />
+          <Tabs tabs={tabs} activeTab={tab} onChange={(id) => setParams(id === 'corrections' ? {} : { tab: id })} label="Request type" />
           <FilterChips label="Show" options={STATUS_FILTERS} value={status} onChange={setStatus} />
         </div>
       </Card>
@@ -134,15 +135,46 @@ export function AdminAttendanceRequestsPage() {
         </Card>
       )}
 
+      {data && tab === 'extra' && (
+        <Card aria-busy={isLoading}>
+          {data.extra.length === 0 ? <EmptyState title="Nothing here">{status === 'pending' ? 'No overtime or day-off work is waiting for you.' : 'No extra hours match.'}</EmptyState> : (
+            <ul className="att-requests">
+              {data.extra.map((item) => (
+                <li key={item.id}>
+                  <div className="att-request-main">
+                    <Person employee={item.employee} when={dateLabel(item.work_date, { weekday: 'long', month: 'long', day: 'numeric' })} />
+                    <strong>{minutesLabel(item.extra_minutes)} {item.kind === 'day_off' ? 'work on a day off' : 'overtime'}</strong>
+                    <span>{timeLabel(item.check_in_at, item.timezone)} – {timeLabel(item.check_out_at, item.timezone)} · {minutesLabel(item.worked_minutes)} worked</span>
+                    {item.note && <p className="att-review-note">{item.reviewed_by}: {item.note}</p>}
+                  </div>
+                  <div className="att-request-side">
+                    <Badge variant={BADGE[item.status] ?? 'slate'}>{item.status}</Badge>
+                    {item.status === 'pending' && (
+                      <>
+                        <Button type="button" size="sm" onClick={() => setReview({ kind: 'extra', item, decision: 'approve' })}>Approve</Button>
+                        <Button type="button" size="sm" variant="secondary" onClick={() => setReview({ kind: 'extra', item, decision: 'reject' })}>Reject</Button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="att-fine">Times are in each employee's own timezone.</p>
+        </Card>
+      )}
+
       {review && (
         <ReviewModal
           open
           decision={review.decision}
-          title={review.kind === 'leave' ? `leave for ${review.item.employee.name}` : `the correction for ${review.item.employee.name}`}
-          summary={review.kind === 'leave'
+          title={review.kind === 'leave' ? `leave for ${review.item.employee.name}` : review.kind === 'extra' ? `extra hours for ${review.item.employee.name}` : `the correction for ${review.item.employee.name}`}
+          summary={review.kind === 'extra'
+            ? <p className="att-muted">{minutesLabel(review.item.extra_minutes)} {review.item.kind === 'day_off' ? 'of work on a day off' : 'of overtime'} on {dateLabel(review.item.work_date)}.</p>
+            : review.kind === 'leave'
             ? <p className="att-muted">{review.item.type_label}, {review.item.days} day(s), {dateLabel(review.item.start_date)}{review.item.start_date !== review.item.end_date ? ` – ${dateLabel(review.item.end_date)}` : ''}.</p>
             : <p className="att-muted">{dateLabel(review.item.work_date)}: {timeLabel(review.item.requested_check_in, review.item.timezone)} – {review.item.requested_check_out ? timeLabel(review.item.requested_check_out, review.item.timezone) : 'open'}{review.item.requested_check_out ? ` (${minutesLabel((new Date(review.item.requested_check_out) - new Date(review.item.requested_check_in)) / 60000)} on site, before breaks)` : ''}.</p>}
-          run={(decision, note) => (review.kind === 'leave' ? authService.reviewAdminLeave(review.item.id, decision, note) : authService.reviewAdminAttendanceCorrection(review.item.id, decision, note))}
+          run={(decision, note) => (review.kind === 'leave' ? authService.reviewAdminLeave(review.item.id, decision, note) : review.kind === 'extra' ? authService.reviewAdminExtraHours(review.item.id, decision, note) : authService.reviewAdminAttendanceCorrection(review.item.id, decision, note))}
           onClose={() => setReview(null)}
           onDone={done}
         />

@@ -1,4 +1,5 @@
 import { effectiveApiBase, readManaged } from '../src/config.js'
+import { BUILT_API_BASE } from '../src/defaults.js'
 import { normalizeApiBase } from '../src/sync.js'
 
 const form = document.getElementById('form')
@@ -14,7 +15,7 @@ chrome.storage.local.get('settings').then(async ({ settings }) => {
   const managed = await readManaged()
   input.value = effectiveApiBase(settings, managed)
   // Set by the organisation: show it, but it cannot be changed here.
-  if (managed.apiBase) {
+  if (managed.apiBase || BUILT_API_BASE) {
     input.disabled = true
     form.querySelector('button[type=submit]')?.setAttribute('disabled', 'true')
     say('This address is set by your organisation.')
@@ -35,7 +36,7 @@ form.addEventListener('submit', async (event) => {
     return
   }
   const { settings = {} } = await chrome.storage.local.get('settings')
-  await chrome.storage.local.set({ settings: { enabled: true, ...settings, apiBase } })
+  await chrome.storage.local.set({ settings: { ...settings, apiBase } })
   input.value = apiBase
   await chrome.runtime.sendMessage({ type: 'sync-now' })
   say('Saved. The popup shows whether you are signed in and tracking.')

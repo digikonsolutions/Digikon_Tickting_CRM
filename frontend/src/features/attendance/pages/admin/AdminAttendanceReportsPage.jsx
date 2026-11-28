@@ -26,8 +26,8 @@ export function AdminAttendanceReportsPage() {
 
   const totals = useMemo(() => (data?.rows ?? []).reduce((sum, row) => ({
     present: sum.present + row.present_scheduled, late: sum.late + row.late, absent: sum.absent + row.absent, leave: sum.leave + row.on_leave,
-    worked: sum.worked + row.worked_minutes, overtime: sum.overtime + row.overtime_minutes, scheduled: sum.scheduled + row.scheduled_days,
-  }), { present: 0, late: 0, absent: 0, leave: 0, worked: 0, overtime: 0, scheduled: 0 }), [data])
+    worked: sum.worked + row.worked_minutes, normal: sum.normal + row.normal_minutes, overtime: sum.overtime + row.overtime_approved_minutes, dayOff: sum.dayOff + row.day_off_approved_minutes, waiting: sum.waiting + row.extra_pending_minutes, scheduled: sum.scheduled + row.scheduled_days,
+  }), { present: 0, late: 0, absent: 0, leave: 0, worked: 0, normal: 0, overtime: 0, dayOff: 0, waiting: 0, scheduled: 0 }), [data])
 
   const presets = [{ value: 'last7', label: 'Last 7 days' }, { value: 'month', label: 'This month' }, { value: 'last-month', label: 'Last month' }, { value: 'custom', label: 'Custom' }]
   const tooLong = (new Date(range.to) - new Date(range.from)) / 86400000 > 186
@@ -64,7 +64,7 @@ export function AdminAttendanceReportsPage() {
           {data.rows.length === 0 ? <EmptyState title="No employees">There is nobody to report on.</EmptyState> : (
             <div className="att-table-scroll" role="region" aria-label="Attendance report" tabIndex={0}>
               <table className="att-table">
-                <thead><tr><th scope="col">Employee</th><th scope="col">Attendance</th><th scope="col">Present</th><th scope="col">Late</th><th scope="col">Absent</th><th scope="col">On leave</th><th scope="col">Working time</th><th scope="col">Overtime</th><th scope="col">On tickets</th></tr></thead>
+                <thead><tr><th scope="col">Employee</th><th scope="col">Attendance</th><th scope="col">Present</th><th scope="col">Late</th><th scope="col">Absent</th><th scope="col">On leave</th><th scope="col">Normal hours</th><th scope="col">Overtime (approved)</th><th scope="col">Day off (approved)</th><th scope="col">Waiting</th><th scope="col">Total worked</th><th scope="col">On tickets</th><th scope="col">Rejected punches</th></tr></thead>
                 <tbody>
                   {data.rows.map((row) => {
                     const rate = row.scheduled_days ? Math.round((row.present_scheduled / row.scheduled_days) * 100) : null
@@ -76,16 +76,20 @@ export function AdminAttendanceReportsPage() {
                         <td data-label="Late">{row.late || '–'}</td>
                         <td data-label="Absent">{row.absent ? <strong className="att-overdue">{row.absent}</strong> : '–'}</td>
                         <td data-label="On leave">{row.on_leave || '–'}</td>
-                        <td data-label="Working time"><strong>{minutesLabel(row.worked_minutes)}</strong> <small>of {minutesLabel(row.expected_minutes)}</small></td>
-                        <td data-label="Overtime">{row.overtime_minutes ? minutesLabel(row.overtime_minutes) : '–'}</td>
+                        <td data-label="Normal hours"><strong>{minutesLabel(row.normal_minutes)}</strong> <small>of {minutesLabel(row.target_minutes)}</small></td>
+                        <td data-label="Overtime (approved)">{row.overtime_approved_minutes ? minutesLabel(row.overtime_approved_minutes) : '–'}</td>
+                        <td data-label="Day off (approved)">{row.day_off_approved_minutes ? minutesLabel(row.day_off_approved_minutes) : '–'}</td>
+                        <td data-label="Waiting">{row.extra_pending_minutes ? <strong className="att-overdue">{minutesLabel(row.extra_pending_minutes)}</strong> : '–'}</td>
+                        <td data-label="Total worked">{minutesLabel(row.worked_minutes)}</td>
                         <td data-label="On tickets">{row.tracked_minutes ? minutesLabel(row.tracked_minutes) : '–'}</td>
+                        <td data-label="Rejected punches">{row.rejected_punches || '–'}</td>
                       </tr>
                     )
                   })}
                 </tbody>
                 {data.rows.length > 1 && (
                   <tfoot>
-                    <tr><th scope="row">Total</th><td>{totals.scheduled ? `${Math.round((totals.present / totals.scheduled) * 100)}%` : '–'}</td><td>{totals.present}</td><td>{totals.late}</td><td>{totals.absent}</td><td>{totals.leave}</td><td><strong>{minutesLabel(totals.worked)}</strong></td><td>{minutesLabel(totals.overtime)}</td><td /></tr>
+                    <tr><th scope="row">Total</th><td>{totals.scheduled ? `${Math.round((totals.present / totals.scheduled) * 100)}%` : '–'}</td><td>{totals.present}</td><td>{totals.late}</td><td>{totals.absent}</td><td>{totals.leave}</td><td>{minutesLabel(totals.normal)}</td><td>{minutesLabel(totals.overtime)}</td><td>{minutesLabel(totals.dayOff)}</td><td>{minutesLabel(totals.waiting)}</td><td><strong>{minutesLabel(totals.worked)}</strong></td><td /><td /></tr>
                   </tfoot>
                 )}
               </table>

@@ -10,6 +10,7 @@ import { DayTimeline, ProgressBar, StatusLegend, SummaryTiles, WeekBars } from '
 import { useServerNow } from '../useServerNow'
 import { CorrectionModal, LeaveModal } from '../components/RequestModals'
 import { PunchCard } from '../components/PunchCard'
+import { WorkStatus } from '../../self-service/WorkStatus'
 
 const DONE_COPY = {
   'check-in': (today) => `Checked in at ${timeLabel(today.record?.check_in_at, today.timezone)}.`,
@@ -72,8 +73,15 @@ export function AttendanceTodayPage() {
   }
 
   const weekDays = data.week.days
-  const weekWorked = data.week.summary.worked_minutes
-  const weekExpected = data.week.summary.expected_minutes
+  // The week is measured in normal hours against its full target; extra time is shown beside it, never inside it.
+  const weekly = data.week.summary
+  const weekWorked = weekly.normal_minutes ?? weekly.worked_minutes
+  const weekExpected = weekly.target_minutes ?? weekly.expected_minutes
+  const extras = [
+    weekly.overtime_approved_minutes && `${minutesLabel(weekly.overtime_approved_minutes)} overtime`,
+    weekly.day_off_approved_minutes && `${minutesLabel(weekly.day_off_approved_minutes)} day-off work`,
+    weekly.extra_pending_minutes && `${minutesLabel(weekly.extra_pending_minutes)} waiting for approval`,
+  ].filter(Boolean)
 
   return (
     <>
@@ -83,6 +91,7 @@ export function AttendanceTodayPage() {
           {actionError && !actionError.status && <> Check your connection, then try again: it is safe to repeat.</>}
         </Alert>
       )}
+      <WorkStatus />
       <div className="att-grid">
         <div className="att-col">
           <PunchCard today={today} now={now} busy={busy} onAction={run} />
@@ -93,9 +102,10 @@ export function AttendanceTodayPage() {
           </Card>
         </div>
         <aside className="att-col" aria-label="Summaries">
-          <Card title="This week" description={`${minutesLabel(weekWorked)} of ${minutesLabel(weekExpected)} expected`}>
+          <Card title="This week" description={`${minutesLabel(weekWorked)} of ${minutesLabel(weekExpected)} normal hours`}>
             <WeekBars days={weekDays} expected={today.schedule.expected_minutes} today={today.work_date} />
             <ProgressBar value={weekWorked} max={weekExpected} label="Working time this week against the expected time" />
+            {extras.length > 0 && <p className="att-muted">Extra: {extras.join(', ')}.</p>}
             <StatusLegend statuses={['present', 'late', 'half_day', 'absent', 'on_leave']} />
           </Card>
           <Card title="This month" description="Your totals so far" footer={<Link className="adm-link" to="/my-work/attendance/calendar">Open the calendar</Link>}>

@@ -68,14 +68,14 @@ If the application key is changed, keep the old one as a previous key until stor
 
 | ID | Task | Status | Days | Needs | Done when |
 |---|---|---|---|---|---|
-| T101 | Device rules: no free self-removal; replacements need approval (B1, B2) | To do | 0.5-1 | | Both bypasses are refused in tests |
-| T102 | Forgotten check-out earns no hours until corrected, never overtime (B4) | To do | 0.5-1 | Decision D2 | Reports show no unproven hours |
-| T103 | Proxy setting works; admin can see the address the server sees (B3) | To do | 0.5 | | Correct address behind the real proxy |
-| T104 | Policy group survives shift changes; warn before removing the last network (B5) | To do | 0.5 | | Covered by tests |
-| T105 | Count from joining date; keep leavers in reports (B6, B11) | To do | 0.5-1 | | New starter and leaver reports are right |
-| T106 | One audit log for all changes; deleting an account keeps attendance (B9, B10) | To do | 1-2 | Decision D5 | Every change shows who, when, before, after |
-| T107 | Show rejected and blocked punches; blocked tries create no devices (B7, B8) | To do | 1 | | Visible on record, report and review list |
-| T108 | Half-day leave, night shifts, day-off lateness, next-day check-in, input limits (B15-B21) | To do | 2 | | Each case has a passing test |
+| T101 | Device rules: no free self-removal; replacements need approval (B1, B2) | In review | 0.5-1 | | Both bypasses are refused in tests |
+| T102 | Forgotten check-out earns no hours until corrected, never overtime (B4) | In review | 0.5-1 | Decision D2 | Reports show no unproven hours |
+| T103 | Proxy setting works; admin can see the address the server sees (B3) | In review | 0.5 | | Correct address behind the real proxy |
+| T104 | Policy group survives shift changes; warn before removing the last network (B5) | In progress | 0.5 | | Covered by tests |
+| T105 | Count from joining date; keep leavers in reports (B6, B11) | In review | 0.5-1 | | New starter and leaver reports are right |
+| T106 | One audit log for all changes; deleting an account keeps attendance (B9, B10) | In progress | 1-2 | Decision D5 | Every change shows who, when, before, after |
+| T107 | Show rejected and blocked punches; blocked tries create no devices (B7, B8) | In review | 1 | | Visible on record, report and review list |
+| T108 | Half-day leave, night shifts, day-off lateness, next-day check-in, input limits (B15-B21) | In review | 2 | | Each case has a passing test |
 | T109 | Simultaneous punches, event saved with punch, stale corrections, retries (S1-S5) | To do | 1-1.5 | | Reproduced or ruled out, then fixed |
 
 ### M2 Production base
@@ -117,7 +117,7 @@ If the application key is changed, keep the old one as a previous key until stor
 |---|---|---|---|---|---|
 | T501 | Several work sessions a day | To do | 3-4 | | Old days convert without changed totals |
 | T502 | Per-day, part-time, temporary and rotating shifts | To do | 2-3 | T501 | Lateness follows the right shift |
-| T503 | Overtime needs approval | To do | 1-1.5 | | Only approved overtime is exported |
+| T503 | Overtime needs approval | In review | 1-1.5 | | Only approved overtime is exported |
 | T504 | Leave accrual, carry-over, morning or afternoon half days, holiday calendars | To do | 2-3 | Decision D4 | Balances match HR rules |
 | T505 | Month close and payroll export | To do | 2 | T503, D4 | A closed month cannot change without a logged reopen |
 
@@ -139,6 +139,10 @@ If the application key is changed, keep the old one as a previous key until stor
 | T703 | Trends dashboard, monthly PDF and CSV | To do | 2 | | Figures match the records |
 | T704 | Mark activity data as hints; check snapshot times (B12-B14) | To do | 0.5-1 | | Admin screens say what the data cannot prove |
 | T705 | Data retention, employees see their own records, privacy notice | To do | 1-2 | Decision D5 | Old data is removed on schedule |
+
+**28 November, second update.** Built in the working copy, not committed or on staging. T104 still needs the warning before
+the last network is removed. T106 logs rule changes and blocks deleting accounts with history; export and retention remain.
+T109 and B12-B14 are untouched.
 
 ## 5. Order and release rules
 

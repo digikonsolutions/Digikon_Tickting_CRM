@@ -174,6 +174,9 @@ class TicketWorkflow
             }
 
             abort_unless($lockedTicket->status === $def['from'], 422, "Cannot transition from {$lockedTicket->status} with action {$action}.");
+            if (in_array($action, ['start', 'restart_work'], true)) {
+                app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($actor, 'action');
+            }
 
             if ($def['requires_comment']) {
                 $trimmed = trim((string) $commentBody);

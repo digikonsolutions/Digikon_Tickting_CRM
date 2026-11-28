@@ -111,11 +111,17 @@ export function QueuedDocuments({ queue, onChange }) {
   )
 }
 
+// A payslip can only be added to an account that exists, so it is not offered while creating one.
+const SAVED_TYPES = [...DOCUMENT_TYPES, { value: 'payslip', label: 'Payslip' }]
+
 // Edit mode: uploads start immediately and show progress; saved documents can be verified, downloaded and removed.
 export function SavedDocuments({ employeeId, documents, onChange, onCompleteness }) {
   const { showToast } = useToast()
   const [type, setType] = useState('cv')
   const [expiresAt, setExpiresAt] = useState('')
+  // Payslips need the month they are for.
+  const [period, setPeriod] = useState('')
+  const needsPeriod = type === 'payslip' && !period
   const [uploads, setUploads] = useState([])
   const [notice, setNotice] = useState(null)
   const [removing, setRemoving] = useState(null)
@@ -135,6 +141,7 @@ export function SavedDocuments({ employeeId, documents, onChange, onCompleteness
           file,
           type,
           expiresAt,
+          period: type === 'payslip' ? period : undefined,
           onProgress: (progress) => setUploads((current) => current.map((u) => (u.key === key ? { ...u, progress } : u))),
         })
         setUploads((current) => current.filter((u) => u.key !== key))
@@ -161,6 +168,19 @@ export function SavedDocuments({ employeeId, documents, onChange, onCompleteness
     }
   }
 
+  async function toggleShared(document) {
+    setBusy(true)
+    try {
+      const { document: updated } = await authService.shareEmployeeDocument(employeeId, document.id, !document.shared)
+      onChange(docsRef.current.map((d) => (d.id === updated.id ? updated : d)))
+      showToast(updated.shared ? 'The employee can now see this document.' : 'Hidden from the employee.')
+    } catch (reason) {
+      showToast(reason.message, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function remove() {
     setBusy(true)
     try {
@@ -178,14 +198,16 @@ export function SavedDocuments({ employeeId, documents, onChange, onCompleteness
 
   return (
     <div className="emp-docs">
-      <Alert variant="info">Documents are private to administrators. Every download is recorded in the audit log.</Alert>
+      <Alert variant="info">Only administrators see a document unless you share it with the employee. Payslips are shared when uploaded. Every download is recorded in the audit log.</Alert>
       <FieldRow>
         <Select id="doc-type" label="Type for new files" value={type} onChange={(event) => setType(event.target.value)}>
-          {DOCUMENT_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {SAVED_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </Select>
-        <Input id="doc-expiry" label="Expiry date (optional)" type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
+        {type === 'payslip'
+          ? <Input id="doc-period" label="Payslip month" type="month" required value={period} onChange={(event) => setPeriod(event.target.value)} helperText="Choose the month, then add the file." />
+          : <Input id="doc-expiry" label="Expiry date (optional)" type="date" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />}
       </FieldRow>
-      <DropZone onFiles={addFiles} />
+      <DropZone onFiles={addFiles} disabled={needsPeriod} />
       {notice && <p className="ui-field-error" role="alert">{notice}</p>}
 
       {uploads.length > 0 && (
@@ -214,17 +236,21 @@ export function SavedDocuments({ employeeId, documents, onChange, onCompleteness
                 <span className="emp-thumb emp-thumb-file" aria-hidden="true"><Icon name={document.is_image ? 'image' : 'file'} size={20} /></span>
                 <div className="emp-doc-main">
                   <strong>{document.name}</strong>
-                  <span>{labelOf(DOCUMENT_TYPES, document.type)} · {formatBytes(document.size_bytes)}</span>
+                  <span>{labelOf(SAVED_TYPES, document.type)}{document.period ? ` ${document.period}` : ''} · {formatBytes(document.size_bytes)}</span>
                   <span className="emp-doc-badges">
                     {document.verified
                       ? <Badge variant="success">Verified{document.verified_by ? ` by ${document.verified_by}` : ''}</Badge>
                       : <Badge variant="slate">Not verified</Badge>}
                     {expiryBadge(document)}
+                    {document.shared && <Badge variant="info">Shared with employee</Badge>}
                   </span>
                 </div>
                 <div className="emp-doc-actions">
                   <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => toggleVerified(document)}>
                     {document.verified ? 'Unverify' : 'Verify'}
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => toggleShared(document)}>
+                    {document.shared ? 'Stop sharing' : 'Share'}
                   </Button>
                   {document.is_image && (
                     <a className="ui-button ui-button-secondary ui-button-sm" href={authService.employeeDocumentUrl(employeeId, document.id, { inline: true })} target="_blank" rel="noopener noreferrer">Preview</a>

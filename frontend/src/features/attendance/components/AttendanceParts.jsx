@@ -43,8 +43,10 @@ export function SummaryTiles({ summary, compact = false }) {
       <Stat label="Late" value={summary.late} hint="After the grace period" tone={summary.late ? 'warn' : null} />
       <Stat label="Absent" value={summary.absent} hint="No record, leave or holiday" tone={summary.absent ? 'bad' : null} />
       <Stat label="On leave" value={summary.on_leave} hint={`${summary.holidays} holiday${summary.holidays === 1 ? '' : 's'}`} />
-      <Stat label="Working time" value={minutesLabel(summary.worked_minutes)} hint={`of ${minutesLabel(summary.expected_minutes)} expected`} />
-      <Stat label="Overtime" value={minutesLabel(summary.overtime_minutes)} hint={`${minutesLabel(summary.break_minutes)} on breaks`} />
+      <Stat label="Normal hours" value={minutesLabel(summary.normal_minutes ?? summary.worked_minutes)} hint={`of ${minutesLabel(summary.expected_minutes)} expected so far`} />
+      <Stat label="Overtime" value={minutesLabel(summary.overtime_approved_minutes ?? 0)} hint="Approved" />
+      <Stat label="Day-off work" value={minutesLabel(summary.day_off_approved_minutes ?? 0)} hint="Approved" />
+      <Stat label="Waiting for approval" value={minutesLabel(summary.extra_pending_minutes ?? 0)} hint="Overtime and day-off work" tone={summary.extra_pending_minutes ? 'warn' : null} />
     </div>
   )
 }
@@ -162,7 +164,7 @@ export function DayTimeline({ record, schedule, now, timeZone }) {
         <span className="att-timeline-shift" style={{ left: pos(shiftStart), width: width(shiftStart, shiftEnd) }} title="Scheduled shift" />
         <span className={`att-timeline-work${record.check_out_at ? '' : ' is-live'}`} style={{ left: pos(start), width: width(start, end) }} />
         {record.breaks.map((item) => (
-          <span key={item.id} className="att-timeline-break" style={{ left: pos(toMs(item.started_at)), width: width(toMs(item.started_at), item.ended_at ? toMs(item.ended_at) : now) }} title={`Break ${minutesLabel(item.minutes)}`} />
+          <span key={item.id} className="att-timeline-break" style={{ left: pos(toMs(item.started_at)), width: width(toMs(item.started_at), item.ended_at ? toMs(item.ended_at) : now) }} title={`${item.away ? 'Checked out' : 'Break'} ${minutesLabel(item.minutes)}`} />
         ))}
       </div>
       <div className="att-timeline-scale" aria-hidden="true">

@@ -77,6 +77,7 @@ class TicketOperations
     public function logTime(Ticket $ticket, User $actor, array $data): void
     {
         abort_unless(StaffCapability::has($actor, 'builder', 'qa', 'triage', 'delivery_manager') || $ticket->assigned_to_id === $actor->id, 403);
+        app(\App\Services\Attendance\WorkGate::class)->assertAttended($actor, $data['entry_date'] ?? now()->toDateString(), 'entry_date');
         DB::table('ticket_time_entries')->insert([
             'ticket_id' => $ticket->id, 'user_id' => $actor->id, 'entry_date' => $data['entry_date'] ?? now()->toDateString(), 'minutes' => $data['minutes'],
             'activity' => $data['activity'] ?? 'work', 'billable' => (bool) ($data['billable'] ?? false), 'note' => $data['note'] ?? null, 'created_at' => now(), 'updated_at' => now(),

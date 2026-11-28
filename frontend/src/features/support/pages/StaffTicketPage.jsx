@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
@@ -16,6 +16,7 @@ import { QuotePanel } from '../components/QuotePanel'
 import { ScopePanel } from '../components/ScopePanel'
 import { ApprovalsPanel, RelationsPanel } from '../components/SidePanels'
 import { TimeTab } from '../components/TimeTab'
+import { NotMine } from '../components/NotMine'
 import { TransitionModal } from '../components/TransitionModal'
 import '../support.css'
 
@@ -32,6 +33,7 @@ export function StaffTicketPage() {
   const { ref } = useParams()
   const { user } = useAuth()
   const { showToast } = useToast()
+  const navigate = useNavigate()
   const [tab, setTab] = useState('conversation')
   const [transition, setTransition] = useState(null)
   const [converting, setConverting] = useState(false)
@@ -96,6 +98,7 @@ export function StaffTicketPage() {
             {transitions.map((item, index) => <Button key={item.to} type="button" size="sm" variant={item.to === 'rejected' ? 'ghost' : index === 0 || item.to === 'resolved' ? 'primary' : 'secondary'} onClick={() => setTransition(item)}>{item.label}</Button>)}
             {transitions.length === 0 && <span className="ui-field-help">No status changes are available to you right now.</span>}
             {canRoute && !ticket.converted_to && <Button type="button" size="sm" variant="ghost" onClick={() => setConverting(true)}>Convert…</Button>}
+            {ticket.can_return && <NotMine ticketRef={ticket.ref} onDone={() => { showToast('Sent back to the administrators.'); navigate('/staff/tickets') }} />}
           </div>
         )}
       </div>
@@ -143,7 +146,7 @@ export function StaffTicketPage() {
                 <div><dt>Owner</dt><dd>{ticket.assigned_to?.name ?? 'Unassigned'}</dd></div>
                 <div><dt>Reviewer</dt><dd>{ticket.reviewer?.name ?? 'None'}</dd></div>
                 <div><dt>Team</dt><dd>{ticket.assigned_team ? teamName(ticket.assigned_team) : 'None'}</dd></div>
-                <p className="ui-field-help">Triage or a delivery manager changes routing.</p>
+                <p className="ui-field-help">An administrator assigns tickets and changes routing.</p>
               </dl>
             )}
           </Card>

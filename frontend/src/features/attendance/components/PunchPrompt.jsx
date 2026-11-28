@@ -10,6 +10,20 @@ const COPY = {
 export function PunchPrompt({ prompt, busy, onSubmit, onClose }) {
   const [text, setText] = useState('')
   const copy = COPY[prompt.field]
+  // A very long day only needs a yes or a no.
+  if (prompt.field === 'confirm_long_day') {
+    return (
+      <Modal open onClose={() => !busy && onClose()} title="Did you work until now?" footer={null}>
+        <div className="att-form">
+          <p>{prompt.message}</p>
+          <div className="att-form-actions">
+            <Button type="button" variant="secondary" onClick={onClose} disabled={Boolean(busy)}>Cancel</Button>
+            <Button type="button" loading={Boolean(busy)} loadingText="Saving…" onClick={() => onSubmit(true)}>Yes, check me out now</Button>
+          </div>
+        </div>
+      </Modal>
+    )
+  }
   return (
     <Modal open onClose={() => !busy && onClose()} title={copy.title} footer={null}>
       <form className="ui-form att-form" onSubmit={(event) => { event.preventDefault(); onSubmit(text.trim()) }}>

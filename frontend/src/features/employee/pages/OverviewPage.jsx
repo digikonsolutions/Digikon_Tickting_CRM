@@ -3,6 +3,8 @@ import { Badge, CapacityBar, Card, EmptyState, PageHeader, ProjectStatusBadge } 
 import { formatDate, formatHours, getDueInfo } from '../../../lib/format'
 import { AttendanceSnapshot } from '../../attendance/components/AttendanceSnapshot'
 import { MyQueueSection } from '../../queue/components/MyQueueSection'
+import { HomePanel } from '../../self-service/HomePanel'
+import { WorkStatus } from '../../self-service/WorkStatus'
 import { ProjectActions } from '../components/ProjectActions'
 import { TicketList } from '../components/TicketItem'
 import { OPEN_PROJECT, plannedByDay, sumHours, weekDays, workspaceKpis } from '../workspace'
@@ -61,6 +63,9 @@ export function OverviewPage() {
 
       <AttendanceSnapshot />
 
+      <WorkStatus />
+
+      <HomePanel />
 
       <section className="ew-summary" aria-label="This week">
         <div className="ew-summary-hours">

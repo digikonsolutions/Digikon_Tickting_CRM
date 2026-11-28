@@ -3,7 +3,7 @@
 namespace App\Notifications;
 
 /** Confirmation of the employee's own check-in, check-out and break actions. Quiet by default (no email). */
-class AttendanceActivityNotice extends TicketNotification
+class AttendanceActivityNotice extends CompanyNotice
 {
     public static function type(): string
     {

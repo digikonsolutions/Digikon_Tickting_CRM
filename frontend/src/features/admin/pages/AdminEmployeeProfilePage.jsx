@@ -7,14 +7,15 @@ import { AdminFeedbackPanel } from '../../feedback'
 import { Alert, Avatar, Badge, Button, Card, FormActions, Modal, PageHeader, Skeleton, Tabs, useToast } from '../../../components/ui'
 import { AccountPanel, EmploymentPanel, PersonalPanel, ProfessionalPanel } from '../employee/EmployeeFormPanels'
 import { SavedDocuments } from '../employee/DocumentsPanel'
+import { LettersPanel } from '../employee/LettersPanel'
 import {
   AVAILABILITY, AVAILABILITY_VARIANT, DEPARTMENTS, EMPLOYMENT_STATUSES, STATUS_VARIANT,
   buildPayload, formFromEmployee, labelOf, tabsWithErrors,
 } from '../employee/employeeForm'
 import '../employee/employee.css'
 
-const TAB_IDS = ['account', 'personal', 'professional', 'employment', 'documents', 'feedback']
-const TAB_LABELS = { account: 'Account', personal: 'Personal', professional: 'Professional', employment: 'Employment', documents: 'Documents', feedback: 'Feedback' }
+const TAB_IDS = ['account', 'personal', 'professional', 'employment', 'documents', 'letters', 'feedback']
+const TAB_LABELS = { account: 'Account', personal: 'Personal', professional: 'Professional', employment: 'Employment', documents: 'Documents', letters: 'Letters', feedback: 'Feedback' }
 const REVEAL_SECONDS = 30
 
 export function AdminEmployeeProfilePage() {
@@ -205,6 +206,14 @@ function ProfileEditor({ initial }) {
             {tab === 'personal' && <PersonalPanel {...panelProps} onReveal={() => setReveal({ stage: 'confirm' })} />}
             {tab === 'professional' && <ProfessionalPanel {...panelProps} />}
             {tab === 'employment' && <EmploymentPanel {...panelProps} />}
+            {tab === 'letters' && (
+              <LettersPanel
+                employeeId={employee.id}
+                employeeCode={employee.profile.employee_code}
+                profileDirty={JSON.stringify(values) !== JSON.stringify(formFromEmployee(employee))}
+                onGoToTab={setTab}
+              />
+            )}
             {tab === 'feedback' && <AdminFeedbackPanel employeeId={employee.id} employeeName={employee.name} />}
             {tab === 'documents' && (
               <SavedDocuments
@@ -216,9 +225,8 @@ function ProfileEditor({ initial }) {
             )}
           </div>
           <ApiErrorMessage error={apiError} />
-          {tab === 'documents'
-            ? <p className="ui-field-help">Documents save automatically. The other tabs save with the button below.</p>
-            : <FormActions submitLabel="Save changes" loadingLabel="Saving…" loading={saving} />}
+          {tab === 'documents' && <p className="ui-field-help">Documents save automatically. The other tabs save with the button below.</p>}
+          {tab !== 'documents' && tab !== 'letters' && <FormActions submitLabel="Save changes" loadingLabel="Saving…" loading={saving} />}
         </form>
       </Card>
 

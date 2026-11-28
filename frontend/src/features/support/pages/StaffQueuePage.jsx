@@ -16,6 +16,8 @@ const PRIMARY_VIEWS = [
 const MORE_VIEWS = [
   { id: 'new', label: 'New' }, { id: 'waiting_third_party', label: 'Waiting for third party' }, { id: 'qa', label: 'In QA' }, { id: 'resolved', label: 'Resolved' }, { id: 'reopened', label: 'Recently reopened' },
 ]
+// Someone who only works their own tickets has no use for the routing views.
+const ROUTING_VIEWS = ['unassigned', 'new', 'my']
 // Steps that need nothing more than a click. QA and the waiting, resolving and rejecting steps ask questions, so they are done one ticket at a time.
 const BULK_STATUSES = ['triage', 'assigned', 'in_progress']
 const FILTER_KEYS = ['q', 'status', 'priority', 'assigned_to_id']
@@ -109,7 +111,12 @@ export function StaffQueuePage() {
 
   const tickets = data?.tickets ?? []
   const counts = data?.counts ?? {}
-  const tabViews = MORE_VIEWS.some((item) => item.id === view) ? [...PRIMARY_VIEWS, MORE_VIEWS.find((item) => item.id === view)] : PRIMARY_VIEWS
+  // The server says whether this person routes work; until it answers, nothing for routing is offered.
+  const dispatch = data?.can_dispatch === true
+  const offered = (list) => (dispatch ? list : list.filter((item) => !ROUTING_VIEWS.includes(item.id)))
+  const primary = offered(PRIMARY_VIEWS)
+  const more = offered(MORE_VIEWS)
+  const tabViews = more.some((item) => item.id === view) ? [...primary, more.find((item) => item.id === view)] : primary
   const filtered = FILTER_KEYS.some((key) => query[key])
   const owner = query.assigned_to_id ? people.find((person) => String(person.id) === query.assigned_to_id)?.name ?? 'one person' : null
   const failures = (bulkResult?.results ?? []).filter((item) => !item.ok)
@@ -118,12 +125,12 @@ export function StaffQueuePage() {
 
   return (
     <section className="page">
-      <PageHeader eyebrow="Staff" title="Support queue" subtitle="Everything your agencies have asked for, in one place." />
+      <PageHeader eyebrow="Staff" title={data && !dispatch ? 'My support tickets' : 'Support queue'} subtitle={data && !dispatch ? 'The tickets assigned to you or waiting for your review.' : 'Everything your agencies have asked for, in one place.'} />
       <div className="sup-tabbar">
         <SavedViewTabs views={tabViews} active={view} onChange={(next) => set({ view: next === 'all' ? undefined : next })} counts={counts} label="Ticket views" />
         <Select aria-label="More views" className="sup-more-views" value="" onChange={(event) => event.target.value && set({ view: event.target.value })}>
           <option value="">More views…</option>
-          {MORE_VIEWS.map((item) => <option key={item.id} value={item.id}>{item.label} ({counts[item.id] ?? 0})</option>)}
+          {more.map((item) => <option key={item.id} value={item.id}>{item.label} ({counts[item.id] ?? 0})</option>)}
         </Select>
       </div>
       <div className="sup-filters" role="search">
@@ -158,7 +165,7 @@ export function StaffQueuePage() {
         </details>
       </div>
       <ApiErrorMessage error={error} />
-      {selected.length > 0 && (
+      {dispatch && selected.length > 0 && (
         <div className="sup-bulk" role="region" aria-label="Bulk actions">
           <strong>{selected.length} selected</strong>
           <Select label="Action" value={bulk.action} onChange={(event) => setBulk({ action: event.target.value, value: '' })}><option value="">Choose…</option><option value="assign">Assign to</option><option value="priority">Change priority</option><option value="transition">Change status</option></Select>
@@ -189,11 +196,11 @@ export function StaffQueuePage() {
           : (
             <div className="sup-table-scroll"><table className="sup-queue sup-queue-main">
               <caption className="visually-hidden">Tickets</caption>
-              <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all tickets on this page" checked={allSelected} disabled={allSelectable.length === 0} onChange={() => setSelected(allSelected ? [] : allSelectable)} /></th><th scope="col">Ticket</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Deadline</th><th scope="col">Owner</th><th scope="col">Updated</th></tr></thead>
+              <thead><tr>{dispatch && <th scope="col"><input type="checkbox" aria-label="Select all tickets on this page" checked={allSelected} disabled={allSelectable.length === 0} onChange={() => setSelected(allSelected ? [] : allSelectable)} /></th>}<th scope="col">Ticket</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Deadline</th><th scope="col">Owner</th><th scope="col">Updated</th></tr></thead>
               <tbody>
                 {tickets.map((ticket) => (
                   <tr key={ticket.id} className={ticket.priority === 'urgent' && !finished(ticket) ? 'is-critical' : undefined}>
-                    <td className="sup-cell-select"><input type="checkbox" aria-label={`Select ${ticket.ref}`} checked={selected.includes(ticket.ref)} disabled={ticket.is_legacy} onChange={() => toggle(ticket.ref)} /></td>
+                    {dispatch && <td className="sup-cell-select"><input type="checkbox" aria-label={`Select ${ticket.ref}`} checked={selected.includes(ticket.ref)} disabled={ticket.is_legacy} onChange={() => toggle(ticket.ref)} /></td>}
                     <td className="sup-cell-ticket">
                       <Link className="sup-row-title" to={`/staff/tickets/${ticket.ref}`}>{ticket.title}</Link>{ticket.secret_flagged && <span className="sup-flag" title="Possible password or key in the text"> <Icon name="alert" size={14} /><span className="visually-hidden">Possible password or key in the text</span></span>}
                       <span className="sup-row-sub"><Link className="sup-ref" to={`/staff/tickets/${ticket.ref}`}>{ticket.ref}</Link><span>{ticket.agency?.name}{ticket.end_client ? ` · ${ticket.end_client.name}` : ''}</span><TypeBadge label={ticket.type_label ?? 'Project work'} /></span>
@@ -201,7 +208,7 @@ export function StaffQueuePage() {
                     <td data-label="Priority"><LifecyclePriorityBadge priority={ticket.priority} label={ticket.priority_label} /></td>
                     <td data-label="Status"><LifecycleStatusBadge status={ticket.status} label={ticket.status_label} /></td>
                     <td data-label="Deadline">{ticket.sla && !finished(ticket) ? <SlaIndicator clock={nextClock(ticket.sla).clock} kind={nextClock(ticket.sla).kind} /> : <span className="sup-none">None running</span>}</td>
-                    <td data-label="Owner">{ticket.assigned_to?.name ?? <span className="sup-none">Unassigned</span>}</td>
+                    <td data-label="Owner">{ticket.assigned_to?.name ?? <span className="sup-none">{dispatch ? 'Unassigned' : 'Your project'}</span>}</td>
                     <td data-label="Updated"><RelativeTime date={ticket.updated_at} /></td>
                   </tr>
                 ))}

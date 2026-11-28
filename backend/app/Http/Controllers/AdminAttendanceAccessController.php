@@ -169,12 +169,14 @@ class AdminAttendanceAccessController extends Controller
     public function review(Request $request): JsonResponse
     {
         $status = $request->query('status', 'pending');
+        // "All" includes the refused attempts, and "blocked" shows only them.
         $rows = AttendanceEvent::query()->with(['user:id,name,email', 'device', 'group:id,name'])
-            ->when($status !== 'all', fn ($q) => $q->where('review_status', $status))
-            ->where('outcome', 'accepted')->orderByDesc('id')->limit(200)->get();
+            ->when($status === 'blocked', fn ($q) => $q->where('outcome', 'blocked'))
+            ->when(! in_array($status, ['all', 'blocked'], true), fn ($q) => $q->where('review_status', $status)->where('outcome', 'accepted'))
+            ->orderByDesc('id')->limit(200)->get();
 
         return response()->json(['events' => $rows->map(fn (AttendanceEvent $e) => [
-            'id' => $e->id, 'action' => $e->action, 'at' => $e->created_at, 'ip' => $e->ip, 'network_status' => $e->network_status, 'device_status' => $e->device_status,
+            'id' => $e->id, 'action' => $e->action, 'outcome' => $e->outcome, 'at' => $e->created_at, 'ip' => $e->ip, 'network_status' => $e->network_status, 'device_status' => $e->device_status,
             'device' => $e->device?->label, 'device_id' => $e->device_id, 'reason' => $e->reason, 'day_note' => $e->day_note, 'review_status' => $e->review_status,
             'review_note' => $e->review_note, 'group' => $e->group?->name, 'employee' => ['id' => $e->user->id, 'name' => $e->user->name],
         ])->values()]);

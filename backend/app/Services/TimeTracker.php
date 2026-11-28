@@ -73,6 +73,8 @@ class TimeTracker
             ]);
         }
 
+        app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'ticket');
+
         return DB::transaction(function () use ($user, $ticket, $workItem): array {
             $running = TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->lockForUpdate()->first();
             if ($running && $running->ticket_id === $ticket->id) {
@@ -193,6 +195,7 @@ class TimeTracker
     public function startForProject(User $user, WorkItem $project): array
     {
         $this->assertProjectTime($user, $project, true);
+        app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'project');
 
         return DB::transaction(function () use ($user, $project): array {
             $running = TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->lockForUpdate()->first();
@@ -220,6 +223,7 @@ class TimeTracker
     {
         $this->assertProjectTime($user, $project, false);
         $this->assertEntryRules($user, $date, $minutes, null);
+        app(\App\Services\Attendance\WorkGate::class)->assertAttended($user, $date, 'entry_date');
 
         return TimeEntry::create([
             'ticket_id' => null,
@@ -269,6 +273,7 @@ class TimeTracker
             throw ValidationException::withMessages(['ticket' => 'Time cannot be logged on a cancelled ticket.']);
         }
         $this->assertEntryRules($user, $date, $minutes, null);
+        app(\App\Services\Attendance\WorkGate::class)->assertAttended($user, $date, 'entry_date');
 
         return DB::transaction(function () use ($user, $ticket, $date, $minutes, $note): TimeEntry {
             $entry = TimeEntry::create([

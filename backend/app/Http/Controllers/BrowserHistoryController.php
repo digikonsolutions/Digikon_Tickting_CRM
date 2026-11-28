@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BrowserHistoryEvent;
+use App\Services\ExtensionConnection;
 use App\Services\MonitoringPolicy;
 use App\Services\WorkContext;
 use Carbon\CarbonImmutable;
@@ -37,7 +38,14 @@ class BrowserHistoryController extends Controller
     public function status(Request $request, MonitoringPolicy $policy, WorkContext $work): JsonResponse
     {
         $user = $request->user();
-        $user->forceFill(['browser_extension_seen_at' => now()])->saveQuietly();
+        // Only the extension itself counts as a check-in, not somebody opening this address in a tab.
+        if ($request->hasHeader(ExtensionConnection::HEADER)) {
+            $user->forceFill(['browser_extension_seen_at' => now()])->saveQuietly();
+            // Only a yes: kept only while presence checking is on (App\Services\Presence decides when).
+            if ($request->header('X-Digikon-Computer') === 'active') {
+                app(\App\Services\Presence::class)->computerActive($user);
+            }
+        }
         $allowed = $this->trackingAllowed($request, $policy);
         $active = $allowed ? $work->current($user) : null;
 
@@ -52,18 +60,19 @@ class BrowserHistoryController extends Controller
     }
 
     /** For the employee's own screen: is the extension connected, and is anything being recorded now? */
-    public function me(Request $request, MonitoringPolicy $policy, WorkContext $work): JsonResponse
+    public function me(Request $request, MonitoringPolicy $policy, WorkContext $work, ExtensionConnection $extension): JsonResponse
     {
         $user = $request->user();
         $allowed = $this->trackingAllowed($request, $policy);
-        $seen = $user->browser_extension_seen_at;
-        $connected = $seen !== null && CarbonImmutable::parse($seen)->greaterThan(now()->subMinutes((int) config('activity.extension_connected_minutes', 3)));
+        $connected = $extension->connected($user);
         $active = $work->current($user);
 
         return response()->json([
             'consented' => $allowed,
             'extension_connected' => $connected,
-            'extension_seen_at' => $seen ? CarbonImmutable::parse($seen)->toISOString() : null,
+            'extension_seen_at' => $extension->seenAt($user)?->toISOString(),
+            'extension_required' => $extension->required(),
+            'extension_install_url' => config('activity.extension_install_url'),
             'active_work' => $active,
             'recording' => $allowed && $connected && $active !== null,
             'retention_days' => (int) config('activity.retention_days'),
@@ -269,6 +278,10 @@ class BrowserHistoryController extends Controller
     {
         $parts = parse_url(trim($url));
         if ($parts === false || ! isset($parts['scheme'], $parts['host']) || ! in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
+            return null;
+        }
+        // Visits to the private-report pages are never kept: even the fact of writing one is private.
+        if (str_contains($parts['path'] ?? '', '/private-reports')) {
             return null;
         }
         $host = strtolower($parts['host']);

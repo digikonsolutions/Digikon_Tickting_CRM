@@ -1,8 +1,29 @@
 # Appointment letters and employment contracts: production plan and task tracker
 
-Date: 28 November 2026. **Status: proposal. Nothing in the application has changed.**
+Date: 28 November 2026. **Status: a first draft version is built for local testing (below). The rest is a proposal.**
 
 The letter wording is a draft written for design purposes. A qualified lawyer or HR professional must review it before it is used for any real person.
+
+## 0. Built so far (first version, local testing only)
+
+On an employee's profile, the **Letters** tab lists missing details, saves job, salary, roles and responsibilities, terms, signatory and company fields, previews the PDF, and downloads PDF or Word.
+
+Updated 28 November: downloads are **finished documents**, with no draft watermark or placeholders (your instruction). The standard wording still has not had a legal review. Optional company details (phone, HR email, legal name, registration number) are printed only when filled in; they and the signatory are reused for the next employee. The reference is `DKS/HR/<year>/<employee code>`, not yet a locked sequence number.
+
+| Works now | Not built yet |
+|---|---|
+| Readiness checklist | Issuing, reference numbers, history and revisions |
+| Salary and letter fields, stored encrypted in `employee_letter_details` | Salary history; `pay_rate` is still unencrypted |
+| PDF (dompdf 3.1.6) and Word (written directly, so PHPWord was not needed). GD was not needed | Stored files and signed copies |
+| Administrators only; views and downloads audited; rate limited; never cached | A separate HR permission, password re-check, audit viewer |
+| Roles and responsibilities listed in both documents; Word files editable | Company settings and template screens |
+| Full-time wording only; other employment types are refused | Part-time and fixed-term wording |
+
+- **Switch:** on when `APP_ENV=local`, off elsewhere. `HR_LETTERS_ENABLED` overrides it.
+- **Company details:** entered on the Letters tab. Defaults can also be set with `HR_COMPANY_PHONE`, `HR_COMPANY_EMAIL`, `HR_COMPANY_LEGAL_NAME` and `HR_COMPANY_REGISTRATION_NO` in `.env`; the name, address and website are in `backend/config/letters.php`.
+- **Database:** needs `php artisan migrate` (one new table). Done on this computer on 28 November.
+- **Wording:** the app reads `backend/app/Services/Letters/LetterTemplates.php`. `docs/employee-letters/template/` is only the earlier design prototype; editing it does not change the app.
+- **Do not use with real employees** until the legal review and section 3 "Fix these first" are done.
 
 ## 1. The templates
 

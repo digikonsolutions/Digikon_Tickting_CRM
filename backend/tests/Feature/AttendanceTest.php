@@ -28,7 +28,7 @@ class AttendanceTest extends TestCase
     {
         parent::setUp();
         // The tests use an 8-hour day (the app default is 6): 480 expected, a 240 half-day line.
-        AttendanceSetting::current()->update(['timezone' => 'UTC', 'expected_minutes' => 480, 'half_day_minutes' => 240]);
+        AttendanceSetting::current()->update(['auto_close_hours' => 4, 'start_time' => '09:00', 'end_time' => '18:00', 'workdays' => [1, 2, 3, 4, 5], 'timezone' => 'UTC', 'expected_minutes' => 480, 'half_day_minutes' => 240]);
         $this->employee = User::factory()->create(['role' => Role::Employee, 'name' => 'Eli Employee']);
         $this->admin = User::factory()->create(['role' => Role::Admin, 'name' => 'Ada Admin']);
         $this->at('2026-12-14 08:55');
@@ -122,7 +122,7 @@ class AttendanceTest extends TestCase
         $this->assertSame(1, AttendanceRecord::query()->count());
     }
 
-    public function test_cannot_check_in_again_after_checking_out_the_same_day(): void
+    public function test_checking_in_again_the_same_day_reopens_the_one_record(): void
     {
         $this->at('2026-12-14 09:00');
         $this->me()->postJson('/api/attendance/check-in');
@@ -130,7 +130,7 @@ class AttendanceTest extends TestCase
         $this->me()->postJson('/api/attendance/check-out');
 
         $this->at('2026-12-14 14:00');
-        $this->me()->postJson('/api/attendance/check-in')->assertUnprocessable()->assertJsonValidationErrors('check_in');
+        $this->me()->postJson('/api/attendance/check-in')->assertOk()->assertJsonPath('state', 'working')->assertJsonPath('record.worked_minutes', 240);
         $this->assertSame(1, AttendanceRecord::query()->count());
     }
 

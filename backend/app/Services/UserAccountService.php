@@ -224,6 +224,11 @@ class UserAccountService
 
     public function deleteUser(User $user): void
     {
+        // Deleting would take the attendance, leave and their history with it.
+        if (\App\Models\AttendanceRecord::query()->where('user_id', $user->id)->exists() || \App\Models\LeaveRequest::query()->where('user_id', $user->id)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['user' => 'This account has attendance or leave history, which must be kept. Deactivate it instead.']);
+        }
+
         // HR documents are files, so the foreign-key cascade cannot remove them: note them first, delete
         // them only once the account is really gone.
         $documents = app(EmployeeDocumentService::class);

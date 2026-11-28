@@ -2,6 +2,7 @@
 
 namespace App\Services\Attendance;
 
+use App\Enums\Role;
 use App\Models\AttendanceAudit;
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceHoliday;
@@ -9,6 +10,7 @@ use App\Models\AttendanceRecord;
 use App\Models\LeaveRequest;
 use App\Models\TimeEntry;
 use App\Models\User;
+use App\Services\TimeTracker;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -24,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  */
 class AttendanceService
 {
-    public function __construct(private AttendanceNotifier $notifier) {}
+    public function __construct(private AttendanceNotifier $notifier, private TimeTracker $time) {}
 
     public function policy(User $user): AttendancePolicy
     {
@@ -40,7 +42,7 @@ class AttendanceService
         $this->closeStale($user, $policy);
 
         $record = $this->currentRecord($user, $policy);
-        $date = $record?->work_date->toDateString() ?? $policy->today();
+        $date = $record?->work_date->toDateString() ?? $policy->workDate(now());
         $kind = $this->dayKind($user, $policy, $date);
         $open = $record?->breaks->first(fn (AttendanceBreak $break) => $break->ended_at === null);
 
@@ -60,6 +62,8 @@ class AttendanceService
                 'not_started' => $kind['kind'] === 'leave' ? [] : ['check_in'],
                 'working' => ['break_start', 'check_out'],
                 'on_break' => ['break_end', 'check_out'],
+                // Evening work: check in again on the same day, unless the day was closed for a missing check-out.
+                'finished' => $record->auto_closed || $kind['kind'] === 'leave' ? [] : ['check_in'],
                 default => [],
             },
             'day_kind' => $kind['kind'],
@@ -81,6 +85,7 @@ class AttendanceService
         $policy = $this->policy($user);
         $this->closeStale($user, $policy);
         $today = $policy->today();
+        [$joined, $left] = $this->employedBetween($user, $policy);
 
         $records = AttendanceRecord::query()->with('breaks')->where('user_id', $user->id)->whereBetween('work_date', [$from, $to])->get()->keyBy(fn ($row) => $row->work_date->toDateString());
         $holidays = AttendanceHoliday::query()->whereBetween('date', [$from, $to])->get()->keyBy(fn ($row) => $row->date->toDateString());
@@ -98,6 +103,8 @@ class AttendanceService
 
             if ($record !== null) {
                 $status = $record->status;
+            } elseif ($date < $joined || ($left !== null && $date > $left)) {
+                $status = null; // not with us on this day: neither absent nor scheduled
             } elseif ($holiday !== null) {
                 $status = 'holiday';
             } elseif ($leaveRow !== null) {
@@ -116,6 +123,7 @@ class AttendanceService
                 'status' => $status,
                 'is_today' => $date === $today,
                 'is_future' => $date > $today,
+                'employed' => $date >= $joined && ($left === null || $date <= $left),
                 'holiday' => $holiday?->name,
                 'leave' => $leaveRow ? ['type' => $leaveRow['type'], 'half_day' => $leaveRow['half_day']] : null,
                 'tracked_minutes' => (int) ($tracked[$date] ?? 0),
@@ -141,9 +149,19 @@ class AttendanceService
         $scheduled = count(array_filter($days, fn ($day) => in_array($day['status'], ['present', 'late', 'half_day', 'incomplete', 'absent'], true) && $onSchedule($day)));
         $attendedScheduled = count(array_filter($days, fn ($day) => in_array($day['status'], ['present', 'late', 'half_day', 'incomplete'], true) && $onSchedule($day)));
 
+        $sum = fn (callable $of) => (int) array_sum(array_map(fn ($day) => $day['record'] === null ? 0 : $of($day['record']), $days));
+        // What a full run of these days asks for, days still to come included: 36 hours for an ordinary week.
+        $target = count(array_filter($days, fn ($day) => $day['employed'] && $policy->isWorkday($day['date']) && $day['holiday'] === null && ($day['leave'] === null || $day['leave']['half_day'])));
+
         return [
+            'target_minutes' => $target * $policy->expected,
+            'normal_minutes' => $sum(fn ($r) => $r['normal_minutes']),
+            'overtime_approved_minutes' => $sum(fn ($r) => ! $r['off_day_work'] && $r['extra_status'] === 'approved' ? $r['extra_minutes'] : 0),
+            'day_off_approved_minutes' => $sum(fn ($r) => $r['off_day_work'] && $r['extra_status'] === 'approved' ? $r['extra_minutes'] : 0),
+            'extra_pending_minutes' => $sum(fn ($r) => $r['extra_status'] === 'pending' ? $r['extra_minutes'] : 0),
+            'day_off_days' => count(array_filter($days, fn ($day) => ($day['record']['off_day_work'] ?? false) === true)),
             'scheduled_days' => $scheduled,
-            'present' => $count('present', 'late', 'half_day', 'incomplete'),
+            'present' => count(array_filter($days, fn ($day) => in_array($day['status'], ['present', 'late', 'half_day', 'incomplete'], true) && $onSchedule($day))),
             'present_scheduled' => $attendedScheduled,
             'on_time' => $count('present'),
             'late' => count(array_filter($days, fn ($day) => ($day['record']['is_late'] ?? false) === true)),
@@ -169,50 +187,64 @@ class AttendanceService
         $policy = $this->policy($user);
         $this->closeStale($user, $policy);
         $now = now();
-        $date = $policy->localDate($now);
+        $date = $policy->workDate($now);
 
         $open = $this->openRecord($user);
         if ($open !== null) {
-            return $this->today($user, repeated: true); // already checked in (maybe on another device)
+            $openDate = $open->work_date->toDateString();
+            if ($openDate >= $date || $now->getTimestamp() < $policy->shiftEnd($openDate)->getTimestamp()) {
+                return $this->today($user, repeated: true); // already checked in (maybe on another device)
+            }
+            // An earlier day was never checked out of: close it, so it cannot swallow this one.
+            $this->autoClose($open, $policy);
         }
 
-        if ($this->leaveByDate($user, $date, $date)[$date] ?? null) {
+        $leave = $this->leaveByDate($user, $date, $date)[$date] ?? null;
+        if ($leave !== null && ! $leave['half_day']) {
             $this->fail('check_in', 'You have approved leave today. Ask an administrator to cancel the leave first if you are working.');
         }
 
         $existing = AttendanceRecord::query()->where('user_id', $user->id)->where('work_date', $date)->first();
-        if ($existing !== null) {
-            $this->fail('check_in', 'You already worked today and checked out at '.$existing->check_out_at?->setTimezone($policy->timezone)->format('H:i').'. If that was a mistake, request a correction.');
+        if ($existing !== null && $existing->auto_closed) {
+            $this->fail('check_in', 'Today was closed because there was no check-out. Request a correction first.');
         }
 
-        $record = $this->createRecord($user, $date, $now, $policy);
+        $record = $existing !== null ? $this->reopen($existing, $now) : $this->createRecord($user, $date, $now, $policy);
         $record = $this->recompute($record, $policy);
         $local = $now->setTimezone($policy->timezone)->format('H:i');
-        $this->notifier->activity($user, 'check_in', 'Checked in', "You checked in at {$local}".($record->is_late ? " ({$record->late_minutes} min after your shift start)." : '.'));
+        $this->notifier->activity($user, 'check_in', 'Checked in', $existing !== null
+            ? "You checked in again at {$local}."
+            : "You checked in at {$local}".($record->is_late ? " ({$record->late_minutes} min after your shift start)." : '.'));
 
         return $this->today($user);
     }
 
     /** @return array<string, mixed> */
-    public function checkOut(User $user): array
+    public function checkOut(User $user, bool $confirmedLong = false): array
     {
         $policy = $this->policy($user);
         $this->closeStale($user, $policy);
         $now = now();
 
-        $record = DB::transaction(function () use ($user, $now, $policy): ?AttendanceRecord {
+        $record = DB::transaction(function () use ($user, $now, $policy, $confirmedLong): ?AttendanceRecord {
             $record = $this->lockOpen($user);
             if ($record === null) {
                 return null;
             }
+            $worked = AttendanceCalculator::metrics($policy, $record->check_in_at, $now, $record->breaks()->get(), $now, $record->work_date->toDateString())['worked_minutes'];
+            if (! $confirmedLong && $worked > (int) config('attendance.confirm_after_minutes', 600)) {
+                $this->fail('confirm_long_day', "This would record {$this->hm($worked)} of work. Confirm only if you really worked until now; otherwise cancel and request a correction.");
+            }
             $this->endOpenBreak($record, $now);
             $record->forceFill(['check_out_at' => $now])->save();
+            // The working day is over, so a ticket timer left running ends with it.
+            $this->time->stopForUser($user, 'checked_out');
 
             return $this->recompute($record, $policy);
         });
 
         if ($record === null) {
-            $last = AttendanceRecord::query()->where('user_id', $user->id)->where('work_date', $policy->today())->first();
+            $last = AttendanceRecord::query()->where('user_id', $user->id)->where('work_date', $policy->workDate($now))->first();
             if ($last?->check_out_at !== null) {
                 return $this->today($user, repeated: true);
             }
@@ -220,8 +252,24 @@ class AttendanceService
         }
 
         $this->notifier->activity($user, 'check_out', 'Checked out', 'You checked out at '.$now->setTimezone($policy->timezone)->format('H:i').'. Working time today: '.$this->hm($record->worked_minutes).'.');
+        if ($record->extra_status === 'pending') {
+            $this->notifier->admins('extra_hours', 'Extra hours to approve', "{$user->name} has {$this->hm($record->extraMinutes())} of ".($record->off_day_work ? 'work on a day off' : 'overtime').' on '.$record->work_date->format('D, M j').'.', '/admin/attendance/requests?tab=extra');
+        }
 
         return $this->today($user);
+    }
+
+    /** Signing out is not checking out (someone may carry on from another device), so say clearly that the day is still open. */
+    public function signedOut(User $user): void
+    {
+        if ($user->role !== Role::Employee || ($open = $this->openRecord($user)) === null) {
+            return;
+        }
+        $this->notifier->employee(
+            $user, 'signed_out_open', 'You are still checked in',
+            'You signed out without checking out. Check out when you finish: a day without a check-out counts no working hours until it is corrected.',
+            "signed-out-open:{$open->id}"
+        );
     }
 
     /** @return array<string, mixed> */
@@ -289,6 +337,45 @@ class AttendanceService
         return $this->today($user);
     }
 
+    /** Checking in again after checking out: the day opens again and the time in between is not counted. */
+    private function reopen(AttendanceRecord $record, CarbonInterface $now): AttendanceRecord
+    {
+        return DB::transaction(function () use ($record, $now): AttendanceRecord {
+            $locked = AttendanceRecord::query()->whereKey($record->id)->lockForUpdate()->firstOrFail();
+            if ($locked->check_out_at !== null) {
+                $locked->breaks()->create(['started_at' => $locked->check_out_at, 'ended_at' => $now, 'source' => 'gap']);
+                $locked->forceFill(['check_out_at' => null])->save();
+            }
+
+            return $locked;
+        });
+    }
+
+    /** An administrator accepts or refuses a day's overtime or day-off work. */
+    public function decideExtra(AttendanceRecord $record, User $admin, bool $approve, ?string $note): AttendanceRecord
+    {
+        $done = DB::transaction(function () use ($record, $admin, $approve, $note): AttendanceRecord {
+            $locked = AttendanceRecord::query()->whereKey($record->id)->lockForUpdate()->firstOrFail();
+            if ($locked->extra_status !== 'pending') {
+                $this->fail('status', 'These hours are not waiting for a decision.');
+            }
+            $locked->forceFill(['extra_status' => $approve ? 'approved' : 'rejected', 'extra_reviewed_by' => $admin->id, 'extra_reviewed_at' => now(), 'extra_note' => $note])->save();
+            AttendanceAudit::create([
+                'user_id' => $locked->user_id, 'actor_id' => $admin->id, 'work_date' => $locked->work_date->toDateString(), 'action' => $approve ? 'extra_approved' : 'extra_rejected',
+                'reason' => mb_substr((string) ($note ?? ($approve ? 'Approved.' : 'Not approved.')), 0, 500), 'before' => null, 'after' => ['extra_minutes' => $locked->extraMinutes()],
+            ]);
+
+            return $locked;
+        });
+        $employee = User::query()->findOrFail($done->user_id);
+        $this->notifier->employee(
+            $employee, 'extra_decided', $approve ? 'Extra hours approved' : 'Extra hours not approved',
+            "Your {$this->hm($done->extraMinutes())} of extra work on {$done->work_date->format('D, M j')} ".($approve ? 'was approved.' : 'was not approved.').($note ? " Note: {$note}" : ''),
+        );
+
+        return $done;
+    }
+
     // ------------------------------------------------------- admin and corrections
 
     /**
@@ -347,30 +434,65 @@ class AttendanceService
         $open = AttendanceRecord::query()->with('breaks')->where('user_id', $user->id)->whereNotNull('check_in_at')->whereNull('check_out_at')->get();
         foreach ($open as $record) {
             $date = $record->work_date->toDateString();
-            $deadline = $policy->shiftEnd($date)->addHours($policy->autoCloseHours);
+            $shiftEnd = $policy->shiftEnd($date);
+            // The window after the shift, but never so long that the day is still open when the next shift begins.
+            $nextShift = $policy->shiftStart(CarbonImmutable::parse($date)->addDay()->toDateString())->subHour();
+            $deadline = $shiftEnd->addHours($policy->autoCloseHours)->min($shiftEnd->max($nextShift));
             if (now()->getTimestamp() < $deadline->getTimestamp()) {
                 continue;
             }
-            DB::transaction(function () use ($record, $policy, $date, &$closed): void {
-                $locked = AttendanceRecord::query()->whereKey($record->id)->lockForUpdate()->first();
-                if ($locked === null || $locked->check_out_at !== null) {
-                    return;
-                }
-                $shiftEnd = $policy->shiftEnd($date);
-                $out = $locked->check_in_at->getTimestamp() > $shiftEnd->getTimestamp() ? $locked->check_in_at->addMinute() : $shiftEnd;
-                $this->endOpenBreak($locked, $out);
-                $locked->forceFill(['check_out_at' => $out, 'auto_closed' => true])->save();
-                $this->recompute($locked->refresh(), $policy);
-                $closed++;
-                $this->notifier->employee(
-                    $locked->user ?? User::findOrFail($locked->user_id), 'missed_check_out', 'You did not check out',
-                    'Your day on '.CarbonImmutable::parse($date)->format('D, M j').' was closed at '.$out->setTimezone($policy->timezone)->format('H:i').' because there was no check-out. Request a correction if that is wrong.',
-                    "missed-checkout:{$locked->id}"
-                );
-            });
+            $closed += $this->autoClose($record, $policy) ? 1 : 0;
         }
 
         return $closed;
+    }
+
+    /**
+     * Close a day that has no check-out. It is marked incomplete and counts no working time: nothing shows when the
+     * person stopped, so the hours stay unproven until a correction is approved.
+     */
+    private function autoClose(AttendanceRecord $record, AttendancePolicy $policy): bool
+    {
+        return DB::transaction(function () use ($record, $policy): bool {
+            $locked = AttendanceRecord::query()->whereKey($record->id)->lockForUpdate()->first();
+            if ($locked === null || $locked->check_out_at !== null) {
+                return false;
+            }
+            $date = $locked->work_date->toDateString();
+            $shiftEnd = $policy->shiftEnd($date);
+            $out = $locked->check_in_at->getTimestamp() > $shiftEnd->getTimestamp() ? $locked->check_in_at->addMinute() : $shiftEnd;
+            $this->endOpenBreak($locked, $out);
+            $locked->forceFill(['check_out_at' => $out, 'auto_closed' => true])->save();
+            $this->recompute($locked->refresh(), $policy);
+            $this->notifier->employee(
+                $locked->user ?? User::findOrFail($locked->user_id), 'missed_check_out', 'You did not check out',
+                'Your day on '.CarbonImmutable::parse($date)->format('D, M j').' was closed because there was no check-out. No working hours are counted for it until a correction is approved, so request one with the time you finished.',
+                "missed-checkout:{$locked->id}"
+            );
+
+            return true;
+        });
+    }
+
+    /**
+     * The first and (for a deactivated account) last day a person can be expected at work.
+     *
+     * @return array{0: string, 1: string|null}
+     */
+    private function employedBetween(User $user, AttendancePolicy $policy): array
+    {
+        $joined = $user->employeeProfile?->join_date?->toDateString()
+            ?? ($user->created_at ? $policy->localDate($user->created_at) : '0000-00-00');
+        $first = AttendanceRecord::query()->where('user_id', $user->id)->min('work_date');
+        if ($first !== null) {
+            $joined = min($joined, substr((string) $first, 0, 10));
+        }
+        if ($user->is_active) {
+            return [$joined, null];
+        }
+        $last = AttendanceRecord::query()->where('user_id', $user->id)->max('work_date');
+
+        return [$joined, $last !== null ? substr((string) $last, 0, 10) : '0000-00-00'];
     }
 
     // ---------------------------------------------------------------- internals
@@ -379,7 +501,7 @@ class AttendanceService
     private function currentRecord(User $user, AttendancePolicy $policy): ?AttendanceRecord
     {
         return $this->openRecord($user)
-            ?? AttendanceRecord::query()->with('breaks')->where('user_id', $user->id)->where('work_date', $policy->today())->first();
+            ?? AttendanceRecord::query()->with('breaks')->where('user_id', $user->id)->where('work_date', $policy->workDate(now()))->first();
     }
 
     private function openRecord(User $user): ?AttendanceRecord
@@ -416,14 +538,34 @@ class AttendanceService
     public function recompute(AttendanceRecord $record, AttendancePolicy $policy): AttendanceRecord
     {
         $record->refresh()->load('breaks');
-        $metrics = AttendanceCalculator::metrics($policy, $record->check_in_at, $record->check_out_at, $record->breaks, now());
         $date = $record->work_date->toDateString();
+        $metrics = AttendanceCalculator::metrics($policy, $record->check_in_at, $record->check_out_at, $record->breaks, now(), $date);
         $holiday = AttendanceHoliday::query()->whereDate('date', $date)->exists();
+        if ($holiday) {
+            $metrics = ['is_late' => false, 'late_minutes' => 0] + $metrics;
+        }
+        if ($record->auto_closed) {
+            $metrics = ['worked_minutes' => 0, 'overtime_minutes' => 0] + $metrics;
+        }
+        $offDay = $holiday || ! $policy->isWorkday($date);
+        if ($offDay) {
+            // All of it is day-off work; counting it as overtime too would count it twice.
+            $metrics = ['is_late' => false, 'late_minutes' => 0, 'overtime_minutes' => 0] + $metrics;
+        }
+        $closed = $record->check_out_at !== null;
+        $extra = $closed ? ($offDay ? $metrics['worked_minutes'] : $metrics['overtime_minutes']) : 0;
+        // A decision stands only while the hours it was made for stay the same.
+        $decided = in_array($record->extra_status, ['approved', 'rejected'], true) && $record->extraMinutes() === $extra;
+        if ($extra === 0 || ! $decided) {
+            $record->forceFill(['extra_status' => $extra > 0 ? 'pending' : 'none', 'extra_reviewed_by' => null, 'extra_reviewed_at' => null, 'extra_note' => null]);
+        }
+        $status = AttendanceCalculator::status($policy, $metrics['worked_minutes'], $metrics['is_late'], $closed, $record->auto_closed);
         $record->forceFill([
             ...$metrics,
             'expected_minutes' => $policy->expected,
-            'off_day_work' => $holiday || ! $policy->isWorkday($date),
-            'status' => AttendanceCalculator::status($policy, $metrics['worked_minutes'], $metrics['is_late'], $record->check_out_at !== null, $record->auto_closed),
+            'off_day_work' => $offDay,
+            // A short visit on a day off is not a "half day": nothing was expected.
+            'status' => $offDay && $status === 'half_day' ? 'present' : $status,
         ])->save();
 
         return $record->refresh()->load('breaks');
@@ -473,8 +615,11 @@ class AttendanceService
     {
         $record->loadMissing('breaks');
         $live = $record->isOpen()
-            ? AttendanceCalculator::metrics($policy, $record->check_in_at, null, $record->breaks, now())
+            ? AttendanceCalculator::metrics($policy, $record->check_in_at, null, $record->breaks, now(), $record->work_date->toDateString())
             : null;
+        if ($live !== null && $record->off_day_work) {
+            $live = ['is_late' => false, 'late_minutes' => 0] + $live;
+        }
 
         return [
             'id' => $record->id,
@@ -492,9 +637,14 @@ class AttendanceService
             'auto_closed' => $record->auto_closed,
             'adjusted' => $record->adjusted,
             'off_day_work' => $record->off_day_work,
+            'normal_minutes' => $record->off_day_work ? 0 : max(0, ($live['worked_minutes'] ?? $record->worked_minutes) - ($live['overtime_minutes'] ?? $record->overtime_minutes)),
+            'extra_minutes' => $record->extraMinutes(),
+            'extra_status' => $record->extra_status,
+            'extra_note' => $record->extra_note,
             'note' => $record->note,
             'breaks' => $record->breaks->map(fn (AttendanceBreak $break) => [
                 'id' => $break->id,
+                'away' => $break->source === 'gap',
                 'started_at' => $break->started_at->toIso8601String(),
                 'ended_at' => $break->ended_at?->toIso8601String(),
                 'minutes' => AttendanceCalculator::minutes($break->started_at, $break->ended_at ?? now()),

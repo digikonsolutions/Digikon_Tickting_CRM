@@ -6,7 +6,7 @@ import { effectiveApiBase, readManaged } from './config.js'
 import { runSync, trimQueue, uploadSnapshot } from './sync.js'
 import { capturable, cleanTitle, nextDelayMs, shrink, tickAction } from './snapshot.js'
 
-const DEFAULTS = { enabled: true, apiBase: '' }
+const DEFAULTS = { apiBase: '' }
 const SYNC_ALARM = 'digikon-sync'
 // Check in twice a minute, so recording starts and stops soon after a ticket is started or sent for review.
 const SYNC_MINUTES = 0.5
@@ -38,17 +38,17 @@ function run(task) {
 }
 
 function recordingOn(store) {
-  return store.settings.enabled && Boolean(store.settings.apiBase) && store.status.allowed && store.status.recording === true
+  return Boolean(store.settings.apiBase) && store.status.allowed && store.status.recording === true
 }
 
 function snapshotsOn(store) {
-  return store.settings.enabled && Boolean(store.settings.apiBase) && store.status.allowed && store.status.signedIn && store.status.snapshots?.enabled === true
+  return Boolean(store.settings.apiBase) && store.status.allowed && store.status.signedIn && store.status.snapshots?.enabled === true
 }
 
 // No toolbar badge: the employee already agreed to this once at login, so it is not repeated here.
 function showBadge() {}
 
-// Applies a tracker update and stores the records it produced. Does nothing while tracking is off, the
+// Applies a tracker update and stores the records it produced. Does nothing while the
 // employee is signed out, or the current notice has not been accepted.
 function track(update) {
   return run(async () => {
@@ -118,7 +118,9 @@ function syncNow() {
   return run(async () => {
     const store = await load()
     if (!store.settings.apiBase) return
-    const result = await runSync({ apiBase: store.settings.apiBase, queue: store.queue, cookies: chrome.cookies })
+    // Only "in use" or not: the server keeps it while presence checking is on, and never learns what is being done.
+    const computer = (await chrome.idle?.queryState(120).catch(() => null)) === 'active' ? 'active' : null
+    const result = await runSync({ apiBase: store.settings.apiBase, queue: store.queue, computer, cookies: chrome.cookies })
     const status = {
       ...store.status,
       ...result.status,
@@ -126,8 +128,9 @@ function syncNow() {
     }
 
     let { queue, tracker } = store
-    if (result.offline) {
-      // No connection: keep everything and try again on the next alarm.
+    const unreachable = !result.status.signedIn && (result.status.error === 'not api' || String(result.status.error).startsWith('server'))
+    if (result.offline || unreachable) {
+      // No connection, or a server that cannot answer: keep everything and try again on the next alarm.
     } else if (result.status.signedIn && result.status.allowed) {
       queue = queue.filter((event) => !result.stored.has(event.client_event_id))
       // No work in progress: stop following tabs. What was queued was recorded during work and has been sent.
@@ -137,9 +140,9 @@ function syncNow() {
       queue = []
       tracker = createState()
     }
-    const recordingNow = !result.offline && store.settings.enabled && result.status.allowed && result.status.recording === true
+    const recordingNow = !result.offline && result.status.allowed && result.status.recording === true
     // Not recording (or snapshots no longer offered): the next picture is scheduled afresh when work starts again.
-    const stillSnapshotting = !result.offline && store.settings.enabled && result.status.allowed && result.status.snapshots !== null
+    const stillSnapshotting = !result.offline && result.status.allowed && result.status.snapshots !== null
     await chrome.storage.local.set({ status, queue, tracker, ...(stillSnapshotting ? {} : { snapshotNextAt: 0 }) })
     showBadge(recordingNow)
 
@@ -198,20 +201,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.type === 'sync-now') {
     syncNow().then(() => reply({ ok: true }))
-
-    return true
-  }
-  if (message?.type === 'settings-changed') {
-    // Turning tracking off forgets what the tracker was following; whatever was already queued is still sent.
-    run(async () => {
-      const store = await load()
-      if (!store.settings.enabled) await chrome.storage.local.set({ tracker: createState() })
-    }).then(() => syncNow()).then(() => reply({ ok: true }))
-
-    return true
-  }
-  if (message?.type === 'clear-queue') {
-    run(() => chrome.storage.local.set({ queue: [] })).then(() => reply({ ok: true }))
 
     return true
   }

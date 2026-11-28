@@ -52,8 +52,8 @@ export const SAMPLE = {
   'job.probation_end_date': '14 April 2030',
   'job.reports_to': 'Sample Manager, Team Lead',
   'job.location': 'Company office, Hajipura, Sialkot',
-  'job.working_hours': '09:00 to 18:00, Monday to Friday',
-  'job.weekly_hours': '40',
+  'job.working_hours': '10:00 to 17:00 including a one-hour break, Monday to Saturday',
+  'job.weekly_hours': '36',
   'terms.notice_probation': 'seven (7) days',
   'terms.notice_confirmed': 'thirty (30) days',
   // Leave and probation figures: summaries of the Punjab Labour Code 2026 (see PLAN.md). To be confirmed.

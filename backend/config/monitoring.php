@@ -10,9 +10,16 @@
  * `:idle_minutes` and `:retention_days` are filled in from config/activity.php.
  */
 $snapshots = filter_var(env('SNAPSHOTS_ENABLED', false), FILTER_VALIDATE_BOOLEAN);
+// Attendance compared with activity (config/presence.php reads the same variable). Switching it on adds a category.
+$presence = in_array(env('PRESENCE_MODE', 'off'), ['observe', 'remind', 'flag'], true);
+// Whether work can only be started with the extension connected (config/activity.php reads the same variable).
+$required = filter_var(env('REQUIRE_EXTENSION_FOR_WORK', false), FILTER_VALIDATE_BOOLEAN);
+$install = $required ? 'The Digikon browser extension is required: you cannot start work until it is connected. Through it,' : 'If you install the Digikon browser extension,';
 
 return [
-    'version' => $snapshots ? '4.1' : '4.0',
+    // 5.x: the extension has no off switch any more. .2 and .3 say that it is required.
+    // 6.x: attendance is also compared with computer activity.
+    'version' => ($presence ? '6' : '5').'.'.($required ? ($snapshots ? 3 : 2) : ($snapshots ? 1 : 0)),
 
     // The first version that tells employees their agency owner can see browser history and work snapshots. An owner
     // sees only what was recorded after the employee accepted this version or a later one (App\Services\AgencyMonitoring).
@@ -24,7 +31,7 @@ return [
 
     // Shown once at login, in place of the full category list below. Keep it short; the detail stays here for the
     // record and for the invite email, but the in-app screen no longer lists every category.
-    'short_summary' => 'As part of working here, Digikon records your sign-ins, work sessions and ticket activity so your work can be reviewed. If you install the Digikon browser extension, it may also record browser tab activity, and small work snapshots, while you are signed in. Digikon administrators can see this, and so can the owner of the agency you are assigned to, for the time you work for that agency. By continuing, you agree to this.',
+    'short_summary' => 'As part of working here, Digikon records your sign-ins, work sessions and ticket activity so your work can be reviewed. '.($required ? 'The Digikon browser extension is required to start work. It records browser tab activity, and may take small work snapshots, while you are signed in.' : 'If you install the Digikon browser extension, it may also record browser tab activity, and small work snapshots, while you are signed in.').' Digikon administrators can see this, and so can the owner of the agency you are assigned to, for the time you work for that agency. By continuing, you agree to this.',
 
     'categories' => [
         'sign_ins' => [
@@ -53,12 +60,16 @@ return [
         ],
         'browser_history' => [
             'label' => 'Browser tab history',
-            'description' => 'If you install the Digikon browser extension, and only while you have a ticket or project in progress: when browser tabs are opened, closed, switched or navigated, with the website address (without anything after the "?" or "#"), page title and time spent, linked to that ticket. Nothing is kept outside that time or from private windows. The app shows when recording is on. Digikon administrators can see this, and so can the owner of the agency you are assigned to, for the time you work for that agency and only what is recorded after you accept this notice. Nobody can change it. The extension has an on/off switch, and nothing is sent until you accept this notice.',
+            'description' => $install.' and only while you have a ticket or project in progress: when browser tabs are opened, closed, switched or navigated, with the website address (without anything after the "?" or "#"), page title and time spent, linked to that ticket. Nothing is kept outside that time or from private windows. The extension popup shows when recording is on. Digikon administrators can see this, and so can the owner of the agency you are assigned to, for the time you work for that agency and only what is recorded after you accept this notice. Nobody can change it. The extension has no off switch, and nothing is sent until you accept this notice.',
         ],
+        ...($presence ? ['presence' => [
+            'label' => 'Attendance compared with computer activity',
+            'description' => 'During working days, in your shift or while you are checked in: whether your computer is in use (from the Digikon browser extension, a yes with the time and never what you are doing) and whether the app is open, compared with your attendance. You can say that you are in a meeting or working outside the app, which pauses the question about an unused computer. A difference becomes a question you can see and answer; an administrator decides, and nothing is decided automatically. Only Digikon administrators see this.',
+        ]] : []),
         // Only present when snapshots are switched on, so the notice always matches what is recorded.
         ...($snapshots ? ['work_snapshots' => [
             'label' => 'Work snapshots',
-            'description' => 'If you install the Digikon browser extension, and only while you have a ticket or project in progress: a small picture of the browser tab in front, on any website, taken every few minutes at a random time during working hours (:snapshot_hours). Nothing is taken when you are idle, in a private window, or outside working hours. The toolbar icon shows when a picture is taken. Pictures show what is on the page, so avoid opening personal accounts while you work. Digikon administrators can see them, and so can the owner of the agency you are assigned to, for the time you work for that agency and only pictures taken after you accept this notice. They are linked to your ticket when one is in progress and are deleted after :snapshot_days days.',
+            'description' => $install.' whether or not a ticket is in progress: a small picture of the browser tab in front, on any website, taken every few minutes at a random time during working hours (:snapshot_hours). Nothing is taken when you are idle, in a private window, or outside working hours. The extension popup shows when the last picture was taken. Pictures show what is on the page, so avoid opening personal accounts while you work. Digikon administrators can see them, and so can the owner of the agency you are assigned to, for the time you work for that agency and only pictures taken after you accept this notice. They are linked to your ticket when one is in progress and are deleted after :snapshot_days days.',
         ]] : []),
     ],
 

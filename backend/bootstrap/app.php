@@ -21,11 +21,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Behind a host's load balancer the real visitor address arrives in X-Forwarded-For. Attendance network rules depend
-        // on it, so list the proxy addresses (or "*" on a host where only the proxy can reach the app) in TRUSTED_PROXIES.
-        if ($proxies = env('TRUSTED_PROXIES')) {
-            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
-        }
         $middleware->alias([
             'role' => EnsureRole::class,
             'agency.active' => EnsureActiveAgency::class,

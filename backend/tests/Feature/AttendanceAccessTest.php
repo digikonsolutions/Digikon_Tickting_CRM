@@ -34,7 +34,7 @@ class AttendanceAccessTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        AttendanceSetting::current()->update(['timezone' => 'UTC']);
+        AttendanceSetting::current()->update(['auto_close_hours' => 4, 'start_time' => '09:00', 'end_time' => '18:00', 'workdays' => [1, 2, 3, 4, 5], 'timezone' => 'UTC']);
         $this->employee = User::factory()->create(['role' => Role::Employee, 'name' => 'Eli Employee']);
         $this->admin = User::factory()->create(['role' => Role::Admin, 'name' => 'Ada Admin']);
         Carbon::setTestNow(Carbon::parse('2026-12-14 09:00', 'UTC'));
@@ -179,7 +179,40 @@ class AttendanceAccessTest extends TestCase
         $this->actingAs(User::query()->findOrFail($this->employee->id))->deleteJson("/api/attendance/devices/{$theirs->id}")->assertForbidden();
         $this->actingAs(User::query()->findOrFail($this->employee->id))->getJson('/api/attendance/devices')->assertOk()->assertJsonCount(1, 'devices');
         $this->actingAs(User::query()->findOrFail($this->employee->id))->deleteJson("/api/attendance/devices/{$device->id}")->assertOk();
-        $this->assertSame(0, AttendanceDevice::query()->where('user_id', $this->employee->id)->count());
+        // Switched off, not erased: the history stays.
+        $this->assertNotNull($device->fresh()->revoked_at);
+        $this->actingAs(User::query()->findOrFail($this->employee->id))->getJson('/api/attendance/devices')->assertJsonCount(0, 'devices');
+        $this->assertDatabaseHas('attendance_access_audits', ['action' => 'device_removed_by_employee']);
+    }
+
+    public function test_removing_or_clearing_a_browser_does_not_open_the_door_to_a_new_one(): void
+    {
+        $this->office->update(['network_mode' => 'off', 'device_mode' => 'block', 'device_limit' => 1, 'checked_actions' => ['check_in', 'break_start']]);
+        $this->punchFrom(self::OFFICE)->assertOk();
+        $trusted = AttendanceDevice::query()->firstOrFail();
+        $this->punchFrom(self::OFFICE, '/api/attendance/break/start')->assertStatus(422);
+
+        // The employee removes the trusted browser, then punches from another one: still refused.
+        $this->actingAs(User::query()->findOrFail($this->employee->id))->deleteJson("/api/attendance/devices/{$trusted->id}")->assertOk();
+        $this->punchFrom(self::OFFICE, '/api/attendance/break/start')->assertStatus(422)->assertJsonValidationErrors('access');
+        $this->punchFrom(self::OFFICE, '/api/attendance/break/start')->assertStatus(422);
+        // Repeated refused tries share one waiting entry instead of piling up.
+        $this->assertSame(1, AttendanceDevice::query()->whereNull('approved_at')->count());
+        $this->asAdmin()->getJson('/api/admin/attendance/access/review?status=blocked')->assertOk()->assertJsonCount(3, 'events')->assertJsonPath('events.0.outcome', 'blocked');
+
+        $waiting = AttendanceDevice::query()->whereNull('approved_at')->firstOrFail();
+        $this->asAdmin()->postJson("/api/admin/attendance/access/devices/{$waiting->id}/approve")->assertOk();
+    }
+
+    public function test_the_proxy_setting_comes_from_config(): void
+    {
+        config(['attendance.trusted_proxies' => '*']);
+        (new \App\Providers\AppServiceProvider($this->app))->boot();
+
+        $this->actingAs(User::query()->findOrFail($this->employee->id))->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])
+            ->withHeader('X-Forwarded-For', self::HOME)->postJson('/api/attendance/check-in')->assertOk();
+        $this->assertSame(self::HOME, AttendanceEvent::query()->firstOrFail()->ip);
+        \Illuminate\Http\Middleware\TrustProxies::flushState();
     }
 
     public function test_a_revoked_device_is_treated_as_unregistered(): void

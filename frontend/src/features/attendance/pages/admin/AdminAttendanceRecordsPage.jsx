@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { authService } from '../../../../auth/authService'
 import { useAsync } from '../../../../hooks/useAsync'
 import { Alert, Avatar, Button, Card, EmptyState, FilterChips, Input, Pagination, Skeleton } from '../../../../components/ui'
-import { addDays, dateLabel, minutesLabel, timeLabel, todayIn } from '../../attendanceFormat'
+import { extraText, addDays, dateLabel, minutesLabel, timeLabel, todayIn } from '../../attendanceFormat'
 import { StatusPill } from '../../components/AttendanceParts'
 import { AdminRecordModal } from '../../components/AdminModals'
 
@@ -55,7 +55,7 @@ export function AdminAttendanceRecordsPage() {
           {data.records.length === 0 ? <EmptyState title="No records">No recorded days match these filters.</EmptyState> : (
             <div className="att-table-scroll" role="region" aria-label="Attendance records" tabIndex={0}>
               <table className="att-table">
-                <thead><tr><th scope="col">Date</th><th scope="col">Employee</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Breaks</th><th scope="col">Working</th><th scope="col">Overtime</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Employee</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Breaks</th><th scope="col">Working</th><th scope="col">Extra time</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {data.records.map((row) => (
                     <tr key={row.id}>
@@ -66,7 +66,7 @@ export function AdminAttendanceRecordsPage() {
                       <td data-label="Out">{row.check_out_at ? timeLabel(row.check_out_at, row.timezone) : 'Open'}</td>
                       <td data-label="Breaks">{minutesLabel(row.break_minutes)}</td>
                       <td data-label="Working"><strong>{minutesLabel(row.worked_minutes)}</strong></td>
-                      <td data-label="Overtime">{row.overtime_minutes ? minutesLabel(row.overtime_minutes) : '–'}</td>
+                      <td data-label="Extra time">{extraText(row) ?? '–'}</td>
                       <td className="att-row-actions"><button type="button" className="adm-link att-link-button" onClick={() => setEditing(row)} aria-label={`Edit ${row.employee.name}, ${dateLabel(row.work_date)}`}>Edit</button></td>
                     </tr>
                   ))}

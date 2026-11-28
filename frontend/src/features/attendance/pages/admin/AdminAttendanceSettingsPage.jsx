@@ -61,7 +61,7 @@ function RulesForm({ settings, onSaved }) {
         <label className="att-check"><input type="checkbox" checked={form.overtime_enabled} onChange={flag('overtime_enabled')} /> Count overtime</label>
         {form.overtime_enabled && <Input id="set-ot" label="Overtime starts after (minutes beyond expected)" type="number" min="0" max="240" value={form.overtime_threshold_minutes} onChange={num('overtime_threshold_minutes')} error={firstError(error, 'overtime_threshold_minutes')} />}
         <div className="att-form-row">
-          <Input id="set-close" label="Close a forgotten day after (hours past shift end)" type="number" min="1" max="24" value={form.auto_close_hours} onChange={num('auto_close_hours')} error={firstError(error, 'auto_close_hours')} helperText="The day is closed at the shift end and marked incomplete." />
+          <Input id="set-close" label="Close a forgotten day after (hours past shift end)" type="number" min="1" max="24" value={form.auto_close_hours} onChange={num('auto_close_hours')} error={firstError(error, 'auto_close_hours')} helperText="The day is marked incomplete and counts no working hours until it is corrected. It always closes an hour before the next shift." />
           <Input id="set-window" label="Corrections allowed for the last (days)" type="number" min="1" max="90" value={form.correction_window_days} onChange={num('correction_window_days')} error={firstError(error, 'correction_window_days')} />
         </div>
         <label className="att-check"><input type="checkbox" checked={form.reminders_enabled} onChange={flag('reminders_enabled')} /> Send check-in and check-out reminders</label>

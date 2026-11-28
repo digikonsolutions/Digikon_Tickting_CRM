@@ -3,6 +3,7 @@
 namespace App\Services\Attendance;
 
 use App\Models\AttendanceHoliday;
+use App\Models\AttendanceRecord;
 use App\Models\LeaveAllowance;
 use App\Models\LeaveRequest;
 use App\Models\User;
@@ -80,6 +81,10 @@ class LeaveService
             $this->fail('half_day', 'A half day is only for a single date.');
         }
 
+        if (CarbonImmutable::parse($start)->diffInDays(CarbonImmutable::parse($end)) > 366) {
+            $this->fail('end_date', 'One request can cover at most a year.');
+        }
+
         $days = $this->countDays($employee, $start, $end, $half);
         if ($days <= 0) {
             $this->fail('start_date', 'These dates fall on your weekly offs or company holidays, so there is nothing to take leave for.');
@@ -106,6 +111,11 @@ class LeaveService
             // Pending days of this very request are already counted, so only check the rest of the year.
             $employee = User::query()->findOrFail($locked->user_id);
             $this->assertBalance($employee, $locked->type, $locked->start_date->toDateString(), 0.0, ignore: $locked->id);
+            $worked = $locked->half_day ? null : AttendanceRecord::query()->where('user_id', $employee->id)
+                ->whereBetween('work_date', [$locked->start_date->toDateString(), $locked->end_date->toDateString()])->orderBy('work_date')->first();
+            if ($worked !== null) {
+                $this->fail('status', 'Attendance is already recorded on '.$worked->work_date->format('D, M j').'. Correct that day first, or reject this request.');
+            }
             $locked->forceFill(['status' => 'approved', 'reviewed_by' => $admin->id, 'reviewed_at' => now(), 'review_note' => $note])->save();
 
             return $locked;

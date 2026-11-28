@@ -8,15 +8,16 @@ import '../../attendance.css'
 /** The administrator's attendance area. The Requests tab shows how many are waiting. */
 export function AdminAttendanceLayout() {
   const load = useCallback(async () => {
-    const [corrections, leave, access] = await Promise.all([
+    const [corrections, leave, access, extra] = await Promise.all([
       authService.listAdminAttendanceCorrections('pending'),
       authService.listAdminLeave('pending'),
       authService.getAdminAccess().catch(() => null), // the badge is a courtesy: never break the page for it
+      authService.listAdminExtraHours('pending').catch(() => null),
     ])
-    return { corrections: corrections.corrections.length, leave: leave.requests.length, access: (access?.pending_reviews ?? 0) + (access?.pending_devices ?? 0) }
+    return { corrections: corrections.corrections.length, leave: leave.requests.length, extra: extra?.extra?.length ?? 0, access: (access?.pending_reviews ?? 0) + (access?.pending_devices ?? 0) }
   }, [])
   const { data, reload } = useAsync(load)
-  const pending = (data?.corrections ?? 0) + (data?.leave ?? 0)
+  const pending = (data?.corrections ?? 0) + (data?.leave ?? 0) + (data?.extra ?? 0)
 
   const tabs = [
     { to: '/admin/attendance', label: 'Today', end: true },

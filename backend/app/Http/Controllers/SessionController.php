@@ -59,6 +59,7 @@ class SessionController extends Controller
     {
         if ($request->user()) {
             app(ActivityLogger::class)->logout($request->user());
+            app(\App\Services\Attendance\AttendanceService::class)->signedOut($request->user());
         }
         Auth::guard('web')->logout();
         $request->session()->invalidate();

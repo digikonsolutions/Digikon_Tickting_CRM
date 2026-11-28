@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { Alert, Button, Card, EmptyState, FilterChips, Input, Skeleton } from '../../../components/ui'
-import { addDays, dateLabel, minutesLabel, monthRange, shiftMonth, timeLabel, todayIn, weekStart } from '../attendanceFormat'
+import { addDays, dateLabel, extraText, minutesLabel, monthRange, shiftMonth, timeLabel, todayIn, weekStart } from '../attendanceFormat'
 import { StatusPill, SummaryTiles } from '../components/AttendanceParts'
 import { DayDetail } from '../components/DayDetail'
 import { CorrectionModal } from '../components/RequestModals'
@@ -76,7 +76,7 @@ export function AttendanceHistoryPage() {
             <div className="att-table-scroll" role="region" aria-label="Attendance history" tabIndex={0}>
               <table className="att-table">
                 <thead>
-                  <tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Breaks</th><th scope="col">Working</th><th scope="col">Overtime</th><th scope="col"><span className="sr-only">Details</span></th></tr>
+                  <tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Breaks</th><th scope="col">Working</th><th scope="col">Extra time</th><th scope="col"><span className="sr-only">Details</span></th></tr>
                 </thead>
                 <tbody>
                   {rows.map((item) => (
@@ -87,7 +87,7 @@ export function AttendanceHistoryPage() {
                       <td data-label="Out">{item.record?.check_out_at ? timeLabel(item.record.check_out_at, tz) : item.record ? 'Open' : '–'}</td>
                       <td data-label="Breaks">{item.record ? minutesLabel(item.record.break_minutes) : '–'}</td>
                       <td data-label="Working"><strong>{item.record ? minutesLabel(item.record.worked_minutes) : '–'}</strong></td>
-                      <td data-label="Overtime">{item.record?.overtime_minutes ? minutesLabel(item.record.overtime_minutes) : '–'}</td>
+                      <td data-label="Extra time">{extraText(item.record) ?? '–'}</td>
                       <td className="att-row-actions"><button type="button" className="adm-link att-link-button" onClick={() => setSelected(item.date)} aria-label={`Details for ${dateLabel(item.date)}`}>Details</button></td>
                     </tr>
                   ))}

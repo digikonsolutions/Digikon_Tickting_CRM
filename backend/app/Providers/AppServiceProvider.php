@@ -29,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \App\Services\Support\SupportSettings::apply();
+        // Read from config here: in bootstrap/app.php the .env file has not been loaded yet.
+        if ($proxies = config('attendance.trusted_proxies')) {
+            \Illuminate\Http\Middleware\TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', (string) $proxies)));
+        }
         RateLimiter::for('auth-login', function (Request $request) {
             $email = $request->input('email');
             $email = is_string($email) ? Str::lower($email) : '';
@@ -75,6 +79,9 @@ class AppServiceProvider extends ServiceProvider
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         // Revealing a full CNIC: 10 a minute per signed-in admin (each call is also audited).
         RateLimiter::for('sensitive-reveal', fn (Request $request) => Limit::perMinute(10)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        // Making a letter exposes salary and the full CNIC (and costs CPU): 20 a minute per signed-in admin.
+        RateLimiter::for('letters', fn (Request $request) => Limit::perMinute(20)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         RateLimiter::for('auth-password-reset', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
 

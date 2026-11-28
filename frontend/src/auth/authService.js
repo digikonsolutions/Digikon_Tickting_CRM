@@ -64,6 +64,14 @@ async function send(path, options, isStateChanging) {
   })
 }
 
+// Text fields and files in one multipart body.
+function formWith(fields, files) {
+  const form = new FormData()
+  Object.entries(fields).filter(([, value]) => value !== '' && value !== undefined && value !== null).forEach(([key, value]) => form.append(key, String(value)))
+  files.forEach((file) => form.append('files[]', file, file.name))
+  return form
+}
+
 async function request(path, options = {}) {
   const method = options.method ?? 'GET'
   const isStateChanging = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
@@ -95,7 +103,8 @@ async function request(path, options = {}) {
               ? 'Too many attempts. Please wait a moment and try again.'
               : status >= 500
                 ? 'The server is temporarily unavailable. Please try again later.'
-                : payload?.message ?? SAFE_ERROR_MESSAGE
+                // A refusal because of attendance says why, wherever it happens.
+                : payload?.errors?.attendance?.[0] ?? payload?.message ?? SAFE_ERROR_MESSAGE
 
       throw new ApiError(message, {
         status,
@@ -278,12 +287,13 @@ export const authService = {
     return request(`/admin/employees/${encodeURIComponent(id)}/photo`, { method: 'DELETE' })
   },
   // One document per request so each file shows its own progress and error.
-  async uploadEmployeeDocument(id, { file, type, expiresAt, onProgress, signal }) {
+  async uploadEmployeeDocument(id, { file, type, expiresAt, period, onProgress, signal }) {
     if (AUTH_MODE === 'mock') return { document: null, completeness: null }
     const form = new FormData()
     form.append('file', file, file.name)
     form.append('type', type)
     if (expiresAt) form.append('expires_at', expiresAt)
+    if (period) form.append('period', period)
     return uploadForm(`/admin/employees/${encodeURIComponent(id)}/documents`, form, { onProgress, signal })
   },
   async verifyEmployeeDocument(id, documentId, verified) {
@@ -296,6 +306,34 @@ export const authService = {
   },
   employeeDocumentUrl(id, documentId, { inline = false } = {}) {
     return `${API_URL}/admin/employees/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}${inline ? '?inline=1' : ''}`
+  },
+  async getEmployeeLetters(id) {
+    if (AUTH_MODE === 'mock') throw new ApiError('Letters need the real server.')
+    return request(`/admin/employees/${encodeURIComponent(id)}/letters`)
+  },
+  async saveEmployeeLetterDetails(id, details) {
+    if (AUTH_MODE === 'mock') throw new ApiError('Letters need the real server.')
+    return request(`/admin/employees/${encodeURIComponent(id)}/letters`, { method: 'PATCH', body: JSON.stringify(details) })
+  },
+  // The document comes back as a file, not JSON; a refusal (missing details, rate limit) is JSON.
+  async fetchEmployeeLetter(id, type, format, { inline = false } = {}) {
+    if (AUTH_MODE === 'mock') throw new ApiError('Letters need the real server.')
+    const path = `/admin/employees/${encodeURIComponent(id)}/letters/${type}/${format}${inline ? '?inline=1' : ''}`
+    let response
+    try {
+      response = await fetch(`${API_URL}${path}`, { credentials: 'include', headers: { Accept: 'application/json' } })
+    } catch {
+      throw new ApiError('Cannot connect to the server. Check your connection and try again.')
+    }
+    if (!response.ok) {
+      if (response.status === 401) notifyUnauthorized(path)
+      const body = await response.json().catch(() => null)
+      const message = response.status === 429
+        ? 'Too many documents in a short time. Please wait a minute and try again.'
+        : response.status >= 500 ? 'The document could not be made. Please try again later.' : body?.message ?? SAFE_ERROR_MESSAGE
+      throw new ApiError(message, { status: response.status })
+    }
+    return response.blob()
   },
   async getEmployeePublicProfile(id) {
     if (AUTH_MODE === 'mock') return { employee: null }
@@ -557,7 +595,137 @@ export const authService = {
     return `${API_URL}/agency/contract/document`
   },
 
+  // ---- Employee dashboard: requests, announcements, documents, team, own data, presence and notices. ----
+  // `scope` is 'employee' (my own) or 'admin' (everyone's).
+  async getMyHome() {
+    if (AUTH_MODE === 'mock') return { to_answer: { notices: 0, questions: 0, requests: 0, policies: 0 }, open_requests: [], announcements: [] }
+    return request('/my/home')
+  },
+  requestPath(scope, id) {
+    const base = scope === 'admin' ? '/admin/employee-requests' : '/my/requests'
+    return id ? `${base}/${encodeURIComponent(id)}` : base
+  },
+  async listEmployeeRequests(scope, filters = {}) {
+    const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value !== undefined)).toString()
+    return request(`${this.requestPath(scope)}${query ? `?${query}` : ''}`)
+  },
+  async getRequestOptions() {
+    return request('/my/requests/options')
+  },
+  async sendEmployeeRequest(data, files = []) {
+    return request('/my/requests', { method: 'POST', body: formWith(data, files) })
+  },
+  async getEmployeeRequest(scope, id) {
+    return request(this.requestPath(scope, id))
+  },
+  async replyEmployeeRequest(scope, id, body, files = []) {
+    return request(`${this.requestPath(scope, id)}/messages`, { method: 'POST', body: formWith({ body }, files) })
+  },
+  async cancelEmployeeRequest(id) {
+    return request(`${this.requestPath('employee', id)}/cancel`, { method: 'POST' })
+  },
+  async decideEmployeeRequest(id, status, note) {
+    return request(`${this.requestPath('admin', id)}/decision`, { method: 'POST', body: JSON.stringify({ status, note: note || null }) })
+  },
+  async assignEmployeeRequest(id, assigneeId) {
+    return request(`${this.requestPath('admin', id)}/assignee`, { method: 'PATCH', body: JSON.stringify({ assignee_id: assigneeId }) })
+  },
+  requestFileUrl(scope, id, fileId) {
+    return `${API_URL}${this.requestPath(scope, id)}/files/${encodeURIComponent(fileId)}`
+  },
+  async listAnnouncements(scope) {
+    return request(scope === 'admin' ? '/admin/announcements' : '/my/announcements')
+  },
+  async getAnnouncement(id) {
+    return request(`/admin/announcements/${encodeURIComponent(id)}`)
+  },
+  async publishAnnouncement(data) {
+    return request('/admin/announcements', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async archiveAnnouncement(id) {
+    return request(`/admin/announcements/${encodeURIComponent(id)}/archive`, { method: 'POST' })
+  },
+  async acknowledgeAnnouncement(id) {
+    return request(`/my/announcements/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' })
+  },
+  async listMyDocuments() {
+    return request('/my/documents')
+  },
+  myDocumentUrl(documentId) {
+    return `${API_URL}/my/documents/${encodeURIComponent(documentId)}/download`
+  },
+  async shareEmployeeDocument(id, documentId, shared) {
+    return request(`/admin/employees/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}/share`, { method: 'PATCH', body: JSON.stringify({ shared }) })
+  },
+  async getWorkStatus() {
+    return request('/my/status')
+  },
+  async setWorkStatus(data) {
+    return request('/my/status', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async clearWorkStatus() {
+    return request('/my/status', { method: 'DELETE' })
+  },
+  async getMyTeam() {
+    return request('/my/team')
+  },
+  async getMyData() {
+    return request('/my/data')
+  },
+  async getMyNotices() {
+    return request('/my/notices')
+  },
+  async explainPresence(id, explanation) {
+    return request(`/my/presence/${encodeURIComponent(id)}/explain`, { method: 'POST', body: JSON.stringify({ explanation }) })
+  },
+  async acknowledgeNotice(id) {
+    return request(`/my/notices/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' })
+  },
+  async replyNotice(scope, id, body) {
+    return request(`/${scope === 'admin' ? 'admin' : 'my'}/notices/${encodeURIComponent(id)}/replies`, { method: 'POST', body: JSON.stringify({ body }) })
+  },
+  // Without a status the server picks what matters in the current mode and says which it picked.
+  async listPresenceCases(status) {
+    return request(`/admin/presence/cases${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+  },
+  async decidePresenceCase(id, data) {
+    return request(`/admin/presence/cases/${encodeURIComponent(id)}/decision`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async listNotices() {
+    return request('/admin/notices')
+  },
+  async issueNotice(data) {
+    return request('/admin/notices', { method: 'POST', body: JSON.stringify(data) })
+  },
+
   // ---- Attendance (employee self-service). The server clock is the only source of a punch time. ----
+  // Private reports. `scope` is 'employee' (reports I wrote) or 'admin' (reports sent to me).
+  privateReportPath(scope, id) {
+    const base = scope === 'admin' ? '/admin/private-reports' : '/my/private-reports'
+    return id ? `${base}/${encodeURIComponent(id)}` : base
+  },
+  async listPrivateReports(scope) {
+    return request(this.privateReportPath(scope))
+  },
+  async getPrivateReportOptions() {
+    return request('/my/private-reports/options')
+  },
+  async sendPrivateReport(data, files = []) {
+    const body = files.length ? formWith({ ...data, hide_name: data.hide_name ? 1 : 0 }, files) : JSON.stringify(data)
+    return request('/my/private-reports', { method: 'POST', body })
+  },
+  privateReportFileUrl(scope, id, fileId) {
+    return `${API_URL}${this.privateReportPath(scope, id)}/files/${encodeURIComponent(fileId)}`
+  },
+  async getPrivateReport(scope, id) {
+    return request(this.privateReportPath(scope, id))
+  },
+  async replyPrivateReport(scope, id, body, files = []) {
+    return request(`${this.privateReportPath(scope, id)}/messages`, { method: 'POST', body: files.length ? formWith({ body }, files) : JSON.stringify({ body }) })
+  },
+  async setPrivateReportStatus(id, status) {
+    return request(this.privateReportPath('admin', id), { method: 'PATCH', body: JSON.stringify({ status }) })
+  },
   async getAttendanceToday() {
     return request('/attendance/today')
   },
@@ -617,6 +785,13 @@ export const authService = {
   },
   async deleteAdminAttendanceRecord(data) {
     return request('/admin/attendance/records', { method: 'DELETE', body: JSON.stringify(data) })
+  },
+  // Overtime and day-off work waiting for a decision.
+  async listAdminExtraHours(status) {
+    return request(`/admin/attendance/extra${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+  },
+  async reviewAdminExtraHours(id, decision, note) {
+    return request(`/admin/attendance/extra/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
   },
   async listAdminAttendanceCorrections(status) {
     return request(`/admin/attendance/corrections${status ? `?status=${encodeURIComponent(status)}` : ''}`)
@@ -1194,6 +1369,10 @@ export const authService = {
   async transitionStaffTicket(ref, data) {
     if (AUTH_MODE === 'mock') return { ticket: { ref } }
     return request(`/staff/tickets/${encodeURIComponent(ref)}/transition`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async returnStaffTicket(ref, reason) {
+    if (AUTH_MODE === 'mock') return { message: '' }
+    return request(`/staff/tickets/${encodeURIComponent(ref)}/return`, { method: 'POST', body: JSON.stringify({ reason }) })
   },
   async assignStaffTicket(ref, data) {
     if (AUTH_MODE === 'mock') return { ticket: { ref } }

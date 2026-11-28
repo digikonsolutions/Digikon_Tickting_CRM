@@ -72,6 +72,13 @@
 .emp-check:has(input:focus-visible) { outline: 2px solid var(--color-accent-600); outline-offset: 2px; }
 
 /* Documents */
+.emp-letters, .emp-letter-fields { display: grid; gap: var(--space-5); min-width: 0; }
+.emp-letter-missing { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.emp-letter-missing li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); max-width: 28rem; }
+.emp-letter-notes { margin: 0; padding-left: 1.1rem; color: var(--color-muted); font-size: .85rem; }
+.emp-letter-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
+.ui-modal.emp-letter-modal { width: min(60rem, 100%); max-width: 100%; }
+.emp-letter-frame { display: block; width: 100%; height: 70vh; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .emp-docs { display: grid; gap: var(--space-4); }
 .emp-dropzone { display: grid; justify-items: center; gap: .25rem; padding: var(--space-6) var(--space-4); border: 2px dashed var(--color-border-strong); border-radius: var(--radius-card); background: var(--color-surface-sunken); color: var(--color-muted); text-align: center; cursor: pointer; font-size: .85rem; }
 .emp-dropzone strong { color: var(--color-heading); font-size: .95rem; }

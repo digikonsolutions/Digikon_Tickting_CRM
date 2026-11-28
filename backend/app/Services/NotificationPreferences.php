@@ -98,6 +98,36 @@ class NotificationPreferences
             'email_default' => false,
             'locked' => false,
         ],
+        'private_report' => [
+            'label' => 'Private reports',
+            'description' => 'A new private report, a reply or a change of status. The message never contains the report.',
+            'email_default' => true,
+            'locked' => true,
+        ],
+        'employee_request' => [
+            'label' => 'Employee requests',
+            'description' => 'A request is sent, answered or decided, or has been waiting too long.',
+            'email_default' => true,
+            'locked' => false,
+        ],
+        'announcement' => [
+            'label' => 'Announcements and policies',
+            'description' => 'A new announcement or policy for the team.',
+            'email_default' => false,
+            'locked' => false,
+        ],
+        'document' => [
+            'label' => 'My documents',
+            'description' => 'A payslip or document was shared with you.',
+            'email_default' => true,
+            'locked' => false,
+        ],
+        'presence' => [
+            'label' => 'Presence questions and notices',
+            'description' => 'A question about your attendance, or a formal notice and its replies.',
+            'email_default' => true,
+            'locked' => true,
+        ],
         'attendance_activity' => [
             'label' => 'Attendance confirmations',
             'description' => 'A confirmation each time you check in, check out or take a break.',
