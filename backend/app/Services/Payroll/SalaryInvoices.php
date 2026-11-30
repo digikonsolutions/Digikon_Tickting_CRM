@@ -16,8 +16,24 @@ final class SalaryInvoices
 {
     public function __construct(private SalaryStatement $statements) {}
 
-    /** Issues what is missing for a closed month. @return array{issued: int, without_salary: list<string>} */
-    public function issue(string $month, User $admin): array
+    /**
+     * Absences and not one check-in: more likely attendance was never recorded than a whole month was missed, so a
+     * person looks at it before an invoice goes out. A month of approved leave has no absences and is not held.
+     *
+     * @param  array<string, mixed>  $statement
+     */
+    public function needsReview(array $statement): bool
+    {
+        return $statement['attendance']['present'] === 0 && in_array('absent', array_column($statement['deductions'], 'key'), true);
+    }
+
+    /**
+     * Issues what is missing for a closed month. Invoices that need review are issued only for the ids in `$reviewed`.
+     *
+     * @param  list<int>  $reviewed
+     * @return array{issued: int, without_salary: list<string>}
+     */
+    public function issue(string $month, User $admin, array $reviewed = []): array
     {
         $issued = 0;
         $without = [];
@@ -33,6 +49,9 @@ final class SalaryInvoices
                     $without[] = $employee->name;
                 }
 
+                continue;
+            }
+            if ($this->needsReview($data) && ! in_array($employee->id, $reviewed, true)) {
                 continue;
             }
             $invoice = DB::transaction(function () use ($employee, $month, $admin, $data): SalaryInvoice {
@@ -89,7 +108,7 @@ final class SalaryInvoices
         $facts = $row('Days attended', (string) $a['present']).$row('Late arrivals (not deducted)', (string) $a['late'])
             .$row('Paid leave days', (string) $a['paid_leave']).$row('Company holidays', (string) $a['holidays'])
             .$row('Working time', $hours((int) $a['worked_minutes'])).$row('Approved extra hours (not paid)', $hours((int) $a['overtime_minutes']));
-        $notes = $d['incomplete_days'] ? '<p>Days without a check-out, not deducted: '.e(implode(', ', $d['incomplete_days'])).'.</p>' : '';
+        $notes = $d['incomplete_days'] ? '<p>Days without a check-out, not deducted: '.implode(', ', array_map($date, $d['incomplete_days'])).'.</p>' : '';
         $person = $d['employee'];
         $paidBy = $person['payment_method'] ? '<p>Payment method: '.e($person['payment_method']).($person['account'] ? ', account '.e($person['account']) : '').'.</p>' : '';
 

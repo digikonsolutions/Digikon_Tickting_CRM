@@ -310,3 +310,4 @@
 .att-trend-bar span { display: block; height: 100%; background: var(--brand); }
 .att-invoices { display: grid; gap: .35rem; font-size: var(--text-sm); }
 .att-invoices ul { margin: 0; padding-left: 1.1rem; }
+.att-invoices li { justify-items: start; }

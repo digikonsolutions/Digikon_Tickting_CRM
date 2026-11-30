@@ -33,7 +33,12 @@ class SalaryController extends Controller
             }
             $statement = $this->statements->build($employee, $month, $i === 0 ? $today : null);
             if ($statement !== null) {
-                $months[] = $statement + ['state' => $i === 0 ? 'in_progress' : 'waiting_for_close'];
+                $state = $i === 0 ? 'in_progress' : 'waiting_for_close';
+                // Closed without an invoice: either held for review, or not issued yet (a salary added afterwards).
+                if (AttendanceMonthClose::query()->where('month', $month)->whereNotNull('closed_at')->exists()) {
+                    $state = $this->invoices->needsReview($statement) ? 'held' : 'not_issued';
+                }
+                $months[] = $statement + ['state' => $state];
             }
         }
 
@@ -58,11 +63,15 @@ class SalaryController extends Controller
         return $this->monthState($month);
     }
 
-    /** Issues invoices that are missing for a closed month (for example after adding someone's salary). */
+    /**
+     * Issues invoices that are missing for a closed month (for example after adding someone's salary). `reviewed`
+     * names the held employees the administrator has decided to invoice as calculated.
+     */
     public function issue(Request $request, string $month): JsonResponse
     {
+        $input = $request->validate(['reviewed' => ['sometimes', 'array', 'max:200'], 'reviewed.*' => ['integer']]);
         AttendanceMonthClose::query()->where('month', $month)->whereNotNull('closed_at')->firstOrFail();
-        $result = $this->invoices->issue($month, $request->user());
+        $result = $this->invoices->issue($month, $request->user(), array_map('intval', array_values($input['reviewed'] ?? [])));
 
         return $this->monthState($month, $result['issued']);
     }
@@ -76,13 +85,27 @@ class SalaryController extends Controller
     {
         $rows = SalaryInvoice::query()->with('user:id,name')->where('month', $month)->whereNull('voided_at')->get();
         $closed = AttendanceMonthClose::query()->where('month', $month)->whereNotNull('closed_at')->first();
-        $without = User::query()->where('role', Role::Employee->value)->whereIn('id', collect($closed?->rows ?? [])->pluck('employee.id')->diff($rows->pluck('user_id')))->orderBy('name')->get()
-            ->filter(fn (User $u): bool => $this->statements->salaryOf($u) === null)->pluck('name')->values();
+        $missing = User::query()->where('role', Role::Employee->value)->whereIn('id', collect($closed?->rows ?? [])->pluck('employee.id')->diff($rows->pluck('user_id')))->orderBy('name')->get();
+        $without = [];
+        $held = [];
+        foreach ($missing as $employee) {
+            if ($this->statements->salaryOf($employee) === null) {
+                $without[] = $employee->name;
+
+                continue;
+            }
+            $statement = $this->statements->build($employee, $month);
+            if ($statement !== null && $this->invoices->needsReview($statement)) {
+                $absent = collect($statement['deductions'])->firstWhere('key', 'absent')['days'];
+                $held[] = ['employee_id' => $employee->id, 'employee' => $employee->name, 'currency' => $statement['currency'], 'net' => $statement['net'], 'absent_days' => $absent];
+            }
+        }
 
         return response()->json([
             'issued_now' => $issued,
             'invoices' => $rows->map(fn (SalaryInvoice $i): array => ['id' => $i->id, 'number' => $i->number, 'employee' => $i->user?->name, 'currency' => $i->data['currency'], 'net' => $i->data['net']])->values(),
             'without_salary' => $without,
+            'held' => $held,
         ]);
     }
 

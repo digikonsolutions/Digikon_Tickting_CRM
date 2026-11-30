@@ -5,9 +5,12 @@ import { Alert, Badge, Button, Card, Input, Skeleton, useToast } from '../../../
 
 const monthName = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 
-/** The salary invoices of one closed month: who has one, who has no salary recorded, and issuing what is missing. */
-function Invoices({ month }) {
-  const [data, setData] = useState(null)
+/**
+ * The salary invoices of one closed month: who has one, who is held for review, who has no salary recorded, and
+ * issuing what is missing.
+ */
+function Invoices({ month, initial = null }) {
+  const [data, setData] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState(null)
 
@@ -41,6 +44,19 @@ function Invoices({ month }) {
           ))}
         </ul>
       )}
+      {data.held?.length > 0 && (
+        <Alert variant="warning" title="Held for review: no check-in all month">
+          <p>No invoice was sent to these people. If their attendance is missing, reopen the month, add it and close again. If the figure is right, issue it.</p>
+          <ul>
+            {data.held.map((person) => (
+              <li key={person.employee_id}>
+                {person.employee} · {person.absent_days} absent day{person.absent_days === 1 ? '' : 's'} · {person.currency} {Number(person.net).toLocaleString()}{' '}
+                <Button type="button" size="sm" variant="secondary" loading={busy} aria-label={`Issue the invoice for ${person.employee} as calculated`} onClick={() => run(() => authService.issueMonthInvoices(month, [person.employee_id]))}>Issue as calculated</Button>
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
       {data.without_salary.length > 0 && <small>No salary recorded (add it on the employee&apos;s Letters tab): {data.without_salary.join(', ')}.</small>}
       <div><Button type="button" size="sm" variant="ghost" loading={busy} onClick={() => run(() => authService.issueMonthInvoices(month))}>Issue missing invoices</Button></div>
       {problem && <small role="alert">{problem}</small>}
@@ -57,6 +73,16 @@ export function AdminAttendanceMonthsPage() {
   const [problem, setProblem] = useState(null)
   const [reopening, setReopening] = useState(null)
   const [reason, setReason] = useState('')
+  // The invoices of the month just closed are shown straight away, so held ones are not missed.
+  const [justClosed, setJustClosed] = useState(null)
+
+  async function close(month) {
+    setJustClosed(null)
+    await authService.closeAttendanceMonth(month)
+    // The month is closed even if this second read fails; the list stays one click away.
+    const invoices = await authService.getMonthInvoices(month).catch(() => null)
+    setJustClosed({ month, invoices })
+  }
 
   async function act(month, call, done) {
     setBusy(month)
@@ -95,12 +121,12 @@ export function AdminAttendanceMonthsPage() {
                       <Button type="button" size="sm" variant="ghost" onClick={() => { setReopening(item.month); setReason('') }}>Reopen…</Button>
                     </>
                   ) : (
-                    <Button type="button" size="sm" loading={busy === item.month} loadingText="Closing…" disabled={item.blockers.includes('The month has not ended yet.')} onClick={() => act(item.month, () => authService.closeAttendanceMonth(item.month), `${monthName(item.month)} closed.`)}>Close month</Button>
+                    <Button type="button" size="sm" loading={busy === item.month} loadingText="Closing…" disabled={item.blockers.includes('The month has not ended yet.')} onClick={() => act(item.month, () => close(item.month), `${monthName(item.month)} closed.`)}>Close month</Button>
                   )}
                 </span>
               </div>
               {item.closed && item.closed_by && <small>Closed by {item.closed_by}</small>}
-              {item.closed && <Invoices month={item.month} />}
+              {item.closed && <Invoices month={item.month} initial={justClosed?.month === item.month ? justClosed.invoices : null} />}
               {!item.closed && item.reopen_reason && <small>Reopened: {item.reopen_reason}</small>}
               {!item.closed && item.blockers.length > 0 && <small>{item.blockers.join(' ')}</small>}
               {reopening === item.month && (

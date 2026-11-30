@@ -101,6 +101,41 @@ class SalaryTest extends TestCase
         $this->assertSame(1, $november['attendance']['late'] >= 1 ? 1 : 0);
     }
 
+    public function test_nobody_without_a_single_check_in_is_invoiced_until_an_administrator_reviews_it(): void
+    {
+        $missing = User::factory()->create(['role' => Role::Employee, 'name' => 'Mo Missing', 'is_active' => true]);
+        $onLeave = User::factory()->create(['role' => Role::Employee, 'name' => 'Lee Leave', 'is_active' => true]);
+        foreach ([$this->employee, $missing, $onLeave] as $person) {
+            $this->salary($person);
+            $person->employeeProfile()->updateOrCreate([], ['join_date' => '2026-11-02']);
+        }
+        LeaveRequest::create(['user_id' => $onLeave->id, 'type' => 'annual', 'start_date' => '2026-11-02', 'end_date' => '2026-11-30', 'days' => 25, 'reason' => 'x', 'status' => 'approved']);
+        $this->punch('2026-11-30');
+
+        $this->at('2026-12-02 11:00');
+        $this->actingAs($this->admin)->postJson('/api/admin/attendance/months/2026-11/close')->assertOk();
+        // One check-in is enough to be invoiced, and so is a month of approved leave; no check-in with absences is not.
+        $this->assertEqualsCanonicalizing([$this->employee->id, $onLeave->id], SalaryInvoice::query()->pluck('user_id')->all());
+        Notification::assertNotSentTo($missing, DocumentNotice::class);
+        $this->getJson('/api/admin/attendance/months/2026-11/invoices')
+            ->assertJsonCount(1, 'held')->assertJsonPath('held.0.employee', 'Mo Missing')->assertJsonPath('held.0.absent_days', 25)->assertJsonCount(0, 'without_salary');
+        $pay = $this->actingAs($missing->fresh())->getJson('/api/my/pay')->assertJsonCount(0, 'invoices')->json('months');
+        $this->assertSame('held', collect($pay)->firstWhere('month', '2026-11')['state']);
+
+        // Issuing what is missing still holds it; only naming the person issues it.
+        $this->actingAs($this->admin)->postJson('/api/admin/attendance/months/2026-11/invoices')->assertJsonPath('issued_now', 0)->assertJsonCount(1, 'held');
+        $this->postJson('/api/admin/attendance/months/2026-11/invoices', ['reviewed' => ['all']])->assertUnprocessable();
+        $this->postJson('/api/admin/attendance/months/2026-11/invoices', ['reviewed' => [$missing->id]])
+            ->assertOk()->assertJsonPath('issued_now', 1)->assertJsonCount(0, 'held')->assertJsonCount(3, 'invoices');
+        $this->actingAs($missing->fresh())->getJson('/api/my/pay')->assertJsonCount(1, 'invoices');
+        $this->actingAs($missing)->postJson('/api/admin/attendance/months/2026-11/invoices', ['reviewed' => [$missing->id]])->assertForbidden();
+
+        // After reopening, the review starts again.
+        $this->actingAs($this->admin)->postJson('/api/admin/attendance/months/2026-11/reopen', ['reason' => 'Attendance was missing.'])->assertOk();
+        $this->postJson('/api/admin/attendance/months/2026-11/close')->assertOk();
+        $this->getJson('/api/admin/attendance/months/2026-11/invoices')->assertJsonCount(1, 'held');
+    }
+
     public function test_closing_the_month_issues_invoices_that_only_their_owner_can_read(): void
     {
         $other = User::factory()->create(['role' => Role::Employee, 'name' => 'No Salary', 'is_active' => true]);

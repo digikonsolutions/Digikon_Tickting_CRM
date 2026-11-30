@@ -814,8 +814,8 @@ export const authService = {
   async getMonthInvoices(month) {
     return request(`/admin/attendance/months/${encodeURIComponent(month)}/invoices`)
   },
-  async issueMonthInvoices(month) {
-    return request(`/admin/attendance/months/${encodeURIComponent(month)}/invoices`, { method: 'POST' })
+  async issueMonthInvoices(month, reviewed = []) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/invoices`, { method: 'POST', body: JSON.stringify({ reviewed }) })
   },
   adminInvoiceUrl(id) {
     return `${API_URL}/admin/attendance/invoices/${encodeURIComponent(id)}/pdf`

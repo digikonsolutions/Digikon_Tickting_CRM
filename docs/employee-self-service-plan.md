@@ -290,6 +290,9 @@ Needed from the production plan too: M0 (change the exposed secrets, automatic t
   hours are shown, not paid. Income tax and other statutory deductions are **not** calculated.
 - The employee sees the running month as an estimate. Closing a month (Attendance, Month close) issues the invoices;
   reopening voids them and closing again issues a new revision. Invoices are stored encrypted.
+- **Held for review:** someone with absences and not one check-in in the month gets no invoice when it closes. The
+  administrator sees them under the month and either issues it as calculated, or reopens the month and adds the
+  attendance. A month fully covered by approved leave is not held. The employee sees "Invoice on hold".
 - **Company feedback:** administrators rate six areas, write comments and goals for a month, keep a private note, and
   choose whether the employee sees it. Scores and tags are structured for a later AI analysis. Agencies never see it.
 - Needs migrations `2026_12_25` and `2026_12_26`.

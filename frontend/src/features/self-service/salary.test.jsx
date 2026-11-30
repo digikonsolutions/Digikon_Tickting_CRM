@@ -25,6 +25,14 @@ describe('salary section', () => {
     expect(screen.getByText('Net salary')).toBeTruthy()
   })
 
+  it('says when an invoice is on hold, and does not call that month an estimate in progress', async () => {
+    authService.getMyPay.mockResolvedValue({ salary_on_record: true, started: '2026-11-02', months: [{ ...statement(), state: 'held' }], invoices: [] })
+    render(<MemoryRouter><SalarySection /></MemoryRouter>)
+    expect(await screen.findByText('Invoice on hold')).toBeTruthy()
+    expect(screen.getByText(/No check-in is recorded for this month/)).toBeTruthy()
+    expect(screen.getByText('Net salary (not final yet)')).toBeTruthy()
+  })
+
   it('says why there is nothing to calculate without a salary', async () => {
     authService.getMyPay.mockResolvedValue({ salary_on_record: false, started: '2026-11-17', months: [], invoices: [] })
     render(<MemoryRouter><SalarySection /></MemoryRouter>)

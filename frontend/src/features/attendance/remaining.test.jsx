@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const authService = { askToWorkOnLeave: vi.fn(), listAttendanceMonths: vi.fn(), closeAttendanceMonth: vi.fn(), reopenAttendanceMonth: vi.fn(), attendanceMonthExportUrl: (month, format) => `/x/${month}.${format}` }
+const authService = { askToWorkOnLeave: vi.fn(), listAttendanceMonths: vi.fn(), closeAttendanceMonth: vi.fn(), reopenAttendanceMonth: vi.fn(), getMonthInvoices: vi.fn(), issueMonthInvoices: vi.fn(), adminInvoiceUrl: (id) => `/x/invoice-${id}.pdf`, attendanceMonthExportUrl: (month, format) => `/x/${month}.${format}` }
 vi.mock('../../auth/authService', () => ({ authService }))
 vi.mock('../../components/ui', async (original) => ({ ...(await original()), useToast: () => ({ showToast: vi.fn() }) }))
 
@@ -49,5 +49,20 @@ describe('remaining attendance features', () => {
     expect((await screen.findByRole('button', { name: 'Close month' })).disabled).toBe(true)
     expect(screen.getByRole('link', { name: 'CSV' }).getAttribute('href')).toBe('/x/2026-10.csv')
     expect(screen.getAllByRole('link')).toHaveLength(2)
+  })
+
+  it('shows who is held after closing, and issues only the person chosen', async () => {
+    const month = (closed) => ({ months: [{ month: '2026-10', closed, closed_by: 'Ada', blockers: [] }] })
+    authService.listAttendanceMonths.mockResolvedValueOnce(month(false)).mockResolvedValue(month(true))
+    authService.closeAttendanceMonth.mockResolvedValue({})
+    authService.getMonthInvoices.mockResolvedValue({ invoices: [], without_salary: [], held: [{ employee_id: 7, employee: 'Mo Missing', currency: 'PKR', net: 0, absent_days: 27 }] })
+    authService.issueMonthInvoices.mockResolvedValue({ invoices: [{ id: 2, number: 'DK-202610-0007', employee: 'Mo Missing', currency: 'PKR', net: 0 }], without_salary: [], held: [] })
+    render(<MemoryRouter><AdminAttendanceMonthsPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Close month' }))
+    expect(await screen.findByText('Held for review: no check-in all month')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Issue the invoice for Mo Missing as calculated' }))
+    expect(await screen.findByRole('link', { name: 'DK-202610-0007' })).toBeTruthy()
+    expect(authService.issueMonthInvoices).toHaveBeenCalledWith('2026-10', [7])
+    expect(screen.queryByText('Held for review: no check-in all month')).toBeNull()
   })
 })

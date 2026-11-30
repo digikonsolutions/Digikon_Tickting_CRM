@@ -8,7 +8,13 @@ import { Problem } from './shared'
 
 const monthName = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 const money = (currency, value) => `${currency} ${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const STATE = { in_progress: ['This month so far', 'info'], waiting_for_close: ['Waiting for month close', 'warning'] }
+// Per state of a month without an invoice: badge text, badge colour, and what happens next.
+const STATE = {
+  in_progress: ['This month so far', 'info', 'An estimate. The final invoice appears when the month is closed.'],
+  waiting_for_close: ['Waiting for month close', 'warning', 'An estimate. The final invoice appears when the month is closed.'],
+  held: ['Invoice on hold', 'warning', 'No check-in is recorded for this month, so no invoice was issued. An administrator has to review it.'],
+  not_issued: ['Invoice not issued yet', 'warning', 'The month is closed. An administrator still has to issue your invoice.'],
+}
 
 /** One month's calculation: what is paid, what was deducted and why, and the attendance it came from. */
 function Statement({ data, show, final = false }) {
@@ -22,7 +28,7 @@ function Statement({ data, show, final = false }) {
           {data.deductions.map((line) => (
             <tr key={line.key}><th scope="row">{line.label}<span className="ss-muted"> · {line.days} day{line.days === 1 ? '' : 's'}</span></th><td>− {amount(line.amount)}</td></tr>
           ))}
-          <tr className="is-total"><th scope="row">{final ? 'Net salary' : data.state === 'waiting_for_close' ? 'Net salary (not final yet)' : 'Net so far, if nothing else changes'}</th><td>{amount(data.net)}</td></tr>
+          <tr className="is-total"><th scope="row">{final ? 'Net salary' : data.state === 'in_progress' ? 'Net so far, if nothing else changes' : 'Net salary (not final yet)'}</th><td>{amount(data.net)}</td></tr>
         </tbody>
       </table>
       <p className="ss-muted">
@@ -57,7 +63,7 @@ export function SalarySection() {
       {data.months.map((month) => (
         <Card key={month.month} title={monthName(month.month)}>
           <div className="ss-stack">
-            <div className="ss-row"><Badge variant={STATE[month.state]?.[1]}>{STATE[month.state]?.[0]}</Badge><span className="ss-muted">An estimate. The final invoice appears when the month is closed.</span></div>
+            <div className="ss-row"><Badge variant={STATE[month.state]?.[1]}>{STATE[month.state]?.[0]}</Badge><span className="ss-muted">{STATE[month.state]?.[2]}</span></div>
             <Statement data={month} show={show} />
           </div>
         </Card>
