@@ -734,6 +734,36 @@ export const authService = {
   async attendanceAction(action, extra = {}) {
     return request(`/attendance/${action}`, { method: 'POST', body: JSON.stringify(extra) })
   },
+  async getPunchChallenge(action) {
+    return request('/attendance/phone-challenge', { method: 'POST', body: JSON.stringify({ action }) })
+  },
+  async getMyPhones() {
+    return request('/attendance/phones')
+  },
+  async getPhoneSetupOptions(password) {
+    return request('/attendance/phones/options', { method: 'POST', body: JSON.stringify({ password }) })
+  },
+  async savePhone(data) {
+    return request('/attendance/phones', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async reportPhoneLost(id) {
+    return request(`/attendance/phones/${encodeURIComponent(id)}/lost`, { method: 'POST' })
+  },
+  async listAccessPhones() {
+    return request('/admin/attendance/access/phones')
+  },
+  async approvePhone(id) {
+    return request(`/admin/attendance/access/phones/${encodeURIComponent(id)}/approve`, { method: 'POST' })
+  },
+  async revokePhone(id, reason) {
+    return request(`/admin/attendance/access/phones/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) })
+  },
+  async grantPhoneExemption(data) {
+    return request('/admin/attendance/access/exemptions', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async endPhoneExemption(id) {
+    return request(`/admin/attendance/access/exemptions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
   async listAttendanceDevices() {
     return request('/attendance/devices')
   },

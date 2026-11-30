@@ -13,6 +13,7 @@ import { PunchCard } from '../components/PunchCard'
 import { WorkStatus } from '../../self-service/WorkStatus'
 import { LeaveWork } from '../components/LeaveWork'
 import { UnsentPunch } from '../components/UnsentPunch'
+import { PhoneCard } from '../components/PhoneCard'
 import { rememberUnsent } from '../unsent'
 
 const DONE_COPY = {
@@ -122,6 +123,7 @@ export function AttendanceTodayPage() {
           <Card title="This month" description="Your totals so far" footer={<Link className="adm-link" to="/my-work/attendance/calendar">Open the calendar</Link>}>
             <SummaryTiles summary={data.month.summary} compact />
           </Card>
+          <PhoneCard onChanged={reload} />
           <DevicesCard access={today.access} />
           <Card title="Need something fixed?">
             <p className="att-muted">Forgot to check in or out, or need time off?</p>

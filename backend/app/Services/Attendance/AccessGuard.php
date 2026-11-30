@@ -16,8 +16,9 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
- * The access rules around a punch: which network it came from and which browser (device) it came from, judged by the
- * employee's policy group. Only the IP address and a cookie token are used: no location, camera or fingerprinting.
+ * The access rules around a punch: which network it came from, which browser (device) it came from, and whether the
+ * employee's approved phone confirmed it, judged by their policy group. Only the IP address, a cookie token and the
+ * phone's signature are used: no location, camera or biometrics.
  *
  * Modes per rule: off (nothing), flag (accept and mark for review), reason (ask why, then accept and mark), block (refuse).
  * `evaluate` runs before the punch and throws when it must be refused; `record` writes the event after a real (non-repeated) punch.
@@ -29,6 +30,8 @@ class AccessGuard
     private const NETWORK_MESSAGE = 'You are not on an approved network. Connect to the office network, or request a correction if you worked elsewhere.';
 
     private const DEVICE_MESSAGE = 'This device is not approved yet. Ask your team lead or an administrator to approve it, or request a correction.';
+
+    public function __construct(private PhoneVerifier $phones) {}
 
     public static function clientIp(Request $request): ?string
     {
@@ -84,10 +87,28 @@ class AccessGuard
             $broken[] = [$group->device_mode, self::DEVICE_MESSAGE];
         }
 
+        // The phone check: confirmed with an approved phone, excused by an administrator, or neither.
+        $verification = null;
+        $verified = null;
+        if ($enforced && $group->phone_mode !== 'off') {
+            if ($this->phones->exemption($user) !== null) {
+                $verification = 'exempt';
+            } else {
+                $proof = $request->input('phone');
+                $verified = is_array($proof) ? $this->phones->verify($user, $action, $proof) : null;
+                $verification = $verified !== null ? 'verified' : 'unverified';
+                if ($verified === null) {
+                    $broken[] = [$group->phone_mode, $this->phoneMessage($user, is_array($proof))];
+                }
+            }
+        }
+
         $decision = [
             'user_id' => $user->id, 'group_id' => $group->id, 'device_id' => $device?->id, 'action' => $action, 'ip' => $ip,
             'network_status' => $network, 'device_status' => $deviceStatus, 'reason' => $reason, 'day_note' => $dayNote,
-            'review' => $broken !== [] || $deviceStatus === 'new',
+            'review' => $broken !== [] || $deviceStatus === 'new' || $verification === 'exempt',
+            'verification' => $verification, 'phone_id' => $verified['phone']->id ?? null, 'attachment' => $verified['attachment'] ?? null,
+            'phone_proof' => $verified,
         ];
         if ($newToken !== null) {
             Cookie::queue(Cookie::make(self::COOKIE, $newToken, 60 * 24 * 730, '/', null, null, true, false, 'lax'));
@@ -113,10 +134,34 @@ class AccessGuard
         return $decision;
     }
 
+    /**
+     * Uses up the phone confirmation behind a punch, so it can never count twice. Call inside the punch's transaction.
+     *
+     * @param  array<string, mixed>  $decision
+     */
+    public function confirm(array $decision): void
+    {
+        if (($decision['phone_proof'] ?? null) !== null) {
+            $this->phones->consume($decision['phone_proof']);
+        }
+    }
+
     /** @param array<string, mixed> $decision */
     public function record(array $decision): void
     {
         $this->log($decision, 'accepted');
+    }
+
+    /** Why the phone check was not met, and what to do about it. */
+    private function phoneMessage(User $user, bool $answered): string
+    {
+        return match ($this->phones->status($user)) {
+            'none' => 'Set up your phone for attendance (Attendance, My phone), or ask an administrator.',
+            'pending' => 'Your phone is waiting for an administrator to approve it.',
+            default => $answered
+                ? 'The phone confirmation did not work or took too long. Try again.'
+                : 'Confirm with your approved phone to continue.',
+        };
     }
 
     /**
@@ -144,6 +189,10 @@ class AccessGuard
             'group' => $group->name,
             'network' => ['mode' => $enabled ? $group->network_mode : 'off', 'status' => $network],
             'device' => ['mode' => $enabled ? $group->device_mode : 'off', 'status' => $deviceStatus],
+            'phone' => [
+                'mode' => $enabled ? ($group->phone_mode ?? 'off') : 'off', 'status' => $this->phones->status($user),
+                'actions' => $group->checked_actions ?? AttendancePolicyGroup::DEFAULT_ACTIONS,
+            ],
             'require_day_note' => $enabled && $group->require_day_note,
         ];
     }
@@ -220,6 +269,7 @@ class AccessGuard
             'user_id' => $decision['user_id'], 'group_id' => $decision['group_id'], 'device_id' => $decision['device_id'], 'action' => $decision['action'],
             'outcome' => $outcome, 'ip' => $decision['ip'], 'network_status' => $decision['network_status'], 'device_status' => $decision['device_status'],
             'reason' => $decision['reason'], 'day_note' => $decision['day_note'],
+            'verification' => $decision['verification'], 'phone_id' => $decision['phone_id'], 'attachment' => $decision['attachment'],
             'review_status' => $outcome === 'accepted' && $decision['review'] ? 'pending' : 'none',
         ]);
     }

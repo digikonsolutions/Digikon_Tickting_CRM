@@ -114,6 +114,7 @@ class MyRecordsController extends Controller
             ['Work snapshots', 'work_snapshots', 'user_id', 'captured_at'],
             ['Attendance days', 'attendance_records', 'user_id', 'work_date'],
             ['Check-in details (network and browser)', 'attendance_events', 'user_id', null],
+            ['Attendance phones (a public key and the phone type, never a fingerprint or face)', 'attendance_phones', 'user_id', null],
             ['Presence questions', 'presence_cases', 'user_id', 'work_date'],
         ])->map(function (array $row) use ($user): array {
             [$label, $table, $column, $dated] = $row;

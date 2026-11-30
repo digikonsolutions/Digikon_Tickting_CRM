@@ -52,7 +52,7 @@ A task is **Done** only when its check below is true, `php artisan test`, `npm r
 | ID | Task | Status |
 |---|---|---|
 | T000 | Inspect the system and report bugs | Done (`e81dc8d`) |
-| T000b | Propose the thumb check-in approach | Done, rules await approval |
+| T000b | Propose the thumb check-in approach | Done, approved 30 November |
 
 ### M0 Urgent safety
 
@@ -82,7 +82,7 @@ If the application key is changed, keep the old one as a previous key until stor
 
 | ID | Task | Status | Days | Needs | Done when |
 |---|---|---|---|---|---|
-| T201 | Staging and live servers on a real domain with HTTPS | To do | 1-2 | Decision D3 | Both open on a phone |
+| T201 | Staging and live servers on a real domain with HTTPS | In progress (live opens over HTTPS; no staging recorded) | 1-2 | Decision D3 | Both open on a phone |
 | T202 | Safe live settings: debug off, secure cookies, one allowed web address, exact proxy list | To do | 0.5-1 | T201 | Checklist passes on live |
 | T203 | Background worker and scheduler run permanently, with an alert if they stop (S6) | To do | 1 | T201 | Stopping either raises an alert |
 | T204 | Daily backups and a practised restore | To do | 1 | T201 | Restore succeeds on staging |
@@ -94,12 +94,12 @@ If the application key is changed, keep the old one as a previous key until stor
 
 | ID | Task | Status | Days | Needs | Done when |
 |---|---|---|---|---|---|
-| T301 | Passkey library, storage, one-time challenges | Blocked | 0.5-1 | Decision D1 | Reused or expired challenges refused |
-| T302 | Phone set-up, admin approval, lost or changed phone | Blocked | 1-1.5 | T301 | Unapproved or revoked phone refused |
-| T303 | Verified check-in and out, rules per group, fallback | Blocked | 1-1.5 | T302 | Server refuses unverified punches in "required" |
-| T304 | Phone screens for employees, control screens for admins | Blocked | 1-1.5 | T303 | Works at phone width |
-| T305 | Tests for set-up, checking, refusals and access; real Android and iPhone trial | Blocked | 0.5-1 | T304, T201 | Passes on both real phones |
-| T306 | Update documents and the staff notice | Blocked | 0.5 | T303 | Notice matches behaviour |
+| T301 | Passkey library, storage, one-time challenges | In review | 0.5-1 | Decision D1 | Reused or expired challenges refused |
+| T302 | Phone set-up, admin approval, lost or changed phone | In review | 1-1.5 | T301 | Unapproved or revoked phone refused |
+| T303 | Verified check-in and out, rules per group, fallback | In review | 1-1.5 | T302 | Server refuses unverified punches in "required" |
+| T304 | Phone screens for employees, control screens for admins | In review | 1-1.5 | T303 | Works at phone width |
+| T305 | Tests for set-up, checking, refusals and access; real Android and iPhone trial | In progress (simulated phone tested; real Android and iPhone not yet) | 0.5-1 | T304, T201 | Passes on both real phones |
+| T306 | Update documents and the staff notice | In progress (documents updated; staff notice unchanged, set-up screen explains what is stored) | 0.5 | T303 | Notice matches behaviour |
 
 ### M4 Go-live
 
@@ -144,7 +144,7 @@ If the application key is changed, keep the old one as a previous key until stor
 the last network is removed. T106 logs rule changes and blocks deleting accounts with history; export and retention remain.
 T109 and B12-B14 are untouched.
 
-**30 November.** Built in the working copy, not on staging: the last-network warning (T104), safe repeated punches, stale corrections and ticket-time history (T109, S1-S5, plus a warning when the scheduler is not running), asking to work on a leave day, month close with CSV and PDF (T505; the payroll columns still need HR's agreement, D4), keeping an unsent punch (T603), home-screen install (T604; needs HTTPS on phones), insights with a weekly summary (T701-T703). Not started: T502, T504, T601, T602, T705 and the thumb check-in.
+**30 November.** Built in the working copy, not on staging: the last-network warning (T104), safe repeated punches, stale corrections and ticket-time history (T109, S1-S5, plus a warning when the scheduler is not running), asking to work on a leave day, month close with CSV and PDF (T505; the payroll columns still need HR's agreement, D4), keeping an unsent punch (T603), home-screen install (T604; needs HTTPS on phones), insights with a weekly summary (T701-T703). Not started: T502, T504, T601, T602 and T705. The thumb check-in (phone browser) was built later the same day (T301-T306), not committed or tried on a real phone.
 
 ## 5. Order and release rules
 
@@ -158,9 +158,9 @@ T109 and B12-B14 are untouched.
 
 | ID | Question | Suggested | Blocks |
 |---|---|---|---|
-| D1 | Thumb check-in rules | Check-in and out only; "flag" first; admin approves one phone each; laptop refused in "required"; password fallback marked for review; one free library | M3 |
+| D1 | Thumb check-in rules | See section 12 of the [thumb plan](thumb-attendance-plan.md): check-in and out; "flag" first; admin approves one phone each; per-person exemption instead of a password fallback; laptop only with phone confirmation | M3 |
 | D2 | Hours for a forgotten check-out | None until a correction is approved | T102 |
-| D3 | Where it will be hosted, and the domain | One domain for app and API | M2 |
+| D3 | Where it will be hosted, and the domain | Domain: `technicalsupport.digikonsolution.com`, API `technicalsupportapi.digikonsolution.com` (30 November) | M2 |
 | D4 | Leave and payroll rules, and the payroll file format | Ask HR or accounts | T504, T505 |
 | D5 | How long records are kept, and what happens to leavers | Deactivate, never delete; agree a period | T106, T705 |
 

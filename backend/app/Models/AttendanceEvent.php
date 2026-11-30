@@ -26,6 +26,11 @@ class AttendanceEvent extends Model
         return $this->belongsTo(AttendanceDevice::class, 'device_id');
     }
 
+    public function phone(): BelongsTo
+    {
+        return $this->belongsTo(AttendancePhone::class, 'phone_id');
+    }
+
     public function group(): BelongsTo
     {
         return $this->belongsTo(AttendancePolicyGroup::class, 'group_id');

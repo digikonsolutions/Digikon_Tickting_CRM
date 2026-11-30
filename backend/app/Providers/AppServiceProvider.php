@@ -72,6 +72,8 @@ class AppServiceProvider extends ServiceProvider
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         // Check-in, check-out and break actions: 30 a minute per signed-in user (a retry or a second device is fine, a flood is not).
         RateLimiter::for('attendance', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        // Setting up a phone asks for the password, so guesses are held to a few a minute.
+        RateLimiter::for('attendance-phone', fn (Request $request) => Limit::perMinute(6)->by('phone|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('notifications', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         // "Request more hours / upgrade / renewal": a few a minute per signed-in user, so admins are never flooded.

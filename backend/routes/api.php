@@ -595,6 +595,12 @@ Route::middleware(['web', 'auth', 'role:employee'])->prefix('attendance')->group
     Route::post('/leave/{leave}/work', [\App\Http\Controllers\AttendanceController::class, 'workOnLeave'])->whereNumber('leave')->middleware('throttle:work-order');
     Route::get('/devices', [\App\Http\Controllers\AttendanceController::class, 'devices']);
     Route::delete('/devices/{device}', [\App\Http\Controllers\AttendanceController::class, 'removeDevice'])->whereNumber('device');
+    $phone = \App\Http\Controllers\AttendancePhoneController::class;
+    Route::get('/phones', [$phone, 'index']);
+    Route::post('/phones/options', [$phone, 'options'])->middleware('throttle:attendance-phone');
+    Route::post('/phones', [$phone, 'store'])->middleware('throttle:attendance-phone');
+    Route::post('/phones/{phone}/lost', [$phone, 'lost'])->whereNumber('phone')->middleware('throttle:work-order');
+    Route::post('/phone-challenge', [$phone, 'challenge'])->middleware('throttle:attendance');
 });
 Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/attendance')->group(function () {
     $c = \App\Http\Controllers\AdminAttendanceController::class;
@@ -636,6 +642,12 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/attendance')->gr
     // Punch access rules: policy groups, allowed networks, devices and the review queue.
     $a = \App\Http\Controllers\AdminAttendanceAccessController::class;
     Route::get('/access', [$a, 'index']);
+    $phones = \App\Http\Controllers\AdminAttendancePhoneController::class;
+    Route::get('/access/phones', [$phones, 'index']);
+    Route::post('/access/phones/{phone}/approve', [$phones, 'approve'])->whereNumber('phone')->middleware('throttle:work-order');
+    Route::post('/access/phones/{phone}/revoke', [$phones, 'revoke'])->whereNumber('phone')->middleware('throttle:work-order');
+    Route::post('/access/exemptions', [$phones, 'exempt'])->middleware('throttle:work-order');
+    Route::delete('/access/exemptions/{exemption}', [$phones, 'endExemption'])->whereNumber('exemption')->middleware('throttle:work-order');
     Route::put('/access/enabled', [$a, 'setEnabled']);
     Route::post('/access/groups', [$a, 'storeGroup']);
     Route::put('/access/groups/{group}', [$a, 'updateGroup'])->whereNumber('group');

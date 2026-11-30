@@ -18,6 +18,17 @@ return [
         'unpaid' => ['label' => 'Unpaid leave', 'days' => null],
     ],
 
+    // Phone check-in with passkeys. The id and origins must be the address employees open the app on: a passkey belongs
+    // to that address, so changing it later means everyone sets their phone up again.
+    'passkey' => [
+        'name' => 'Digikon Attendance',
+        'rp_id' => env('ATTENDANCE_PASSKEY_RP_ID') ?: (parse_url((string) env('FRONTEND_URL', 'http://localhost:5173'), PHP_URL_HOST) ?: 'localhost'),
+        'origins' => array_values(array_filter(array_map('trim', explode(',', (string) (env('ATTENDANCE_PASSKEY_ORIGINS') ?: env('FRONTEND_URL', 'http://localhost:5173')))))),
+        'challenge_seconds' => 120,
+        // Set-up is accepted from an Android phone or an iPhone only. Switch off to try it on a computer in development.
+        'phones_only' => (bool) env('ATTENDANCE_PASSKEY_PHONES_ONLY', true),
+    ],
+
     // Correction kinds an employee can ask for.
     'correction_kinds' => ['missed_check_in', 'missed_check_out', 'wrong_times', 'missed_day'],
 

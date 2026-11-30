@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceEvent;
 use App\Models\AttendanceNetwork;
+use App\Models\AttendancePhone;
+use App\Models\AttendancePhoneExemption;
 use App\Models\AttendancePolicyGroup;
 use App\Models\AttendanceSchedule;
 use App\Models\AttendanceSetting;
 use App\Models\User;
 use App\Services\Attendance\AccessGuard;
+use App\Services\Attendance\AttendancePolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +43,7 @@ class AdminAttendanceAccessController extends Controller
             'employees' => $employees->map(fn ($e) => ['id' => $e->id, 'name' => $e->name, 'email' => $e->email, 'group_id' => (int) ($assigned[$e->id] ?? $default->id)])->values(),
             'pending_reviews' => AttendanceEvent::query()->where('review_status', 'pending')->count(),
             'pending_devices' => AttendanceDevice::query()->whereNull('approved_at')->whereNull('revoked_at')->count(),
+            'pending_phones' => AttendancePhone::query()->waiting()->count(),
         ]);
     }
 
@@ -69,6 +73,7 @@ class AdminAttendanceAccessController extends Controller
             'network_mode' => ['sometimes', Rule::in(AttendancePolicyGroup::MODES)],
             'device_mode' => ['sometimes', Rule::in(AttendancePolicyGroup::MODES)],
             'device_limit' => ['sometimes', 'integer', 'between:1,5'],
+            'phone_mode' => ['sometimes', Rule::in(AttendancePolicyGroup::MODES)],
             'require_day_note' => ['sometimes', 'boolean'],
             'checked_actions' => ['sometimes', 'array', 'min:1'],
             'checked_actions.*' => [Rule::in(self::ACTIONS)],
@@ -93,9 +98,23 @@ class AdminAttendanceAccessController extends Controller
             throw ValidationException::withMessages(['network_mode' => ['Your current connection is not on this group’s allowed networks. Add it first, or confirm that you want to continue anyway.']]);
         }
 
+        // The phone check has its own clock: a day in “flag” first, and a warning naming who it would stop.
+        $phone = $data['phone_mode'] ?? $group->phone_mode;
+        $phoneStaged = $group->phone_staged_since ?? ($phone !== 'off' ? now() : null);
+        if ($phone === 'block' && $group->phone_mode !== 'block') {
+            if ($phoneStaged === null || $phoneStaged->gt(now()->subDay())) {
+                throw ValidationException::withMessages(['phone_mode' => ['Run the phone check in “flag” for at least a day before blocking, so you can see who it would stop.']]);
+            }
+            $stopped = $this->withoutPhone($group);
+            if ($stopped !== [] && empty($data['confirm_lockout'])) {
+                $names = implode(', ', array_slice($stopped, 0, 10)).(count($stopped) > 10 ? ' and '.(count($stopped) - 10).' more' : '');
+                throw ValidationException::withMessages(['phone_mode' => ["Without an approved phone or an exemption these people could not check in: {$names}. Sort them out first, or confirm that you want to continue anyway."]]);
+            }
+        }
+
         $changes = collect($data)->except('confirm_lockout')->all();
-        $group->fill($changes + ['staged_since' => $staged])->save();
-        $this->audit($request, 'group_updated', "Group “{$group->name}”: network {$group->network_mode}, devices {$group->device_mode}");
+        $group->fill($changes + ['staged_since' => $staged, 'phone_staged_since' => $phoneStaged])->save();
+        $this->audit($request, 'group_updated', "Group “{$group->name}”: network {$group->network_mode}, devices {$group->device_mode}, phone check {$group->phone_mode}");
 
         return response()->json(['group' => $this->groupPayload($group->load('networks'))]);
     }
@@ -159,6 +178,8 @@ class AdminAttendanceAccessController extends Controller
             'outside_network' => (clone $events)->where('network_status', 'outside')->count(),
             'unknown_network' => (clone $events)->where('network_status', 'unknown')->count(),
             'unregistered_devices' => (clone $events)->whereIn('device_status', ['unregistered', 'revoked'])->count(),
+            'phone_verified' => (clone $events)->where('verification', 'verified')->count(),
+            'phone_unverified' => (clone $events)->where('verification', 'unverified')->count(),
         ]);
     }
 
@@ -174,7 +195,7 @@ class AdminAttendanceAccessController extends Controller
     {
         $status = $request->query('status', 'pending');
         // "All" includes the refused attempts, and "blocked" shows only them.
-        $rows = AttendanceEvent::query()->with(['user:id,name,email', 'device', 'group:id,name'])
+        $rows = AttendanceEvent::query()->with(['user:id,name,email', 'device', 'group:id,name', 'phone'])
             ->when($status === 'blocked', fn ($q) => $q->where('outcome', 'blocked'))
             ->when(! in_array($status, ['all', 'blocked'], true), fn ($q) => $q->where('review_status', $status)->where('outcome', 'accepted'))
             ->orderByDesc('id')->limit(200)->get();
@@ -183,6 +204,7 @@ class AdminAttendanceAccessController extends Controller
             'id' => $e->id, 'action' => $e->action, 'outcome' => $e->outcome, 'at' => $e->created_at, 'ip' => $e->ip, 'network_status' => $e->network_status, 'device_status' => $e->device_status,
             'device' => $e->device?->label, 'device_id' => $e->device_id, 'reason' => $e->reason, 'day_note' => $e->day_note, 'review_status' => $e->review_status,
             'review_note' => $e->review_note, 'group' => $e->group?->name, 'employee' => ['id' => $e->user->id, 'name' => $e->user->name],
+            'verification' => $e->verification, 'phone' => $e->phone?->label, 'attachment' => $e->attachment,
         ])->values()]);
     }
 
@@ -235,7 +257,8 @@ class AdminAttendanceAccessController extends Controller
     public function audits(): JsonResponse
     {
         return response()->json(['audits' => DB::table('attendance_access_audits')->leftJoin('users', 'users.id', '=', 'attendance_access_audits.actor_id')
-            ->orderByDesc('attendance_access_audits.id')->limit(100)->get(['attendance_access_audits.id', 'action', 'summary', 'created_at', 'users.name as actor'])]);
+            // Qualified: users has a created_at column too.
+            ->orderByDesc('attendance_access_audits.id')->limit(100)->get(['attendance_access_audits.id', 'attendance_access_audits.action', 'attendance_access_audits.summary', 'attendance_access_audits.created_at', 'users.name as actor'])]);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -271,12 +294,25 @@ class AdminAttendanceAccessController extends Controller
         }
     }
 
+    /** Active members who could not confirm a punch: no approved phone and no exemption. @return list<string> */
+    private function withoutPhone(AttendancePolicyGroup $group): array
+    {
+        $default = AttendancePolicyGroup::defaultGroup();
+        $assigned = AttendanceSchedule::query()->whereNotNull('policy_group_id')->pluck('policy_group_id', 'user_id');
+        $covered = AttendancePhone::query()->usable()->pluck('user_id')
+            ->merge(AttendancePhoneExemption::query()->active(AttendancePolicy::teamToday())->pluck('user_id'))->unique()->all();
+
+        return User::query()->where('role', 'employee')->where('is_active', true)->whereNotIn('id', $covered)->orderBy('name')->get(['id', 'name'])
+            ->filter(fn (User $u) => (int) ($assigned[$u->id] ?? $default->id) === $group->id)->pluck('name')->values()->all();
+    }
+
     /** @return array<string, mixed> */
     private function groupPayload(AttendancePolicyGroup $g): array
     {
         return [
             'id' => $g->id, 'name' => $g->name, 'is_default' => $g->is_default, 'network_mode' => $g->network_mode, 'device_mode' => $g->device_mode,
             'device_limit' => $g->device_limit, 'require_day_note' => $g->require_day_note, 'checked_actions' => $g->checked_actions ?? AttendancePolicyGroup::DEFAULT_ACTIONS,
+            'phone_mode' => $g->phone_mode,
             'staged_since' => $g->staged_since, 'networks' => $g->networks->map(fn ($n) => $this->networkPayload($n))->values(),
         ];
     }

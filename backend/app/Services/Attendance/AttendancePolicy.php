@@ -71,6 +71,12 @@ final class AttendancePolicy
         return in_array($timezone, timezone_identifiers_list(), true) ? $timezone : (string) config('app.timezone');
     }
 
+    /** Today (Y-m-d) in the team's working timezone, for things that are not about one person. */
+    public static function teamToday(): string
+    {
+        return CarbonImmutable::now(self::validTimezone(AttendanceSetting::current()->timezone))->toDateString();
+    }
+
     /** The employee's local calendar date (Y-m-d) at an instant. */
     public function localDate(CarbonInterface $at): string
     {

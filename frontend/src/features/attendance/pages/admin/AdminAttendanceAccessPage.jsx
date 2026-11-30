@@ -3,6 +3,7 @@ import { authService } from '../../../../auth/authService'
 import { useAsync } from '../../../../hooks/useAsync'
 import { Alert, Badge, Button, Card, EmptyState, Input, Modal, Select, Skeleton, Textarea, useToast } from '../../../../components/ui'
 import { dateLabel, timeLabel } from '../../attendanceFormat'
+import { PhonesTab } from './PhonesTab'
 
 const MODES = [
   { value: 'off', label: 'Off: not checked' },
@@ -34,7 +35,7 @@ async function removeNetwork(id) {
 
 function GroupCard({ group, access, onChanged }) {
   const { showToast } = useToast()
-  const [form, setForm] = useState({ name: group.name, network_mode: group.network_mode, device_mode: group.device_mode, device_limit: group.device_limit, require_day_note: group.require_day_note, checked_actions: group.checked_actions })
+  const [form, setForm] = useState({ name: group.name, network_mode: group.network_mode, device_mode: group.device_mode, phone_mode: group.phone_mode ?? 'off', device_limit: group.device_limit, require_day_note: group.require_day_note, checked_actions: group.checked_actions })
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [net, setNet] = useState({ label: '', cidr: '' })
@@ -44,7 +45,7 @@ function GroupCard({ group, access, onChanged }) {
   const [testResult, setTestResult] = useState(null)
   const [members, setMembers] = useState(false)
 
-  const dirty = form.name !== group.name || form.network_mode !== group.network_mode || form.device_mode !== group.device_mode || Number(form.device_limit) !== group.device_limit
+  const dirty = form.name !== group.name || form.network_mode !== group.network_mode || form.device_mode !== group.device_mode || form.phone_mode !== (group.phone_mode ?? 'off') || Number(form.device_limit) !== group.device_limit
     || form.require_day_note !== group.require_day_note || form.checked_actions.join() !== group.checked_actions.join()
   const toggleAction = (value) => setForm((current) => {
     const has = current.checked_actions.includes(value)
@@ -94,7 +95,8 @@ function GroupCard({ group, access, onChanged }) {
     try { setTestResult((await authService.testAccessIp(group.id, testIp.trim())).status) } catch (reason) { setTestResult(firstError(reason)) }
   }
 
-  const lockout = firstError(error)?.startsWith('Your current connection')
+  // Both warnings can be accepted knowingly: locking yourself out, or people without an approved phone.
+  const lockout = ['Your current connection', 'Without an approved phone'].some((start) => firstError(error)?.startsWith(start))
 
   return (
     <Card title={<>{group.name} {group.is_default && <Badge variant="slate">Default</Badge>}</>} description={`${group.member_count} ${group.member_count === 1 ? 'person' : 'people'}${group.is_default ? ' · everyone not placed in another group' : ''}`}>
@@ -111,6 +113,9 @@ function GroupCard({ group, access, onChanged }) {
             {MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
           </Select>
         </div>
+        <Select id={`g-phone-${group.id}`} label="Phone check rule" value={form.phone_mode} onChange={(event) => setForm({ ...form, phone_mode: event.target.value })} helperText="What happens when the employee's approved phone does not confirm the punch.">
+          {MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+        </Select>
         <fieldset className="att-fieldset">
           <legend className="ui-field-label">Rules apply to</legend>
           <div className="att-weekday-picks">
@@ -127,7 +132,7 @@ function GroupCard({ group, access, onChanged }) {
         </div>
         {preview && (
           <p className="att-callout" role="status">
-            In the last {preview.days} days this group made {preview.punches} punches: {preview.outside_network} from outside the networks, {preview.unknown_network} from an unknown address, {preview.unregistered_devices} from an unapproved device. {preview.punches === 0 && 'Nothing to learn from yet: turn the rule on in “flag” first.'}
+            In the last {preview.days} days this group made {preview.punches} punches: {preview.outside_network} from outside the networks, {preview.unknown_network} from an unknown address, {preview.unregistered_devices} from an unapproved device. {(preview.phone_verified > 0 || preview.phone_unverified > 0) && `Phone check: ${preview.phone_verified} verified, ${preview.phone_unverified} not verified. `}{preview.punches === 0 && 'Nothing to learn from yet: turn the rule on in “flag” first.'}
           </p>
         )}
       </div>
@@ -227,7 +232,7 @@ function ReviewTab({ onChanged }) {
   if (error) return <Alert variant="error" title="Could not load the review queue">{error.message}</Alert>
   if (!data) return <Skeleton variant="card" />
   return (
-    <Card title="Punches to review" description="Punches the rules let through but marked: outside the network, a new browser, or with a reason.">
+    <Card title="Punches to review" description="Punches the rules let through but marked: outside the network, a new browser, not verified by phone, or with a reason.">
       <div className="att-filter-row">
         {['pending', 'approved', 'rejected', 'blocked', 'all'].map((value) => <Button key={value} type="button" size="sm" variant={status === value ? 'primary' : 'secondary'} onClick={() => setStatus(value)}>{value[0].toUpperCase() + value.slice(1)}</Button>)}
       </div>
@@ -239,6 +244,11 @@ function ReviewTab({ onChanged }) {
                 <strong>{event.employee.name}{event.outcome === 'blocked' && ' (refused)'}</strong>
                 <span>{ACTIONS.find((a) => a.value === event.action)?.label ?? event.action} · {when(event.at)}</span>
                 <span className="att-muted">{STATUS_TEXT[event.network_status]}{event.ip ? ` (${event.ip})` : ''} · {DEVICE_TEXT[event.device_status]}{event.device ? `: ${event.device}` : ''}</span>
+                {event.verification && (
+                  <span className={event.verification === 'unverified' ? 'is-warn' : 'att-muted'}>
+                    {event.verification === 'verified' ? `Phone verified${event.phone ? `: ${event.phone}` : ''}${event.attachment === 'cross-platform' ? ' (confirmed from another device)' : ''}` : event.verification === 'exempt' ? 'Excused from the phone check' : 'Not verified by phone'}
+                  </span>
+                )}
                 {event.reason && <span>Reason: “{event.reason}”</span>}
                 {event.day_note && <span>Day note: “{event.day_note}”</span>}
                 {event.review_status !== 'pending' && event.review_status !== 'none' && <span className="att-muted">{event.review_status}{event.review_note ? `: ${event.review_note}` : ''}</span>}
@@ -325,7 +335,8 @@ function ActivityTab() {
 /** Admin → Attendance → Access: who may punch from where, and from which browser. Starts in "flag" so nothing is refused by surprise. */
 export function AdminAttendanceAccessPage() {
   const { showToast } = useToast()
-  const [tab, setTab] = useState('groups')
+  // A notification can open a tab directly (?tab=phones).
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'groups')
   const [name, setName] = useState('')
   const [createError, setCreateError] = useState(null)
   const load = useCallback(() => authService.getAdminAccess(), [])
@@ -360,12 +371,13 @@ export function AdminAttendanceAccessPage() {
     { id: 'groups', label: 'Groups' },
     { id: 'review', label: 'Review', badge: data.pending_reviews },
     { id: 'devices', label: 'Devices', badge: data.pending_devices },
+    { id: 'phones', label: 'Phones', badge: data.pending_phones },
     { id: 'log', label: 'Change log' },
   ]
 
   return (
     <div className="att-stack">
-      <Card title="Who can punch from where" description="Office staff are checked by network, remote staff by device. Only the connection address and a browser token are used: no location, camera or screen capture.">
+      <Card title="Who can punch from where" description="Checked by network, browser or the employee's phone. Only the connection address, a browser token and the phone's signature are used: no location, camera, screen capture or biometrics.">
         <div className="att-access-top">
           <p className="att-muted">{data.enabled ? 'Rules are on.' : 'All rules are switched off: every punch is accepted.'} {data.my_ip && <>Your connection is <strong>{data.my_ip}</strong>.</>}</p>
           <Button type="button" variant="secondary" onClick={toggle}>{data.enabled ? 'Turn all rules off' : 'Turn rules on'}</Button>
@@ -382,7 +394,7 @@ export function AdminAttendanceAccessPage() {
 
       {tab === 'groups' && (
         <>
-          {data.groups.map((group) => <GroupCard key={`${group.id}-${group.networks.length}-${group.network_mode}-${group.device_mode}`} group={group} access={data} onChanged={reload} />)}
+          {data.groups.map((group) => <GroupCard key={`${group.id}-${group.networks.length}-${group.network_mode}-${group.device_mode}-${group.phone_mode}`} group={group} access={data} onChanged={reload} />)}
           <Card title="New group" description="For example Office, Remote or Field team. New groups start in “flag”.">
             <form className="att-form-row att-net-form" onSubmit={createGroup}>
               <Input id="new-group" label="Group name" required value={name} onChange={(event) => setName(event.target.value)} error={createError && firstError(createError)} />
@@ -393,6 +405,7 @@ export function AdminAttendanceAccessPage() {
       )}
       {tab === 'review' && <ReviewTab onChanged={reload} />}
       {tab === 'devices' && <DevicesTab onChanged={reload} />}
+      {tab === 'phones' && <PhonesTab onChanged={reload} enabled={data.enabled} groups={data.groups} onOpenGroups={() => setTab('groups')} />}
       {tab === 'log' && <ActivityTab />}
     </div>
   )

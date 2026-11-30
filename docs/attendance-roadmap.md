@@ -1,6 +1,7 @@
 # Attendance: production roadmap for office and remote teams
 
-Principles (unchanged): server clock only; no camera, selfie, biometrics, GPS or keystroke logging; every automatic
+Principles: server clock only; no camera, selfie, GPS or keystroke logging, and no biometric stored or processed by the
+server (a phone may check its owner's fingerprint or face itself: see `thumb-attendance-plan.md`); every automatic
 finding goes to a person, never to an automatic penalty; every admin change is audited.
 
 Two kinds of employee, one engine. A **policy group** (Office, Remote, Hybrid, custom) decides *which controls apply*.

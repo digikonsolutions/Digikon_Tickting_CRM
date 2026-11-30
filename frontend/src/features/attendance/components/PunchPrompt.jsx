@@ -10,6 +10,22 @@ const COPY = {
 export function PunchPrompt({ prompt, busy, onSubmit, onClose }) {
   const [text, setText] = useState('')
   const copy = COPY[prompt.field]
+  // The phone check did not happen: try again, or carry on without it where the rule allows that.
+  if (prompt.field === 'phone') {
+    return (
+      <Modal open onClose={() => !busy && onClose()} title="Confirm with your phone" footer={null}>
+        <div className="att-form">
+          <p role="alert">{prompt.message}</p>
+          {prompt.mode === 'block' && <p className="att-muted">Attendance needs your approved phone. If it is not available, ask an administrator.</p>}
+          <div className="att-form-actions">
+            <Button type="button" variant="ghost" onClick={onClose} disabled={Boolean(busy)}>Cancel</Button>
+            {prompt.mode !== 'block' && <Button type="button" variant="secondary" disabled={Boolean(busy)} onClick={() => onSubmit('skip')}>Continue without it</Button>}
+            <Button type="button" loading={Boolean(busy)} loadingText="Waiting for your phone…" onClick={() => onSubmit('retry')}>Try again</Button>
+          </div>
+        </div>
+      </Modal>
+    )
+  }
   // A very long day only needs a yes or a no.
   if (prompt.field === 'confirm_long_day') {
     return (

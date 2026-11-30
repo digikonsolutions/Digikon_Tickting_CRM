@@ -1,7 +1,9 @@
 # Attendance module: plan and decisions
 
-For a remote team of 50+. Attendance is **account-based and server-timed**: no camera, selfie, face, biometrics, GPS or
-location, and no use of browser activity or project time as proof. The server's clock is the only source of a punch time.
+For a remote team of 50+. Attendance is **account-based and server-timed**: no camera, selfie, GPS or location, and no
+use of browser activity or project time as proof. The server's clock is the only source of a punch time. A punch can be
+confirmed with the employee's approved phone (section 11): the phone checks a fingerprint, face or screen lock itself,
+and no biometric ever reaches the server.
 
 ## 1. What exists and what we reuse
 - Roles: `employee` does self-service, `admin` manages. Team lead and QA have no workspace, so they get nothing here.
@@ -78,7 +80,7 @@ with filters, correction and leave forms, leave balances.
 Admin `/admin/attendance` (Today board · Records · Requests · Reports · Settings) and `/admin/attendance/employees/:id`.
 
 ## 9. Not in this module (on purpose)
-Location, camera or biometrics; payroll; shifts that change daily (one schedule per employee); several check-in/out spans per day
+Location, camera, or any biometric stored or processed by the server; payroll; shifts that change daily (one schedule per employee); several check-in/out spans per day
 (breaks cover that); overnight shifts are supported by shift end rolling to the next day, but the day belongs to the check-in date.
 
 ## 10. Access rules (network and device)
@@ -98,3 +100,9 @@ Built from `docs/attendance-roadmap.md` phases 0-2 (first slice). Admin: Attenda
 - Behind a host's proxy set `TRUSTED_PROXIES` (comma list or `*`, in `.env` or the server) so `X-Forwarded-For` gives the real visitor address.
 - Team timezone: `ATTENDANCE_TIMEZONE` (default Asia/Karachi); an employee profile timezone still wins.
 Not built yet: team-lead approvals, alerts/digests, attended-vs-tracked report, multiple sessions per day, offline retry.
+
+## 11. Phone check-in (passkeys)
+Built from `docs/thumb-attendance-plan.md`. A third rule per policy group beside network and device, with the same four
+modes. An employee sets up one phone (password again, then the phone unlock); an administrator approves it. Each punch
+signs a one-time challenge (2 minutes, one use, saved with the punch). Administrators can excuse a person, with a reason
+and an optional end date. The server stores a public key and the phone type only. It cannot know whose finger was used.

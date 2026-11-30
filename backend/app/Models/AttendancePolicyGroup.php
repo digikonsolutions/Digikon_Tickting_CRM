@@ -14,6 +14,9 @@ class AttendancePolicyGroup extends Model
 
     protected $guarded = [];
 
+    // A group made a moment ago has no database defaults loaded yet: the phone check must read as off, not as set.
+    protected $attributes = ['phone_mode' => 'off'];
+
     protected function casts(): array
     {
         return [
@@ -21,6 +24,7 @@ class AttendancePolicyGroup extends Model
             'require_day_note' => 'boolean',
             'is_default' => 'boolean',
             'staged_since' => 'datetime',
+            'phone_staged_since' => 'datetime',
         ];
     }
 

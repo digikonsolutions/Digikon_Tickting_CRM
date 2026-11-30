@@ -21,6 +21,17 @@ export function AccessLine({ access }) {
       ? { tone: 'ok', text: 'This device is registered for you.' }
       : { tone: 'warn', text: access.device.mode === 'block' ? 'This device is not approved yet. Ask your lead to approve it.' : 'This device is new. It is registered when you punch, and your manager will see that.' })
   }
+  const phone = access.phone
+  if (phone && phone.mode !== 'off') {
+    const blocked = phone.mode === 'block'
+    const text = {
+      ready: 'Your phone will ask you to unlock it when you check in or out.',
+      exempt: 'You are excused from the phone check.',
+      pending: blocked ? 'Your phone is waiting for approval, so checking in is switched off until then.' : 'Your phone is waiting for approval. Until then your manager sees punches as not verified.',
+      none: blocked ? 'Set up your phone under “My phone” to check in.' : 'Set up your phone under “My phone”. Until then your manager sees punches as not verified.',
+    }[phone.status]
+    if (text) lines.push({ tone: phone.status === 'ready' || phone.status === 'exempt' ? 'ok' : 'warn', text })
+  }
   if (lines.length === 0) return null
   return (
     <ul className="att-access-lines" aria-label="Where you are punching from">
