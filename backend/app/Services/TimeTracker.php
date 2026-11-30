@@ -302,14 +302,33 @@ class TimeTracker
         $minutes = $data['minutes'] ?? $entry->minutes;
         $this->assertEntryRules($entry->user, $date, $minutes, $entry->id, $actor->role === Role::Admin);
 
+        $before = $this->snapshotEntry($entry);
         $entry->fill([
             'entry_date' => $date,
             'minutes' => $minutes,
             'note' => array_key_exists('note', $data) ? ($data['note'] !== null && trim($data['note']) !== '' ? trim($data['note']) : null) : $entry->note,
             'modified_reason' => $actor->role === Role::Admin ? $reason : $entry->modified_reason,
         ])->save();
+        $this->keepHistory($entry, $actor, 'updated', $before, $this->snapshotEntry($entry));
 
         return $entry;
+    }
+
+    /** @return array{entry_date: string, minutes: int|null, note: string|null} */
+    private function snapshotEntry(TimeEntry $entry): array
+    {
+        return ['entry_date' => $entry->entry_date->toDateString(), 'minutes' => $entry->minutes, 'note' => $entry->note];
+    }
+
+    private function keepHistory(TimeEntry $entry, User $actor, string $action, array $before, ?array $after): void
+    {
+        if ($before === $after) {
+            return;
+        }
+        DB::table('time_entry_changes')->insert([
+            'time_entry_id' => $entry->id, 'user_id' => $entry->user_id, 'changed_by' => $actor->id, 'action' => $action,
+            'entry_date' => $before['entry_date'], 'before' => json_encode($before), 'after' => $after === null ? null : json_encode($after), 'created_at' => now(),
+        ]);
     }
 
     public function delete(TimeEntry $entry, User $actor, ?string $reason): void
@@ -319,6 +338,7 @@ class TimeTracker
             if ($actor->role === Role::Admin) {
                 $entry->forceFill(['modified_reason' => $reason])->save();
             }
+            $this->keepHistory($entry, $actor, 'deleted', $this->snapshotEntry($entry), null);
             $entry->delete();
         });
     }

@@ -303,4 +303,10 @@
 .att-net-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .att-filter-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
 .att-member-list { max-height: 22rem; overflow: auto; }
-.att-member-list li { padding: var(--space-2) 0; }
+.att-member-list li { padding: var(--space-2) 0; }.att-month-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.att-month-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; }
+.att-trend { display: flex; align-items: center; gap: .5rem; }
+.att-trend-bar { display: inline-block; width: 7rem; height: .5rem; border-radius: 999px; background: var(--color-border-soft); overflow: hidden; }
+.att-trend-bar span { display: block; height: 100%; background: var(--brand); }
+.att-invoices { display: grid; gap: .35rem; font-size: var(--text-sm); }
+.att-invoices ul { margin: 0; padding-left: 1.1rem; }

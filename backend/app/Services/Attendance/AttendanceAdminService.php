@@ -69,13 +69,20 @@ class AttendanceAdminService
             } else {
                 $status = null;
             }
-            $overdue = $record === null && $status === null && $date === $today && now()->getTimestamp() > $policy->shiftStart($date)->getTimestamp() + $policy->grace * 60;
+            // Before someone's first day there is nothing to be absent from.
+            $startDate = $record === null ? $this->attendance->startDate($user) : null;
+            $notStarted = $record === null && ($startDate === null ? $date < $today : $date < $startDate);
+            if ($notStarted && $status === 'absent') {
+                $status = null;
+            }
+            $overdue = $record === null && $status === null && ! $notStarted && $date === $today && now()->getTimestamp() > $policy->shiftStart($date)->getTimestamp() + $policy->grace * 60;
 
             return [
                 'employee' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'photo_url' => $user->photoUrl()],
                 'status' => $status,
                 'live' => $live,
-                'waiting' => $record === null && $status === null,
+                'waiting' => $record === null && $status === null && ! $notStarted,
+                'not_started' => $notStarted,
                 'overdue' => $overdue,
                 'shift' => ['start' => $policy->start, 'end' => $policy->end, 'timezone' => $policy->timezone],
                 'leave_type' => $leaves->get($user->id)?->type,
@@ -87,6 +94,7 @@ class AttendanceAdminService
 
         return [
             'date' => $date,
+            'scheduler' => self::scheduler(),
             'holiday' => $holiday?->name,
             'generated_at' => now()->toIso8601String(),
             'counts' => [
@@ -111,6 +119,14 @@ class AttendanceAdminService
         ];
     }
 
+    /** Reminders and automatic closing depend on the scheduler, which leaves a mark every minute. */
+    public static function scheduler(): array
+    {
+        $last = \Illuminate\Support\Facades\Cache::get('scheduler:last_run');
+
+        return ['last_run' => $last, 'running' => $last !== null && CarbonImmutable::parse($last)->greaterThan(now()->subMinutes(10))];
+    }
+
     /**
      * One employee's month: every day, the totals, and what was changed by hand.
      *
@@ -129,6 +145,11 @@ class AttendanceAdminService
             'schedule' => $policy->toArray(),
             'days' => $days,
             'summary' => $this->attendance->summarize($days, $policy) + ['rejected_punches' => (int) ($this->rejectedPunches($from->toDateString(), $to->toDateString())[$employee->id] ?? 0)],
+            // Ticket time that was changed or removed afterwards, with what it said before.
+            'time_changes' => \Illuminate\Support\Facades\DB::table('time_entry_changes')->leftJoin('users', 'users.id', '=', 'time_entry_changes.changed_by')
+                ->where('time_entry_changes.user_id', $employee->id)->whereBetween('entry_date', [$from->toDateString(), $to->toDateString().' 23:59:59'])
+                ->orderByDesc('time_entry_changes.id')->limit(50)->get(['time_entry_changes.*', 'users.name as actor'])
+                ->map(fn ($row) => ['id' => $row->id, 'action' => $row->action, 'actor' => $row->actor, 'before' => json_decode($row->before, true), 'after' => $row->after ? json_decode($row->after, true) : null, 'created_at' => substr((string) $row->created_at, 0, 19)])->all(),
             'audits' => \App\Models\AttendanceAudit::query()->with('actor')->where('user_id', $employee->id)->whereBetween('work_date', [$from->toDateString(), $to->toDateString()])->orderByDesc('id')->limit(50)->get()
                 ->map(fn ($audit) => ['id' => $audit->id, 'work_date' => $audit->work_date->toDateString(), 'action' => $audit->action, 'reason' => $audit->reason, 'actor' => $audit->actor?->name, 'before' => $audit->before, 'after' => $audit->after, 'created_at' => $audit->created_at?->toIso8601String()])->all(),
         ];

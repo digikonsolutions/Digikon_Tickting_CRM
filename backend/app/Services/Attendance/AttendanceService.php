@@ -71,8 +71,17 @@ class AttendanceService
             'record' => $record ? $this->payload($record, $policy) : null,
             'schedule' => $policy->toArray(),
             'tracked_minutes' => $this->trackedMinutes($user, $date),
+            'leave' => $kind['kind'] === 'leave' ? $this->leaveOn($user, $date) : null,
             'repeated' => $repeated,
         ];
+    }
+
+    /** @return array{id: int, work_requested: bool}|null the approved leave covering a day */
+    private function leaveOn(User $user, string $date): ?array
+    {
+        $leave = LeaveRequest::query()->where('user_id', $user->id)->where('status', 'approved')->where('start_date', '<=', $date)->where('end_date', '>=', $date)->first();
+
+        return $leave ? ['id' => $leave->id, 'work_requested' => $leave->work_date_requested !== null] : null;
     }
 
     /**
@@ -183,6 +192,17 @@ class AttendanceService
 
     /** @return array<string, mixed> */
     public function checkIn(User $user): array
+    {
+        // Two check-ins arriving together wait for each other here, so the second one sees the first.
+        return DB::transaction(function () use ($user): array {
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+
+            return $this->doCheckIn($user);
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function doCheckIn(User $user): array
     {
         $policy = $this->policy($user);
         $this->closeStale($user, $policy);
@@ -354,6 +374,7 @@ class AttendanceService
     /** An administrator accepts or refuses a day's overtime or day-off work. */
     public function decideExtra(AttendanceRecord $record, User $admin, bool $approve, ?string $note): AttendanceRecord
     {
+        MonthLock::assertOpen($record->work_date->toDateString(), field: 'status');
         $done = DB::transaction(function () use ($record, $admin, $approve, $note): AttendanceRecord {
             $locked = AttendanceRecord::query()->whereKey($record->id)->lockForUpdate()->firstOrFail();
             if ($locked->extra_status !== 'pending') {
@@ -387,6 +408,7 @@ class AttendanceService
         if ($out !== null && $out->getTimestamp() <= $in->getTimestamp()) {
             throw ValidationException::withMessages(['check_out' => 'Check-out must be after check-in.']);
         }
+        MonthLock::assertOpen($date);
         $policy = $this->policy($employee);
 
         return DB::transaction(function () use ($employee, $date, $in, $out, $action, $reason, $actor, $policy): AttendanceRecord {
@@ -416,6 +438,7 @@ class AttendanceService
     /** Remove a day's record (administrators only), keeping an audit row. */
     public function deleteRecord(User $employee, string $date, string $reason, User $actor): void
     {
+        MonthLock::assertOpen($date);
         DB::transaction(function () use ($employee, $date, $reason, $actor): void {
             $record = AttendanceRecord::query()->where('user_id', $employee->id)->where('work_date', $date)->lockForUpdate()->first();
             if ($record === null) {
@@ -475,18 +498,26 @@ class AttendanceService
     }
 
     /**
+     * The day a person's attendance begins: the joining date an administrator recorded, or else their first day of
+     * attendance (an earlier record always counts). Null while they have not started: nothing is expected of them yet.
+     */
+    public function startDate(User $user): ?string
+    {
+        $joined = $user->employeeProfile?->join_date?->toDateString();
+        $first = AttendanceRecord::query()->where('user_id', $user->id)->min('work_date');
+        $first = $first === null ? null : substr((string) $first, 0, 10);
+
+        return $joined === null || $first === null ? ($joined ?? $first) : min($joined, $first);
+    }
+
+    /**
      * The first and (for a deactivated account) last day a person can be expected at work.
      *
      * @return array{0: string, 1: string|null}
      */
     private function employedBetween(User $user, AttendancePolicy $policy): array
     {
-        $joined = $user->employeeProfile?->join_date?->toDateString()
-            ?? ($user->created_at ? $policy->localDate($user->created_at) : '0000-00-00');
-        $first = AttendanceRecord::query()->where('user_id', $user->id)->min('work_date');
-        if ($first !== null) {
-            $joined = min($joined, substr((string) $first, 0, 10));
-        }
+        $joined = $this->startDate($user) ?? '9999-12-31';
         if ($user->is_active) {
             return [$joined, null];
         }

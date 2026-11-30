@@ -796,8 +796,44 @@ export const authService = {
   async listAdminAttendanceCorrections(status) {
     return request(`/admin/attendance/corrections${status ? `?status=${encodeURIComponent(status)}` : ''}`)
   },
-  async reviewAdminAttendanceCorrection(id, decision, note) {
-    return request(`/admin/attendance/corrections/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  async reviewAdminAttendanceCorrection(id, decision, note, overwrite = false) {
+    return request(`/admin/attendance/corrections/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify(overwrite ? { note, overwrite: true } : { note }) })
+  },
+  async askToWorkOnLeave(leaveId, note) {
+    return request(`/attendance/leave/${encodeURIComponent(leaveId)}/work`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async decideLeaveWork(leaveId, decision, note) {
+    return request(`/admin/attendance/leave/${encodeURIComponent(leaveId)}/work/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async getMyPay() {
+    return request('/my/pay')
+  },
+  myInvoiceUrl(id) {
+    return `${API_URL}/my/pay/${encodeURIComponent(id)}/pdf`
+  },
+  async getMonthInvoices(month) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/invoices`)
+  },
+  async issueMonthInvoices(month) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/invoices`, { method: 'POST' })
+  },
+  adminInvoiceUrl(id) {
+    return `${API_URL}/admin/attendance/invoices/${encodeURIComponent(id)}/pdf`
+  },
+  async getAttendanceInsights() {
+    return request('/admin/attendance/insights')
+  },
+  async listAttendanceMonths() {
+    return request('/admin/attendance/months')
+  },
+  async closeAttendanceMonth(month) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/close`, { method: 'POST' })
+  },
+  async reopenAttendanceMonth(month, reason) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/reopen`, { method: 'POST', body: JSON.stringify({ reason }) })
+  },
+  attendanceMonthExportUrl(month, format) {
+    return `${API_URL}/admin/attendance/months/${encodeURIComponent(month)}/export/${format}`
   },
   async listAdminLeave(status) {
     return request(`/admin/attendance/leave${status ? `?status=${encodeURIComponent(status)}` : ''}`)
@@ -851,8 +887,9 @@ export const authService = {
   async addAccessNetwork(groupId, data) {
     return request(`/admin/attendance/access/groups/${encodeURIComponent(groupId)}/networks`, { method: 'POST', body: JSON.stringify(data) })
   },
-  async deleteAccessNetwork(id) {
-    return request(`/admin/attendance/access/networks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  // `confirm` is only for the last network of a group that uses the network rule.
+  async deleteAccessNetwork(id, confirm = false) {
+    return request(`/admin/attendance/access/networks/${encodeURIComponent(id)}${confirm ? '?confirm=1' : ''}`, { method: 'DELETE' })
   },
   async getAccessPreview(groupId) {
     return request(`/admin/attendance/access/groups/${encodeURIComponent(groupId)}/preview`)
@@ -1653,6 +1690,15 @@ export const authService = {
   async getAdminEmployeeFeedback(employeeId) {
     if (AUTH_MODE === 'mock') return { summary: { count: 0 }, per_agency: [], feedback: [] }
     return request(`/admin/employees/${encodeURIComponent(employeeId)}/feedback`)
+  },
+  async getCompanyFeedbackForm() {
+    return request('/admin/company-feedback/form')
+  },
+  async createCompanyFeedback(employeeId, data) {
+    return request(`/admin/employees/${encodeURIComponent(employeeId)}/feedback`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async updateCompanyFeedback(id, data) {
+    return request(`/admin/company-feedback/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) })
   },
   async removeFeedback(id, reason) {
     if (AUTH_MODE === 'mock') return { feedback: { id } }

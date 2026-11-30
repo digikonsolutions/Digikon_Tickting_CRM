@@ -242,6 +242,7 @@ class AttendanceTest extends TestCase
     {
         AttendanceHoliday::create(['date' => '2026-12-09', 'name' => 'Founders day']);
         LeaveRequest::create(['user_id' => $this->employee->id, 'type' => 'annual', 'start_date' => '2026-12-10', 'end_date' => '2026-12-10', 'days' => 1, 'reason' => 'Trip', 'status' => 'approved']);
+        $this->employee->employeeProfile()->updateOrCreate([], ['join_date' => '2026-12-07']); // attendance is counted from here
         $this->at('2026-12-14 08:55');
 
         $days = collect($this->me()->getJson('/api/attendance/days?from=2026-12-08&to=2026-12-15')->assertOk()->json('days'))->keyBy('date');

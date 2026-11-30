@@ -58,18 +58,22 @@ class EmployeeFeedbackService
     {
         $count = $rows->count();
         $categories = [];
-        foreach (config('feedback.categories') as $key => $label) {
+        // Agency and company feedback rate overlapping areas; an area nobody rated is left out of the company-only ones.
+        $areas = config('feedback.categories') + collect(config('feedback.company_categories'))->filter(fn (string $label, string $key): bool => $rows->contains(fn (EmployeeFeedback $f) => isset($f->ratings[$key])))->all();
+        foreach ($areas as $key => $label) {
             $values = $rows->map(fn (EmployeeFeedback $f) => $f->ratings[$key] ?? null)->filter()->values();
             $categories[] = ['key' => $key, 'label' => $label, 'average' => $values->isEmpty() ? null : round($values->avg(), 1), 'count' => $values->count()];
         }
-        $again = $rows->countBy('would_again');
+        // Only agency feedback answers "would you work with them again".
+        $answered = $rows->filter(fn (EmployeeFeedback $f) => $f->would_again !== null);
+        $again = $answered->countBy('would_again');
 
         return [
             'count' => $count,
             'average' => $count ? round($rows->avg('rating'), 1) : null,
             'distribution' => collect(range(5, 1))->map(fn (int $stars): array => ['stars' => $stars, 'count' => $rows->where('rating', $stars)->count()])->values()->all(),
             'would_again' => ['yes' => (int) ($again['yes'] ?? 0), 'maybe' => (int) ($again['maybe'] ?? 0), 'no' => (int) ($again['no'] ?? 0)],
-            'would_again_percent' => $count ? (int) round((($again['yes'] ?? 0) / $count) * 100) : null,
+            'would_again_percent' => $answered->count() ? (int) round((($again['yes'] ?? 0) / $answered->count()) * 100) : null,
             'categories' => $categories,
             'last_at' => $rows->max('created_at')?->toISOString(),
         ];
@@ -91,7 +95,11 @@ class EmployeeFeedbackService
         $row = [
             'id' => $feedback->id,
             'employee_id' => $feedback->employee_id,
-            'agency_name' => $admin ? $feedback->agency?->name : ($feedback->agency ? AgencyBrandingPresenter::displayName($feedback->agency) : null),
+            'agency_name' => $feedback->source === 'company' ? config('letters.company.trading_name') : ($admin ? $feedback->agency?->name : ($feedback->agency ? AgencyBrandingPresenter::displayName($feedback->agency) : null)),
+            'source' => $feedback->source ?? 'agency',
+            'period' => $feedback->period,
+            'goals' => $feedback->goals,
+            'shared' => $feedback->shared ?? true,
             'rating' => $feedback->rating,
             'ratings' => $feedback->ratings ?? [],
             'would_again' => $feedback->would_again,
@@ -101,8 +109,8 @@ class EmployeeFeedbackService
             'concerns' => $label($feedback->concerns ?? [], 'concerns'),
             'project' => $feedback->workItem ? ['id' => $feedback->workItem->id, 'title' => $feedback->workItem->title] : null,
             'created_at' => $feedback->created_at?->toISOString(),
-            'editable' => $viewer->role === Role::AgencyOwner && $feedback->agency_id === $viewer->agency_id && $feedback->isEditable(),
-            'editable_until' => $viewer->role === Role::AgencyOwner ? $feedback->editable_until?->toISOString() : null,
+            'editable' => ($viewer->role === Role::AgencyOwner && $feedback->agency_id === $viewer->agency_id && $feedback->isEditable()) || ($admin && $feedback->source === 'company' && $feedback->isEditable()),
+            'editable_until' => $viewer->role === Role::AgencyOwner || ($admin && $feedback->source === 'company') ? $feedback->editable_until?->toISOString() : null,
             'reply' => $feedback->reply ? ['body' => $feedback->reply->body, 'created_at' => $feedback->reply->created_at?->toISOString()] : null,
             'status' => $feedback->status,
         ];

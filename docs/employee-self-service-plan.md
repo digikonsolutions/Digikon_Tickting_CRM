@@ -279,3 +279,17 @@ Needed from the production plan too: M0 (change the exposed secrets, automatic t
 3. Presence stays off until `PRESENCE_MODE=observe` (then `remind`, then `flag`). It needs extension version 1.3.0, and
    the notice changes so every employee accepts it again.
 4. Get a legal check of the notice, presence checking and disciplinary notices before using them.
+
+## 14. Salary report, start date and company feedback (30 November 2026)
+
+- **Attendance starts with the person:** the joining date on their profile, otherwise their first day of attendance.
+  Earlier days are not counted as absent. Months are calendar months.
+- **Salary** comes from the monthly salary on the employee's Letters tab. Daily rate = salary / the working days of the
+  whole month (holidays are paid working days). Deducted: days before the start or after leaving, absences, half days,
+  unpaid leave. Not deducted: lateness, paid leave, days without a check-out (listed for correction). Approved extra
+  hours are shown, not paid. Income tax and other statutory deductions are **not** calculated.
+- The employee sees the running month as an estimate. Closing a month (Attendance, Month close) issues the invoices;
+  reopening voids them and closing again issues a new revision. Invoices are stored encrypted.
+- **Company feedback:** administrators rate six areas, write comments and goals for a month, keep a private note, and
+  choose whether the employee sees it. Scores and tags are structured for a later AI analysis. Agencies never see it.
+- Needs migrations `2026_12_25` and `2026_12_26`.

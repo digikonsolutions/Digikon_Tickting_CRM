@@ -53,10 +53,15 @@ class AttendanceController extends Controller
     private function punch(Request $request, string $action, \Closure $do): JsonResponse
     {
         $decision = $this->access->evaluate($request, $request->user(), $action);
-        $result = $do();
-        if (! ($result['repeated'] ?? false)) {
-            $this->access->record($decision);
-        }
+        // The punch and its access event are saved together or not at all.
+        $result = DB::transaction(function () use ($do, $decision): array {
+            $result = $do();
+            if (! ($result['repeated'] ?? false)) {
+                $this->access->record($decision);
+            }
+
+            return $result;
+        });
 
         return response()->json($result + ['access' => $this->access->preview($request, $request->user())]);
     }
@@ -82,6 +87,14 @@ class AttendanceController extends Controller
         DB::table('attendance_access_audits')->insert(['actor_id' => $request->user()->id, 'action' => 'device_removed_by_employee', 'summary' => mb_substr("{$request->user()->name} removed {$device->label}", 0, 300), 'created_at' => now()]);
 
         return response()->json(['ok' => true]);
+    }
+
+    /** "I am working on a day of my approved leave": asks an administrator to take that day out of the leave. */
+    public function workOnLeave(Request $request, LeaveRequest $leave): JsonResponse
+    {
+        $data = $request->validate(['note' => ['required', 'string', 'min:3', 'max:500']]);
+
+        return response()->json(['request' => $this->leave->payload($this->leave->askToWork($leave, $request->user(), $data['note']))]);
     }
 
     /** Days (with totals) for a range; defaults to this month and is limited to 93 days. */

@@ -14,6 +14,15 @@ return [
         'ghl_skill' => 'GoHighLevel skill',
     ],
 
+    // The areas an administrator rates (company feedback).
+    'company_categories' => [
+        'quality' => 'Quality of work',
+        'communication' => 'Communication',
+        'reliability' => 'Reliability and deadlines',
+        'punctuality' => 'Attendance and punctuality',
+        'initiative' => 'Initiative and problem solving',
+        'teamwork' => 'Teamwork',
+    ],
     'would_again' => [
         'yes' => 'Yes, gladly',
         'maybe' => 'Maybe',

@@ -11,6 +11,9 @@ import { useServerNow } from '../useServerNow'
 import { CorrectionModal, LeaveModal } from '../components/RequestModals'
 import { PunchCard } from '../components/PunchCard'
 import { WorkStatus } from '../../self-service/WorkStatus'
+import { LeaveWork } from '../components/LeaveWork'
+import { UnsentPunch } from '../components/UnsentPunch'
+import { rememberUnsent } from '../unsent'
 
 const DONE_COPY = {
   'check-in': (today) => `Checked in at ${timeLabel(today.record?.check_in_at, today.timezone)}.`,
@@ -56,7 +59,13 @@ export function AttendanceTodayPage() {
     reload()
   }, [data, reload, showToast])
   // The request may or may not have reached the server: show what it says now.
-  const onError = useCallback((reason) => { setActionError(reason); reload() }, [reload])
+  const workDate = today?.work_date
+  const onError = useCallback((reason, action) => {
+    // No answer at all (not a refusal): keep the attempt so it is not forgotten.
+    if (!reason.status && action) rememberUnsent(action, workDate)
+    setActionError(reason)
+    reload()
+  }, [reload, workDate])
   const { busy, run: runPunch, prompt } = usePunch({ onDone, onError })
   const run = (action) => { setActionError(null); runPunch(action) }
 
@@ -91,10 +100,12 @@ export function AttendanceTodayPage() {
           {actionError && !actionError.status && <> Check your connection, then try again: it is safe to repeat.</>}
         </Alert>
       )}
+      <UnsentPunch today={today} busy={busy} onRetry={run} />
       <WorkStatus />
       <div className="att-grid">
         <div className="att-col">
           <PunchCard today={today} now={now} busy={busy} onAction={run} />
+          {today.leave && <LeaveWork leave={today.leave} onSent={reload} />}
           {prompt}
           <Card title="Your day" description={`Shift ${today.schedule.start_time}–${today.schedule.end_time} · ${today.schedule.timezone}`}>
             <DayTimeline record={today.record} schedule={today.schedule} now={now} timeZone={today.timezone} />

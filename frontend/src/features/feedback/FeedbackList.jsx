@@ -35,10 +35,13 @@ export function FeedbackItem({ item, showAgency = false, canReply = false, onEdi
     <Card className={`fb-item${item.status === 'removed' ? ' is-removed' : ''}`}>
       <header className="fb-item-head">
         <StarRating value={item.rating} />
-        <Badge variant={AGAIN[item.would_again]?.variant ?? 'slate'}>{AGAIN[item.would_again]?.label ?? item.would_again}</Badge>
+        {item.would_again && <Badge variant={AGAIN[item.would_again]?.variant ?? 'slate'}>{AGAIN[item.would_again]?.label ?? item.would_again}</Badge>}
+        {item.source === 'company' && <Badge variant="info">Company</Badge>}
+        {item.shared === false && <Badge variant="warning">Not shared with the employee</Badge>}
         {item.status === 'removed' && <Badge variant="danger">Removed</Badge>}
         <small className="fb-muted fb-item-when">{showAgency && item.agency_name ? `${item.agency_name} · ` : ''}{item.author ? `${item.author} · ` : ''}{formatDate(item.created_at?.slice(0, 10))}</small>
       </header>
+      {item.period && <p className="fb-project">About: <strong>{new Date(`${item.period}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong></p>}
       {item.project && <p className="fb-project">On project: <strong>{item.project.title}</strong></p>}
       {(item.highlights.length > 0 || item.concerns.length > 0) && (
         <ul className="fb-chips" aria-label="Highlights and concerns">
@@ -48,6 +51,7 @@ export function FeedbackItem({ item, showAgency = false, canReply = false, onEdi
       )}
       {item.went_well && <div className="fb-quote"><h4>What went well</h4><p>{item.went_well}</p></div>}
       {item.to_improve && <div className="fb-quote is-improve"><h4>What could be better</h4><p>{item.to_improve}</p></div>}
+      {item.goals && <div className="fb-quote"><h4>Goals</h4><p>{item.goals}</p></div>}
       {item.private_note && <div className="fb-private"><h4>Private note for our team</h4><p>{item.private_note}</p></div>}
       {item.status === 'removed' && item.removed_reason && <p className="fb-muted">Removed: {item.removed_reason}</p>}
       {item.reply && <div className="fb-reply"><h4>Reply from the employee <small><RelativeTime date={item.reply.created_at} /></small></h4><p>{item.reply.body}</p></div>}

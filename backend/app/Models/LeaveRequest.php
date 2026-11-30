@@ -17,6 +17,7 @@ class LeaveRequest extends Model
             'half_day' => 'boolean',
             'days' => 'float',
             'reviewed_at' => 'datetime',
+            'work_date_requested' => 'date:Y-m-d',
         ];
     }
 

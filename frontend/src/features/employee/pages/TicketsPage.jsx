@@ -44,7 +44,7 @@ export function TicketsPage() {
 
   return (
     <section className="page ew-page">
-      <PageHeader eyebrow="Employee" title="Tickets" subtitle="Everything assigned to you. Done and cancelled tickets are hidden unless you ask for them." />
+      <PageHeader eyebrow="My work" title="Tickets" subtitle="Everything assigned to you. Done and cancelled tickets are hidden unless you ask for them." />
       <Card>
         <div className="ew-filters" role="search" aria-label="Filter tickets">
           <Input id="ew-search" label="Search" type="search" placeholder="Title, key, project or agency" value={search} onChange={(event) => setSearch(event.target.value)} />

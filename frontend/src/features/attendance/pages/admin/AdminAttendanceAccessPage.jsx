@@ -22,6 +22,16 @@ const DEVICE_TEXT = { known: 'Known device', new: 'New device', unregistered: 'U
 const firstError = (error) => (error ? (Object.values(error.errors ?? {}).flat()[0] ?? error.message) : null)
 const when = (iso) => `${dateLabel(String(iso).slice(0, 10), { month: 'short', day: 'numeric' })} ${timeLabel(iso)}`
 
+// The last network of a rule is only removed after a clear yes: without it the rule stops nobody.
+async function removeNetwork(id) {
+  try {
+    return await authService.deleteAccessNetwork(id)
+  } catch (reason) {
+    if (!reason.errors?.confirm || !window.confirm(reason.errors.confirm[0])) throw reason
+    return authService.deleteAccessNetwork(id, true)
+  }
+}
+
 function GroupCard({ group, access, onChanged }) {
   const { showToast } = useToast()
   const [form, setForm] = useState({ name: group.name, network_mode: group.network_mode, device_mode: group.device_mode, device_limit: group.device_limit, require_day_note: group.require_day_note, checked_actions: group.checked_actions })
@@ -128,7 +138,7 @@ function GroupCard({ group, access, onChanged }) {
           {group.networks.map((network) => (
             <li key={network.id}>
               <span className="att-devices-main"><strong>{network.label}</strong><small className="att-muted">{network.cidr}</small></span>
-              <Button type="button" size="sm" variant="secondary" onClick={() => run(() => authService.deleteAccessNetwork(network.id), 'Network removed.')}>Remove</Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => run(() => removeNetwork(network.id), 'Network removed.')}>Remove</Button>
             </li>
           ))}
         </ul>

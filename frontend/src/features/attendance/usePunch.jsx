@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { authService } from '../../auth/authService'
 import { PunchPrompt } from './components/PunchPrompt'
+import { clearUnsent } from './unsent'
 
 /**
  * Runs an attendance action. When the server answers that it needs a reason or an end-of-day note, a small form asks for it
@@ -17,6 +18,7 @@ export function usePunch({ onDone, onError }) {
     try {
       const next = await authService.attendanceAction(action, extra)
       setAsking(null)
+      clearUnsent()
       onDone(next, action)
     } catch (reason) {
       const errors = reason.errors ?? {}
@@ -25,7 +27,7 @@ export function usePunch({ onDone, onError }) {
         setAsking({ action, field, message: errors[field][0], extra })
       } else {
         setAsking(null)
-        onError(reason)
+        onError(reason, action)
       }
     } finally {
       setBusy(null)

@@ -24,6 +24,8 @@ export function AdminAttendanceLayout() {
     { to: '/admin/attendance/records', label: 'Records' },
     { to: '/admin/attendance/requests', label: 'Requests', badge: pending },
     { to: '/admin/attendance/reports', label: 'Reports' },
+    { to: '/admin/attendance/insights', label: 'Insights' },
+    { to: '/admin/attendance/months', label: 'Month close' },
     { to: '/admin/attendance/access', label: 'Access', badge: data?.access ?? 0 },
     { to: '/admin/attendance/settings', label: 'Settings' },
   ]

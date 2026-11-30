@@ -71,6 +71,20 @@ export function AdminAttendanceEmployeePage() {
         )}
       </Card>
 
+      {data.time_changes?.length > 0 && (
+        <Card title="Ticket time changed afterwards" description="What an entry said before it was edited or removed this month.">
+          <ul className="att-audit">
+            {data.time_changes.map((change) => (
+              <li key={change.id}>
+                <strong>{dateLabel(change.before.entry_date)} · {change.action === 'deleted' ? 'Removed' : 'Edited'}</strong>
+                <span>{change.before.minutes} min → {change.after ? `${change.after.minutes} min${change.after.entry_date !== change.before.entry_date ? ` on ${dateLabel(change.after.entry_date)}` : ''}` : 'removed'}</span>
+                <small>{change.actor ?? 'Someone'}</small>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <DayDetail
         day={day}
         timezone={tz}

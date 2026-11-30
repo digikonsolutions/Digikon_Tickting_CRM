@@ -17,7 +17,7 @@ export function AnnouncementsPage() {
 
   return (
     <section className="page ss-page">
-      <PageHeader eyebrow="Team" title="Announcements and policies" subtitle={admin ? 'Publish to all employees. A published text cannot be edited: archive it and publish a new one.' : 'Read what the company published, and confirm the ones that ask for it.'} />
+      <PageHeader eyebrow={admin ? 'People' : 'Company'} title="Announcements and policies" subtitle={admin ? 'Publish to all employees. A published text cannot be edited: archive it and publish a new one.' : 'Read what the company published, and confirm the ones that ask for it.'} />
       {admin && <PublishForm onPublished={reload} />}
       <Problem error={error ?? saveError} />
       {!data && !error && <Skeleton variant="card" />}

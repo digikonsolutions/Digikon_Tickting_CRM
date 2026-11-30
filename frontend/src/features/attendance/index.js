@@ -11,3 +11,5 @@ export { AdminAttendanceReportsPage } from './pages/admin/AdminAttendanceReports
 export { AdminAttendanceAccessPage } from './pages/admin/AdminAttendanceAccessPage'
 export { AdminAttendanceSettingsPage } from './pages/admin/AdminAttendanceSettingsPage'
 export { AdminAttendanceEmployeePage } from './pages/admin/AdminAttendanceEmployeePage'
+export { AdminAttendanceInsightsPage } from './pages/admin/AdminAttendanceInsightsPage'
+export { AdminAttendanceMonthsPage } from './pages/admin/AdminAttendanceMonthsPage'

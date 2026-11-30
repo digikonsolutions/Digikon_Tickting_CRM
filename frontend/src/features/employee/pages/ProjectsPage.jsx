@@ -33,7 +33,7 @@ export function ProjectsPage() {
 
   return (
     <section className="page ew-page">
-      <PageHeader eyebrow="Employee" title="Projects" subtitle="Projects assigned to you, with tickets, hours and time left." />
+      <PageHeader eyebrow="My work" title="Projects" subtitle="Projects assigned to you, with tickets, hours and time left." />
       {workspace.projects.length === 0 && <EmptyState title="No projects yet">Projects assigned to you will appear here.</EmptyState>}
       {open.length > 0 && (
         <section className="ew-section" aria-label="Open projects">

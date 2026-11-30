@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\AttendanceActivityNotice;
 use App\Notifications\AttendanceNotice;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 
 /** Sends attendance notifications through the app's notifications and preferences. A failed delivery never breaks an action. */
 class AttendanceNotifier
@@ -51,10 +52,16 @@ class AttendanceNotifier
 
     private function send(User $user, object $notification): bool
     {
-        return (bool) rescue(function () use ($user, $notification): bool {
-            $user->notifyNow($notification);
+        // Inside a punch's transaction nothing is told until it is really saved.
+        $sent = true;
+        DB::afterCommit(function () use ($user, $notification, &$sent): void {
+            $sent = (bool) rescue(function () use ($user, $notification): bool {
+                $user->notifyNow($notification);
 
-            return true;
-        }, false);
+                return true;
+            }, false);
+        });
+
+        return $sent;
     }
 }

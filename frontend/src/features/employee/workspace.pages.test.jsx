@@ -70,7 +70,7 @@ describe('overview', () => {
   it('shows the numbers and each ticket once, in attention, late or today', async () => {
     renderAt('/my-work')
 
-    expect(await screen.findByRole('heading', { name: 'My work', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'My day', level: 1 })).toBeInTheDocument()
     expect(screen.getByText(/Today is Wed, Dec 9/)).toBeInTheDocument()
     const attention = screen.getByRole('region', { name: 'Needs your attention' })
     const late = screen.getByRole('region', { name: 'Overdue or carried over' })

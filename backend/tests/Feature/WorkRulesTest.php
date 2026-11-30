@@ -199,8 +199,8 @@ class WorkRulesTest extends TestCase
         $this->postJson("/api/admin/attendance/extra/{$mon['id']}/reject", ['note' => 'Not agreed beforehand.'])->assertOk();
         $this->postJson("/api/admin/attendance/extra/{$mon['id']}/approve")->assertUnprocessable();
 
-        // The target starts when the person did: joining on Monday 2 November leaves 24 working days that month.
-        $this->assertSame(25 * 360, collect($this->getJson('/api/admin/attendance/report?from=2026-10-01&to=2026-11-30')->json('rows'))->firstWhere('employee.id', $this->u['employee']->id)['target_minutes']);
+        // The target starts when the person did: first attendance on Monday 16 November leaves 13 working days that month.
+        $this->assertSame(13 * 360, collect($this->getJson('/api/admin/attendance/report?from=2026-10-01&to=2026-11-30')->json('rows'))->firstWhere('employee.id', $this->u['employee']->id)['target_minutes']);
         $row = collect($this->getJson('/api/admin/attendance/report?from=2026-11-16&to=2026-11-22')->json('rows'))->firstWhere('employee.id', $this->u['employee']->id);
         $this->assertSame([360, 0, 120, 0], [$row['normal_minutes'], $row['overtime_approved_minutes'], $row['day_off_approved_minutes'], $row['extra_pending_minutes']]);
 

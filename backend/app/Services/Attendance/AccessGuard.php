@@ -5,10 +5,12 @@ namespace App\Services\Attendance;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceEvent;
 use App\Models\AttendancePolicyGroup;
+use App\Models\AttendanceRecord;
 use App\Models\AttendanceSetting;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\IpUtils;
@@ -97,12 +99,14 @@ class AccessGuard
                 throw ValidationException::withMessages(['access' => [$message]]);
             }
         }
+        // A check-out that already happened (a retry) changes nothing, so nothing more is asked for it.
+        $repeat = $action === 'check_out' && ! AttendanceRecord::query()->where('user_id', $user->id)->whereNotNull('check_in_at')->whereNull('check_out_at')->exists();
         foreach ($broken as [$mode]) {
-            if ($mode === 'reason' && $reason === null) {
+            if ($mode === 'reason' && $reason === null && ! $repeat) {
                 throw ValidationException::withMessages(['reason' => ['Tell us briefly why you are punching from here.']]);
             }
         }
-        if ($action === 'check_out' && $enabled && $group->require_day_note && $dayNote === null) {
+        if ($action === 'check_out' && ! $repeat && $enabled && $group->require_day_note && $dayNote === null) {
             throw ValidationException::withMessages(['day_note' => ['Add a short end-of-day note: what you finished and anything blocked.']]);
         }
 
@@ -160,6 +164,9 @@ class AccessGuard
             }, null];
         }
 
+        if (is_string($token) && $token !== '' && ($other = AttendanceDevice::query()->with('user')->where('token_hash', hash('sha256', $token))->where('user_id', '!=', $user->id)->first())) {
+            DB::table('attendance_access_audits')->insert(['actor_id' => $user->id, 'action' => 'shared_browser', 'summary' => mb_substr("{$user->name} and {$other->user?->name}", 0, 300), 'created_at' => now()]);
+        }
         $active = AttendanceDevice::query()->where('user_id', $user->id)->whereNotNull('approved_at')->whereNull('revoked_at')->count();
         // Once a browser has been revoked or removed, a replacement waits for an administrator: otherwise clearing the
         // cookies (or removing a device) would quietly open the door again.

@@ -125,7 +125,7 @@ export function StaffQueuePage() {
 
   return (
     <section className="page">
-      <PageHeader eyebrow="Staff" title={data && !dispatch ? 'My support tickets' : 'Support queue'} subtitle={data && !dispatch ? 'The tickets assigned to you or waiting for your review.' : 'Everything your agencies have asked for, in one place.'} />
+      <PageHeader eyebrow={data && !dispatch ? 'My work' : 'Staff'} title={data && !dispatch ? 'My support tickets' : 'Support queue'} subtitle={data && !dispatch ? 'The tickets assigned to you or waiting for your review.' : 'Everything your agencies have asked for, in one place.'} />
       <div className="sup-tabbar">
         <SavedViewTabs views={tabViews} active={view} onChange={(next) => set({ view: next === 'all' ? undefined : next })} counts={counts} label="Ticket views" />
         <Select aria-label="More views" className="sup-more-views" value="" onChange={(event) => event.target.value && set({ view: event.target.value })}>

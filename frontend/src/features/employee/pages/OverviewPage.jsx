@@ -59,7 +59,7 @@ export function OverviewPage() {
 
   return (
     <section className="page ew-page">
-      <PageHeader eyebrow="Employee" title="My work" subtitle={`Today is ${formatDate(clock.today)}. Here is what needs you.`} />
+      <PageHeader eyebrow="Home" title="My day" subtitle={`Today is ${formatDate(clock.today)}. Here is what needs you.`} />
 
       <AttendanceSnapshot />
 

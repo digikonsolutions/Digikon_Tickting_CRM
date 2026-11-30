@@ -104,7 +104,7 @@ class EmployeeFeedbackController extends Controller
     public function mine(Request $request): JsonResponse
     {
         $user = $request->user();
-        $rows = EmployeeFeedback::query()->published()->where('employee_id', $user->id)->with(['agency', 'workItem:id,title', 'reply'])->orderByDesc('id')->get();
+        $rows = EmployeeFeedback::query()->published()->readableByEmployee()->where('employee_id', $user->id)->with(['agency', 'workItem:id,title', 'reply'])->orderByDesc('id')->get();
 
         return response()->json(['summary' => $this->feedback->summary($rows), 'feedback' => $rows->map(fn (EmployeeFeedback $f): array => $this->feedback->present($f, $user))->values()]);
     }
@@ -112,12 +112,12 @@ class EmployeeFeedbackController extends Controller
     public function reply(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        $row = EmployeeFeedback::query()->published()->where('employee_id', $user->id)->findOrFail($id);
+        $row = EmployeeFeedback::query()->published()->readableByEmployee()->where('employee_id', $user->id)->findOrFail($id);
         $data = $request->validate(['body' => ['required', 'string', 'min:2', 'max:500']]);
         abort_if($row->reply()->exists(), 422, 'You already replied to this feedback.');
         EmployeeFeedbackReply::create(['feedback_id' => $row->id, 'employee_id' => $user->id, 'body' => trim($data['body'])]);
 
-        $recipients = User::query()->where('role', Role::AgencyOwner->value)->where('agency_id', $row->agency_id)->get()
+        $recipients = User::query()->where('role', Role::AgencyOwner->value)->whereNotNull('agency_id')->where('agency_id', $row->agency_id)->get()
             ->merge(User::query()->where('role', Role::Admin->value)->get());
         foreach ($recipients->unique('id')->where('is_active', true) as $person) {
             $this->notifier->send($person, FeedbackNotice::class, [
@@ -144,7 +144,7 @@ class EmployeeFeedbackController extends Controller
         $rows = EmployeeFeedback::query()->where('employee_id', $employee->id)->with(['agency', 'author:id,name', 'workItem:id,title', 'reply'])->orderByDesc('id')->get();
         $published = $rows->where('status', 'published');
         $perAgency = $published->groupBy('agency_id')->map(fn ($group): array => [
-            'agency_id' => $group->first()->agency_id, 'agency_name' => $group->first()->agency?->name, 'count' => $group->count(), 'average' => round($group->avg('rating'), 1),
+            'agency_id' => $group->first()->agency_id, 'agency_name' => $group->first()->agency?->name ?? config('letters.company.trading_name'), 'count' => $group->count(), 'average' => round($group->avg('rating'), 1),
         ])->values();
 
         return response()->json([
@@ -152,6 +152,84 @@ class EmployeeFeedbackController extends Controller
             'per_agency' => $perAgency,
             'feedback' => $rows->map(fn (EmployeeFeedback $f): array => $this->feedback->present($f, $request->user()))->values(),
         ]);
+    }
+
+    /* ---- company feedback (written by administrators) --------------------------------------- */
+
+    public function companyForm(): JsonResponse
+    {
+        $options = fn (string $group): array => collect(config("feedback.{$group}"))->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values()->all();
+
+        return response()->json([
+            'categories' => $options('company_categories'), 'highlights' => $options('highlights'), 'concerns' => $options('concerns'),
+            'would_again' => [], 'edit_days' => (int) config('feedback.edit_days'),
+        ]);
+    }
+
+    public function companyStore(Request $request, int $id): JsonResponse
+    {
+        $employee = User::query()->where('role', Role::Employee->value)->findOrFail($id);
+        $data = $this->companyValidated($request);
+        // One piece of company feedback per employee and writer a day keeps double clicks out of the record.
+        abort_if(EmployeeFeedback::query()->published()->where('source', 'company')->where('employee_id', $employee->id)->where('author_id', $request->user()->id)->where('created_at', '>=', now()->subMinutes(1))->exists(), 429, 'You just saved feedback for this employee.');
+        $row = EmployeeFeedback::create($data + [
+            'source' => 'company', 'employee_id' => $employee->id, 'author_id' => $request->user()->id,
+            'editable_until' => now()->addDays((int) config('feedback.edit_days')),
+        ]);
+        if ($row->shared) {
+            $this->tellCompany($employee);
+        }
+
+        return response()->json(['feedback' => $this->feedback->present($row->fresh(), $request->user())], 201);
+    }
+
+    public function companyUpdate(Request $request, int $id): JsonResponse
+    {
+        $row = EmployeeFeedback::query()->published()->where('source', 'company')->findOrFail($id);
+        abort_unless($row->isEditable(), 422, 'This feedback is locked. It could be edited for '.config('feedback.edit_days').' days after it was saved.');
+        $data = $this->companyValidated($request);
+        // What the employee has already read cannot be taken back out of their sight.
+        abort_if($row->shared && ! $data['shared'], 422, 'The employee can already read this. Remove it instead.');
+        $nowShared = ! $row->shared && $data['shared'];
+        $row->update($data);
+        if ($nowShared && ($employee = User::query()->find($row->employee_id))) {
+            $this->tellCompany($employee);
+        }
+
+        return response()->json(['feedback' => $this->feedback->present($row->fresh(), $request->user())]);
+    }
+
+    /** @return array<string, mixed> */
+    private function companyValidated(Request $request): array
+    {
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'ratings' => ['nullable', 'array'], 'ratings.*' => ['nullable', 'integer', 'between:1,5'],
+            'went_well' => ['nullable', 'string', 'max:3000'], 'to_improve' => ['nullable', 'string', 'max:3000'], 'goals' => ['nullable', 'string', 'max:3000'],
+            'highlights' => ['nullable', 'array', 'max:12'], 'highlights.*' => ['string', Rule::in(array_keys(config('feedback.highlights')))],
+            'concerns' => ['nullable', 'array', 'max:12'], 'concerns.*' => ['string', Rule::in(array_keys(config('feedback.concerns')))],
+            'private_note' => ['nullable', 'string', 'max:2000'], 'period' => ['nullable', 'date_format:Y-m'], 'shared' => ['required', 'boolean'],
+        ]);
+        $text = fn (string $key): ?string => filled($data[$key] ?? null) ? trim($data[$key]) : null;
+        if ($text('went_well') === null && $text('to_improve') === null) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['went_well' => 'Write what went well, what could be better, or both.']);
+        }
+
+        return [
+            'rating' => (int) $data['rating'],
+            'ratings' => collect($data['ratings'] ?? [])->only(array_keys(config('feedback.company_categories')))->filter()->all() ?: null,
+            'went_well' => $text('went_well'), 'to_improve' => $text('to_improve'), 'goals' => $text('goals'), 'private_note' => $text('private_note'),
+            'highlights' => array_values(array_unique($data['highlights'] ?? [])) ?: null,
+            'concerns' => array_values(array_unique($data['concerns'] ?? [])) ?: null,
+            'period' => $data['period'] ?? null, 'shared' => (bool) $data['shared'],
+        ];
+    }
+
+    private function tellCompany(User $employee): void
+    {
+        rescue(fn () => $employee->notifyNow(new \App\Notifications\CompanyFeedbackNotice([
+            'title' => 'New feedback about you', 'body' => 'An administrator shared feedback about your work. You can read it and reply.', 'url_path' => '/my-feedback',
+        ])));
     }
 
     public function remove(Request $request, int $id): JsonResponse

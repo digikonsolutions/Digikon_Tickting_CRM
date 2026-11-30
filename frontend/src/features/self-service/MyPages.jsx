@@ -5,6 +5,7 @@ import { useAsync } from '../../hooks/useAsync'
 import { Badge, Card, PageHeader, Skeleton } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 import { Problem } from './shared'
+import { SalarySection } from './SalarySection'
 
 const TYPE_LABELS = { payslip: 'Payslip', contract: 'Contract', experience_letter: 'Experience letter', nda: 'NDA', degree: 'Degree', cv: 'CV', cnic_front: 'CNIC (front)', cnic_back: 'CNIC (back)', other: 'Document' }
 const month = (period) => (period ? new Date(`${period}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '')
@@ -38,7 +39,9 @@ export function MyDocumentsPage() {
   )
   return (
     <section className="page ss-page">
-      <PageHeader eyebrow="Pay and documents" title="My documents" subtitle="Payslips, your contract and the letters shared with you." action={<Link className="ui-button ui-button-secondary" to="/my-work/help">Ask for a letter</Link>} />
+      <PageHeader eyebrow="Company" title="Pay and documents" subtitle="Your salary from attendance, invoices, payslips, contract and letters." action={<Link className="ui-button ui-button-secondary" to="/my-work/help">Ask for a letter</Link>} />
+      <SalarySection />
+      <h2 className="ss-heading">Documents</h2>
       <Problem error={error} />
       {!data && !error && <Skeleton variant="card" />}
       {data && (
@@ -55,7 +58,7 @@ export function TeamPage() {
   const { data, error } = useLoaded(myTeam)
   return (
     <section className="page ss-page">
-      <PageHeader eyebrow="Team" title="Team" subtitle="Holidays, who is away in the next two weeks, and whom to contact." />
+      <PageHeader eyebrow="Company" title="Team" subtitle="Holidays, who is away in the next two weeks, and whom to contact." />
       <Problem error={error} />
       {!data && !error && <Skeleton variant="card" />}
       {data && (

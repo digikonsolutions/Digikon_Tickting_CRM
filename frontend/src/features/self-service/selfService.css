@@ -25,3 +25,9 @@ a.ss-main:hover strong { text-decoration: underline; }
 .ss-details summary { color: var(--color-heading); font-weight: 600; cursor: pointer; }
 .ss-details[open] summary { margin-bottom: var(--space-3); }
 .ss-row-center { align-items: center; }
+.ss-heading { margin: 0; font-size: 1.15rem; color: var(--color-heading); }
+.ss-push { margin-left: auto; }
+.ss-pay { width: 100%; border-collapse: collapse; }
+.ss-pay th, .ss-pay td { padding: .55rem 0; border-bottom: 1px solid var(--color-border-soft); text-align: left; vertical-align: top; font-weight: 500; color: var(--color-heading); }
+.ss-pay td { padding-left: 1rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ss-pay .is-total th, .ss-pay .is-total td { border-bottom: 0; border-top: 2px solid var(--color-heading); font-weight: 800; }

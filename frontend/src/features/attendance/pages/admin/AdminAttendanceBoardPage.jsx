@@ -52,6 +52,9 @@ export function AdminAttendanceBoardPage() {
 
   return (
     <div className="att-stack">
+      {data.scheduler?.running === false && (
+        <Alert variant="warning" title="Scheduled jobs are not running">Reminders, automatic closing of forgotten days and presence checks are waiting. On the server run <code>php artisan schedule:work</code>, or set up the scheduled task.</Alert>
+      )}
       {pendingTotal > 0 && (
         <div className="att-pending-banner" role="status">
           <span>{pending.corrections ? `${pending.corrections} correction${pending.corrections === 1 ? '' : 's'}` : ''}{pending.corrections && pending.leave ? ' and ' : ''}{pending.leave ? `${pending.leave} leave request${pending.leave === 1 ? '' : 's'}` : ''} waiting for you</span>

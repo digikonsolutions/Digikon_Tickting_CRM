@@ -117,9 +117,16 @@ export function AdminAttendanceRequestsPage() {
                     <span>{item.start_date === item.end_date ? dateLabel(item.start_date) : `${dateLabel(item.start_date)} – ${dateLabel(item.end_date)}`}{item.half_day ? ' (half day)' : ''}</span>
                     <p>{item.reason}</p>
                     {item.review_note && <p className="att-review-note">{item.reviewed_by}: {item.review_note}</p>}
+                    {item.work_date_requested && <p><strong>Asks to work on {dateLabel(item.work_date_requested)}:</strong> {item.work_request_note}</p>}
                   </div>
                   <div className="att-request-side">
                     <Badge variant={BADGE[item.status] ?? 'slate'}>{item.status}</Badge>
+                    {item.work_date_requested && (
+                      <>
+                        <Button type="button" size="sm" onClick={() => setReview({ kind: 'work', item, decision: 'approve' })}>Let them work</Button>
+                        <Button type="button" size="sm" variant="secondary" onClick={() => setReview({ kind: 'work', item, decision: 'reject' })}>Keep the leave</Button>
+                      </>
+                    )}
                     {item.status === 'pending' && (
                       <>
                         <Button type="button" size="sm" onClick={() => setReview({ kind: 'leave', item, decision: 'approve' })}>Approve</Button>
@@ -168,13 +175,27 @@ export function AdminAttendanceRequestsPage() {
         <ReviewModal
           open
           decision={review.decision}
-          title={review.kind === 'leave' ? `leave for ${review.item.employee.name}` : review.kind === 'extra' ? `extra hours for ${review.item.employee.name}` : `the correction for ${review.item.employee.name}`}
-          summary={review.kind === 'extra'
+          title={review.kind === 'work' ? `work on a leave day for ${review.item.employee.name}` : review.kind === 'leave' ? `leave for ${review.item.employee.name}` : review.kind === 'extra' ? `extra hours for ${review.item.employee.name}` : `the correction for ${review.item.employee.name}`}
+          summary={review.kind === 'work'
+            ? <p className="att-muted">Takes {dateLabel(review.item.work_date_requested)} out of the leave. The other days stay approved.</p>
+            : review.kind === 'extra'
             ? <p className="att-muted">{minutesLabel(review.item.extra_minutes)} {review.item.kind === 'day_off' ? 'of work on a day off' : 'of overtime'} on {dateLabel(review.item.work_date)}.</p>
             : review.kind === 'leave'
             ? <p className="att-muted">{review.item.type_label}, {review.item.days} day(s), {dateLabel(review.item.start_date)}{review.item.start_date !== review.item.end_date ? ` – ${dateLabel(review.item.end_date)}` : ''}.</p>
             : <p className="att-muted">{dateLabel(review.item.work_date)}: {timeLabel(review.item.requested_check_in, review.item.timezone)} – {review.item.requested_check_out ? timeLabel(review.item.requested_check_out, review.item.timezone) : 'open'}{review.item.requested_check_out ? ` (${minutesLabel((new Date(review.item.requested_check_out) - new Date(review.item.requested_check_in)) / 60000)} on site, before breaks)` : ''}.</p>}
-          run={(decision, note) => (review.kind === 'leave' ? authService.reviewAdminLeave(review.item.id, decision, note) : review.kind === 'extra' ? authService.reviewAdminExtraHours(review.item.id, decision, note) : authService.reviewAdminAttendanceCorrection(review.item.id, decision, note))}
+          run={async (decision, note) => {
+            const { kind, item } = review
+            if (kind === 'work') return authService.decideLeaveWork(item.id, decision, note)
+            if (kind === 'leave') return authService.reviewAdminLeave(item.id, decision, note)
+            if (kind === 'extra') return authService.reviewAdminExtraHours(item.id, decision, note)
+            try {
+              return await authService.reviewAdminAttendanceCorrection(item.id, decision, note)
+            } catch (reason) {
+              // The day was edited after the request: replacing that edit needs a second yes.
+              if (!reason.errors?.overwrite || !window.confirm(reason.errors.overwrite[0])) throw reason
+              return authService.reviewAdminAttendanceCorrection(item.id, decision, note, true)
+            }
+          }}
           onClose={() => setReview(null)}
           onDone={done}
         />

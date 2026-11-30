@@ -71,12 +71,12 @@ If the application key is changed, keep the old one as a previous key until stor
 | T101 | Device rules: no free self-removal; replacements need approval (B1, B2) | In review | 0.5-1 | | Both bypasses are refused in tests |
 | T102 | Forgotten check-out earns no hours until corrected, never overtime (B4) | In review | 0.5-1 | Decision D2 | Reports show no unproven hours |
 | T103 | Proxy setting works; admin can see the address the server sees (B3) | In review | 0.5 | | Correct address behind the real proxy |
-| T104 | Policy group survives shift changes; warn before removing the last network (B5) | In progress | 0.5 | | Covered by tests |
+| T104 | Policy group survives shift changes; warn before removing the last network (B5) | In review | 0.5 | | Covered by tests |
 | T105 | Count from joining date; keep leavers in reports (B6, B11) | In review | 0.5-1 | | New starter and leaver reports are right |
 | T106 | One audit log for all changes; deleting an account keeps attendance (B9, B10) | In progress | 1-2 | Decision D5 | Every change shows who, when, before, after |
 | T107 | Show rejected and blocked punches; blocked tries create no devices (B7, B8) | In review | 1 | | Visible on record, report and review list |
 | T108 | Half-day leave, night shifts, day-off lateness, next-day check-in, input limits (B15-B21) | In review | 2 | | Each case has a passing test |
-| T109 | Simultaneous punches, event saved with punch, stale corrections, retries (S1-S5) | To do | 1-1.5 | | Reproduced or ruled out, then fixed |
+| T109 | Simultaneous punches, event saved with punch, stale corrections, retries (S1-S5) | In review | 1-1.5 | | Reproduced or ruled out, then fixed |
 
 ### M2 Production base
 
@@ -119,7 +119,7 @@ If the application key is changed, keep the old one as a previous key until stor
 | T502 | Per-day, part-time, temporary and rotating shifts | To do | 2-3 | T501 | Lateness follows the right shift |
 | T503 | Overtime needs approval | In review | 1-1.5 | | Only approved overtime is exported |
 | T504 | Leave accrual, carry-over, morning or afternoon half days, holiday calendars | To do | 2-3 | Decision D4 | Balances match HR rules |
-| T505 | Month close and payroll export | To do | 2 | T503, D4 | A closed month cannot change without a logged reopen |
+| T505 | Month close and payroll export | In review | 2 | T503, D4 | A closed month cannot change without a logged reopen |
 
 ### M6 Approvals and team
 
@@ -127,22 +127,24 @@ If the application key is changed, keep the old one as a previous key until stor
 |---|---|---|---|---|---|
 | T601 | Team lead approves first, admin overrides, old requests escalate | To do | 2-3 | | Leads see only their own team |
 | T602 | Team view: in, late, away, on leave | To do | 1-2 | T601 | Live for leads and admins |
-| T603 | Retry a failed punch, showing when it was attempted; server time still decides | To do | 1-1.5 | | Nothing lost on a dropped connection |
-| T604 | Add to home screen on phones | To do | 1 | T201 | Installs on Android and iPhone |
+| T603 | Retry a failed punch, showing when it was attempted; server time still decides | In review | 1-1.5 | | Nothing lost on a dropped connection |
+| T604 | Add to home screen on phones | In review | 1 | T201 | Installs on Android and iPhone |
 
 ### M7 Tracking and reports
 
 | ID | Task | Status | Days | Needs | Done when |
 |---|---|---|---|---|---|
-| T701 | Attendance against ticket time, per person and team | To do | 1-1.5 | | Informational only, never edits attendance |
-| T702 | Alerts and weekly digest: lateness, missed check-outs, shared devices, identical punch times | To do | 2-3 | T106 | Each alert links to its evidence |
-| T703 | Trends dashboard, monthly PDF and CSV | To do | 2 | | Figures match the records |
+| T701 | Attendance against ticket time, per person and team | In review | 1-1.5 | | Informational only, never edits attendance |
+| T702 | Alerts and weekly digest: lateness, missed check-outs, shared devices, identical punch times | In review | 2-3 | T106 | Each alert links to its evidence |
+| T703 | Trends dashboard, monthly PDF and CSV | In review | 2 | | Figures match the records |
 | T704 | Mark activity data as hints; check snapshot times (B12-B14) | To do | 0.5-1 | | Admin screens say what the data cannot prove |
 | T705 | Data retention, employees see their own records, privacy notice | To do | 1-2 | Decision D5 | Old data is removed on schedule |
 
 **28 November, second update.** Built in the working copy, not committed or on staging. T104 still needs the warning before
 the last network is removed. T106 logs rule changes and blocks deleting accounts with history; export and retention remain.
 T109 and B12-B14 are untouched.
+
+**30 November.** Built in the working copy, not on staging: the last-network warning (T104), safe repeated punches, stale corrections and ticket-time history (T109, S1-S5, plus a warning when the scheduler is not running), asking to work on a leave day, month close with CSV and PDF (T505; the payroll columns still need HR's agreement, D4), keeping an unsent punch (T603), home-screen install (T604; needs HTTPS on phones), insights with a weekly summary (T701-T703). Not started: T502, T504, T601, T602, T705 and the thumb check-in.
 
 ## 5. Order and release rules
 

@@ -14,7 +14,7 @@ export function TimePage() {
 
   return (
     <section className="page ew-page">
-      <PageHeader eyebrow="Employee" title="Time" subtitle="What you logged against what was planned." />
+      <PageHeader eyebrow="My work" title="Time" subtitle="What you logged against what was planned." />
       <Card title="Timesheet"><TimesheetTab refreshKey={workspace} onLoaded={onLoaded} /></Card>
       <Card title="By project" description="The same week, per project.">
         <Table

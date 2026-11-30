@@ -8,6 +8,12 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// A mark every minute, so the attendance board can warn when scheduled jobs are not running.
+Schedule::call(fn () => Illuminate\Support\Facades\Cache::forever('scheduler:last_run', now()->toIso8601String()))->everyMinute()->name('scheduler-heartbeat');
+
+// Weekly attendance warnings to administrators, Monday morning in the team's timezone.
+Schedule::command('attendance:digest')->weeklyOn(1, '09:00')->timezone(config('attendance.defaults.timezone', 'Asia/Karachi'));
+
 // Closes timers that ran past the cap. Needs `php artisan schedule:work` (or a cron entry) to run.
 Schedule::command('time:stop-stale-timers')->hourly();
 

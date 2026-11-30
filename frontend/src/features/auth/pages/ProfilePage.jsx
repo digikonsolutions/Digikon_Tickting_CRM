@@ -46,7 +46,7 @@ function NameCard({ user, updateUser }) {
   }
 
   return (
-    <Card className="ui-form-card" title="Profile details" description="Your role and agency can only be changed by your agency owner or support.">
+    <Card className="ui-form-card" title="Profile details" description={user?.role === 'employee' ? 'Your role is managed by your administrator. To change other personal details, send a request.' : 'Your role and agency can only be changed by your agency owner or support.'}>
       <form className="ui-form" onSubmit={saveProfile} aria-label="Profile details" noValidate>
         <FormSection title="You">
           <Input

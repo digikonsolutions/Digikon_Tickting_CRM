@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Role;
+use App\Models\AttendanceMonthClose;
+use App\Models\AuditLog;
+use App\Models\SalaryInvoice;
+use App\Models\User;
+use App\Services\Attendance\AttendancePolicy;
+use App\Services\Payroll\SalaryInvoices;
+use App\Services\Payroll\SalaryStatement;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Salary: an employee sees their own months and invoices; administrators issue and read them. */
+class SalaryController extends Controller
+{
+    public function __construct(private SalaryStatement $statements, private SalaryInvoices $invoices) {}
+
+    /** This month so far, any earlier month still waiting to be closed, and the issued invoices. */
+    public function mine(Request $request): JsonResponse
+    {
+        $employee = $request->user();
+        $today = AttendancePolicy::for($employee)->today();
+        $invoices = SalaryInvoice::query()->where('user_id', $employee->id)->whereNull('voided_at')->orderByDesc('month')->limit(36)->get();
+        $months = [];
+        foreach ([CarbonImmutable::parse($today)->format('Y-m'), CarbonImmutable::parse($today)->startOfMonth()->subMonth()->format('Y-m')] as $i => $month) {
+            if ($invoices->contains('month', $month)) {
+                continue;
+            }
+            $statement = $this->statements->build($employee, $month, $i === 0 ? $today : null);
+            if ($statement !== null) {
+                $months[] = $statement + ['state' => $i === 0 ? 'in_progress' : 'waiting_for_close'];
+            }
+        }
+
+        return response()->json([
+            'salary_on_record' => $this->statements->salaryOf($employee) !== null,
+            'started' => app(\App\Services\Attendance\AttendanceService::class)->startDate($employee),
+            'months' => $months,
+            'invoices' => $invoices->map(fn (SalaryInvoice $i): array => $this->invoices->summary($i))->values(),
+        ]);
+    }
+
+    /** Only the caller's own invoice that still stands; anything else is a 404. */
+    public function download(Request $request, int $invoice): Response
+    {
+        return $this->file($request, SalaryInvoice::query()->where('user_id', $request->user()->id)->whereNull('voided_at')->findOrFail($invoice));
+    }
+
+    /* --------------------------------------------------------------- admin */
+
+    public function month(string $month): JsonResponse
+    {
+        return $this->monthState($month);
+    }
+
+    /** Issues invoices that are missing for a closed month (for example after adding someone's salary). */
+    public function issue(Request $request, string $month): JsonResponse
+    {
+        AttendanceMonthClose::query()->where('month', $month)->whereNotNull('closed_at')->firstOrFail();
+        $result = $this->invoices->issue($month, $request->user());
+
+        return $this->monthState($month, $result['issued']);
+    }
+
+    public function adminDownload(Request $request, int $invoice): Response
+    {
+        return $this->file($request, SalaryInvoice::query()->findOrFail($invoice));
+    }
+
+    private function monthState(string $month, ?int $issued = null): JsonResponse
+    {
+        $rows = SalaryInvoice::query()->with('user:id,name')->where('month', $month)->whereNull('voided_at')->get();
+        $closed = AttendanceMonthClose::query()->where('month', $month)->whereNotNull('closed_at')->first();
+        $without = User::query()->where('role', Role::Employee->value)->whereIn('id', collect($closed?->rows ?? [])->pluck('employee.id')->diff($rows->pluck('user_id')))->orderBy('name')->get()
+            ->filter(fn (User $u): bool => $this->statements->salaryOf($u) === null)->pluck('name')->values();
+
+        return response()->json([
+            'issued_now' => $issued,
+            'invoices' => $rows->map(fn (SalaryInvoice $i): array => ['id' => $i->id, 'number' => $i->number, 'employee' => $i->user?->name, 'currency' => $i->data['currency'], 'net' => $i->data['net']])->values(),
+            'without_salary' => $without,
+        ]);
+    }
+
+    private function file(Request $request, SalaryInvoice $invoice): Response
+    {
+        AuditLog::record($request->user(), 'downloaded_document', $invoice, $request);
+
+        return response($this->invoices->pdf($invoice), 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => "attachment; filename=\"{$invoice->number}.pdf\"",
+            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+}

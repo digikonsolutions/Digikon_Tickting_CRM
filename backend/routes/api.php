@@ -488,6 +488,9 @@ Route::middleware(['web', 'auth', 'role:employee'])->prefix('my')->group(functio
 Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/feedback/summary', [\App\Http\Controllers\EmployeeFeedbackController::class, 'adminSummary']);
     Route::get('/employees/{id}/feedback', [\App\Http\Controllers\EmployeeFeedbackController::class, 'adminShow'])->whereNumber('id');
+    Route::get('/company-feedback/form', [\App\Http\Controllers\EmployeeFeedbackController::class, 'companyForm']);
+    Route::post('/employees/{id}/feedback', [\App\Http\Controllers\EmployeeFeedbackController::class, 'companyStore'])->whereNumber('id')->middleware('throttle:work-order');
+    Route::patch('/company-feedback/{id}', [\App\Http\Controllers\EmployeeFeedbackController::class, 'companyUpdate'])->whereNumber('id')->middleware('throttle:work-order');
     Route::delete('/feedback/{id}', [\App\Http\Controllers\EmployeeFeedbackController::class, 'remove'])->whereNumber('id')->middleware('throttle:work-order');
 });
 
@@ -524,6 +527,8 @@ Route::middleware(['web', 'auth', 'role:employee'])->prefix('my')->whereNumber([
     Route::get('/documents/{document}/download', [$me, 'download']);
     Route::get('/team', [$me, 'team']);
     Route::get('/data', [$me, 'data']);
+    Route::get('/pay', [\App\Http\Controllers\SalaryController::class, 'mine'])->middleware('throttle:insights');
+    Route::get('/pay/{invoice}/pdf', [\App\Http\Controllers\SalaryController::class, 'download'])->whereNumber('invoice')->middleware('throttle:insights');
 
     $status = \App\Http\Controllers\WorkStatusController::class;
     Route::get('/status', [$status, 'show']);
@@ -587,6 +592,7 @@ Route::middleware(['web', 'auth', 'role:employee'])->prefix('attendance')->group
     Route::get('/leave', [\App\Http\Controllers\AttendanceController::class, 'leave']);
     Route::post('/leave', [\App\Http\Controllers\AttendanceController::class, 'storeLeave'])->middleware('throttle:work-order');
     Route::delete('/leave/{leave}', [\App\Http\Controllers\AttendanceController::class, 'cancelLeave'])->whereNumber('leave');
+    Route::post('/leave/{leave}/work', [\App\Http\Controllers\AttendanceController::class, 'workOnLeave'])->whereNumber('leave')->middleware('throttle:work-order');
     Route::get('/devices', [\App\Http\Controllers\AttendanceController::class, 'devices']);
     Route::delete('/devices/{device}', [\App\Http\Controllers\AttendanceController::class, 'removeDevice'])->whereNumber('device');
 });
@@ -607,6 +613,17 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/attendance')->gr
     Route::delete('/leave/{leave}', [$c, 'cancelLeave'])->whereNumber('leave')->middleware('throttle:work-order');
     Route::get('/extra', [$c, 'extra']);
     Route::post('/extra/{record}/{decision}', [$c, 'decideExtra'])->whereNumber('record')->middleware('throttle:work-order');
+    Route::post('/leave/{leave}/work/{decision}', [$c, 'decideWork'])->whereNumber('leave')->middleware('throttle:work-order');
+    $x = \App\Http\Controllers\AttendanceExtrasController::class;
+    Route::get('/insights', [$x, 'insights'])->middleware('throttle:insights');
+    Route::get('/months', [$x, 'months']);
+    $pay = \App\Http\Controllers\SalaryController::class;
+    Route::get('/months/{month}/invoices', [$pay, 'month'])->where('month', '\d{4}-(0[1-9]|1[0-2])');
+    Route::post('/months/{month}/invoices', [$pay, 'issue'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->middleware('throttle:work-order');
+    Route::get('/invoices/{invoice}/pdf', [$pay, 'adminDownload'])->whereNumber('invoice')->middleware('throttle:insights');
+    Route::post('/months/{month}/close', [$x, 'close'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->middleware('throttle:work-order');
+    Route::post('/months/{month}/reopen', [$x, 'reopen'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->middleware('throttle:work-order');
+    Route::get('/months/{month}/export/{format}', [$x, 'export'])->where(['month' => '\d{4}-(0[1-9]|1[0-2])', 'format' => 'csv|pdf'])->middleware('throttle:insights');
     Route::get('/allowances', [$c, 'allowances']);
     Route::put('/allowances', [$c, 'saveAllowance']);
     Route::get('/settings', [$c, 'settings']);

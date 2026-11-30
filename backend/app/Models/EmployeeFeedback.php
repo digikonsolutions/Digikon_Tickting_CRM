@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-/** An agency owner's feedback about an employee they held. */
+/** Feedback about an employee: from an agency owner who held them, or from the company's administrators. */
 class EmployeeFeedback extends Model
 {
     protected $table = 'employee_feedback';
@@ -17,7 +17,7 @@ class EmployeeFeedback extends Model
     {
         return [
             'ratings' => 'array', 'highlights' => 'array', 'concerns' => 'array', 'rating' => 'integer',
-            'editable_until' => 'datetime', 'removed_at' => 'datetime',
+            'editable_until' => 'datetime', 'removed_at' => 'datetime', 'shared' => 'boolean',
         ];
     }
 
@@ -49,6 +49,12 @@ class EmployeeFeedback extends Model
     public function scopePublished($query)
     {
         return $query->where('status', 'published');
+    }
+
+    /** Everything from agencies, and the company feedback an administrator chose to share. */
+    public function scopeReadableByEmployee($query)
+    {
+        return $query->where(fn ($q) => $q->where('source', 'agency')->orWhere('shared', true));
     }
 
     public function isEditable(): bool

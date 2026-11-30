@@ -96,3 +96,4 @@
   .fb-again-pick { grid-template-columns: 1fr; }
   .fb-categories li { grid-template-columns: 1fr 5rem 2rem; }
 }
+.fb-share { display: flex; align-items: center; gap: .5rem; font-weight: 600; }

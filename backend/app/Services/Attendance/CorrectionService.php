@@ -2,6 +2,7 @@
 
 namespace App\Services\Attendance;
 
+use App\Models\AttendanceAudit;
 use App\Models\AttendanceCorrection;
 use App\Models\AttendanceRecord;
 use App\Models\User;
@@ -23,6 +24,7 @@ class CorrectionService
         $date = $data['work_date'];
         $today = $policy->today();
 
+        MonthLock::assertOpen($date);
         if ($date > $today) {
             $this->fail('work_date', 'You can only correct a day that has started.');
         }
@@ -66,12 +68,18 @@ class CorrectionService
         return $correction;
     }
 
-    public function approve(AttendanceCorrection $correction, User $admin, ?string $note): AttendanceCorrection
+    public function approve(AttendanceCorrection $correction, User $admin, ?string $note, bool $overwrite = false): AttendanceCorrection
     {
-        $done = DB::transaction(function () use ($correction, $admin, $note): AttendanceCorrection {
+        $done = DB::transaction(function () use ($correction, $admin, $note, $overwrite): AttendanceCorrection {
             $locked = AttendanceCorrection::query()->whereKey($correction->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending') {
                 $this->fail('status', 'This request was already '.$locked->status.'.');
+            }
+            // An administrator's later edit of the same day is not replaced without saying so.
+            $edited = AttendanceAudit::query()->where('user_id', $locked->user_id)->where('work_date', $locked->work_date->toDateString())
+                ->whereIn('action', ['admin_edit', 'admin_delete'])->where('created_at', '>=', $locked->created_at)->exists();
+            if ($edited && ! $overwrite) {
+                $this->fail('overwrite', 'An administrator changed this day after the request was made. Approving replaces that change. Approve anyway?');
             }
             $employee = User::query()->findOrFail($locked->user_id);
             $record = $this->attendance->applyTimes($employee, $locked->work_date->toDateString(), $locked->requested_check_in, $locked->requested_check_out, 'correction_approved', 'Approved correction #'.$locked->id.': '.$locked->reason, $admin);

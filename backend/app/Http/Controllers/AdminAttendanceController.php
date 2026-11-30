@@ -18,6 +18,7 @@ use App\Services\Attendance\AttendancePolicy;
 use App\Services\Attendance\AttendanceService;
 use App\Services\Attendance\CorrectionService;
 use App\Services\Attendance\LeaveService;
+use App\Services\Attendance\MonthLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -138,7 +139,7 @@ class AdminAttendanceController extends Controller
     {
         $note = $request->validate(['note' => ['nullable', 'string', 'max:500']])['note'] ?? null;
 
-        return response()->json(['correction' => $this->corrections->payload($this->corrections->approve($correction, $request->user(), $note))]);
+        return response()->json(['correction' => $this->corrections->payload($this->corrections->approve($correction, $request->user(), $note, $request->boolean('overwrite')))]);
     }
 
     public function rejectCorrection(Request $request, AttendanceCorrection $correction): JsonResponse
@@ -152,7 +153,9 @@ class AdminAttendanceController extends Controller
     {
         $status = $request->query('status');
         $rows = LeaveRequest::query()->with(['user', 'reviewer'])
-            ->when(in_array($status, ['pending', 'approved', 'rejected', 'cancelled'], true), fn ($q) => $q->where('status', $status))
+            // "Waiting" also covers approved leave on which the person asks to work.
+            ->when($status === 'pending', fn ($q) => $q->where(fn ($w) => $w->where('status', 'pending')->orWhereNotNull('work_date_requested')))
+            ->when(in_array($status, ['approved', 'rejected', 'cancelled'], true), fn ($q) => $q->where('status', $status))
             ->orderByRaw("status = 'pending' desc")->orderByDesc('start_date')->limit(200)->get();
 
         return response()->json(['requests' => $rows->map(fn ($row) => $this->leave->payload($row))->values()]);
@@ -175,6 +178,14 @@ class AdminAttendanceController extends Controller
     public function cancelLeave(Request $request, LeaveRequest $leave): JsonResponse
     {
         return response()->json(['request' => $this->leave->payload($this->leave->cancel($leave, $request->user()))]);
+    }
+
+    public function decideWork(Request $request, LeaveRequest $leave, string $decision): JsonResponse
+    {
+        abort_unless(in_array($decision, ['approve', 'reject'], true), 404);
+        $note = $request->validate(['note' => $decision === 'reject' ? ['required', 'string', 'min:3', 'max:500'] : ['nullable', 'string', 'max:500']])['note'] ?? null;
+
+        return response()->json(['request' => $this->leave->payload($this->leave->decideWork($leave, $request->user(), $decision === 'approve', $note))]);
     }
 
     /** Every employee's balance for a year, for the settings screen. */
@@ -288,6 +299,7 @@ class AdminAttendanceController extends Controller
     public function saveHoliday(Request $request): JsonResponse
     {
         $data = $request->validate(['date' => ['required', 'date_format:Y-m-d'], 'name' => ['required', 'string', 'max:120']]);
+        MonthLock::assertOpen($data['date'], field: 'date');
         AttendanceHoliday::query()->updateOrCreate(['date' => $data['date']], ['name' => $data['name']]);
         $this->audit($request, 'holiday_saved', "Holiday {$data['date']} saved: {$data['name']}");
 
@@ -296,6 +308,7 @@ class AdminAttendanceController extends Controller
 
     public function deleteHoliday(Request $request, AttendanceHoliday $holiday): JsonResponse
     {
+        MonthLock::assertOpen($holiday->date->toDateString(), field: 'date');
         $this->audit($request, 'holiday_deleted', "Holiday {$holiday->date->toDateString()} removed: {$holiday->name}");
         $holiday->delete();
 

@@ -54,7 +54,8 @@ class WorkingWeekTest extends TestCase
         $this->assertSame(['days' => [1, 2, 3, 4, 5, 6], 'start' => '10:00', 'end' => '17:00'], config('support.hours'));
         $this->assertSame(36, config('letters.defaults.weekly_hours'));
 
-        // A full week is six days of six hours.
+        // A full week is six days of six hours (for someone who had started by then).
+        $this->employee->employeeProfile()->updateOrCreate([], ['join_date' => '2026-11-02']);
         $this->at('2026-11-16 08:00');
         $days = $this->me()->getJson('/api/attendance/days?from=2026-11-09&to=2026-11-15')->assertOk()->assertJsonPath('summary.expected_minutes', 36 * 60)->json('days');
         $this->assertSame('weekly_off', end($days)['status']);
@@ -79,6 +80,7 @@ class WorkingWeekTest extends TestCase
     public function test_changing_the_working_days_does_not_rewrite_earlier_days(): void
     {
         AttendanceSetting::current()->update(['workdays' => [1, 2, 3, 4, 5]]);
+        $this->employee->employeeProfile()->updateOrCreate([], ['join_date' => '2026-11-02']);
         $this->at('2026-11-18 12:00'); // Wednesday: Saturdays become working days from today
         $form = AttendanceSetting::current()->only(['timezone', 'start_time', 'end_time', 'expected_minutes', 'grace_minutes', 'half_day_minutes', 'break_allowed_minutes', 'overtime_enabled', 'overtime_threshold_minutes', 'auto_close_hours', 'reminders_enabled', 'checkin_reminder_minutes', 'checkout_reminder_minutes', 'correction_window_days']);
         $this->actingAs($this->admin)->putJson('/api/admin/attendance/settings', ['workdays' => [1, 2, 3, 4, 5, 6]] + $form)->assertOk();

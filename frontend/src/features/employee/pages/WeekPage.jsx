@@ -18,7 +18,7 @@ export function WeekPage() {
 
   return (
     <section className="page ew-page">
-      <PageHeader eyebrow="Employee" title="Week planner" subtitle="Planned hours per day. Your agency sets the order; dates follow from it." />
+      <PageHeader eyebrow="My work" title="Week planner" subtitle="Planned hours per day. Your agency sets the order; dates follow from it." />
       <Card>
         <div className="ew-week-nav">
           <Button type="button" size="sm" variant="secondary" onClick={() => go(addDays(monday, -7))} aria-label="Previous week">← Previous</Button>

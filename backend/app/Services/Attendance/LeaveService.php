@@ -85,6 +85,7 @@ class LeaveService
             $this->fail('end_date', 'One request can cover at most a year.');
         }
 
+        MonthLock::assertOpen($start, $end, 'start_date');
         $days = $this->countDays($employee, $start, $end, $half);
         if ($days <= 0) {
             $this->fail('start_date', 'These dates fall on your weekly offs or company holidays, so there is nothing to take leave for.');
@@ -103,6 +104,7 @@ class LeaveService
 
     public function approve(LeaveRequest $leave, User $admin, ?string $note): LeaveRequest
     {
+        MonthLock::assertOpen($leave->start_date->toDateString(), $leave->end_date->toDateString(), 'status');
         $done = DB::transaction(function () use ($leave, $admin, $note): LeaveRequest {
             $locked = LeaveRequest::query()->whereKey($leave->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending') {
@@ -149,6 +151,7 @@ class LeaveService
         if (! in_array($leave->status, $own ? ['pending'] : ['pending', 'approved'], true)) {
             $this->fail('status', 'This request can no longer be cancelled.');
         }
+        MonthLock::assertOpen($leave->start_date->toDateString(), $leave->end_date->toDateString(), 'status');
         $wasApproved = $leave->status === 'approved';
         $leave->forceFill(['status' => 'cancelled'])->save();
         if (! $own && $wasApproved) {
@@ -156,6 +159,66 @@ class LeaveService
         }
 
         return $leave;
+    }
+
+    /** An employee on approved leave says they are working today. Nothing changes until an administrator agrees. */
+    public function askToWork(LeaveRequest $leave, User $employee, string $note): LeaveRequest
+    {
+        abort_unless($leave->user_id === $employee->id, 404);
+        $today = $this->attendance->policy($employee)->today();
+        if ($leave->status !== 'approved' || $leave->half_day || $today < $leave->start_date->toDateString() || $today > $leave->end_date->toDateString()) {
+            $this->fail('note', 'You can only ask this on a full day of approved leave, for today.');
+        }
+        if ($leave->work_date_requested !== null) {
+            $this->fail('note', 'You already asked. Wait for the answer.');
+        }
+        MonthLock::assertOpen($today, field: 'note');
+        $leave->forceFill(['work_date_requested' => $today, 'work_request_note' => $note])->save();
+        $this->notifier->admins('leave_work_requested', 'Working on a leave day', "{$employee->name} asks to work on ".CarbonImmutable::parse($today)->format('D, M j').' although on approved leave.', '/admin/attendance/requests?tab=leave');
+
+        return $leave;
+    }
+
+    /** Agreeing takes that one day out of the leave: the rest stays approved, split in two when the day was in the middle. */
+    public function decideWork(LeaveRequest $leave, User $admin, bool $approve, ?string $note): LeaveRequest
+    {
+        $day = $leave->work_date_requested?->toDateString();
+        if ($day === null || $leave->status !== 'approved') {
+            $this->fail('status', 'There is nothing to decide on this leave.');
+        }
+        MonthLock::assertOpen($day, field: 'status');
+        DB::transaction(function () use ($leave, $day, $approve): void {
+            $locked = LeaveRequest::query()->whereKey($leave->id)->lockForUpdate()->firstOrFail();
+            $clear = ['work_date_requested' => null, 'work_request_note' => null];
+            if (! $approve) {
+                $locked->forceFill($clear)->save();
+
+                return;
+            }
+            $employee = User::query()->findOrFail($locked->user_id);
+            [$start, $end] = [$locked->start_date->toDateString(), $locked->end_date->toDateString()];
+            $before = CarbonImmutable::parse($day)->subDay()->toDateString();
+            $after = CarbonImmutable::parse($day)->addDay()->toDateString();
+            $parts = array_values(array_filter(
+                [[$start, $before], [$after, $end]],
+                fn (array $p): bool => $p[0] <= $p[1] && $this->countDays($employee, $p[0], $p[1]) > 0,
+            ));
+            if ($parts === []) {
+                $locked->forceFill($clear + ['status' => 'cancelled'])->save();
+
+                return;
+            }
+            $locked->forceFill($clear + ['start_date' => $parts[0][0], 'end_date' => $parts[0][1], 'days' => $this->countDays($employee, ...$parts[0])])->save();
+            if (isset($parts[1])) {
+                $rest = $locked->replicate();
+                $rest->forceFill(['start_date' => $parts[1][0], 'end_date' => $parts[1][1], 'days' => $this->countDays($employee, ...$parts[1])])->save();
+            }
+        });
+        $when = CarbonImmutable::parse($day)->format('D, M j');
+        $this->notifier->employee($leave->user, 'leave_decided', $approve ? 'You can check in' : 'Your leave stays as it was',
+            $approve ? "{$when} was taken out of your leave. Check in to start." : "You cannot work on {$when}.".($note ? " Note: {$note}" : ''), null, '/my-work/attendance');
+
+        return $leave->fresh();
     }
 
     /** @return array<string, mixed> */
@@ -177,6 +240,8 @@ class LeaveService
             'reviewed_by' => $leave->reviewer?->name,
             'reviewed_at' => $leave->reviewed_at?->toIso8601String(),
             'review_note' => $leave->review_note,
+            'work_date_requested' => $leave->work_date_requested?->toDateString(),
+            'work_request_note' => $leave->work_request_note,
             'created_at' => $leave->created_at?->toIso8601String(),
         ];
     }

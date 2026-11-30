@@ -138,6 +138,10 @@ class AdminAttendanceAccessController extends Controller
     {
         $group = $network->group;
         $cidr = $network->cidr;
+        // Without any network the rule stops nobody, which is easy to do without meaning to.
+        if (! $request->boolean('confirm') && $group->network_mode !== 'off' && $group->networks()->count() === 1) {
+            throw ValidationException::withMessages(['confirm' => "This is the last network of {$group->name}. Without it the network rule stops applying to anyone. Remove it anyway?"]);
+        }
         $network->delete();
         $this->audit($request, 'network_removed', "Network {$cidr} removed from “{$group->name}”");
 

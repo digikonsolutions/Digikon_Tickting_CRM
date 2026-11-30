@@ -34,7 +34,7 @@ import { NotificationSettingsPage, NotificationsPage } from '../features/notific
 import { EmployeeProjectPage, OverviewPage, ProjectsPage, RequestsPage, TicketsPage, TimePage, WeekPage } from '../features/employee'
 import {
   AdminAttendanceBoardPage, AdminAttendanceEmployeePage, AdminAttendanceLayout, AdminAttendanceRecordsPage, AdminAttendanceReportsPage,
-  AdminAttendanceAccessPage, AdminAttendanceRequestsPage, AdminAttendanceSettingsPage, AttendanceCalendarPage, AttendanceHistoryPage, AttendanceLayout, AttendanceRequestsPage, AttendanceTodayPage,
+  AdminAttendanceAccessPage, AdminAttendanceInsightsPage, AdminAttendanceMonthsPage, AdminAttendanceRequestsPage, AdminAttendanceSettingsPage, AttendanceCalendarPage, AttendanceHistoryPage, AttendanceLayout, AttendanceRequestsPage, AttendanceTodayPage,
 } from '../features/attendance'
 import { AdminEmployeePage } from '../features/activity'
 import { AdminTimelineReviewsPage, TimelineReviewPage } from '../features/timeline'
@@ -130,6 +130,8 @@ export function AppRoutes() {
               <Route path="reports" element={<AdminAttendanceReportsPage />} />
               <Route path="access" element={<AdminAttendanceAccessPage />} />
               <Route path="settings" element={<AdminAttendanceSettingsPage />} />
+              <Route path="insights" element={<AdminAttendanceInsightsPage />} />
+              <Route path="months" element={<AdminAttendanceMonthsPage />} />
             </Route>
             <Route path="/admin/attendance/employees/:id" element={<AdminAttendanceEmployeePage />} />
             <Route path="/admin/requests" element={<RequestDeskPage />} />

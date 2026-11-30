@@ -30,7 +30,7 @@ function RequestList({ scope, base }) {
   return (
     <section className="page ss-page">
       <PageHeader
-        eyebrow={admin ? 'People' : 'Requests'} title={admin ? 'Employee requests' : 'My requests'}
+        eyebrow={admin ? 'People' : 'My day'} title={admin ? 'Employee requests' : 'My requests'}
         subtitle={admin ? 'Answer, decide or hand over what employees ask for.' : 'Ask for anything you need here, and follow the answer.'}
         action={!admin && !writing ? <Button type="button" onClick={() => setWriting(true)}>New request</Button> : null}
       />
