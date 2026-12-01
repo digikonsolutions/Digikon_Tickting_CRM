@@ -54,13 +54,7 @@ class TicketDrafts
         if ($this->secrets->scan($title, $description) !== []) {
             throw ValidationException::withMessages(['description' => SecretScanner::MESSAGE]);
         }
-        $service = $input['service_type'] ?? null;
-        $request = [
-            'title' => $title,
-            'description' => $description,
-            'service' => ServiceCatalog::has($service) ? ServiceCatalog::types()[$service]['label'] : null,
-            'work_types' => array_column($this->templates->all(), 'label', 'key'),
-        ];
+        $request = $this->request($title, $description, $input['service_type'] ?? null);
         $driver = (string) config('ai.driver');
         $model = $driver === 'fake' ? 'test-writer' : (string) config('ai.model');
         $hash = hash('sha256', json_encode([$driver, $model, $request]));
@@ -71,8 +65,7 @@ class TicketDrafts
             return ['draft' => $saved->reply, 'message' => null, 'reused' => true];
         }
 
-        $inputTokens = (int) ceil(strlen(json_encode($request)) / 3) + (int) config('ai.prompt_overhead_tokens');
-        $estimate = $driver === 'fake' ? 0.0 : $this->budget->cost($inputTokens, (int) config('ai.max_output_tokens'));
+        $estimate = $driver === 'fake' ? 0.0 : $this->estimate($request);
         $usage = $this->budget->reserve([
             'agency_id' => $user->agency_id, 'user_id' => $user->id, 'purpose' => self::PURPOSE, 'driver' => $driver, 'model' => $model, 'input_hash' => $hash,
         ], $estimate);
@@ -100,13 +93,36 @@ class TicketDrafts
     }
 
     /**
+     * Everything a writer is given about one ticket.
+     *
+     * @return array{title: string, description: string, service: string|null, work_types: array<string, string>}
+     */
+    public function request(string $title, string $description, ?string $service): array
+    {
+        return [
+            'title' => $title,
+            'description' => $description,
+            'service' => ServiceCatalog::has($service) ? ServiceCatalog::types()[$service]['label'] : null,
+            'work_types' => array_column($this->templates->all(), 'label', 'key'),
+        ];
+    }
+
+    /** The most one call is likely to cost: the text and instructions sent, and a reply of full length. */
+    public function estimate(array $request): float
+    {
+        $inputTokens = (int) ceil(strlen(json_encode($request)) / 3) + (int) config('ai.prompt_overhead_tokens');
+
+        return $this->budget->cost($inputTokens, (int) config('ai.max_output_tokens'));
+    }
+
+    /**
      * A reply is used only when every part fits what a ticket accepts; anything extra is dropped. "urgent" is never
      * taken from it, and the acceptance criteria come from our own template.
      *
      * @param  array<string, mixed>  $reply
      * @return array<string, mixed>|null
      */
-    private function checked(array $reply): ?array
+    public function checked(array $reply): ?array
     {
         $check = Validator::make($reply, [
             'title' => ['required', 'string', 'max:160'],

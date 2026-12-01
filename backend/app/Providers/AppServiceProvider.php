@@ -21,10 +21,13 @@ class AppServiceProvider extends ServiceProvider
         // Support hours come from config/support.php; AI help is an interface with a null implementation (nothing calls out).
         $this->app->bind(\App\Services\Support\SlaCalculator::class, fn () => \App\Services\Support\SlaCalculator::fromConfig());
         $this->app->bind(\App\Services\Support\TicketAssistant::class, \App\Services\Support\NullTicketAssistant::class);
-        // The ticket draft helper (config/ai.php). A real AI driver joins this list; anything unknown means none.
-        $this->app->bind(\App\Services\Ai\TicketWriter::class, fn ($app) => config('ai.driver') === 'fake'
-            ? $app->make(\App\Services\Ai\FakeTicketWriter::class)
-            : new \App\Services\Ai\NullTicketWriter());
+        // The ticket draft helper (config/ai.php). Anything unknown means no writer.
+        $this->app->bind(\App\Services\Ai\ClaudeTicketWriter::class, fn () => new \App\Services\Ai\ClaudeTicketWriter());
+        $this->app->bind(\App\Services\Ai\TicketWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeTicketWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeTicketWriter::class),
+            default => new \App\Services\Ai\NullTicketWriter(),
+        });
     }
 
     /**

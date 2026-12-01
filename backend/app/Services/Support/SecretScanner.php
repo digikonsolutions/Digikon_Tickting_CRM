@@ -11,7 +11,8 @@ class SecretScanner
     private const PATTERNS = [
         'password' => '/\b(?:password|passwd|pwd|passcode)\s*(?:is|:|=)\s*\S{4,}/i',
         'api_key' => '/\b(?:api[_\- ]?key|secret|token|bearer)\s*(?:is|:|=)\s*[A-Za-z0-9_\-\.]{12,}/i',
-        'key_format' => '/\b(?:sk-[A-Za-z0-9]{20,}|pit-[0-9a-f\-]{20,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,})\b/',
+        // Claude keys hold dashes and underscores, and may end on one, so they take no closing word boundary.
+        'key_format' => '/\bsk-ant-[A-Za-z0-9_\-]{20,}|\b(?:sk-[A-Za-z0-9]{20,}|pit-[0-9a-f\-]{20,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,})\b/',
         'jwt' => '/\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}/',
         'private_key' => '/-----BEGIN [A-Z ]*PRIVATE KEY-----/',
     ];

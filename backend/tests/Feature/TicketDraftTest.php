@@ -176,6 +176,8 @@ class TicketDraftTest extends TestCase
         $writer = $this->writer(new WriterReply($this->good()));
 
         $this->ask(['title' => 'Login', 'description' => 'password: Hunter2222'])->assertUnprocessable()->assertJsonValidationErrors('description');
+        // A Claude key pasted on its own, with the dashes its format has (made up here).
+        $this->ask(['title' => 'Use this', 'description' => 'sk-ant-'.str_repeat('Ab1-_x', 8).' please'])->assertUnprocessable()->assertJsonValidationErrors('description');
 
         $this->assertSame(0, $writer->calls);
         $this->assertSame(0, AiUsage::query()->count());
