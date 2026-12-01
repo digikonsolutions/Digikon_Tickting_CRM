@@ -53,7 +53,7 @@ class TicketDrafts
 
     /**
      * @param  array{title: string, description?: string|null, service_type?: string|null}  $input
-     * @return array{draft: array<string, mixed>|null, message: string|null, reused: bool}
+     * @return array{draft: array<string, mixed>|null, draft_id: int|null, message: string|null, reused: bool}
      */
     public function draft(User $user, array $input): array
     {
@@ -71,7 +71,7 @@ class TicketDrafts
         $saved = AiUsage::query()->where('agency_id', $user->agency_id)->where('input_hash', $hash)->where('status', 'ok')
             ->where('created_at', '>=', now()->subDays((int) config('ai.reuse_days')))->latest('id')->first();
         if ($saved !== null) {
-            return ['draft' => $saved->reply, 'message' => null, 'reused' => true];
+            return ['draft' => $saved->reply, 'draft_id' => $saved->id, 'message' => null, 'reused' => true];
         }
 
         $estimate = $driver === 'fake' ? 0.0 : $this->estimate($request);
@@ -79,7 +79,7 @@ class TicketDrafts
             'agency_id' => $user->agency_id, 'user_id' => $user->id, 'purpose' => self::PURPOSE, 'driver' => $driver, 'model' => $model, 'input_hash' => $hash,
         ], $estimate);
         if (is_string($usage)) {
-            return ['draft' => null, 'message' => $usage, 'reused' => false];
+            return ['draft' => null, 'draft_id' => null, 'message' => $usage, 'reused' => false];
         }
 
         try {
@@ -89,7 +89,7 @@ class TicketDrafts
             // What it cost is unknown, so the estimate stays counted.
             $usage->update(['status' => 'failed']);
 
-            return ['draft' => null, 'message' => self::FAILED, 'reused' => false];
+            return ['draft' => null, 'draft_id' => null, 'message' => self::FAILED, 'reused' => false];
         }
         $draft = $this->checked($reply->draft);
         $usage->update([
@@ -98,7 +98,7 @@ class TicketDrafts
             'cost_usd' => $this->budget->cost($reply->inputTokens, $reply->outputTokens),
         ]);
 
-        return ['draft' => $draft, 'message' => $draft === null ? self::FAILED : null, 'reused' => false];
+        return ['draft' => $draft, 'draft_id' => $draft === null ? null : $usage->id, 'message' => $draft === null ? self::FAILED : null, 'reused' => false];
     }
 
     /**

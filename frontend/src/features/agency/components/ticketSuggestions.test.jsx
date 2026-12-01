@@ -104,6 +104,21 @@ describe('ticket suggestions', () => {
     expect(payload).not.toHaveProperty('work_order')
   })
 
+  it('sends the offer with the ticket, even when another project is chosen, and shows the score', async () => {
+    const user = userEvent.setup()
+    api.suggestTicketProject.mockResolvedValue({ ...answer, suggestion_id: 41, record: { decided: 5, accepted: 4 } })
+    open()
+    await fill(user)
+    await user.click(await askButton())
+    expect(await screen.findByText('Your first suggestion was taken 4 of 5 times so far.')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText(/^Project/), '8')
+    await user.click(screen.getByRole('button', { name: 'Create ticket' }))
+
+    await waitFor(() => expect(api.createProjectTicket).toHaveBeenCalled())
+    expect(api.createProjectTicket.mock.calls[0][1]).toMatchObject({ suggestion_id: 41 })
+    expect(api.createProjectTicket.mock.calls[0][1]).not.toHaveProperty('draft_id')
+  })
+
   it('says when the answer no longer matches what is written', async () => {
     const user = userEvent.setup()
     open()

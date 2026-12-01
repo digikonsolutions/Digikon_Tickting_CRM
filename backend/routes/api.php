@@ -63,6 +63,9 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Owner and client dashboards, scoped to the caller's own agency. Requests notify every admin.
     Route::get('/dashboard', [AgencyDashboardController::class, 'show'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
+    // Tickets that need the agency today, by plain rules (no AI).
+    Route::get('/daily-summary', \App\Http\Controllers\DailySummaryController::class)
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
     Route::get('/requests', [AgencyRequestController::class, 'index'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     Route::post('/requests', [AgencyRequestController::class, 'store'])

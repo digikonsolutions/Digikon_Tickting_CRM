@@ -70,7 +70,7 @@ export function TicketDraftHelper({ title, description, hours, serviceType, onUs
                 <strong>{draft.title}</strong>
                 <span>{[draft.work_type_label, `${label(draft.priority)} priority`].filter(Boolean).join(' · ')}</span>
               </div>
-              <Button type="button" size="sm" onClick={() => { onUse(draft); setAnswer(null) }}>Use this draft</Button>
+              <Button type="button" size="sm" onClick={() => { onUse(draft, answer.draft_id); setAnswer(null) }}>Use this draft</Button>
               <Button type="button" size="sm" variant="secondary" onClick={() => setAnswer(null)}>Dismiss</Button>
             </div>
             <p className="tk-draft-text">{draft.description}</p>

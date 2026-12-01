@@ -13,7 +13,7 @@ const request = ({ title, description, hours, serviceType }) => ({
 
 // "Who should do this?" while a ticket is being written. The server ranks the open projects by plain rules; choosing one
 // only fills the form. Nothing exists until the person presses Create ticket.
-export function TicketSuggestions({ title, description, hours, serviceType, chosenProjectId, onUse }) {
+export function TicketSuggestions({ title, description, hours, serviceType, chosenProjectId, onUse, onAnswer }) {
   const [answer, setAnswer] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -26,7 +26,9 @@ export function TicketSuggestions({ title, description, hours, serviceType, chos
     setLoading(true)
     setError(null)
     try {
-      setAnswer({ ...(await authService.suggestTicketProject(current)), asked: JSON.stringify(current) })
+      const result = await authService.suggestTicketProject(current)
+      setAnswer({ ...result, asked: JSON.stringify(current) })
+      onAnswer?.(result)
     } catch (reason) {
       setAnswer(null)
       setError(reason)
@@ -68,6 +70,7 @@ export function TicketSuggestions({ title, description, hours, serviceType, chos
               )
             })}
           </ol>
+          {answer.record?.decided > 0 && <p className="ui-field-help">Your first suggestion was taken {answer.record.accepted} of {answer.record.decided} times so far.</p>}
         </div>
       )}
     </div>

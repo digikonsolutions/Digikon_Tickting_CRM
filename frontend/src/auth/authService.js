@@ -1604,6 +1604,11 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { templates: [] }
     return request('/agency/ticket-templates')
   },
+  // The tickets that need the agency today, by rules on the server (no AI).
+  async getDailySummary() {
+    if (AUTH_MODE === 'mock') return { total: 0, headline: 'All clear: nothing needs you right now.', sections: [] }
+    return request('/agency/daily-summary')
+  },
   // Which open project (and so which person) suits a ticket being written. Creates nothing.
   async suggestTicketProject(data) {
     if (AUTH_MODE === 'mock') return { suggestions: [], clear: false, message: 'Suggestions need the live server.', work_type: null, priority: 'normal' }

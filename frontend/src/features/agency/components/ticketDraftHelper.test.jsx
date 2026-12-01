@@ -32,7 +32,7 @@ beforeEach(() => {
   api.listProjectTickets.mockResolvedValue({ tickets: [] })
   api.createProjectTicket.mockResolvedValue({ ticket: { id: 1 } })
   api.getTicketDraftStatus.mockResolvedValue({ available: true, test_mode: true })
-  api.draftTicket.mockResolvedValue({ draft, message: null, test_mode: true })
+  api.draftTicket.mockResolvedValue({ draft, draft_id: 77, message: null, test_mode: true })
 })
 
 describe('ticket draft helper', () => {
@@ -81,6 +81,7 @@ describe('ticket draft helper', () => {
     await waitFor(() => expect(api.createProjectTicket).toHaveBeenCalled())
     expect(api.createProjectTicket).toHaveBeenCalledWith('7', expect.objectContaining({
       title: 'Booking calendar is broken',
+      draft_id: 77,
       work_order: { work_type: 'calendar_setup', requirements: { acceptance_criteria: '- A test booking works' }, checklist: [{ text: 'Create the calendar' }, { text: 'Make a test booking' }] },
     }))
   })

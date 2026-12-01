@@ -73,9 +73,10 @@ class TicketController extends Controller
         $this->authorizeProject($user, $workItem, requireOpen: true, requireActiveAssignment: true, allowCompleted: true);
         $data = $request->validated();
         $order = $data['work_order'] ?? null;
-        unset($data['work_order']);
+        $helped = [$data['suggestion_id'] ?? null, $data['draft_id'] ?? null];
+        unset($data['work_order'], $data['suggestion_id'], $data['draft_id']);
 
-        return $this->createTicket($workItem, $user, $data, $order, $planner, $recorder);
+        return $this->createTicket($workItem, $user, $data, $order, $planner, $recorder, $helped);
     }
 
     /**
@@ -107,8 +108,12 @@ class TicketController extends Controller
         ], $details->copyOrder($ticket), $planner, $recorder);
     }
 
-    /** @param  array<string, mixed>  $data  @param  array<string, mixed>|null  $order */
-    private function createTicket(WorkItem $workItem, User $user, array $data, ?array $order, TicketPlanner $planner, TicketEventRecorder $recorder): JsonResponse
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>|null  $order
+     * @param  array{0?: int|string|null, 1?: int|string|null}  $helped  the suggestion and draft ids shown while writing it
+     */
+    private function createTicket(WorkItem $workItem, User $user, array $data, ?array $order, TicketPlanner $planner, TicketEventRecorder $recorder, array $helped = []): JsonResponse
     {
         $ticket = DB::transaction(function () use ($workItem, $user, $data, $order, $planner, $recorder): Ticket {
             $this->lockActiveProjectAssignment($workItem);
@@ -154,6 +159,9 @@ class TicketController extends Controller
 
         // A new ticket is proposed on its own; a confirmed project and its confirmed tickets stay as they are.
         app(\App\Services\TimelineReview::class)->proposeTicket($ticket->fresh(), $workItem->fresh(), $user);
+        // Keeping score is never a reason to fail a ticket that now exists.
+        rescue(fn () => app(\App\Services\SuggestionOutcomes::class)->made($user, $ticket->fresh(), $workItem,
+            isset($helped[0]) ? (int) $helped[0] : null, isset($helped[1]) ? (int) $helped[1] : null));
 
         return response()->json([
             'ticket' => $this->ticketPayload($ticket->fresh()->load(['agency', 'allocations', 'creator']), $user),

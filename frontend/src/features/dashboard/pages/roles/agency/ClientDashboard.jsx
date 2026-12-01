@@ -10,6 +10,7 @@ import { RushRequestModal } from '../../../../queue/components/RushRequestModal'
 import { NeedsAttentionCard } from '../../../../tickets'
 import { TimelineChip } from '../../../../timeline/TimelineChip'
 import { Panel, StatStrip } from './DashboardParts'
+import { TodayCard } from './TodayCard'
 import '../admin/adminDashboard.css'
 import './agencyDashboard.css'
 import './ownerDashboard.css'
@@ -72,6 +73,8 @@ export function ClientDashboard() {
           <div className="ui-retry"><Button type="button" size="sm" variant="secondary" onClick={reload}>Try again</Button></div>
         </Alert>
       )}
+
+      <TodayCard />
 
       <Card aria-label="Overview">
         <StatStrip

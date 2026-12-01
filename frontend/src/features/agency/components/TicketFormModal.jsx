@@ -32,6 +32,8 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
   // The checklist that came with an accepted suggestion or draft; it is sent only while the box stays ticked.
   const [starter, setStarter] = useState(null)
   const [useStarter, setUseStarter] = useState(true)
+  // What was offered and which draft was used, sent with a new ticket so the app can tell how good the help was.
+  const [helped, setHelped] = useState({})
   const first = useRef(null)
 
   const loadCatalog = useCallback(() => authService.getServiceCatalog(), [])
@@ -82,7 +84,8 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
     setUseStarter(true)
     if (answer.priority === 'high') setValues((current) => (current.priority === 'normal' ? { ...current, priority: 'high' } : current))
   }
-  function applyDraft(draft) {
+  function applyDraft(draft, draftId) {
+    if (draftId) setHelped((current) => ({ ...current, draft_id: draftId }))
     setTouched({ title: true, description: true })
     setValues((current) => ({
       ...current,
@@ -112,6 +115,7 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
         checklist: starter.checklist.map((text) => ({ text })),
       }
     }
+    if (!editing) Object.assign(payload, helped)
     try {
       const { ticket: saved } = editing ? await authService.updateTicket(ticket.id, payload) : await authService.createProjectTicket(projectId, payload)
       let uploadNotice = null
@@ -145,7 +149,8 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
           <Textarea id="ticket-description" label="Description" required rows={4} value={values.description} onChange={set('description')} error={fieldError('description')} helperText="What should be done, and how will you know it is finished?" />
           {!editing && !noProjects && <TicketDraftHelper title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} onUse={applyDraft} />}
           {!editing && !noProjects && (
-            <TicketSuggestions title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} chosenProjectId={projectId} onUse={applySuggestion} />
+            <TicketSuggestions title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} chosenProjectId={projectId} onUse={applySuggestion}
+              onAnswer={(result) => { if (result.suggestion_id) setHelped((current) => ({ ...current, suggestion_id: result.suggestion_id })) }} />
           )}
           {starter && (
             <div className="tk-starter">
