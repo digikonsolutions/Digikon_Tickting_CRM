@@ -376,7 +376,7 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
     Route::get('/admin/employees/{id}/letters', [\App\Http\Controllers\AdminEmployeeLetterController::class, 'show'])->whereNumber('id');
     Route::patch('/admin/employees/{id}/letters', [\App\Http\Controllers\AdminEmployeeLetterController::class, 'update'])->whereNumber('id');
     Route::get('/admin/employees/{id}/letters/{type}/{format}', [\App\Http\Controllers\AdminEmployeeLetterController::class, 'file'])
-        ->whereNumber('id')->whereIn('type', \App\Services\Letters\LetterTemplates::TYPES)->whereIn('format', ['pdf', 'docx'])
+        ->whereNumber('id')->whereIn('type', \App\Services\Letters\LetterTemplates::ALL)->whereIn('format', ['pdf', 'docx'])
         ->middleware('throttle:letters');
 });
 

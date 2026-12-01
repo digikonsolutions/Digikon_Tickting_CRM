@@ -151,6 +151,9 @@ class PdfLetterWriter
                 $class = empty($b['indent']) ? 'bullet' : 'bullet indent';
 
                 return implode('', array_map(fn (string $item): string => '<table class="'.$class.'"><tr>'.(empty($b['indent']) ? '' : '<td class="pad"></td>').'<td class="dot">•</td><td>'.$this->t($item).'</td></tr></table>', $b['items']));
+            case 'checklist':
+                // The box is drawn, not typed: the built-in fonts have no empty-box character.
+                return implode('', array_map(fn (string $item): string => '<table class="check"><tr><td class="box"><div></div></td><td>'.$this->t($item).'</td></tr></table>', $b['items']));
             case 'terms':
                 return '<table class="terms">'.implode('', array_map(fn (array $row): string => '<tr><th>'.e($row[0]).'</th><td>'.$this->t($row[1]).'</td></tr>', $b['rows'])).'</table>';
             case 'pay':
@@ -208,6 +211,9 @@ class PdfLetterWriter
         .bullet { margin-bottom: 3pt; }
         .bullet .dot { width: 13pt; color: #4fae55; }
         .bullet .pad { width: 26pt; }
+        .check { margin-bottom: 4pt; page-break-inside: avoid; }
+        .check .box { width: 17pt; }
+        .check .box div { width: 7pt; height: 7pt; margin-top: 1.5pt; border: 0.9pt solid #1d3338; }
         .terms { margin-bottom: 9pt; }
         .terms th, .terms td { border-top: 0.75pt solid #d9e2e0; border-bottom: 0.75pt solid #d9e2e0; padding: 3pt 7pt; }
         .terms th { width: 28%; background-color: #f3f7f6; color: #1d3338; }

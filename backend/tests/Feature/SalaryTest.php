@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Models\AttendanceHoliday;
+use App\Models\AttendanceMonthClose;
+use App\Models\AuditLog;
 use App\Models\EmployeeLetterDetail;
 use App\Models\LeaveRequest;
 use App\Models\SalaryInvoice;
 use App\Models\User;
 use App\Notifications\DocumentNotice;
+use App\Services\Payroll\SalaryInvoices;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -134,6 +137,124 @@ class SalaryTest extends TestCase
         $this->actingAs($this->admin)->postJson('/api/admin/attendance/months/2026-11/reopen', ['reason' => 'Attendance was missing.'])->assertOk();
         $this->postJson('/api/admin/attendance/months/2026-11/close')->assertOk();
         $this->getJson('/api/admin/attendance/months/2026-11/invoices')->assertJsonCount(1, 'held');
+    }
+
+    /** Runs `$meanwhile` once, while the invoice's figures are being read: what a second request could do just then. */
+    private function whileCalculating(\Closure $meanwhile): void
+    {
+        $done = false;
+        DB::listen(function ($query) use (&$done, $meanwhile): void {
+            if (! $done && str_contains($query->sql, 'attendance_holidays')) {
+                $done = true;
+                $meanwhile();
+            }
+        });
+    }
+
+    /** A closed month in which the employee still has no invoice. */
+    private function closedMonthWithoutInvoice(): void
+    {
+        $this->punch('2026-11-30');
+        $this->at('2026-12-02 11:00');
+        $this->actingAs($this->admin)->postJson('/api/admin/attendance/months/2026-11/close')->assertOk();
+        $this->salary($this->employee);
+    }
+
+    public function test_an_invoice_issued_meanwhile_is_not_issued_twice(): void
+    {
+        $this->closedMonthWithoutInvoice();
+        $this->whileCalculating(fn () => SalaryInvoice::create([
+            'user_id' => $this->employee->id, 'month' => '2026-11', 'revision' => 1, 'number' => 'DK-OTHER-REQUEST',
+            'data' => [], 'issued_by' => $this->admin->id, 'issued_at' => now(),
+        ]));
+
+        $result = app(SalaryInvoices::class)->issue('2026-11', $this->admin);
+
+        $this->assertSame(0, $result['issued']);
+        $this->assertSame('DK-OTHER-REQUEST', SalaryInvoice::query()->whereNull('voided_at')->sole()->number);
+    }
+
+    public function test_nothing_is_issued_if_the_month_is_reopened_meanwhile(): void
+    {
+        $this->closedMonthWithoutInvoice();
+        $this->whileCalculating(fn () => AttendanceMonthClose::query()->where('month', '2026-11')->update(['closed_at' => null]));
+
+        $this->assertSame(0, app(SalaryInvoices::class)->issue('2026-11', $this->admin)['issued']);
+        $this->assertSame(0, SalaryInvoice::query()->count());
+    }
+
+    public function test_issuing_releasing_and_viewing_are_audited(): void
+    {
+        $missing = User::factory()->create(['role' => Role::Employee, 'name' => 'Mo Missing', 'is_active' => true]);
+        foreach ([$this->employee, $missing] as $person) {
+            $this->salary($person);
+            $person->employeeProfile()->updateOrCreate([], ['join_date' => '2026-11-02']);
+        }
+        $this->punch('2026-11-30');
+        $this->at('2026-12-02 11:00');
+        $this->actingAs($this->admin)->postJson('/api/admin/attendance/months/2026-11/close')->assertOk();
+        $logged = fn (string $action): int => AuditLog::query()->where(['action' => $action, 'user_id' => $this->admin->id])->count();
+        $this->assertSame([1, 0, 0], [$logged('issued_salary_invoice'), $logged('released_held_invoice'), $logged('viewed_salary_month')]);
+
+        $this->getJson('/api/admin/attendance/months/2026-11/invoices')->assertOk();
+        $this->postJson('/api/admin/attendance/months/2026-11/invoices', ['reviewed' => [$missing->id]])->assertOk();
+        $this->assertSame([1, 1, 2], [$logged('issued_salary_invoice'), $logged('released_held_invoice'), $logged('viewed_salary_month')]);
+        $this->assertSame(
+            SalaryInvoice::query()->where('user_id', $missing->id)->value('id'),
+            AuditLog::query()->where('action', 'released_held_invoice')->value('subject_id'),
+        );
+    }
+
+    public function test_a_salary_without_a_start_date_is_listed_as_not_started(): void
+    {
+        $new = User::factory()->create(['role' => Role::Employee, 'name' => 'Nia New', 'is_active' => true]);
+        $this->salary($new);
+        $this->punch('2026-11-30');
+        $this->at('2026-12-02 11:00');
+        $this->actingAs($this->admin)->postJson('/api/admin/attendance/months/2026-11/close')->assertOk();
+        $this->getJson('/api/admin/attendance/months/2026-11/invoices')
+            ->assertJsonPath('not_started', ['Nia New'])->assertJsonCount(0, 'held')->assertJsonPath('without_salary', ['Eli Employee']);
+
+        // A joining date after the month means nothing is owed for it, so they are no longer listed.
+        $new->employeeProfile()->updateOrCreate([], ['join_date' => '2026-12-01']);
+        $this->getJson('/api/admin/attendance/months/2026-11/invoices')->assertJsonPath('not_started', []);
+    }
+
+    public function test_a_cancelled_invoice_is_marked_void(): void
+    {
+        $this->salary($this->employee);
+        $this->punch('2026-11-30');
+        $this->at('2026-12-02 11:00');
+        $this->actingAs($this->admin)->postJson('/api/admin/attendance/months/2026-11/close')->assertOk();
+        $invoice = SalaryInvoice::query()->sole();
+        $this->assertStringNotContainsString('<strong>VOID</strong>', app(SalaryInvoices::class)->html($invoice));
+        $this->assertStringNotContainsString('VOID', $this->get("/api/admin/attendance/invoices/{$invoice->id}/pdf")->assertOk()->headers->get('Content-Disposition'));
+
+        $this->postJson('/api/admin/attendance/months/2026-11/reopen', ['reason' => 'A day was wrong.'])->assertOk();
+        $this->assertStringContainsString('<strong>VOID</strong>', app(SalaryInvoices::class)->html($invoice->fresh()));
+        $response = $this->get("/api/admin/attendance/invoices/{$invoice->id}/pdf")->assertOk();
+        $this->assertStringContainsString("{$invoice->number}-VOID.pdf", $response->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+    }
+
+    public function test_every_salary_change_is_kept_encrypted_with_old_and_new_amounts(): void
+    {
+        config(['letters.enabled' => true]);
+        $url = "/api/admin/employees/{$this->employee->id}/letters";
+        $this->actingAs($this->admin)->patchJson($url, ['monthly_salary' => 50000])->assertOk();
+        $this->patchJson($url, ['designation' => 'Developer'])->assertOk()->assertJsonCount(1, 'salary_history');
+        $this->patchJson($url, ['monthly_salary' => 90000])->assertOk();
+        $history = $this->patchJson($url, ['monthly_salary' => null])->assertOk()->assertJsonCount(3, 'salary_history')->json('salary_history');
+
+        $this->assertNull($history[0]['to']);
+        $this->assertEquals(['amount' => 90000, 'currency' => 'PKR'], $history[0]['from']);
+        $this->assertEquals(50000, $history[1]['from']['amount']);
+        $this->assertNull($history[2]['from']);
+        $this->assertSame('Ada Admin', $history[1]['changed_by']);
+        foreach (DB::table('salary_changes')->pluck('data') as $stored) {
+            $this->assertStringNotContainsString('90000', $stored);
+        }
+        $this->actingAs($this->employee)->getJson($url)->assertForbidden();
     }
 
     public function test_closing_the_month_issues_invoices_that_only_their_owner_can_read(): void

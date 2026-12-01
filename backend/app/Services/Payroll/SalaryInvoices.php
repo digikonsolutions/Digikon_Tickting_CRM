@@ -4,6 +4,7 @@ namespace App\Services\Payroll;
 
 use App\Enums\Role;
 use App\Models\AttendanceMonthClose;
+use App\Models\AuditLog;
 use App\Models\SalaryInvoice;
 use App\Models\User;
 use App\Notifications\DocumentNotice;
@@ -51,18 +52,31 @@ final class SalaryInvoices
 
                 continue;
             }
-            if ($this->needsReview($data) && ! in_array($employee->id, $reviewed, true)) {
+            $held = $this->needsReview($data);
+            if ($held && ! in_array($employee->id, $reviewed, true)) {
                 continue;
             }
-            $invoice = DB::transaction(function () use ($employee, $month, $admin, $data): SalaryInvoice {
+            $invoice = DB::transaction(function () use ($employee, $month, $admin, $data, $held): ?SalaryInvoice {
+                // Holding the closed month's row makes a second request, or a reopen, wait until this invoice is
+                // saved. Both checks are repeated here because either may have happened since the figures were read.
+                $stillClosed = AttendanceMonthClose::query()->where('month', $month)->whereNotNull('closed_at')->lockForUpdate()->first();
+                if ($stillClosed === null || SalaryInvoice::query()->where('user_id', $employee->id)->where('month', $month)->whereNull('voided_at')->exists()) {
+                    return null;
+                }
                 $revision = (int) SalaryInvoice::query()->where('user_id', $employee->id)->where('month', $month)->max('revision') + 1;
                 $number = 'DK-'.str_replace('-', '', $month).'-'.str_pad((string) $employee->id, 4, '0', STR_PAD_LEFT).($revision > 1 ? "-R{$revision}" : '');
 
-                return SalaryInvoice::create([
+                $invoice = SalaryInvoice::create([
                     'user_id' => $employee->id, 'month' => $month, 'revision' => $revision, 'number' => $number,
                     'data' => $data + ['employee' => $this->person($employee)], 'issued_by' => $admin->id, 'issued_at' => now(),
                 ]);
+                AuditLog::record($admin, $held ? 'released_held_invoice' : 'issued_salary_invoice', $invoice);
+
+                return $invoice;
             });
+            if ($invoice === null) {
+                continue;
+            }
             $issued++;
             // The message names the month only: never an amount.
             rescue(fn () => $employee->notifyNow(new DocumentNotice([
@@ -91,6 +105,17 @@ final class SalaryInvoices
 
     public function pdf(SalaryInvoice $invoice): string
     {
+        $pdf = new Dompdf;
+        $pdf->loadHtml($this->html($invoice));
+        $pdf->setPaper('A4');
+        $pdf->render();
+
+        return (string) $pdf->output();
+    }
+
+    /** The printed page. A cancelled invoice says so across the top, so an old figure cannot pass as current. */
+    public function html(SalaryInvoice $invoice): string
+    {
         $d = $invoice->data;
         $company = (array) config('letters.company');
         $money = fn (float $v): string => e($d['currency'].' '.number_format($v, 2));
@@ -112,20 +137,16 @@ final class SalaryInvoices
         $person = $d['employee'];
         $paidBy = $person['payment_method'] ? '<p>Payment method: '.e($person['payment_method']).($person['account'] ? ', account '.e($person['account']) : '').'.</p>' : '';
 
-        $html = '<style>body{font-family:DejaVu Sans,sans-serif;font-size:11px;color:#1d3338}h1{font-size:18px;margin:0}table{width:100%;border-collapse:collapse;margin-top:10px}td{border-bottom:1px solid #ccc;padding:6px 4px}.r{text-align:right;white-space:nowrap}.total td{font-weight:bold;font-size:13px;border-top:2px solid #1d3338}.muted{color:#667}</style>'
+        $void = $invoice->voided_at === null ? '' : '<div class="void"><strong>VOID</strong><br>Cancelled on '.$date($invoice->voided_at->toDateString()).'. This invoice no longer stands.</div>';
+
+        return '<style>body{font-family:DejaVu Sans,sans-serif;font-size:11px;color:#1d3338}h1{font-size:18px;margin:0}table{width:100%;border-collapse:collapse;margin-top:10px}td{border-bottom:1px solid #ccc;padding:6px 4px}.r{text-align:right;white-space:nowrap}.total td{font-weight:bold;font-size:13px;border-top:2px solid #1d3338}.muted{color:#667}.void{border:3px solid #b00020;color:#b00020;text-align:center;padding:8px;margin-bottom:12px}.void strong{font-size:30px}</style>'
+            .$void
             .'<h1>'.e((string) ($company['legal_name'] ?: $company['trading_name'])).'</h1><div class="muted">'.e((string) $company['address']).'</div>'
             .'<h2>Salary invoice '.e($invoice->number).'</h2>'
             .'<p><strong>'.e($person['name']).'</strong><br>'.e((string) $person['designation']).'</p>'
             .'<p>Month: '.e(CarbonImmutable::parse($invoice->month.'-01')->format('F Y')).'. Period counted: '.$date($d['period']['from']).' to '.$date($d['period']['to']).'. Issued: '.$date($invoice->issued_at->toDateString()).'.</p>'
             .'<table>'.$lines.'</table><h3>Attendance in this period</h3><table>'.$facts.'</table>'.$notes.$paidBy
             .'<p class="muted">Calculated from recorded attendance. Income tax and other deductions required by law are not included.</p>';
-
-        $pdf = new Dompdf;
-        $pdf->loadHtml($html);
-        $pdf->setPaper('A4');
-        $pdf->render();
-
-        return (string) $pdf->output();
     }
 
     /** @return array{name: string, designation: string|null, payment_method: string|null, account: string|null} */

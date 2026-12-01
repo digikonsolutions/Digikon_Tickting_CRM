@@ -48,8 +48,18 @@ describe('LettersPanel', () => {
     expect(await screen.findByText('2 details are still needed')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Preview Appointment letter' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Download Employment contract as Word' })).toBeDisabled()
+    // The onboarding checklist does not wait for any of them.
+    expect(screen.getByRole('button', { name: 'Download Employee onboarding as PDF' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Add CNIC on the Personal tab' }))
     expect(onGoToTab).toHaveBeenCalledWith('personal')
+  })
+
+  it('shows who changed the salary, from what to what', async () => {
+    const salary_history = [{ id: 2, from: { amount: 100000, currency: 'PKR' }, to: { amount: 120000, currency: 'PKR' }, changed_by: 'Ada Admin', changed_at: '2026-11-20T10:00:00Z' }]
+    vi.spyOn(authService, 'getEmployeeLetters').mockResolvedValue(ready({ salary_history }))
+    show()
+
+    expect(await screen.findByText(/PKR 100,000 to PKR 120,000, by Ada Admin/)).toBeInTheDocument()
   })
 
   it('saves only what changed, then unlocks the documents', async () => {

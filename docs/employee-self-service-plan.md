@@ -293,6 +293,11 @@ Needed from the production plan too: M0 (change the exposed secrets, automatic t
 - **Held for review:** someone with absences and not one check-in in the month gets no invoice when it closes. The
   administrator sees them under the month and either issues it as calculated, or reopens the month and adds the
   attendance. A month fully covered by approved leave is not held. The employee sees "Invoice on hold".
+- **Not started:** someone with a salary but no joining date and no check-in is named under the month. Add the joining
+  date, then issue the missing invoices.
+- **Audit:** each invoice issued, each held invoice released and each look at a month's invoices is written to
+  `audit_logs`. Every salary change is kept in `salary_changes` (old and new amount encrypted) and shown on the Letters
+  tab; changes made before migration `2026_12_28` were not recorded. A cancelled invoice downloads marked **VOID**.
 - **Company feedback:** administrators rate six areas, write comments and goals for a month, keep a private note, and
   choose whether the employee sees it. Scores and tags are structured for a later AI analysis. Agencies never see it.
-- Needs migrations `2026_12_25` and `2026_12_26`.
+- Needs migrations `2026_12_25`, `2026_12_26` and `2026_12_28`.

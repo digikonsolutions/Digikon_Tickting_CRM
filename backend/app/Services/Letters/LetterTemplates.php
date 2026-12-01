@@ -3,7 +3,7 @@
 namespace App\Services\Letters;
 
 /**
- * Wording of the two employee documents. This is the single source of the text: the PDF and Word writers
+ * Wording of the employee documents. This is the single source of the text: the PDF and Word writers
  * both read it, so the two files can never say different things.
  *
  * The wording has NOT been reviewed by a lawyer. Approved design and the reasons behind it:
@@ -11,7 +11,13 @@ namespace App\Services\Letters;
  */
 final class LetterTemplates
 {
+    /** The two letters. Both need the job and salary details on the Letters tab. */
     public const TYPES = ['appointment-letter', 'employment-contract'];
+
+    /** The first-day checklist. It needs only the employee's account, so it can be made at any time. */
+    public const ONBOARDING = 'employee-onboarding';
+
+    public const ALL = [...self::TYPES, self::ONBOARDING];
 
     /**
      * @param  int  $duties  how many roles and responsibilities to list ({{duty.1}} …); none leaves the section out
@@ -24,7 +30,95 @@ final class LetterTemplates
         return match ($type) {
             'appointment-letter' => self::appointmentLetter($items),
             'employment-contract' => self::employmentContract($items),
+            self::ONBOARDING => self::onboarding(),
         };
+    }
+
+    /**
+     * What a new employee does on the first day. The wording follows the settings in config/activity.php (extension
+     * required, store link, snapshots), so the page never promises something the system does not do. The messages it
+     * quotes are the ones in extension/popup/popup.js.
+     *
+     * @return array<string, mixed>
+     */
+    private static function onboarding(): array
+    {
+        $required = (bool) config('activity.require_extension_for_work');
+        $snapshots = (bool) config('activity.snapshots.enabled');
+        $install = config('activity.extension_install_url')
+            ? ['Install the Digikon extension from {{onboarding.install_url}}. On company computers it may already be installed.']
+            : [
+                'Get the Digikon extension from your administrator. On company computers it may already be installed.',
+                'If you receive a zip file: extract it to a folder you will keep, open chrome://extensions (in Edge, edge://extensions), switch on Developer mode, choose **Load unpacked** and select the folder that contains manifest.json.',
+            ];
+
+        return [
+            'key' => self::ONBOARDING,
+            'name' => 'Employee Onboarding',
+            'reference' => '{{onboarding.reference}}',
+            'blocks' => [
+                ['type' => 'meta', 'rows' => [['Reference', '{{onboarding.reference}}'], ['Date', '{{letter.issue_date}}']]],
+                ['type' => 'title', 'text' => 'Employee Onboarding', 'sub' => '{{employee.full_name}} · {{employee.code}}'],
+                self::p('Welcome to {{company.trading_name}}. Complete these steps on your first day and tick each one. Ask your administrator if something does not work.'),
+                ['type' => 'terms', 'rows' => [
+                    ['Workspace address', '{{onboarding.app_url}}'],
+                    ['Sign-in email', '{{employee.email}}'],
+                    ['Date of joining', '{{job.start_date}}'],
+                ]],
+                self::h('1. Set up your account'),
+                self::checklist([
+                    'Open the invitation email and set your password. If the link has expired, choose **Forgot password?** on the sign-in page. Never share your password.',
+                    'Sign in at the workspace address with your sign-in email.',
+                    'Read and accept the work activity notice.',
+                ]),
+                self::h('2. Connect the browser extension'),
+                self::p($required
+                    ? '**The extension is required: you cannot start a ticket, project or timer until it is connected.** It works in Google Chrome and Microsoft Edge only.'
+                    : 'Connect the Digikon extension in Google Chrome or Microsoft Edge. Other browsers are not supported.'),
+                self::checklist([
+                    ...$install,
+                    'If it asks for an address, open the extension’s **Settings**, enter {{onboarding.api_url}}, save and allow access.',
+                    'Sign in to the workspace in the same browser profile as the extension.',
+                    'Click the extension icon. It is connected when it says “Not recording: no ticket or project is in progress.” or shows that it is recording.',
+                    'Leave the extension switched on and do not remove it.',
+                ]),
+                ['type' => 'terms', 'rows' => [
+                    ['“Not set up”', 'Open Settings and enter the address above.'],
+                    ['“Sign in to Digikon in this browser”', 'Sign in to the workspace in the same browser profile.'],
+                    ['“Paused: accept the work activity notice”', 'Accept the notice in the workspace. Sign out and in again if it does not appear.'],
+                    ...($required ? [['The workspace says to connect the extension', 'Wait half a minute, then press **Check again**.']] : []),
+                ]],
+                self::h('What the extension records'),
+                ['type' => 'bullets', 'items' => [
+                    'Browser tab history (website address, page title and time spent), only while you have a ticket or project in progress. Private windows are not recorded.',
+                    ...($snapshots ? ['Small pictures of the browser tab in front, taken now and then during working hours, even when no ticket is in progress. Avoid opening personal accounts while you work.'] : []),
+                    'The work activity notice in the workspace lists everything that is recorded, who can see it and how long it is kept.',
+                ]],
+                self::h('3. Record your attendance'),
+                self::checklist([
+                    'Open **Attendance** and check in when you start. Record your breaks and check out when you finish.',
+                    'If check-in asks for your phone: open Attendance on your phone, find **My phone**, choose **Set up this phone**, then wait for an administrator to approve it.',
+                    'Use **Attendance** to ask for leave, or to correct a missed check-in or check-out.',
+                ]),
+                self::h('4. Start your first work'),
+                self::checklist([
+                    'Open **Tickets** or **Projects** and start the work you are doing. Check that the extension icon shows **REC**.',
+                    'Open **Pay and documents** to see where your salary invoices and shared documents appear.',
+                    'Use **Requests** when you need help from an administrator.',
+                ]),
+                [...self::h('Confirmation'), 'group' => 'sign'],
+                ['type' => 'signatures', 'group' => 'sign', 'parties' => [
+                    ['heading' => 'Employee', 'intro' => 'I have completed the steps above and read the work activity notice.', 'fields' => [['Name', '{{employee.full_name}}'], ['Signature', ''], ['Date', '']]],
+                    ['heading' => 'Checked by', 'intro' => 'The extension is connected and attendance works.', 'fields' => [['Name', ''], ['Signature', ''], ['Date', '']]],
+                ]],
+            ],
+        ];
+    }
+
+    /** @param  list<string>  $items  @return array{type: string, items: list<string>} */
+    private static function checklist(array $items): array
+    {
+        return ['type' => 'checklist', 'items' => $items];
     }
 
     /**

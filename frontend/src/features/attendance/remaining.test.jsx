@@ -65,4 +65,12 @@ describe('remaining attendance features', () => {
     expect(authService.issueMonthInvoices).toHaveBeenCalledWith('2026-10', [7])
     expect(screen.queryByText('Held for review: no check-in all month')).toBeNull()
   })
+
+  it('names the employees who were not invoiced because they have not started', async () => {
+    authService.listAttendanceMonths.mockResolvedValue({ months: [{ month: '2026-10', closed: true, closed_by: 'Ada', blockers: [] }] })
+    authService.getMonthInvoices.mockResolvedValue({ invoices: [], held: [], without_salary: [], not_started: ['Nia New'] })
+    render(<MemoryRouter><AdminAttendanceMonthsPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Salary invoices' }))
+    expect((await screen.findByText(/no joining date and no check-in/)).textContent).toContain('Nia New')
+  })
 })

@@ -387,6 +387,43 @@ class EmployeeLetterTest extends TestCase
         $this->download($employee, 'employment-contract', 'pdf')->assertOk();
     }
 
+    public function test_the_onboarding_checklist_needs_no_letter_details(): void
+    {
+        config(['app.frontend_url' => 'https://work.example.com', 'app.url' => 'https://api.example.com', 'activity.require_extension_for_work' => false, 'activity.snapshots.enabled' => false, 'activity.extension_install_url' => null]);
+        $employee = User::factory()->create(['role' => Role::Employee, 'name' => 'New Starter', 'email' => 'new.starter@example.com']);
+        $folder = getenv('LETTER_SAMPLE_DIR') ?: null;
+
+        $pdf = $this->download($employee, 'employee-onboarding', 'pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+        $this->assertStringStartsWith('%PDF', $pdf);
+        $docx = $this->wordFile($employee, 'employee-onboarding');
+        $text = $this->wordText($docx);
+        $code = $employee->fresh()->employeeProfile->employee_code;
+        foreach (['New Starter', $code, 'new.starter@example.com', 'https://work.example.com', 'https://api.example.com/api', 'To be confirmed', 'Connect the browser extension', 'Load unpacked', 'check in when you start'] as $expected) {
+            $this->assertStringContainsString($expected, $text, "missing {$expected}");
+        }
+        foreach (['{{', '**', 'The extension is required', 'Small pictures', 'PKR'] as $unwanted) {
+            $this->assertStringNotContainsString($unwanted, $this->wordEverything($docx));
+        }
+        $this->assertSame(2, AuditLog::query()->where(['action' => 'downloaded_letter', 'subject_id' => $employee->id])->count());
+        if ($folder) {
+            file_put_contents("{$folder}/employee-onboarding.pdf", $pdf);
+        }
+
+        // The wording follows the settings.
+        config(['activity.require_extension_for_work' => true, 'activity.snapshots.enabled' => true, 'activity.extension_install_url' => 'https://store.example.com/digikon']);
+        $text = $this->wordText($this->wordFile($employee, 'employee-onboarding'));
+        foreach (['The extension is required', 'Small pictures', 'https://store.example.com/digikon', 'Check again'] as $expected) {
+            $this->assertStringContainsString($expected, $text, "missing {$expected}");
+        }
+        $this->assertStringNotContainsString('Load unpacked', $text);
+        $pdf = $this->download($employee, 'employee-onboarding', 'pdf')->assertOk()->getContent();
+        if ($folder) {
+            file_put_contents("{$folder}/employee-onboarding-required.pdf", $pdf);
+        }
+
+        $this->actingAs($employee)->getJson("/api/admin/employees/{$employee->id}/letters/employee-onboarding/pdf")->assertForbidden();
+    }
+
     public function test_an_unknown_document_type_or_format_is_not_found(): void
     {
         $employee = $this->employee();

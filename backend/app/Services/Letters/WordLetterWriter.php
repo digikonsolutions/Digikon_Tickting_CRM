@@ -192,6 +192,8 @@ class WordLetterWriter
                 'sub' => $this->para($this->t($b['text']), ['style' => 'ClauseText', 'num' => [1, 1], 'keepNext' => ($blocks[$index + 1]['type'] ?? null) === 'bullets']),
                 // List 3 is the same bullet, indented to sit under a numbered clause.
                 'bullets' => implode('', array_map(fn (string $item): string => $this->para($this->t($item), ['style' => 'Bullet', 'num' => [empty($b['indent']) ? 2 : 3, 0]]), $b['items'])),
+                // List 4 uses an empty box in place of the bullet, to be ticked by hand.
+                'checklist' => implode('', array_map(fn (string $item): string => $this->para($this->t($item), ['style' => 'Bullet', 'num' => [4, 0]]), $b['items'])),
                 'terms' => $this->terms($b['rows']),
                 'pay' => $this->pay($b, $keepGroup),
                 'signatures' => $this->signatures($b['parties'], $keepGroup),
@@ -327,6 +329,8 @@ class WordLetterWriter
             .$level(0, 'bullet', '•', 300, '<w:color w:val="4FAE55"/>')
             .'</w:abstractNum><w:abstractNum w:abstractNumId="2"><w:multiLevelType w:val="singleLevel"/>'
             .'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="820" w:hanging="280"/></w:pPr><w:rPr><w:color w:val="4FAE55"/></w:rPr></w:lvl>'
-            .'</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num></w:numbering>';
+            .'</w:abstractNum><w:abstractNum w:abstractNumId="3"><w:multiLevelType w:val="singleLevel"/>'
+            .$level(0, 'bullet', '☐', 340, '<w:rFonts w:ascii="Segoe UI Symbol" w:hAnsi="Segoe UI Symbol"/>')
+            .'</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num></w:numbering>';
     }
 }

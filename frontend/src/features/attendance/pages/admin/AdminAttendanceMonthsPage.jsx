@@ -58,6 +58,7 @@ function Invoices({ month, initial = null }) {
         </Alert>
       )}
       {data.without_salary.length > 0 && <small>No salary recorded (add it on the employee&apos;s Letters tab): {data.without_salary.join(', ')}.</small>}
+      {data.not_started?.length > 0 && <small>Not invoiced, with no joining date and no check-in (add a joining date on the employee&apos;s Employment tab, then issue missing invoices): {data.not_started.join(', ')}.</small>}
       <div><Button type="button" size="sm" variant="ghost" loading={busy} onClick={() => run(() => authService.issueMonthInvoices(month))}>Issue missing invoices</Button></div>
       {problem && <small role="alert">{problem}</small>}
     </div>

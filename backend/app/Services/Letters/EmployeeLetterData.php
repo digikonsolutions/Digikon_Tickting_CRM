@@ -192,6 +192,33 @@ class EmployeeLetterData
         return new LetterValues($values, ['company.identity']);
     }
 
+    /** The onboarding checklist needs no job or salary details. The employee must already have a profile (for the code). */
+    public function onboardingValues(User $employee): LetterValues
+    {
+        $p = $employee->employeeProfile;
+        $d = $this->details($employee);
+        $code = (string) $p->employee_code;
+
+        $values = [
+            'onboarding.reference' => 'DKS/ON/'.now()->year."/{$code}",
+            'onboarding.app_url' => rtrim((string) config('app.frontend_url'), '/'),
+            'onboarding.api_url' => rtrim((string) config('app.url'), '/').'/api',
+            'onboarding.install_url' => (string) config('activity.extension_install_url'),
+            'letter.issue_date' => now()->format('j F Y'),
+            'employee.full_name' => trim($employee->name),
+            'employee.code' => $code,
+            'employee.email' => (string) $employee->email,
+            'job.start_date' => $p->join_date?->format('j F Y') ?? 'To be confirmed',
+        ];
+        foreach ((array) config('letters.company') as $key => $value) {
+            $values["company.{$key}"] = (string) $value;
+        }
+        $values['company.phone'] = trim((string) $d['company_phone']);
+        $values['company.email'] = trim((string) $d['company_email']);
+
+        return new LetterValues($values);
+    }
+
     /** The last day of probation: three months from 15 January ends on 14 April. */
     private function probationEnd(\DateTimeInterface $join, int $months): Carbon
     {

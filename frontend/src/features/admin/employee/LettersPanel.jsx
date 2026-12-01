@@ -6,6 +6,7 @@ import { Icon } from '../../../components/ui/Icon'
 import { LETTER_TYPES, toForm, toPayload } from './letterForm'
 
 const TAB_NAMES = { personal: 'Personal', professional: 'Professional', employment: 'Employment' }
+const salaryText = (salary) => (salary ? `${salary.currency} ${Number(salary.amount).toLocaleString('en-US')}` : 'no salary')
 
 function saveFile(blob, name) {
   const url = URL.createObjectURL(blob)
@@ -235,25 +236,40 @@ function LettersEditor({ initial, employeeId, employeeCode, profileDirty, onGoTo
         <Button type="button" disabled={!dirty} loading={saving} loadingText="Saving…" onClick={save}>Save letter details</Button>
       </div>
 
+      {view.salary_history?.length > 0 && (
+        <FormSection title="Salary changes" description="Newest first. Kept encrypted and cannot be edited.">
+          <ul className="emp-letter-notes" aria-label="Salary changes">
+            {view.salary_history.map((change) => (
+              <li key={change.id}>
+                {salaryText(change.from)} to {salaryText(change.to)}, by {change.changed_by ?? 'a removed account'} on {new Date(change.changed_at).toLocaleString()}
+              </li>
+            ))}
+          </ul>
+        </FormSection>
+      )}
+
       <FormSection title="Documents" description="Made from the saved details each time. Every preview and download is recorded.">
         <p className="ui-field-help">Read each document before it is signed; the standard wording has not had a legal review. You can edit the Word file, but those edits are not saved here.</p>
         {blocked && <p className="emp-empty" id="letter-blocked">{blocked}</p>}
         {documentError && <Alert variant="error">{documentError}</Alert>}
         <ul className="emp-doc-list" aria-label="Documents">
-          {LETTER_TYPES.map(({ value, label }) => (
-            <li className="emp-doc" key={value}>
-              <span className="emp-thumb emp-thumb-file" aria-hidden="true"><Icon name="file" size={20} /></span>
-              <div className="emp-doc-main">
-                <strong>{label}</strong>
-                <span>PDF or editable Word</span>
-              </div>
-              <div className="emp-doc-actions">
-                <Button type="button" size="sm" disabled={Boolean(blocked) || busy !== null} loading={busy === `${value}.preview`} loadingText="Opening…" aria-label={`Preview ${label}`} onClick={() => showPreview(value, label)}>Preview</Button>
-                <Button type="button" variant="secondary" size="sm" disabled={Boolean(blocked) || busy !== null} loading={busy === `${value}.pdf`} loadingText="Making…" aria-label={`Download ${label} as PDF`} onClick={() => download(value, 'pdf')}>PDF</Button>
-                <Button type="button" variant="secondary" size="sm" disabled={Boolean(blocked) || busy !== null} loading={busy === `${value}.docx`} loadingText="Making…" aria-label={`Download ${label} as Word`} onClick={() => download(value, 'docx')}>Word</Button>
-              </div>
-            </li>
-          ))}
+          {LETTER_TYPES.map(({ value, label, note, anytime }) => {
+            const locked = (Boolean(blocked) && !anytime) || busy !== null
+            return (
+              <li className="emp-doc" key={value}>
+                <span className="emp-thumb emp-thumb-file" aria-hidden="true"><Icon name="file" size={20} /></span>
+                <div className="emp-doc-main">
+                  <strong>{label}</strong>
+                  <span>{note ?? 'PDF or editable Word'}</span>
+                </div>
+                <div className="emp-doc-actions">
+                  <Button type="button" size="sm" disabled={locked} loading={busy === `${value}.preview`} loadingText="Opening…" aria-label={`Preview ${label}`} onClick={() => showPreview(value, label)}>Preview</Button>
+                  <Button type="button" variant="secondary" size="sm" disabled={locked} loading={busy === `${value}.pdf`} loadingText="Making…" aria-label={`Download ${label} as PDF`} onClick={() => download(value, 'pdf')}>PDF</Button>
+                  <Button type="button" variant="secondary" size="sm" disabled={locked} loading={busy === `${value}.docx`} loadingText="Making…" aria-label={`Download ${label} as Word`} onClick={() => download(value, 'docx')}>Word</Button>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       </FormSection>
 
