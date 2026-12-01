@@ -29,6 +29,8 @@ class TicketDraftTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The shipped defaults, whatever the developer's own .env has switched on for trying the helper.
+        config(['ai.enabled' => false, 'ai.driver' => 'none', 'ai.agencies' => '', 'ai.api_key' => null, 'ai.daily_call_limit' => 50, 'ai.budget_usd' => 6.0]);
         $this->agency = Agency::create(['name' => 'Northwind']);
         $this->owner = User::factory()->create(['role' => Role::AgencyOwner, 'agency_id' => $this->agency->id]);
         // Nothing here may reach the network.
@@ -80,6 +82,8 @@ class TicketDraftTest extends TestCase
             ->assertJsonPath('draft.work_type', 'calendar_setup')
             ->assertJsonPath('draft.work_type_label', 'Calendar setup')
             ->assertJsonPath('draft.priority', 'high')
+            ->assertJsonPath('draft.estimated_hours', 2)
+            ->assertJsonPath('draft.hours_reason', 'The usual time for Calendar setup work.')
             ->assertJsonPath('draft.checklist.0', 'Create the calendar');
         $this->assertStringContainsString('What is needed: Nobody can book.', $response->json('draft.description'));
         $this->assertNotEmpty($response->json('draft.questions'));
@@ -156,6 +160,28 @@ class TicketDraftTest extends TestCase
         $this->assertNull($draft['acceptance']);
     }
 
+    public function test_hours_are_kept_in_quarters_and_an_impossible_estimate_is_dropped_without_losing_the_draft(): void
+    {
+        $this->on();
+        config(['ai.driver' => 'paid']);
+        foreach ([[1.3, 1.25], [3, 3.0], [0.25, 0.25], [40, 40.0], [0, null], [-2, null], [200, null], ['5', null], [null, null]] as $index => [$given, $kept]) {
+            $this->writer(new WriterReply([...$this->good(), 'estimated_hours' => $given, 'hours_reason' => 'Because.'], 10, 10));
+
+            $draft = $this->ask(['title' => "Hours {$index}"])->assertOk()->json('draft');
+
+            $this->assertSame('Fix booking', $draft['title']);
+            $this->assertEquals($kept, $draft['estimated_hours']);
+            $this->assertSame($kept === null ? null : 'Because.', $draft['hours_reason']);
+        }
+    }
+
+    public function test_no_estimate_is_made_up_when_the_kind_of_work_is_unknown(): void
+    {
+        $this->on();
+
+        $this->ask(['title' => 'Please look at something'])->assertJsonPath('draft.work_type', null)->assertJsonPath('draft.estimated_hours', null);
+    }
+
     public function test_a_failing_writer_leaves_a_polite_message_and_the_cost_estimate_counted(): void
     {
         $this->on();
@@ -191,7 +217,7 @@ class TicketDraftTest extends TestCase
 
         $this->ask(['title' => 'Booking', 'description' => 'Details', 'service_type' => 'workflow'])->assertOk();
 
-        $this->assertSame(['title', 'description', 'service', 'work_types'], array_keys($writer->seen));
+        $this->assertSame(['title', 'description', 'service', 'work_types', 'usual_hours'], array_keys($writer->seen));
         $this->assertSame('Workflow / automation', $writer->seen['service']);
         $this->assertStringNotContainsString($this->owner->email, json_encode($writer->seen));
     }

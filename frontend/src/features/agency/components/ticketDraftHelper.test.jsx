@@ -19,6 +19,7 @@ const { TicketFormModal } = await import('./TicketFormModal')
 const draft = {
   title: 'Booking calendar is broken', description: 'What is needed: nobody can book.', work_type: 'calendar_setup', work_type_label: 'Calendar setup',
   acceptance: '- A test booking works', priority: 'high', checklist: ['Create the calendar', 'Make a test booking'], questions: ['Which page is this about?'],
+  estimated_hours: 2.5, hours_reason: 'The usual time for Calendar setup work.',
 }
 
 const open = (props = {}) => render(<MemoryRouter><ToastProvider><TicketFormModal projectId={7} onClose={() => {}} onSaved={() => {}} {...props} /></ToastProvider></MemoryRouter>)
@@ -96,6 +97,47 @@ describe('ticket draft helper', () => {
 
     await waitFor(() => expect(api.createProjectTicket).toHaveBeenCalled())
     expect(api.createProjectTicket.mock.calls[0][1].work_order).toEqual({ checklist: [{ text: 'Create the calendar' }, { text: 'Make a test booking' }] })
+  })
+
+  it('shows the estimated hours and fills them only when none were typed', async () => {
+    const user = userEvent.setup()
+    open()
+    await user.type(await screen.findByLabelText(/^Title/), 'booking')
+    await user.click(await helpButton())
+
+    expect(await screen.findByText('Estimated time: 2.5 h.')).toBeInTheDocument()
+    expect(screen.getByText(/The usual time for Calendar setup work\./)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Estimated hours/)).toHaveValue(null)
+
+    await user.click(screen.getByRole('button', { name: 'Use this draft' }))
+    expect(screen.getByLabelText(/Estimated hours/)).toHaveValue(2.5)
+    await user.click(screen.getByRole('button', { name: 'Create ticket' }))
+    await waitFor(() => expect(api.createProjectTicket).toHaveBeenCalled())
+    expect(api.createProjectTicket.mock.calls[0][1].estimated_hours).toBe(2.5)
+  })
+
+  it('keeps the hours the person typed', async () => {
+    const user = userEvent.setup()
+    open()
+    await user.type(await screen.findByLabelText(/^Title/), 'booking')
+    await user.type(screen.getByLabelText(/Estimated hours/), '4')
+    await user.click(await helpButton())
+
+    expect(await screen.findByText(/Your 4 h stays unless you change it\./)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Use this draft' }))
+    expect(screen.getByLabelText(/Estimated hours/)).toHaveValue(4)
+  })
+
+  it('says when there is no estimate', async () => {
+    const user = userEvent.setup()
+    api.draftTicket.mockResolvedValue({ draft: { ...draft, estimated_hours: null, hours_reason: null }, message: null })
+    open()
+    await user.type(await screen.findByLabelText(/^Title/), 'booking')
+    await user.click(await helpButton())
+
+    expect(await screen.findByText('No time estimate. Enter the hours yourself.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Use this draft' }))
+    expect(screen.getByLabelText(/Estimated hours/)).toHaveValue(null)
   })
 
   it('says why there is no draft, such as the daily limit', async () => {

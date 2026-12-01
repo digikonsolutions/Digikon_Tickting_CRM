@@ -62,6 +62,15 @@ return [
         'bug_fix' => ['bug', 'broken', 'error', 'not working'],
     ],
 
+    // How long one ticket of each work type usually takes, in hours. The ticket helper starts its estimate here, so
+    // change these to match what your own team really needs.
+    'usual_hours' => [
+        'workflow_build' => 4, 'workflow_fix' => 1.5, 'funnel_page' => 4, 'website_page' => 3, 'form_survey' => 2,
+        'email_template' => 2, 'sms_template' => 0.5, 'pipeline_change' => 1, 'custom_field_tag' => 0.5, 'calendar_setup' => 2,
+        'integration' => 4, 'domain_email_auth' => 1.5, 'a2p_compliance' => 2, 'import_migration' => 4, 'reporting' => 3,
+        'qa_testing' => 2, 'training_handover' => 1.5, 'bug_fix' => 1.5, 'other' => 2,
+    ],
+
     // Any of these suggests "high" priority. "urgent" is never suggested: a person chooses it.
     'high_priority_words' => ['urgent', 'asap', 'immediately', 'broken', 'not working', 'is down', 'went down', 'cannot', "can't", 'losing'],
 ];

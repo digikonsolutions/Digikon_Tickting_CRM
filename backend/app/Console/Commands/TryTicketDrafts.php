@@ -115,9 +115,11 @@ class TryTicketDrafts extends Command
             $usable++;
             $types += $draft['work_type'] === $wantType ? 1 : 0;
             $priorities += $draft['priority'] === $wantPriority ? 1 : 0;
-            $this->line(($index + 1).". {$title} -> ".($draft['work_type'] ?? 'no type').", {$draft['priority']} ({$reply->inputTokens} in, {$reply->outputTokens} out)");
+            $hours = $draft['estimated_hours'] === null ? 'no estimate' : "{$draft['estimated_hours']} h";
+            $this->line(($index + 1).". {$title} -> ".($draft['work_type'] ?? 'no type').", {$draft['priority']}, {$hours} ({$reply->inputTokens} in, {$reply->outputTokens} out)");
             $report = [...$report,
-                "**{$draft['title']}** | type: ".($draft['work_type'] ?? 'none').' (expected '.($wantType ?? 'none').") | priority: {$draft['priority']} (expected {$wantPriority})", '',
+                "**{$draft['title']}** | type: ".($draft['work_type'] ?? 'none').' (expected '.($wantType ?? 'none').") | priority: {$draft['priority']} (expected {$wantPriority}) | time: {$hours}", '',
+                ...($draft['hours_reason'] === null ? [] : ["Why that long: {$draft['hours_reason']}", '']),
                 $draft['description'], '',
                 ...array_map(fn (string $step): string => "- [ ] {$step}", $draft['checklist']), '',
                 ...($draft['questions'] === [] ? [] : ['Questions:', ...array_map(fn (string $q): string => "- {$q}", $draft['questions']), '']),

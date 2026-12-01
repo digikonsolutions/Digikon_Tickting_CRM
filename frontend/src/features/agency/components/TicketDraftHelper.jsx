@@ -9,7 +9,7 @@ const label = (value) => value[0].toUpperCase() + value.slice(1)
 
 // "Help me fill this ticket": asks for one draft when pressed and shows it to be read first. Using it only fills the
 // form. The button is not drawn at all unless the server offers the helper to this agency.
-export function TicketDraftHelper({ title, description, serviceType, onUse }) {
+export function TicketDraftHelper({ title, description, hours, serviceType, onUse }) {
   const loadStatus = useCallback(async () => (await authService.getTicketDraftStatus?.()) ?? { available: false }, [])
   const status = useAsync(loadStatus).data
   const [answer, setAnswer] = useState(null)
@@ -34,6 +34,8 @@ export function TicketDraftHelper({ title, description, serviceType, onUse }) {
   }
 
   const draft = answer?.draft
+  // Hours the person already typed are theirs: the estimate then only informs.
+  const typed = String(hours ?? '').trim()
   return (
     <div className="tk-suggest">
       <div className="tk-suggest-ask">
@@ -55,6 +57,14 @@ export function TicketDraftHelper({ title, description, serviceType, onUse }) {
               <Button type="button" size="sm" variant="secondary" onClick={() => setAnswer(null)}>Dismiss</Button>
             </div>
             <p className="tk-draft-text">{draft.description}</p>
+            {draft.estimated_hours ? (
+              <p className="tk-draft-text">
+                <strong>Estimated time: {draft.estimated_hours} h.</strong> {draft.hours_reason}{' '}
+                {typed === '' ? 'Check it before you create the ticket.' : `Your ${typed} h stays unless you change it.`}
+              </p>
+            ) : (
+              <p className="tk-draft-text">No time estimate. Enter the hours yourself.</p>
+            )}
             {draft.checklist.length > 0 && <ul className="tk-suggest-reasons" aria-label="Draft checklist">{draft.checklist.map((text) => <li key={text}>{text}</li>)}</ul>}
             {draft.questions.length > 0 && (
               <>

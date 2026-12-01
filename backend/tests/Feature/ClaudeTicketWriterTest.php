@@ -66,6 +66,9 @@ class ClaudeTicketWriterTest extends TestCase
         $this->assertSame('json_schema', $body['output_config']['format']['type']);
         $this->assertFalse($schema['additionalProperties']);
         $this->assertContains('calendar_setup', $schema['properties']['work_type']['anyOf'][0]['enum']);
+        $this->assertSame('number', $schema['properties']['estimated_hours']['anyOf'][0]['type']);
+        $this->assertContains('estimated_hours', $schema['required']);
+        $this->assertStringContainsString('usual_hours', $body['system']);
         foreach (['temperature', 'top_p', 'top_k', 'tools'] as $absent) {
             $this->assertArrayNotHasKey($absent, $body);
         }
@@ -171,7 +174,7 @@ class ClaudeTicketWriterTest extends TestCase
     /** @return array<string, mixed> */
     private function draft(): array
     {
-        return ['title' => 'Fix booking calendar', 'description' => 'Times cannot be picked.', 'work_type' => 'calendar_setup', 'priority' => 'high', 'checklist' => ['Reproduce it', 'Fix it'], 'questions' => []];
+        return ['title' => 'Fix booking calendar', 'description' => 'Times cannot be picked.', 'work_type' => 'calendar_setup', 'priority' => 'high', 'estimated_hours' => 1.5, 'hours_reason' => 'A small fault to find and fix.', 'checklist' => ['Reproduce it', 'Fix it'], 'questions' => []];
     }
 
     /** @return array<string, mixed> */

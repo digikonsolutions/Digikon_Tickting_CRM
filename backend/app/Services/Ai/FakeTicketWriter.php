@@ -33,6 +33,7 @@ class FakeTicketWriter implements TicketWriter
             $questions[] = 'Which page, form or account is this about? Add a link if there is one.';
         }
         $questions[] = 'How will you know it is finished?';
+        $hours = $type === null ? null : ($request['usual_hours'][$type['key']] ?? null);
 
         return new WriterReply([
             'title' => Str::ucfirst(rtrim($title, " .!\t\n")),
@@ -40,6 +41,8 @@ class FakeTicketWriter implements TicketWriter
                 ."\n\nFinished when: the request above works and has been checked.",
             'work_type' => $type['key'] ?? null,
             'priority' => $this->rules->priorityFor($all),
+            'estimated_hours' => $hours,
+            'hours_reason' => $hours === null ? null : 'The usual time for '.$type['label'].' work.',
             'checklist' => $type['checklist'] ?? ['Confirm what is needed', 'Do the work', 'Check the result'],
             'questions' => $questions,
         ]);

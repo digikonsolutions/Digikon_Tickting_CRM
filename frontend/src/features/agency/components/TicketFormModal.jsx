@@ -84,7 +84,13 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
   }
   function applyDraft(draft) {
     setTouched({ title: true, description: true })
-    setValues((current) => ({ ...current, title: draft.title, description: draft.description, priority: current.priority === 'normal' ? draft.priority : current.priority }))
+    setValues((current) => ({
+      ...current,
+      title: draft.title,
+      description: draft.description,
+      priority: current.priority === 'normal' ? draft.priority : current.priority,
+      estimated_hours: String(current.estimated_hours).trim() === '' && draft.estimated_hours ? String(draft.estimated_hours) : current.estimated_hours,
+    }))
     if (draft.checklist.length === 0) return
     setStarter({ key: draft.work_type, label: draft.work_type_label ?? 'this ticket', acceptance: draft.acceptance, checklist: draft.checklist, fromDraft: true })
     setUseStarter(true)
@@ -137,7 +143,7 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
           </Select>
           <Input ref={first} id="ticket-title" label="Title" required maxLength={160} value={values.title} onChange={set('title')} error={fieldError('title')} />
           <Textarea id="ticket-description" label="Description" required rows={4} value={values.description} onChange={set('description')} error={fieldError('description')} helperText="What should be done, and how will you know it is finished?" />
-          {!editing && !noProjects && <TicketDraftHelper title={values.title} description={values.description} serviceType={serviceType} onUse={applyDraft} />}
+          {!editing && !noProjects && <TicketDraftHelper title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} onUse={applyDraft} />}
           {!editing && !noProjects && (
             <TicketSuggestions title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} chosenProjectId={projectId} onUse={applySuggestion} />
           )}

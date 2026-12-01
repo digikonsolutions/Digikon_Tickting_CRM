@@ -95,7 +95,7 @@ class TicketDrafts
     /**
      * Everything a writer is given about one ticket.
      *
-     * @return array{title: string, description: string, service: string|null, work_types: array<string, string>}
+     * @return array{title: string, description: string, service: string|null, work_types: array<string, string>, usual_hours: array<string, int|float>}
      */
     public function request(string $title, string $description, ?string $service): array
     {
@@ -104,6 +104,7 @@ class TicketDrafts
             'description' => $description,
             'service' => ServiceCatalog::has($service) ? ServiceCatalog::types()[$service]['label'] : null,
             'work_types' => array_column($this->templates->all(), 'label', 'key'),
+            'usual_hours' => config('ticket_suggestions.usual_hours', []),
         ];
     }
 
@@ -138,6 +139,8 @@ class TicketDrafts
             return null;
         }
         $template = $this->templates->find($reply['work_type'] ?? null);
+        $hours = $this->hours($reply['estimated_hours'] ?? null);
+        $reason = $reply['hours_reason'] ?? null;
 
         return [
             'title' => $reply['title'],
@@ -146,8 +149,23 @@ class TicketDrafts
             'work_type_label' => $template['label'] ?? null,
             'acceptance' => $template['acceptance'] ?? null,
             'priority' => $reply['priority'],
+            'estimated_hours' => $hours,
+            'hours_reason' => $hours !== null && is_string($reason) && trim($reason) !== '' ? mb_substr(trim($reason), 0, 200) : null,
             'checklist' => array_values($reply['checklist']),
             'questions' => array_values($reply['questions']),
         ];
+    }
+
+    /**
+     * An estimate in quarter hours, or none. A missing or impossible figure costs only the estimate, not the draft.
+     */
+    private function hours(mixed $value): ?float
+    {
+        if (! is_int($value) && ! is_float($value)) {
+            return null;
+        }
+        $rounded = round($value * 4) / 4;
+
+        return $rounded >= 0.25 && $rounded <= (float) config('ai.max_draft_hours') ? (float) $rounded : null;
     }
 }

@@ -32,6 +32,9 @@ return [
     // Tokens allowed for the instructions on top of the request text when the cost is estimated before a call.
     'prompt_overhead_tokens' => 1000,
 
+    // An estimate above this (or under a quarter of an hour) is not shown: that is not one ticket.
+    'max_draft_hours' => 40,
+
     // The same request from the same agency is answered from the saved reply for this many days.
     'reuse_days' => 30,
 ];

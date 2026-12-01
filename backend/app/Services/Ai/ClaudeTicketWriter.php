@@ -27,6 +27,8 @@ class ClaudeTicketWriter implements TicketWriter
         - description: what is needed and how to know it is finished, at most 120 words.
         - work_type: the one key of "work_types" that fits, or null when none does.
         - priority: "high" only when something is broken or the business is losing out now, "low" when the request says it can wait, otherwise "normal".
+        - estimated_hours: hours of work for one skilled person, in quarter hours from 0.25 to 40. Start from "usual_hours" for the work type, then go up or down for the size of what is asked. null when the request says too little to estimate, or is far more than one ticket.
+        - hours_reason: one short sentence saying what the estimate rests on, or null when there is no estimate.
         - checklist: 3 to 8 short steps for the person doing the work.
         - questions: at most 4 short questions about missing details, or an empty list.
         TEXT;
@@ -101,10 +103,12 @@ class ClaudeTicketWriter implements TicketWriter
                 'description' => ['type' => 'string'],
                 'work_type' => ['anyOf' => [['type' => 'string', 'enum' => $workTypes], ['type' => 'null']]],
                 'priority' => ['type' => 'string', 'enum' => ['low', 'normal', 'high']],
+                'estimated_hours' => ['anyOf' => [['type' => 'number'], ['type' => 'null']]],
+                'hours_reason' => ['anyOf' => [['type' => 'string'], ['type' => 'null']]],
                 'checklist' => $list,
                 'questions' => $list,
             ],
-            'required' => ['title', 'description', 'work_type', 'priority', 'checklist', 'questions'],
+            'required' => ['title', 'description', 'work_type', 'priority', 'estimated_hours', 'hours_reason', 'checklist', 'questions'],
             'additionalProperties' => false,
         ];
     }
