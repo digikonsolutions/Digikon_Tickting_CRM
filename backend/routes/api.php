@@ -202,6 +202,9 @@ Route::middleware('web')->prefix('agency')->group(function () {
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
     Route::get('/ticket-templates', [TicketDetailsController::class, 'templates'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
+    // Which open project and employee suit a ticket that is being written, by plain rules. Creates nothing.
+    Route::post('/ticket-suggestions', \App\Http\Controllers\TicketSuggestionController::class)
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
     // White-label branding: everyone in the agency reads it; only the owner changes it.
     Route::get('/branding', [AgencyBrandingController::class, 'show'])
         ->middleware(['auth', 'role:agency_owner,agency_client,agency_member', 'agency.active']);

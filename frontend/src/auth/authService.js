@@ -1599,6 +1599,11 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { templates: [] }
     return request('/agency/ticket-templates')
   },
+  // Which open project (and so which person) suits a ticket being written. Creates nothing.
+  async suggestTicketProject(data) {
+    if (AUTH_MODE === 'mock') return { suggestions: [], clear: false, message: 'Suggestions need the live server.', work_type: null, priority: 'normal' }
+    return request('/agency/ticket-suggestions', { method: 'POST', body: JSON.stringify(data) })
+  },
   async duplicateTicket(projectId, ticketId, data = {}) {
     if (AUTH_MODE === 'mock') return { ticket: { id: Date.now() } }
     return request(`/agency/projects/${encodeURIComponent(projectId)}/tickets/${encodeURIComponent(ticketId)}/duplicate`, { method: 'POST', body: JSON.stringify(data) })

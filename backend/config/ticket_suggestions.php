@@ -1,0 +1,64 @@
+<?php
+
+/*
+| Who should take a new ticket, decided by plain rules: no AI and nothing leaves the system. Read by
+| App\Services\TicketSuggestions. Change a number or a word here to change what is suggested.
+*/
+
+return [
+    // How many projects are offered, best first.
+    'limit' => 5,
+    // Free time and leave are looked at from today over this many calendar days.
+    'window_days' => 7,
+
+    'points' => [
+        'same_service' => 40,   // the project asks for the chosen service
+        'word' => 5,            // each word of the request also found in the project's title, description or services
+        'word_max' => 25,
+        'skill' => ['beginner' => 10, 'intermediate' => 15, 'expert' => 20],
+        'skill_max' => 30,
+        'free_time' => 20,      // given in proportion to the free share of the window
+        'open_ticket' => -2,    // each open ticket the employee already has for this agency
+        'open_ticket_max' => -10,
+        'partly_available' => -10,
+        'unavailable' => -50,
+        'away_today' => -60,
+        'away_soon' => -10,
+    ],
+
+    // A first choice is called clear only when it matches the request and leads the next one by at least this much.
+    'clear_lead' => 10,
+
+    // Words that say nothing about which project a request belongs to.
+    'ignored_words' => [
+        'the', 'and', 'for', 'with', 'from', 'that', 'this', 'our', 'your', 'are', 'was', 'not', 'but', 'can', 'will', 'need', 'needs',
+        'please', 'new', 'add', 'make', 'create', 'update', 'change', 'fix', 'set', 'setup', 'project', 'ticket', 'client', 'work',
+        'when', 'what', 'who', 'how', 'into', 'have', 'has', 'should', 'would', 'some', 'more', 'all', 'any', 'its', 'their',
+    ],
+
+    // Words in a request that point to a work type (a key of config/ticket_templates.php), which brings its starting
+    // checklist. Each word found counts once; the type with the most wins and an earlier type wins a tie.
+    'work_type_words' => [
+        'workflow_fix' => ['workflow not', 'workflow is broken', 'automation not', 'automation is broken', 'not triggering', 'stopped sending'],
+        'workflow_build' => ['workflow', 'automation', 'follow up', 'follow-up', 'trigger'],
+        'funnel_page' => ['funnel', 'landing page', 'opt-in', 'sales page'],
+        'website_page' => ['website', 'web page', 'webpage', 'home page', 'homepage'],
+        'form_survey' => ['form', 'survey', 'quiz'],
+        'email_template' => ['email template', 'newsletter'],
+        'sms_template' => ['sms', 'text message'],
+        'pipeline_change' => ['pipeline', 'stage', 'opportunity'],
+        'custom_field_tag' => ['custom field', 'tag', 'tags'],
+        'calendar_setup' => ['calendar', 'booking', 'appointment'],
+        'integration' => ['integration', 'webhook', 'zapier', 'api', 'n8n', 'connect to'],
+        'domain_email_auth' => ['dns', 'domain', 'spf', 'dkim', 'dmarc'],
+        'a2p_compliance' => ['a2p', '10dlc', 'compliance'],
+        'import_migration' => ['import', 'migration', 'migrate'],
+        'reporting' => ['report', 'reporting', 'dashboard'],
+        'training_handover' => ['training', 'handover', 'walkthrough'],
+        'qa_testing' => ['testing', 'quality check'],
+        'bug_fix' => ['bug', 'broken', 'error', 'not working'],
+    ],
+
+    // Any of these suggests "high" priority. "urgent" is never suggested: a person chooses it.
+    'high_priority_words' => ['urgent', 'asap', 'immediately', 'broken', 'not working', 'is down', 'went down', 'cannot', "can't", 'losing'],
+];

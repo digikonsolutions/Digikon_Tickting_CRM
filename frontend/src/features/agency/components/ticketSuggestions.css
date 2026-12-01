@@ -1,0 +1,15 @@
+.tk-suggest { display: grid; gap: var(--space-3); }
+.tk-suggest > div[aria-live] { display: grid; gap: var(--space-3); }
+.tk-suggest-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.tk-suggest-ask p { margin: 0; }
+.tk-suggest-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.tk-suggest-item { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); }
+.tk-suggest-item.is-chosen { border-color: var(--color-text); }
+.tk-suggest-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.tk-suggest-head > div { display: grid; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.tk-suggest-head > div span { color: var(--color-muted); }
+.tk-suggest-reasons, .tk-suggest-warnings { margin: 0; padding-left: 1.1rem; list-style: disc; }
+.tk-suggest-reasons { color: var(--color-muted); }
+.tk-suggest-warnings { color: var(--color-text); font-weight: 600; }
+.tk-starter ul { margin: var(--space-2) 0 0; padding-left: 1.1rem; list-style: disc; }
+.tk-starter label { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }

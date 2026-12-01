@@ -8,6 +8,7 @@ import { FilePicker } from '../../briefs/components/FilePicker'
 import { PRIORITIES, uploadErrorMessage } from '../../briefs/briefData'
 import { ServiceFields } from '../../services/ServiceFields'
 import { buildFromAnswers, cleanDetails, typeOf } from '../../services/serviceCatalog'
+import { TicketSuggestions } from './TicketSuggestions'
 import '../../services/services.css'
 
 const FORM_ID = 'ticket-form'
@@ -27,6 +28,9 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
   const [notice, setNotice] = useState(null)
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
+  // The work type that came with an accepted suggestion; its checklist is sent only while the box stays ticked.
+  const [starter, setStarter] = useState(null)
+  const [useStarter, setUseStarter] = useState(true)
   const first = useRef(null)
 
   const loadCatalog = useCallback(() => authService.getServiceCatalog(), [])
@@ -69,6 +73,13 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
     return errors[name]?.[0] ?? Object.entries(errors).find(([field]) => field.startsWith(`.`))?.[1]?.[0]
   }
   const fieldError = (field) => error?.errors?.[field]?.[0]
+  // Accepting a suggestion only fills the form: every field can still be changed before the ticket is created.
+  function applySuggestion(item, answer) {
+    setProjectId(String(item.project.id))
+    setStarter(answer.work_type)
+    setUseStarter(true)
+    if (answer.priority === 'high') setValues((current) => (current.priority === 'normal' ? { ...current, priority: 'high' } : current))
+  }
 
   async function submit(event) {
     event.preventDefault()
@@ -79,6 +90,9 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
     const cleaned = cleanDetails(type, details, 'ticket')
     if (!editing || serviceType !== (ticket.service_type ?? null)) payload.service_type = serviceType
     if (!editing || JSON.stringify(cleaned) !== JSON.stringify(ticket.details ?? null)) payload.details = cleaned
+    if (starter && useStarter) {
+      payload.work_order = { work_type: starter.key, requirements: { acceptance_criteria: starter.acceptance }, checklist: starter.checklist.map((text) => ({ text })) }
+    }
     try {
       const { ticket: saved } = editing ? await authService.updateTicket(ticket.id, payload) : await authService.createProjectTicket(projectId, payload)
       let uploadNotice = null
@@ -110,6 +124,18 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
           </Select>
           <Input ref={first} id="ticket-title" label="Title" required maxLength={160} value={values.title} onChange={set('title')} error={fieldError('title')} />
           <Textarea id="ticket-description" label="Description" required rows={4} value={values.description} onChange={set('description')} error={fieldError('description')} helperText="What should be done, and how will you know it is finished?" />
+          {!editing && !noProjects && (
+            <TicketSuggestions title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} chosenProjectId={projectId} onUse={applySuggestion} />
+          )}
+          {starter && (
+            <div className="tk-starter">
+              <label>
+                <input type="checkbox" checked={useStarter} onChange={(event) => setUseStarter(event.target.checked)} />
+                Add the starting checklist for {starter.label}
+              </label>
+              {useStarter && starter.checklist.length > 0 && <ul aria-label="Starting checklist">{starter.checklist.map((text) => <li key={text}>{text}</li>)}</ul>}
+            </div>
+          )}
         </FormSection>
         <FormSection title="Planning">
           <FieldRow>
