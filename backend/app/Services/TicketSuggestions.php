@@ -3,12 +3,10 @@
 namespace App\Services;
 
 use App\Enums\Role;
-use App\Models\LeaveRequest;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Support\ServiceCatalog;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -21,7 +19,7 @@ use Illuminate\Support\Collection;
  */
 class TicketSuggestions
 {
-    public function __construct(private WorkItemScheduler $scheduler, private TicketTemplateRegistry $templates) {}
+    public function __construct(private StaffTime $staffTime, private TicketTemplateRegistry $templates) {}
 
     /**
      * @param  array{title: string, description?: string|null, service_type?: string|null, work_type?: string|null, estimated_hours?: float|int|string|null}  $request
@@ -37,16 +35,13 @@ class TicketSuggestions
 
         $projects = $this->openProjects($user);
         $employees = $projects->pluck('employee')->unique('id')->values();
-        $today = CarbonImmutable::now(config('app.timezone'))->startOfDay();
-        $until = $today->addDays(max(1, (int) config('ticket_suggestions.window_days')) - 1);
-        $leave = $this->leave($employees->pluck('id')->all(), $today, $until);
-        $time = $employees->mapWithKeys(fn (User $e): array => [$e->id => $this->freeTime($e, $today, $until, $leave->get($e->id, collect()))]);
+        $time = $this->staffTime->look($employees);
         $openTickets = $this->openTickets((int) $user->agency_id, $employees->pluck('id')->all());
 
         $words = $this->words($text.' '.mb_strtolower($serviceLabel));
         $rows = $projects->map(fn (WorkItem $project): array => $this->score(
             $project, $text.' '.mb_strtolower($serviceLabel), $words, $serviceType, $estimate,
-            $time[$project->employee_id], $leave->get($project->employee_id, collect()), (int) ($openTickets[$project->employee_id] ?? 0), $today,
+            $time[$project->employee_id], (int) ($openTickets[$project->employee_id] ?? 0),
         ))->sortBy([['can_create', 'desc'], ['score', 'desc'], ['project.id', 'asc']])->values();
 
         $first = $rows->first();
@@ -101,11 +96,10 @@ class TicketSuggestions
 
     /**
      * @param  list<string>  $words
-     * @param  array{free: float, capacity: float}  $time
-     * @param  Collection<int, LeaveRequest>  $leave
+     * @param  array{points: int, free: string, warnings: list<string>}  $time
      * @return array<string, mixed>
      */
-    private function score(WorkItem $project, string $text, array $words, ?string $serviceType, ?float $estimate, array $time, Collection $leave, int $openTickets, CarbonImmutable $today): array
+    private function score(WorkItem $project, string $text, array $words, ?string $serviceType, ?float $estimate, array $time, int $openTickets): array
     {
         $points = config('ticket_suggestions.points');
         $employee = $project->employee;
@@ -128,21 +122,16 @@ class TicketSuggestions
             $reasons[] = 'The project mentions: '.implode(', ', array_slice($shared, 0, 5)).'.';
         }
 
-        $skills = $employee->skills->filter(fn ($skill): bool => $this->skillMatches($text, mb_strtolower($skill->name)));
-        if ($skills->isNotEmpty()) {
-            $matched += min($points['skill_max'], $skills->sum(fn ($skill): int => $points['skill'][$skill->level] ?? 0));
-            $reasons[] = 'Matching skills: '.$skills->map(fn ($skill): string => "{$skill->name} ({$skill->level})")->implode(', ').'.';
+        [$skillPoints, $skillReason] = $this->skillMatch($employee, $text);
+        $matched += $skillPoints;
+        if ($skillReason !== null) {
+            $reasons[] = $skillReason;
         }
 
         $score += $matched;
 
-        if ($time['capacity'] > 0) {
-            $score += (int) round($points['free_time'] * $time['free'] / $time['capacity']);
-        }
-        $days = (int) config('ticket_suggestions.window_days');
-        $reasons[] = $time['free'] > 0
-            ? $this->number($time['free'])." h not yet booked in the next {$days} days."
-            : "No free time in the next {$days} days.";
+        $score += $time['points'];
+        $reasons[] = $time['free'];
 
         if ($openTickets > 0) {
             $score += max($points['open_ticket_max'], $openTickets * $points['open_ticket']);
@@ -153,25 +142,7 @@ class TicketSuggestions
             default => "{$openTickets} open tickets on your projects.",
         };
 
-        $availability = $employee->employeeProfile?->availability ?? 'available';
-        if ($availability === 'unavailable') {
-            $score += $points['unavailable'];
-            $warnings[] = 'Marked as not available at the moment.';
-        } elseif ($availability === 'partial') {
-            $score += $points['partly_available'];
-            $warnings[] = 'Marked as partly available.';
-        }
-
-        $now = $leave->first(fn (LeaveRequest $l): bool => $l->start_date->toDateString() <= $today->toDateString() && ! $l->half_day);
-        if ($now !== null) {
-            $score += $points['away_today'];
-            $warnings[] = 'Away until '.$now->end_date->format('j M').'.';
-        } elseif (($next = $leave->first()) !== null) {
-            $score += $points['away_soon'];
-            $warnings[] = $next->half_day
-                ? 'Away for half a day on '.$next->start_date->format('j M').'.'
-                : 'Away from '.$next->start_date->format('j M').' to '.$next->end_date->format('j M').'.';
-        }
+        array_push($warnings, ...$time['warnings']);
 
         // The same limit the planner enforces on creation: a project with planned hours cannot be over-filled.
         $total = round($project->scheduledHours(), 2);
@@ -193,44 +164,6 @@ class TicketSuggestions
             'score' => $score,
             'matched' => $matched,
         ];
-    }
-
-    /**
-     * Unbooked and total working hours of one employee in the window. A day of approved leave holds nothing, half a day
-     * of leave at most half of one.
-     *
-     * @param  Collection<int, LeaveRequest>  $leave
-     * @return array{free: float, capacity: float}
-     */
-    private function freeTime(User $employee, CarbonImmutable $from, CarbonImmutable $to, Collection $leave): array
-    {
-        $days = collect($this->scheduler->dailyAvailability($employee, $from, $to));
-        $daily = WorkItemScheduler::dailyCapacityUnits() / 100;
-        $free = $days->sum(function (array $day) use ($leave, $daily): float {
-            $away = $leave->first(fn (LeaveRequest $l): bool => $l->start_date->toDateString() <= $day['date'] && $l->end_date->toDateString() >= $day['date']);
-
-            return match (true) {
-                $away === null => (float) $day['available_hours'],
-                (bool) $away->half_day => min((float) $day['available_hours'], $daily / 2),
-                default => 0.0,
-            };
-        });
-
-        return ['free' => round($free, 2), 'capacity' => $days->where('working_day', true)->count() * $daily];
-    }
-
-    /**
-     * Approved leave touching the window, earliest first, per employee.
-     *
-     * @param  list<int>  $employeeIds
-     * @return Collection<int, Collection<int, LeaveRequest>>
-     */
-    private function leave(array $employeeIds, CarbonImmutable $from, CarbonImmutable $to): Collection
-    {
-        return LeaveRequest::query()
-            ->whereIn('user_id', $employeeIds)->where('status', 'approved')
-            ->whereDate('start_date', '<=', $to->toDateString())->whereDate('end_date', '>=', $from->toDateString())
-            ->orderBy('start_date')->get()->groupBy('user_id');
     }
 
     /**
@@ -272,6 +205,25 @@ class TicketSuggestions
 
         return $template === null ? null : [
             'key' => $key, 'label' => $template['label'], 'checklist' => $template['checklist'], 'acceptance' => $template['acceptance'],
+        ];
+    }
+
+    /**
+     * What a person's skills are worth against a (lower-case) request, and the line that says which matched.
+     *
+     * @return array{0: int, 1: string|null}
+     */
+    public function skillMatch(User $person, string $text): array
+    {
+        $points = config('ticket_suggestions.points');
+        $skills = $person->skills->filter(fn ($skill): bool => $this->skillMatches($text, mb_strtolower($skill->name)));
+        if ($skills->isEmpty()) {
+            return [0, null];
+        }
+
+        return [
+            (int) min($points['skill_max'], $skills->sum(fn ($skill): int => $points['skill'][$skill->level] ?? 0)),
+            'Matching skills: '.$skills->map(fn ($skill): string => "{$skill->name} ({$skill->level})")->implode(', ').'.',
         ];
     }
 

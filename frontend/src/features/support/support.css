@@ -54,6 +54,14 @@
 .sup-side dd { margin: 0; color: var(--color-heading); overflow-wrap: anywhere; }
 .sup-side .ui-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .sup-fields { display: grid; gap: var(--space-3); }
+.sup-suggest { display: grid; gap: var(--space-3); min-width: 0; padding-top: var(--space-3); border-top: 1px solid var(--color-border-soft); }
+.sup-suggest > div[aria-live] { display: grid; gap: var(--space-3); }
+.sup-suggest-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.sup-suggest-list > li { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.sup-suggest-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
+.sup-suggest-reasons, .sup-suggest-warnings { margin: 0; padding-left: 1.1rem; list-style: disc; font-size: var(--text-base); }
+.sup-suggest-reasons { color: var(--color-muted); }
+.sup-suggest-warnings { color: var(--color-text); font-weight: 600; }
 .sup-banner { border: 1px solid var(--color-border-strong); border-left: 4px solid var(--brand); border-radius: var(--radius-control); padding: var(--space-3); background: var(--color-card); display: grid; gap: var(--space-2); }
 .sup-banner.is-waiting { border-left-color: var(--color-warning-500); background: var(--color-warning-50); }
 .sup-banner.is-resolved { border-left-color: var(--color-success-700); }

@@ -17,6 +17,7 @@ import { ScopePanel } from '../components/ScopePanel'
 import { ApprovalsPanel, RelationsPanel } from '../components/SidePanels'
 import { TimeTab } from '../components/TimeTab'
 import { NotMine } from '../components/NotMine'
+import { AssigneeSuggestion } from '../components/AssigneeSuggestion'
 import { TransitionModal } from '../components/TransitionModal'
 import '../support.css'
 
@@ -140,6 +141,7 @@ export function StaffTicketPage() {
                 <Select label="Priority" value={ticket.priority} onChange={(event) => change(() => authService.updateStaffTicket(ticket.ref, { priority: event.target.value }), 'Priority changed.')}>
                   {PRIORITY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </Select>
+                {!finished && !ticket.is_legacy && <AssigneeSuggestion key={ticket.ref} ticket={ticket} onAssign={assign} />}
               </div>
             ) : (
               <dl>

@@ -42,6 +42,15 @@ class TicketDrafts
         return config('ai.driver') === 'fake';
     }
 
+    /** What this agency has used and has left today (see AiBudget::allowance). @return array{limit: int, used: int, left: int, paused: bool} */
+    public function allowance(User $user): array
+    {
+        // The smallest call there can be: instructions and a full reply, with nothing typed.
+        $next = $this->testMode() ? 0.0 : $this->estimate($this->request('', '', null));
+
+        return $this->budget->allowance((int) $user->agency_id, $next);
+    }
+
     /**
      * @param  array{title: string, description?: string|null, service_type?: string|null}  $input
      * @return array{draft: array<string, mixed>|null, message: string|null, reused: bool}

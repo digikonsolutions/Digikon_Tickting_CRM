@@ -238,6 +238,7 @@ Route::middleware(['web', 'auth', 'role:admin,employee'])->prefix('staff')->grou
     Route::get('/tickets/{ref}', [StaffTicketController::class, 'show'])->where('ref', '[A-Za-z]+-[0-9]+');
     Route::post('/tickets/{ref}/transition', [StaffTicketController::class, 'transition'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/assign', [StaffTicketController::class, 'assign'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
+    Route::post('/tickets/{ref}/assignee-suggestion', [StaffTicketController::class, 'suggestAssignee'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/return', [StaffTicketController::class, 'sendBack'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::patch('/tickets/{ref}', [StaffTicketController::class, 'update'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/convert', [StaffTicketController::class, 'convert'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');

@@ -20,8 +20,10 @@ return [
     // Which agencies may use it: empty = none, '*' = all, otherwise agency ids separated by commas.
     'agencies' => (string) env('AI_AGENCY_IDS', ''),
 
-    // Calls a day for the whole installation, and the most that may ever be spent (US dollars).
+    // Calls a day for the whole installation and for any one agency (an agency sees its own count and what is left),
+    // and the most that may ever be spent (US dollars).
     'daily_call_limit' => (int) env('AI_DAILY_CALL_LIMIT', 50),
+    'agency_daily_limit' => (int) env('AI_AGENCY_DAILY_LIMIT', 50),
     'budget_usd' => (float) env('AI_BUDGET_USD', 6),
 
     // The model, its list price per million tokens (prompts up to 100K) and the longest reply asked for. Change the

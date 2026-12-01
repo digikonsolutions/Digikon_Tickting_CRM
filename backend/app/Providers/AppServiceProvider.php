@@ -36,6 +36,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \App\Services\Support\SupportSettings::apply();
+        // However a ticket gets its owner, the open assignee suggestion (if any) records who it was. Never in the way.
+        \App\Models\Ticket::updated(function (\App\Models\Ticket $ticket): void {
+            if ($ticket->wasChanged('assigned_to_id') && $ticket->assigned_to_id !== null) {
+                rescue(fn () => app(\App\Services\Support\AssigneeSuggestions::class)->decided($ticket));
+            }
+        });
         // Read from config here: in bootstrap/app.php the .env file has not been loaded yet.
         if ($proxies = config('attendance.trusted_proxies')) {
             \Illuminate\Http\Middleware\TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', (string) $proxies)));

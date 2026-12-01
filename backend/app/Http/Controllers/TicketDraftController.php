@@ -8,14 +8,19 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-/** "Help me fill this ticket": whether the helper is offered, and one draft. No ticket is created here. */
+/** "Help me fill this ticket": whether the helper is offered and how much is left, and one draft. No ticket is created here. */
 class TicketDraftController extends Controller
 {
     public function status(Request $request, TicketDrafts $drafts): JsonResponse
     {
         $available = $drafts->available($request->user());
 
-        return response()->json(['available' => $available, 'test_mode' => $available && $drafts->testMode()]);
+        // Only counts are read here: asking this never calls the AI.
+        return response()->json([
+            'available' => $available,
+            'test_mode' => $available && $drafts->testMode(),
+            'usage' => $available ? $drafts->allowance($request->user()) : null,
+        ]);
     }
 
     public function store(Request $request, TicketDrafts $drafts): JsonResponse
@@ -26,6 +31,8 @@ class TicketDraftController extends Controller
             'service_type' => ['nullable', 'string', Rule::in(ServiceCatalog::keys())],
         ]);
 
-        return response()->json($drafts->draft($request->user(), $data) + ['test_mode' => $drafts->testMode()]);
+        $result = $drafts->draft($request->user(), $data);
+
+        return response()->json($result + ['test_mode' => $drafts->testMode(), 'usage' => $drafts->allowance($request->user())]);
     }
 }

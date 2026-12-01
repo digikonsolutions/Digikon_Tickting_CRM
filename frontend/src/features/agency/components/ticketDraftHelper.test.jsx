@@ -140,6 +140,38 @@ describe('ticket draft helper', () => {
     expect(screen.getByLabelText(/Estimated hours/)).toHaveValue(null)
   })
 
+  it('shows what was used and what is left, and updates it from the answer without asking again', async () => {
+    const user = userEvent.setup()
+    api.getTicketDraftStatus.mockResolvedValue({ available: true, test_mode: false, usage: { limit: 50, used: 2, left: 48, paused: false } })
+    api.draftTicket.mockResolvedValue({ draft, message: null, reused: false, usage: { limit: 50, used: 3, left: 47, paused: false } })
+    open()
+
+    expect(await screen.findByText('AI help today: 2 used, 48 left (limit 50 a day).')).toBeInTheDocument()
+    expect(screen.getByText(/to Anthropic, an AI company/)).toBeInTheDocument()
+    expect(screen.queryByText(/Test mode/)).not.toBeInTheDocument()
+    // Opening the form and typing never calls the AI.
+    await user.type(screen.getByLabelText(/^Title/), 'booking')
+    expect(api.draftTicket).not.toHaveBeenCalled()
+
+    await user.click(await helpButton())
+    expect(await screen.findByText('AI help today: 3 used, 47 left (limit 50 a day).')).toBeInTheDocument()
+    expect(api.draftTicket).toHaveBeenCalledTimes(1)
+    expect(api.getTicketDraftStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('says when the day is used up or the help is paused, and when an answer was a saved one', async () => {
+    const user = userEvent.setup()
+    api.getTicketDraftStatus.mockResolvedValue({ available: true, test_mode: false, usage: { limit: 3, used: 3, left: 0, paused: false } })
+    api.draftTicket.mockResolvedValue({ draft, message: null, reused: true, usage: { limit: 3, used: 3, left: 0, paused: true } })
+    open()
+    expect(await screen.findByText(/3 used, 0 left .* It starts again tomorrow\./)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/^Title/), 'booking')
+    await user.click(await helpButton())
+    expect(await screen.findByText('Saved answer from before: nothing was used.')).toBeInTheDocument()
+    expect(screen.getByText('AI help is paused for now. Please fill in the ticket yourself.')).toBeInTheDocument()
+  })
+
   it('says why there is no draft, such as the daily limit', async () => {
     const user = userEvent.setup()
     api.draftTicket.mockResolvedValue({ draft: null, message: 'The AI helper has reached its limit for today.' })

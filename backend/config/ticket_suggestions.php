@@ -29,6 +29,24 @@ return [
     // A first choice is called clear only when it matches the request and leads the next one by at least this much.
     'clear_lead' => 10,
 
+    // Support tickets (App\Services\Support\AssigneeSuggestions): who on the staff should take one.
+    'support' => [
+        'points' => [
+            'same_agency' => 40,     // already assigned to the ticket's agency
+            'department' => 15,      // their department does this service
+            'similar' => 3,          // each finished ticket of the same service or type
+            'similar_max' => 15,
+            'capability' => 30,      // holds the capability the ticket's team needs
+            'open_ticket' => -4,     // each unfinished support ticket they own
+            'urgent_ticket' => -4,   // on top, for each of those that is urgent
+            'load_max' => -24,
+        ],
+        // Which employee departments do each service (a key of config/support.php services).
+        'departments' => ['ghl' => ['ghl'], 'ai' => ['ghl', 'software'], 'n8n_api' => ['software', 'ghl'], 'website_funnel' => ['web', 'ghl', 'design']],
+        // A ticket team (config/support.php types) that needs a particular staff capability.
+        'team_capability' => ['finance' => 'finance', 'delivery_manager' => 'delivery_manager'],
+    ],
+
     // Words that say nothing about which project a request belongs to.
     'ignored_words' => [
         'the', 'and', 'for', 'with', 'from', 'that', 'this', 'our', 'your', 'are', 'was', 'not', 'but', 'can', 'will', 'need', 'needs',

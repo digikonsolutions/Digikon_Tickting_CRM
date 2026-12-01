@@ -1441,6 +1441,11 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { message: '' }
     return request(`/staff/tickets/${encodeURIComponent(ref)}/return`, { method: 'POST', body: JSON.stringify({ reason }) })
   },
+  // Who on the staff suits a support ticket, by rules on the server. Assigns nothing.
+  async suggestAssignee(ref) {
+    if (AUTH_MODE === 'mock') return { suggestions: [], clear: false, message: 'Suggestions need the live server.', reviewer: null, reviewer_message: null, record: { decided: 0, accepted: 0 } }
+    return request(`/staff/tickets/${encodeURIComponent(ref)}/assignee-suggestion`, { method: 'POST' })
+  },
   async assignStaffTicket(ref, data) {
     if (AUTH_MODE === 'mock') return { ticket: { ref } }
     return request(`/staff/tickets/${encodeURIComponent(ref)}/assign`, { method: 'POST', body: JSON.stringify(data) })

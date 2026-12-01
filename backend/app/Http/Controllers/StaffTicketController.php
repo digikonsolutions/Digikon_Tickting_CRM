@@ -135,6 +135,16 @@ class StaffTicketController extends Controller
         return response()->json(['ticket' => TicketPresenter::staff($this->load($ticket), $request->user())]);
     }
 
+    /** "Who should take this?" for the people who route work. Assigns nothing. */
+    public function suggestAssignee(Request $request, string $ref, \App\Services\Support\AssigneeSuggestions $suggestions): JsonResponse
+    {
+        $ticket = $this->find($request, $ref);
+        abort_unless(StaffCapability::manages($request->user()), 403, 'Only triage or a delivery manager can assign tickets.');
+        abort_unless($ticket->usesLifecycle() && ! in_array($ticket->status, ['resolved', 'closed', 'rejected'], true), 422, 'Only an unfinished support ticket can be assigned.');
+
+        return response()->json($suggestions->suggest($ticket, $request->user()));
+    }
+
     /** Priority, kind and service: the fields triage sets. Each change is audited. */
     public function update(Request $request, string $ref, SupportTicketService $service): JsonResponse
     {

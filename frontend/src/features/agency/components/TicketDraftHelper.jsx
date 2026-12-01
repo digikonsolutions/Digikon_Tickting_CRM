@@ -15,6 +15,9 @@ export function TicketDraftHelper({ title, description, hours, serviceType, onUs
   const [answer, setAnswer] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
+  // The counts that came back with the latest draft; until then, the ones read when the form opened.
+  const [used, setUsed] = useState(null)
+  const usage = used ?? status?.usage ?? null
   const named = title.trim() !== ''
 
   if (!status?.available) return null
@@ -25,7 +28,9 @@ export function TicketDraftHelper({ title, description, hours, serviceType, onUs
     setError(null)
     setAnswer(null)
     try {
-      setAnswer(await authService.draftTicket({ title: title.trim(), description: description.trim().slice(0, 5000), ...(serviceType ? { service_type: serviceType } : {}) }))
+      const result = await authService.draftTicket({ title: title.trim(), description: description.trim().slice(0, 5000), ...(serviceType ? { service_type: serviceType } : {}) })
+      setAnswer(result)
+      if (result.usage) setUsed(result.usage)
     } catch (reason) {
       setError(reason)
     } finally {
@@ -42,10 +47,22 @@ export function TicketDraftHelper({ title, description, hours, serviceType, onUs
         <Button type="button" variant="secondary" onClick={ask} disabled={!named} loading={loading} loadingText="Writing…">Help me fill this ticket</Button>
         <p className="ui-field-help">{named ? 'Writes a draft for you to check. Never include passwords.' : 'Write a few words in the title first.'}</p>
       </div>
-      {status.test_mode && <p className="ui-field-help">Test mode: replies are samples made by simple rules, not by AI.</p>}
+      <p className="ui-field-help">
+        {status.test_mode
+          ? 'Test mode: replies are samples made by simple rules, not by AI.'
+          : 'Pressing the button sends the title, description and chosen service to Anthropic, an AI company. Leave out private personal details.'}
+      </p>
+      {usage && (
+        <p className="tk-usage" role="status">
+          {usage.paused
+            ? 'AI help is paused for now. Please fill in the ticket yourself.'
+            : `AI help today: ${usage.used} used, ${usage.left} left (limit ${usage.limit} a day).${usage.left === 0 ? ' It starts again tomorrow.' : ''}`}
+        </p>
+      )}
       <ApiErrorMessage error={error} />
       <div aria-live="polite">
         {answer?.message && <Alert variant="info">{answer.message}</Alert>}
+        {answer?.reused && draft && <p className="ui-field-help">Saved answer from before: nothing was used.</p>}
         {draft && (
           <section className="tk-suggest-item" aria-label="Draft ticket">
             <div className="tk-suggest-head">

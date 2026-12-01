@@ -30,7 +30,7 @@ class TicketDraftTest extends TestCase
     {
         parent::setUp();
         // The shipped defaults, whatever the developer's own .env has switched on for trying the helper.
-        config(['ai.enabled' => false, 'ai.driver' => 'none', 'ai.agencies' => '', 'ai.api_key' => null, 'ai.daily_call_limit' => 50, 'ai.budget_usd' => 6.0]);
+        config(['ai.enabled' => false, 'ai.driver' => 'none', 'ai.agencies' => '', 'ai.api_key' => null, 'ai.daily_call_limit' => 50, 'ai.agency_daily_limit' => 50, 'ai.budget_usd' => 6.0]);
         $this->agency = Agency::create(['name' => 'Northwind']);
         $this->owner = User::factory()->create(['role' => Role::AgencyOwner, 'agency_id' => $this->agency->id]);
         // Nothing here may reach the network.
@@ -40,7 +40,7 @@ class TicketDraftTest extends TestCase
     public function test_it_is_off_until_switched_on(): void
     {
         $this->assertFalse(config('ai.enabled'));
-        $this->actingAs($this->owner)->getJson('/api/agency/ticket-draft')->assertOk()->assertExactJson(['available' => false, 'test_mode' => false]);
+        $this->actingAs($this->owner)->getJson('/api/agency/ticket-draft')->assertOk()->assertExactJson(['available' => false, 'test_mode' => false, 'usage' => null]);
         $this->ask(['title' => 'Booking form'])->assertNotFound();
         $this->assertSame(0, AiUsage::query()->count());
     }
@@ -118,6 +118,47 @@ class TicketDraftTest extends TestCase
 
         $this->travel(1)->days();
         $this->ask(['title' => 'Third'])->assertJsonPath('draft.title', 'Third');
+    }
+
+    public function test_an_agency_sees_its_own_used_and_left_counts_and_asking_costs_nothing(): void
+    {
+        $this->on();
+        config(['ai.driver' => 'paid', 'ai.agency_daily_limit' => 3]);
+        $writer = $this->writer(new WriterReply($this->good(), 10, 10));
+        $this->actingAs($this->owner)->getJson('/api/agency/ticket-draft')->assertJsonPath('usage', ['limit' => 3, 'used' => 0, 'left' => 3, 'paused' => false]);
+        $this->assertSame(0, $writer->calls);
+
+        $this->ask(['title' => 'First'])->assertJsonPath('usage.used', 1)->assertJsonPath('usage.left', 2);
+        // The same request again is a saved reply: no call, nothing used.
+        $this->ask(['title' => 'First'])->assertJsonPath('reused', true)->assertJsonPath('usage.used', 1);
+        $this->assertSame(1, $writer->calls);
+
+        $other = Agency::create(['name' => 'Contoso']);
+        $theirs = User::factory()->create(['role' => Role::AgencyOwner, 'agency_id' => $other->id]);
+        $this->actingAs($theirs)->getJson('/api/agency/ticket-draft')->assertJsonPath('usage.used', 0)->assertJsonPath('usage.left', 3);
+
+        $this->ask(['title' => 'Second']);
+        $this->ask(['title' => 'Third'])->assertJsonPath('usage.left', 0);
+        $this->ask(['title' => 'Fourth'])->assertJsonPath('draft', null)->assertJsonPath('message', AiBudget::DAY_FULL);
+        $this->assertSame(3, $writer->calls);
+
+        // One agency reaching its own limit leaves the others theirs.
+        $this->actingAs($theirs)->postJson('/api/agency/ticket-draft', ['title' => 'Mine'])->assertJsonPath('message', null);
+    }
+
+    public function test_what_is_left_honours_the_limit_for_everyone_and_the_budget_without_showing_money(): void
+    {
+        $this->on();
+        config(['ai.driver' => 'paid', 'ai.daily_call_limit' => 2]);
+        $this->writer(new WriterReply($this->good(), 10, 10));
+        $this->ask(['title' => 'First']);
+        $this->actingAs($this->owner)->getJson('/api/agency/ticket-draft')->assertJsonPath('usage.left', 1);
+
+        config(['ai.budget_usd' => 0.0]);
+        $response = $this->actingAs($this->owner)->getJson('/api/agency/ticket-draft')
+            ->assertJsonPath('usage.left', 0)->assertJsonPath('usage.paused', true);
+        $this->assertStringNotContainsString('usd', $response->getContent());
+        $this->assertStringNotContainsString('spent', $response->getContent());
     }
 
     public function test_real_costs_are_counted_and_the_budget_is_never_passed(): void
