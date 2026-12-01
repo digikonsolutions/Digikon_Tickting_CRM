@@ -1,0 +1,70 @@
+import { useCallback, useState } from 'react'
+import { authService } from '../../../auth/authService'
+import { useAsync } from '../../../hooks/useAsync'
+import { Alert, Button } from '../../../components/ui'
+import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
+import './ticketSuggestions.css'
+
+const label = (value) => value[0].toUpperCase() + value.slice(1)
+
+// "Help me fill this ticket": asks for one draft when pressed and shows it to be read first. Using it only fills the
+// form. The button is not drawn at all unless the server offers the helper to this agency.
+export function TicketDraftHelper({ title, description, serviceType, onUse }) {
+  const loadStatus = useCallback(async () => (await authService.getTicketDraftStatus?.()) ?? { available: false }, [])
+  const status = useAsync(loadStatus).data
+  const [answer, setAnswer] = useState(null)
+  const [error, setError] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const named = title.trim() !== ''
+
+  if (!status?.available) return null
+
+  async function ask() {
+    if (loading || !named) return
+    setLoading(true)
+    setError(null)
+    setAnswer(null)
+    try {
+      setAnswer(await authService.draftTicket({ title: title.trim(), description: description.trim().slice(0, 5000), ...(serviceType ? { service_type: serviceType } : {}) }))
+    } catch (reason) {
+      setError(reason)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const draft = answer?.draft
+  return (
+    <div className="tk-suggest">
+      <div className="tk-suggest-ask">
+        <Button type="button" variant="secondary" onClick={ask} disabled={!named} loading={loading} loadingText="Writing…">Help me fill this ticket</Button>
+        <p className="ui-field-help">{named ? 'Writes a draft for you to check. Never include passwords.' : 'Write a few words in the title first.'}</p>
+      </div>
+      {status.test_mode && <p className="ui-field-help">Test mode: replies are samples made by simple rules, not by AI.</p>}
+      <ApiErrorMessage error={error} />
+      <div aria-live="polite">
+        {answer?.message && <Alert variant="info">{answer.message}</Alert>}
+        {draft && (
+          <section className="tk-suggest-item" aria-label="Draft ticket">
+            <div className="tk-suggest-head">
+              <div>
+                <strong>{draft.title}</strong>
+                <span>{[draft.work_type_label, `${label(draft.priority)} priority`].filter(Boolean).join(' · ')}</span>
+              </div>
+              <Button type="button" size="sm" onClick={() => { onUse(draft); setAnswer(null) }}>Use this draft</Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => setAnswer(null)}>Dismiss</Button>
+            </div>
+            <p className="tk-draft-text">{draft.description}</p>
+            {draft.checklist.length > 0 && <ul className="tk-suggest-reasons" aria-label="Draft checklist">{draft.checklist.map((text) => <li key={text}>{text}</li>)}</ul>}
+            {draft.questions.length > 0 && (
+              <>
+                <strong>Answer these in the description if you can</strong>
+                <ul className="tk-suggest-reasons" aria-label="Missing details">{draft.questions.map((text) => <li key={text}>{text}</li>)}</ul>
+              </>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
+  )
+}

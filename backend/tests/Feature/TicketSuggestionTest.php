@@ -93,6 +93,18 @@ class TicketSuggestionTest extends TestCase
         $response->assertJsonPath('work_type', null);
     }
 
+    public function test_a_long_skill_name_matches_on_its_telling_words(): void
+    {
+        $this->gym->employee->skills()->create(['name' => 'GHL Workflow Automation', 'level' => 'intermediate']);
+        $this->gym->employee->skills()->create(['name' => 'Booking Calendars', 'level' => 'intermediate']);
+        $this->gym->employee->skills()->create(['name' => 'CRM Configuration', 'level' => 'intermediate']);
+
+        $reasons = implode(' | ', $this->suggest(['title' => 'One calendar and a workflow configuration'])->json('suggestions.0.reasons'));
+
+        $this->assertStringContainsString('Matching skills: Booking Calendars (intermediate), GHL Workflow Automation (intermediate).', $reasons);
+        $this->assertStringNotContainsString('CRM', $reasons);
+    }
+
     public function test_leave_lowers_the_rank_and_shows_only_the_dates(): void
     {
         LeaveRequest::create([
@@ -135,6 +147,19 @@ class TicketSuggestionTest extends TestCase
         $full = $this->suggest(['title' => 'Dentist booking form', 'estimated_hours' => 50]);
         $full->assertJsonPath('clear', false);
         $this->assertStringContainsString('No open project has enough hours left', $full->json('message'));
+    }
+
+    public function test_a_better_match_without_room_is_named_and_always_shown(): void
+    {
+        config(['ticket_suggestions.limit' => 1]);
+        $this->gym->employee->skills()->create(['name' => 'Reminder', 'level' => 'beginner']);
+        $this->ticket($this->dentist, 10);
+
+        $response = $this->suggest(['title' => 'Dentist booking site reminder', 'estimated_hours' => 1]);
+
+        $response->assertOk()->assertJsonPath('clear', false)->assertJsonCount(1, 'suggestions')
+            ->assertJsonPath('suggestions.0.project.id', $this->dentist->id)->assertJsonPath('suggestions.0.can_create', false);
+        $this->assertStringContainsString('The closest match, Dentist booking site, does not have enough hours left.', $response->json('message'));
     }
 
     public function test_another_agency_is_never_read_or_named(): void

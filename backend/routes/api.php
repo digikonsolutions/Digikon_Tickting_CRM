@@ -205,6 +205,11 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Which open project and employee suit a ticket that is being written, by plain rules. Creates nothing.
     Route::post('/ticket-suggestions', \App\Http\Controllers\TicketSuggestionController::class)
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
+    // The AI helper that drafts a ticket's text (off unless switched on; see config/ai.php). Creates no ticket.
+    Route::middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order'])->prefix('ticket-draft')->group(function () {
+        Route::get('/', [\App\Http\Controllers\TicketDraftController::class, 'status']);
+        Route::post('/', [\App\Http\Controllers\TicketDraftController::class, 'store']);
+    });
     // White-label branding: everyone in the agency reads it; only the owner changes it.
     Route::get('/branding', [AgencyBrandingController::class, 'show'])
         ->middleware(['auth', 'role:agency_owner,agency_client,agency_member', 'agency.active']);

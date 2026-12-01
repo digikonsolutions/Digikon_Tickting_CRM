@@ -9,6 +9,7 @@ import { PRIORITIES, uploadErrorMessage } from '../../briefs/briefData'
 import { ServiceFields } from '../../services/ServiceFields'
 import { buildFromAnswers, cleanDetails, typeOf } from '../../services/serviceCatalog'
 import { TicketSuggestions } from './TicketSuggestions'
+import { TicketDraftHelper } from './TicketDraftHelper'
 import '../../services/services.css'
 
 const FORM_ID = 'ticket-form'
@@ -28,7 +29,7 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
   const [notice, setNotice] = useState(null)
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
-  // The work type that came with an accepted suggestion; its checklist is sent only while the box stays ticked.
+  // The checklist that came with an accepted suggestion or draft; it is sent only while the box stays ticked.
   const [starter, setStarter] = useState(null)
   const [useStarter, setUseStarter] = useState(true)
   const first = useRef(null)
@@ -76,9 +77,17 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
   // Accepting a suggestion only fills the form: every field can still be changed before the ticket is created.
   function applySuggestion(item, answer) {
     setProjectId(String(item.project.id))
-    setStarter(answer.work_type)
+    // A checklist already taken from a draft is kept: choosing a person is not a reason to replace it.
+    setStarter((current) => (current?.fromDraft ? current : answer.work_type))
     setUseStarter(true)
     if (answer.priority === 'high') setValues((current) => (current.priority === 'normal' ? { ...current, priority: 'high' } : current))
+  }
+  function applyDraft(draft) {
+    setTouched({ title: true, description: true })
+    setValues((current) => ({ ...current, title: draft.title, description: draft.description, priority: current.priority === 'normal' ? draft.priority : current.priority }))
+    if (draft.checklist.length === 0) return
+    setStarter({ key: draft.work_type, label: draft.work_type_label ?? 'this ticket', acceptance: draft.acceptance, checklist: draft.checklist, fromDraft: true })
+    setUseStarter(true)
   }
 
   async function submit(event) {
@@ -91,7 +100,11 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
     if (!editing || serviceType !== (ticket.service_type ?? null)) payload.service_type = serviceType
     if (!editing || JSON.stringify(cleaned) !== JSON.stringify(ticket.details ?? null)) payload.details = cleaned
     if (starter && useStarter) {
-      payload.work_order = { work_type: starter.key, requirements: { acceptance_criteria: starter.acceptance }, checklist: starter.checklist.map((text) => ({ text })) }
+      payload.work_order = {
+        ...(starter.key ? { work_type: starter.key } : {}),
+        ...(starter.acceptance ? { requirements: { acceptance_criteria: starter.acceptance } } : {}),
+        checklist: starter.checklist.map((text) => ({ text })),
+      }
     }
     try {
       const { ticket: saved } = editing ? await authService.updateTicket(ticket.id, payload) : await authService.createProjectTicket(projectId, payload)
@@ -124,6 +137,7 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
           </Select>
           <Input ref={first} id="ticket-title" label="Title" required maxLength={160} value={values.title} onChange={set('title')} error={fieldError('title')} />
           <Textarea id="ticket-description" label="Description" required rows={4} value={values.description} onChange={set('description')} error={fieldError('description')} helperText="What should be done, and how will you know it is finished?" />
+          {!editing && !noProjects && <TicketDraftHelper title={values.title} description={values.description} serviceType={serviceType} onUse={applyDraft} />}
           {!editing && !noProjects && (
             <TicketSuggestions title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} chosenProjectId={projectId} onUse={applySuggestion} />
           )}

@@ -32,7 +32,7 @@ class TicketSuggestions
         $serviceType = $request['service_type'] ?? null;
         $serviceLabel = ServiceCatalog::has($serviceType) ? ServiceCatalog::types()[$serviceType]['label'] : '';
         $text = mb_strtolower(trim($request['title'].' '.($request['description'] ?? '')));
-        $workType = $this->workType($text, $request['work_type'] ?? null);
+        $workType = $this->workTypeFor($text, $request['work_type'] ?? null);
         $estimate = isset($request['estimated_hours']) && $request['estimated_hours'] !== '' ? (float) $request['estimated_hours'] : null;
 
         $projects = $this->openProjects($user);
@@ -51,21 +51,36 @@ class TicketSuggestions
 
         $first = $rows->first();
         $second = $rows->get(1);
-        $clear = $first !== null && $first['can_create'] && $first['matched']
+        // A project that fits the request at least as well but cannot take the ticket must be said, not passed over.
+        $full = $first !== null && $first['can_create']
+            ? $rows->first(fn (array $row): bool => ! $row['can_create'] && $row['matched'] > 0 && $row['matched'] >= $first['matched'])
+            : null;
+        $clear = $full === null && $first !== null && $first['can_create'] && $first['matched'] > 0
             && ($second === null || ! $second['can_create'] || $first['score'] - $second['score'] >= (int) config('ticket_suggestions.clear_lead'));
+        $shown = $rows->take((int) config('ticket_suggestions.limit'));
+        if ($full !== null && ! $shown->contains(fn (array $row): bool => $row['project']['id'] === $full['project']['id'])) {
+            $shown = $shown->slice(0, -1)->push($full);
+        }
 
         return [
-            'suggestions' => $rows->take((int) config('ticket_suggestions.limit'))->map(fn (array $row): array => array_diff_key($row, ['score' => 0, 'matched' => 0]))->all(),
+            'suggestions' => $shown->map(fn (array $row): array => array_diff_key($row, ['score' => 0, 'matched' => 0]))->values()->all(),
             'clear' => $clear,
             'message' => match (true) {
                 $first === null => 'There is no open project with an active employee yet. Create a project first.',
                 ! $first['can_create'] => 'No open project has enough hours left for this ticket. Lower the estimate or add hours to a project.',
+                $full !== null => "The closest match, {$full['project']['title']}, does not have enough hours left. Add hours to it or choose another.",
                 ! $clear => 'There is no single clear choice. Check the reasons and choose the one you want.',
                 default => null,
             },
             'work_type' => $workType,
-            'priority' => $this->found($text, config('ticket_suggestions.high_priority_words', [])) > 0 ? 'high' : 'normal',
+            'priority' => $this->priorityFor($text),
         ];
+    }
+
+    /** "high" when the (lower-case) words say something is broken or pressing; "urgent" is a person's choice. */
+    public function priorityFor(string $text): string
+    {
+        return $this->found($text, config('ticket_suggestions.high_priority_words', [])) > 0 ? 'high' : 'normal';
     }
 
     /** Open projects of the caller's agency whose employee still holds an active assignment. @return Collection<int, WorkItem> */
@@ -97,29 +112,29 @@ class TicketSuggestions
         $reasons = [];
         $warnings = [];
         $score = 0;
-        $matched = false;
+        // The part of the score that comes from the request itself: service, words and skills.
+        $matched = 0;
 
         $serviceKeys = $project->services->pluck('service_key')->push($project->service_type)->filter()->unique();
         if ($serviceType && $serviceKeys->contains($serviceType)) {
-            $score += $points['same_service'];
-            $matched = true;
+            $matched += $points['same_service'];
             $reasons[] = 'This project already includes '.(ServiceCatalog::types()[$serviceType]['label'] ?? $serviceType).'.';
         }
 
         $labels = $project->services->map(fn ($s): string => $s->label())->implode(' ');
         $shared = array_values(array_intersect($words, $this->words(mb_strtolower($project->title.' '.$project->description.' '.$labels))));
         if ($shared !== []) {
-            $score += min($points['word_max'], count($shared) * $points['word']);
-            $matched = true;
+            $matched += min($points['word_max'], count($shared) * $points['word']);
             $reasons[] = 'The project mentions: '.implode(', ', array_slice($shared, 0, 5)).'.';
         }
 
-        $skills = $employee->skills->filter(fn ($skill): bool => $this->contains($text, mb_strtolower($skill->name)));
+        $skills = $employee->skills->filter(fn ($skill): bool => $this->skillMatches($text, mb_strtolower($skill->name)));
         if ($skills->isNotEmpty()) {
-            $score += min($points['skill_max'], $skills->sum(fn ($skill): int => $points['skill'][$skill->level] ?? 0));
-            $matched = true;
+            $matched += min($points['skill_max'], $skills->sum(fn ($skill): int => $points['skill'][$skill->level] ?? 0));
             $reasons[] = 'Matching skills: '.$skills->map(fn ($skill): string => "{$skill->name} ({$skill->level})")->implode(', ').'.';
         }
+
+        $score += $matched;
 
         if ($time['capacity'] > 0) {
             $score += (int) round($points['free_time'] * $time['free'] / $time['capacity']);
@@ -236,8 +251,12 @@ class TicketSuggestions
             ->pluck('open_tickets', 'employee_id')->all();
     }
 
-    /** The chosen work type, or the one the words point to, with its starting checklist. @return array<string, mixed>|null */
-    private function workType(string $text, ?string $chosen): ?array
+    /**
+     * The chosen work type, or the one the (lower-case) words point to, with its starting checklist.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function workTypeFor(string $text, ?string $chosen = null): ?array
     {
         $key = $chosen;
         if ($key === null) {
@@ -254,6 +273,24 @@ class TicketSuggestions
         return $template === null ? null : [
             'key' => $key, 'label' => $template['label'], 'checklist' => $template['checklist'], 'acceptance' => $template['acceptance'],
         ];
+    }
+
+    /**
+     * Profiles name skills in full ("GHL Workflow Automation") while a request uses one word of it, so a skill matches
+     * on its whole name or on any telling word of it, singular or plural.
+     */
+    private function skillMatches(string $text, string $name): bool
+    {
+        if ($this->contains($text, $name)) {
+            return true;
+        }
+        foreach (array_diff($this->words($name), config('ticket_suggestions.ignored_skill_words', [])) as $word) {
+            if ($this->contains($text, mb_strlen($word) > 4 ? preg_replace('/s$/', '', $word) : $word)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param  list<string>  $phrases */

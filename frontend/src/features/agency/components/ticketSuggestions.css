@@ -11,5 +11,6 @@
 .tk-suggest-reasons, .tk-suggest-warnings { margin: 0; padding-left: 1.1rem; list-style: disc; }
 .tk-suggest-reasons { color: var(--color-muted); }
 .tk-suggest-warnings { color: var(--color-text); font-weight: 600; }
+.tk-draft-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tk-starter ul { margin: var(--space-2) 0 0; padding-left: 1.1rem; list-style: disc; }
 .tk-starter label { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }

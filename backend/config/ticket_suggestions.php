@@ -36,6 +36,9 @@ return [
         'when', 'what', 'who', 'how', 'into', 'have', 'has', 'should', 'would', 'some', 'more', 'all', 'any', 'its', 'their',
     ],
 
+    // Words of a skill's name that say too little to match a request on their own.
+    'ignored_skill_words' => ['configuration', 'development', 'developer', 'management', 'specialist', 'expert', 'skills'],
+
     // Words in a request that point to a work type (a key of config/ticket_templates.php), which brings its starting
     // checklist. Each word found counts once; the type with the most wins and an earlier type wins a tie.
     'work_type_words' => [
