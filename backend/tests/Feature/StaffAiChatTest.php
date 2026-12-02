@@ -133,6 +133,9 @@ class StaffAiChatTest extends TestCase
         $this->assertStringContainsString('an employee of the company', $employee['instructions']);
         $this->assertStringContainsString('only about this employee', $employee['instructions']);
         $this->assertStringContainsString('other people', $employee['instructions']);
+        // It must not offer what it cannot give: no pay or salary information exists for it.
+        $this->assertStringContainsString('no pay or salary information', $employee['instructions']);
+        $this->assertStringNotContainsString('no pay or salary information', $admin['instructions']);
         $this->assertStringContainsString('an administrator of the company', $admin['instructions']);
         $this->assertStringContainsString('cannot change, assign, approve, cancel, delete or create', $employee['instructions']);
         // An employee is offered only their own kind of question, never the administrators' or an owner's.
