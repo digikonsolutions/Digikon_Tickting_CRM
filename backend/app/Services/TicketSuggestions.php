@@ -71,9 +71,21 @@ class TicketSuggestions
             // "Usually N h": this agency's own finished tickets of the type, else the general figure.
             'usual_hours' => $this->usualHours->forType((int) $user->agency_id, $workType['key'] ?? null),
             'priority' => $this->priorityFor($text),
+            'size_hint' => self::sizeHint($estimate),
             // Open tickets that may already say the same: shown before a second one is made.
             'similar' => $this->similar->find($user, $request['title'], $request['description'] ?? null),
         ];
+    }
+
+    /** A nudge to split a ticket whose estimate is a lot for one ticket, or nothing. */
+    public static function sizeHint(?float $hours): ?string
+    {
+        if ($hours === null || $hours <= (float) config('ticket_suggestions.split_hours')) {
+            return null;
+        }
+        $shown = rtrim(rtrim(number_format($hours, 2, '.', ''), '0'), '.');
+
+        return "{$shown} h is a lot for one ticket. Smaller tickets are easier to finish, review and approve one by one: consider splitting it.";
     }
 
     /** "high" when the (lower-case) words say something is broken or pressing; "urgent" is a person's choice. */

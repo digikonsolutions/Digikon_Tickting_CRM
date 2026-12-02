@@ -154,6 +154,7 @@ class TicketDrafts
             'priority' => $reply['priority'],
             'estimated_hours' => $hours,
             'hours_reason' => $hours !== null && is_string($reason) && trim($reason) !== '' ? mb_substr(trim($reason), 0, 200) : null,
+            'split_hint' => \App\Services\TicketSuggestions::sizeHint($hours),
             'checklist' => array_values($reply['checklist']),
             'questions' => array_values($reply['questions']),
         ];

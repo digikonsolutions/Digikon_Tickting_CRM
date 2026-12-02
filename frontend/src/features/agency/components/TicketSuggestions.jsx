@@ -49,6 +49,7 @@ export function TicketSuggestions({ title, description, hours, serviceType, chos
         <div aria-live="polite">
           {outdated && <p className="ui-field-help">You changed the ticket. Ask again to refresh these.</p>}
           {answer.message && <Alert variant="info">{answer.message}</Alert>}
+          {answer.size_hint && <Alert variant="info">{answer.size_hint}</Alert>}
           {answer.similar?.length > 0 && (
             <Alert variant="warning">
               <strong>This may already be asked.</strong> Check these open tickets before you make another:

@@ -82,6 +82,7 @@ export function TicketDraftHelper({ title, description, hours, serviceType, onUs
             ) : (
               <p className="tk-draft-text">No time estimate. Enter the hours yourself.</p>
             )}
+            {draft.split_hint && <p className="tk-draft-text" role="note">{draft.split_hint}</p>}
             {draft.checklist.length > 0 && <ul className="tk-suggest-reasons" aria-label="Draft checklist">{draft.checklist.map((text) => <li key={text}>{text}</li>)}</ul>}
             {draft.questions.length > 0 && (
               <>

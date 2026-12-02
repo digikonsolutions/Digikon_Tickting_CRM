@@ -98,6 +98,9 @@ return [
     // looking at the newest "look_at" open tickets.
     'similar' => ['min_shared' => 3, 'share' => 0.6, 'limit' => 3, 'look_at' => 200],
 
+    // An estimate above this many hours is a lot for one ticket: the form suggests splitting it.
+    'split_hours' => 8,
+
     // Any of these suggests "high" priority. "urgent" is never suggested: a person chooses it.
     'high_priority_words' => ['urgent', 'asap', 'immediately', 'broken', 'not working', 'is down', 'went down', 'cannot', "can't", 'losing'],
 ];
