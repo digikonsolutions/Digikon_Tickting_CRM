@@ -93,6 +93,11 @@ return [
     // tickets of that type with time logged; below that the general table above applies.
     'agency_hours' => ['min_tickets' => 5],
 
+    // "Already asked?" (App\Services\SimilarTickets): a ticket is shown as similar when it shares at least this many telling
+    // words with the new one and those words are at least this share of the shorter text. At most "limit" are shown,
+    // looking at the newest "look_at" open tickets.
+    'similar' => ['min_shared' => 3, 'share' => 0.6, 'limit' => 3, 'look_at' => 200],
+
     // Any of these suggests "high" priority. "urgent" is never suggested: a person chooses it.
     'high_priority_words' => ['urgent', 'asap', 'immediately', 'broken', 'not working', 'is down', 'went down', 'cannot', "can't", 'losing'],
 ];

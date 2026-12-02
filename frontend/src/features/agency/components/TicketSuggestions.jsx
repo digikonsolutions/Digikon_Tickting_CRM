@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { Alert, Badge, Button } from '../../../components/ui'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
@@ -48,6 +49,16 @@ export function TicketSuggestions({ title, description, hours, serviceType, chos
         <div aria-live="polite">
           {outdated && <p className="ui-field-help">You changed the ticket. Ask again to refresh these.</p>}
           {answer.message && <Alert variant="info">{answer.message}</Alert>}
+          {answer.similar?.length > 0 && (
+            <Alert variant="warning">
+              <strong>This may already be asked.</strong> Check these open tickets before you make another:
+              <ul className="tk-suggest-similar" aria-label="Similar open tickets">
+                {answer.similar.map((item) => (
+                  <li key={item.link}><Link to={item.link}>{item.key ? `${item.key}: ${item.title}` : item.title}</Link></li>
+                ))}
+              </ul>
+            </Alert>
+          )}
           {answer.usual_hours && (
             <p className="ui-field-help" data-testid="usual-hours">
               {answer.usual_hours.source === 'agency'

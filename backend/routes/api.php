@@ -66,6 +66,9 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Tickets that need the agency today, by plain rules (no AI).
     Route::get('/daily-summary', \App\Http\Controllers\DailySummaryController::class)
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
+    // How the ticket helpers have done for this agency (counts only). Owner only.
+    Route::get('/helper-report', \App\Http\Controllers\HelperReportController::class)
+        ->middleware(['auth', 'role:agency_owner', 'agency.active', 'throttle:insights']);
     // The away desk (rules only, no AI): a client's own conversation, and the owner's settings, inbox and replies.
     Route::middleware(['auth', 'role:agency_client', 'agency.active'])->prefix('desk')->group(function () {
         $c = \App\Http\Controllers\DeskClientController::class;

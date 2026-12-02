@@ -47,6 +47,30 @@ beforeEach(() => {
   api.suggestTicketProject.mockResolvedValue(answer)
 })
 
+describe('similar tickets', () => {
+  it('warns about open tickets that may already say the same, with links', async () => {
+    const user = userEvent.setup()
+    api.suggestTicketProject.mockResolvedValueOnce({ ...answer, similar: [{ key: 'ALPH-4', title: 'Fix the booking form', status: 'todo', link: '/tickets/ALPH-4', shared: ['booking', 'form'] }] })
+    open()
+    await fill(user)
+    await user.click(await askButton())
+
+    expect(await screen.findByText('This may already be asked.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'ALPH-4: Fix the booking form' })).toHaveAttribute('href', '/tickets/ALPH-4')
+  })
+
+  it('shows no warning when nothing is similar', async () => {
+    const user = userEvent.setup()
+    api.suggestTicketProject.mockResolvedValueOnce({ ...answer, similar: [] })
+    open()
+    await fill(user)
+    await user.click(await askButton())
+
+    expect(await screen.findByText('Alice Able')).toBeInTheDocument()
+    expect(screen.queryByText('This may already be asked.')).not.toBeInTheDocument()
+  })
+})
+
 describe('usual hours', () => {
   it('says what the agency\'s own finished tickets usually take, or the general figure when it has too few', async () => {
     const user = userEvent.setup()

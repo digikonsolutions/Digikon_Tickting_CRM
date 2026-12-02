@@ -1609,6 +1609,11 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { total: 0, headline: 'All clear: nothing needs you right now.', sections: [] }
     return request('/agency/daily-summary')
   },
+  // How the ticket helpers have done for the owner's agency (counts only).
+  async getHelperReport() {
+    if (AUTH_MODE === 'mock') return { days: 30, projects: { decided: 0, accepted: 0, rate: null }, drafts: { used: 0, unchanged: 0, changed: {} }, uses: [], has_data: false }
+    return request('/agency/helper-report')
+  },
   // Which open project (and so which person) suits a ticket being written. Creates nothing.
   async suggestTicketProject(data) {
     if (AUTH_MODE === 'mock') return { suggestions: [], clear: false, message: 'Suggestions need the live server.', work_type: null, priority: 'normal' }

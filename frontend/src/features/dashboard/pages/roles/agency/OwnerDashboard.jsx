@@ -13,6 +13,7 @@ import { AgencyDashboardSkeleton } from './AgencyDashboardCards'
 import { Panel, StatStrip } from './DashboardParts'
 import { ContractCard, UrgentCard } from './PriorityCards'
 import { TodayCard } from './TodayCard'
+import { HelperResultsCard } from './HelperResultsCard'
 import './agencyDashboard.css'
 import './ownerDashboard.css'
 
@@ -176,6 +177,7 @@ export function OwnerDashboard() {
         <ContractCard dashboard={dashboard} onRequest={setRequestType} />
       </div>
       <TodayCard />
+      <HelperResultsCard />
       <Overview dashboard={dashboard} />
       <Team employees={dashboard.employees} onProfile={setProfileId} onRequest={setRequestType} />
 
