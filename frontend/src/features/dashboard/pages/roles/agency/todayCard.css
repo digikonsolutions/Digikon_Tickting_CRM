@@ -8,3 +8,8 @@
 .today-section li { display: grid; gap: .1rem; overflow-wrap: anywhere; }
 .today-section small, .today-section p { color: var(--color-muted); }
 .today-section p { margin: var(--space-2) 0 0; }
+
+.today-brief { display: grid; gap: .5rem; margin-bottom: 1rem; padding: .75rem 1rem; border-radius: var(--radius-card); background: var(--brand-soft); }
+.today-brief ol { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.today-brief li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.today-brief li small { display: block; color: var(--color-text-muted, #5b6472); }

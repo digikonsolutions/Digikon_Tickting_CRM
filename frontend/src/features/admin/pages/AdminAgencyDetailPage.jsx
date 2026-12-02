@@ -1,3 +1,4 @@
+import { AgencyAiLimit } from '../components/AgencyAiLimit'
 import { useCallback, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
@@ -113,6 +114,7 @@ export function AdminAgencyDetailPage() {
               <Fact label="Plan">{agency.contract?.plan_name ?? 'No contract'}</Fact>
             </dl>
           </Card>
+          <AgencyAiLimit agencyId={agency.id} limit={agency.ai_daily_limit} general={agency.ai_general_limit} />
           <Card title="Company" description="Visible to administrators only">
             <dl className="agency-facts">
               <Fact label="Legal name">{agency.profile.legal_name}</Fact>

@@ -34,6 +34,16 @@ describe('today card', () => {
     expect(screen.getByText('And 5 more.')).toBeInTheDocument()
   })
 
+  it('starts with what waits on the reader, each one tap from its page, and never lists the rest there', async () => {
+    open()
+
+    const brief = await screen.findByRole('list', { name: 'Start here' })
+    expect(brief).toHaveTextContent('Forms are not sending')
+    expect(brief).toHaveTextContent('Support tickets waiting for your reply')
+    expect(screen.getByRole('link', { name: 'Open DG-1: Forms are not sending' })).toHaveAttribute('href', '/agency/support/DG-1')
+    expect(brief).not.toHaveTextContent('Late one')
+  })
+
   it('says all clear with no lists', async () => {
     api.getDailySummary.mockResolvedValue({ total: 0, headline: 'All clear: nothing needs you right now.', sections: [] })
     open()

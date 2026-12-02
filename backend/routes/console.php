@@ -44,6 +44,9 @@ Schedule::command('summary:daily')->dailyAt(config('daily_summary.time'))->days(
 // The owner's week in plain sentences, each Monday morning (in the app only, no AI).
 Schedule::command('digest:weekly')->weeklyOn(1, config('daily_summary.time'))->timezone(config('support.timezone'))->withoutOverlapping();
 
+// Last month's employee scorecards, kept so a trend exists (does nothing unless performance reviews are switched on).
+Schedule::command('performance:compute')->monthlyOn(1, '04:30')->withoutOverlapping();
+
 // Away desk messages past their retention period.
 Schedule::command('away-desk:prune')->dailyAt('03:45');
 

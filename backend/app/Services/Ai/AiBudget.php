@@ -3,6 +3,7 @@
 namespace App\Services\Ai;
 
 use App\Enums\Role;
+use App\Models\Agency;
 use App\Models\AiUsage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -40,12 +41,12 @@ class AiBudget
      */
     public function allowance(int $agencyId, float $nextCost = 0.0, ?User $user = null): array
     {
-        $limit = (int) config('ai.agency_daily_limit');
+        $limit = $this->agencyLimit($agencyId);
         $used = $this->callsToday($agencyId);
         $paused = $this->spent() + $nextCost > (float) config('ai.budget_usd');
         $left = $paused ? 0 : max(0, min($limit - $used, (int) config('ai.daily_call_limit') - $this->callsToday()));
         if (! $paused && $user !== null && $user->role === Role::AgencyClient) {
-            $left = max(0, min($left - $this->ownerReserve(), (int) config('ai.client_daily_limit') - $this->callsToday($agencyId, $user->id)));
+            $left = max(0, min($left - $this->ownerReserve($agencyId), (int) config('ai.client_daily_limit') - $this->callsToday($agencyId, $user->id)));
         }
 
         return ['limit' => $limit, 'used' => $used, 'left' => $left, 'paused' => $paused];
@@ -74,7 +75,7 @@ class AiBudget
             $agency = $attributes['agency_id'] ?? null;
             $person = $attributes['user_id'] ?? null;
             if ($this->callsToday() >= (int) config('ai.daily_call_limit')
-                || ($agency !== null && $this->callsToday((int) $agency) >= (int) config('ai.agency_daily_limit'))) {
+                || ($agency !== null && $this->callsToday((int) $agency) >= $this->agencyLimit((int) $agency))) {
                 return self::DAY_FULL;
             }
             if ($agency !== null && $person !== null && $this->isClient((int) $person)) {
@@ -82,7 +83,7 @@ class AiBudget
                 if ($this->callsToday((int) $agency, (int) $person) >= (int) config('ai.client_daily_limit')) {
                     return self::PERSON_FULL;
                 }
-                if ($this->callsToday((int) $agency) >= (int) config('ai.agency_daily_limit') - $this->ownerReserve()) {
+                if ($this->callsToday((int) $agency) >= $this->agencyLimit((int) $agency) - $this->ownerReserve((int) $agency)) {
                     return self::DAY_FULL;
                 }
             }
@@ -94,10 +95,18 @@ class AiBudget
         });
     }
 
-    /** Uses of the agency's day that only its owner can take, never more than half of the day. */
-    private function ownerReserve(): int
+    /** The daily limit of one agency: the one its plan sets (an administrator may set it), else the general limit. */
+    public function agencyLimit(int $agencyId): int
     {
-        return min((int) config('ai.owner_reserve'), intdiv((int) config('ai.agency_daily_limit'), 2));
+        $own = Agency::query()->whereKey($agencyId)->value('ai_daily_limit');
+
+        return $own === null ? (int) config('ai.agency_daily_limit') : (int) $own;
+    }
+
+    /** Uses of the agency's day that only its owner can take, never more than half of the day. */
+    private function ownerReserve(int $agencyId): int
+    {
+        return min((int) config('ai.owner_reserve'), intdiv($this->agencyLimit($agencyId), 2));
     }
 
     private function isClient(int $userId): bool

@@ -50,6 +50,8 @@ class AdminAgencyController extends Controller
             'portal_path' => '/a/'.$agency->slug,
             'status' => $agency->status,
             'ticket_prefix' => $agency->ticket_prefix,
+            'ai_daily_limit' => $agency->ai_daily_limit,
+            'ai_general_limit' => (int) config('ai.agency_daily_limit'),
             'created_at' => $agency->created_at?->toISOString(),
             'owner' => $owner ? ['id' => $owner->id, 'name' => $owner->name, 'email' => $owner->email, 'is_active' => $owner->is_active] : null,
             'contract' => $contract === null ? null : [...$contract, 'days_remaining' => AgencyContracts::daysRemaining($contract)],
@@ -81,6 +83,15 @@ class AdminAgencyController extends Controller
      * Admin edit of an agency's brand, including its portal slug. Changing the slug changes the portal address: links in
      * emails already sent (set-password, invitations) point at the old slug and stop working.
      */
+    /** How many AI uses a day this agency's plan includes (empty means the general limit). */
+    public function updateAiLimit(Request $request, Agency $agency): JsonResponse
+    {
+        $data = $request->validate(['limit' => ['present', 'nullable', 'integer', 'min:0', 'max:1000']]);
+        $agency->forceFill(['ai_daily_limit' => $data['limit']])->save();
+
+        return response()->json(['agency' => ['id' => $agency->id, 'ai_daily_limit' => $agency->ai_daily_limit, 'general_limit' => (int) config('ai.agency_daily_limit')]]);
+    }
+
     public function updateBranding(Request $request, Agency $agency, AgencyBrandingService $branding): JsonResponse
     {
         $data = $request->validate([

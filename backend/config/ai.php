@@ -80,6 +80,17 @@ return [
         'tickets' => 25,
     ],
 
+    /*
+    | The draft review of an employee's monthly scorecard (App\Services\Performance\Reviews): only the numbers and the short lines
+    | saying what was counted are sent, never names, feedback text or private notes. Off unless switched on, and the
+    | performance reviews themselves must be on (config/performance.php).
+    */
+    'review' => [
+        'enabled' => filter_var(env('AI_REVIEW_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_output_tokens' => 700,
+        'prompt_overhead_tokens' => 600,
+    ],
+
     // The owner's "time saved" figure (App\Services\HelperReport) is an estimate: these are the minutes assumed per item.
     'value' => ['minutes' => ['ticket_draft_used' => 6, 'reply_suggested' => 2, 'chat_answer' => 1]],
 

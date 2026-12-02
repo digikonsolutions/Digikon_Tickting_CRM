@@ -8,6 +8,7 @@ use App\Models\OnCallShift;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** The admin's typed Ask: rules only, the whole platform, read only, and nothing of the agency how-tos or the AI. */
@@ -80,6 +81,23 @@ class AdminAskTest extends TestCase
 
         $owners = $this->actingAs($this->admin)->postJson('/api/assistant/chat', ['message' => 'which tickets have no owner'])->assertOk()->json('answer.blocks.0.items');
         $this->assertEqualsCanonicalizing(['NW-7001 · Site down', 'NW-7002 · Small change'], array_column($owners, 'title'));
+    }
+
+    public function test_the_month_end_checklist_counts_last_months_open_items(): void
+    {
+        $this->travelTo('2026-12-03 10:00:00');
+        $employee = User::factory()->create(['role' => Role::Employee, 'is_active' => true]);
+        DB::table('attendance_corrections')->insert(['user_id' => $employee->id, 'work_date' => '2026-11-10', 'kind' => 'missed_in', 'reason' => 'Forgot to check in', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('attendance_corrections')->insert(['user_id' => $employee->id, 'work_date' => '2026-10-10', 'kind' => 'missed_in', 'reason' => 'Forgot to check in', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('leave_requests')->insert(['user_id' => $employee->id, 'type' => 'annual', 'start_date' => '2026-11-20', 'end_date' => '2026-11-21', 'days' => 2, 'reason' => 'x', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+
+        $titles = fn () => array_column($this->actingAs($this->admin)->postJson('/api/assistant/chat', ['message' => 'what is left to do at month end'])->assertOk()->assertJsonPath('answer.question_key', 'admin_month_end')->json('answer.blocks.0.items'), 'title');
+
+        $this->assertSame(['Attendance corrections waiting: 1', 'Leave requests waiting: 1', 'The month is not closed yet', 'Salary invoices: close the month first'], $titles());
+
+        DB::table('attendance_month_closes')->insert(['month' => '2026-11', 'closed_by' => $this->admin->id, 'created_at' => now(), 'updated_at' => now()]);
+        $this->assertSame('Salary invoices issued: 0 of 1 employees', $titles()[3]);
+        $this->assertSame('The month is closed', $titles()[2]);
     }
 
     public function test_agency_owners_and_clients_cannot_ask_the_admin_questions(): void

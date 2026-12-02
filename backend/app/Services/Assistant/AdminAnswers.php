@@ -27,6 +27,7 @@ class AdminAnswers extends AnswerSet
             ['key' => 'admin_urgent_unanswered', 'label' => 'Which critical tickets has nobody picked up?', 'description' => 'Critical support tickets with no owner and no answer, oldest first.', 'category' => 'Support'],
             ['key' => 'admin_sla_risk', 'label' => 'Which tickets are close to missing their time?', 'description' => 'Open support tickets whose answer or fix time is nearly up or already missed.', 'category' => 'Support'],
             ['key' => 'admin_unassigned_tickets', 'label' => 'Which support tickets have no owner?', 'description' => 'New support tickets nobody has taken, oldest first.', 'category' => 'Support'],
+            ['key' => 'admin_month_end', 'label' => 'What is left to do at month end?', 'description' => 'Last month: pending attendance corrections and leave, whether the month is closed, and salary invoices not yet issued.', 'category' => 'People'],
             ['key' => 'admin_agencies_attention', 'label' => 'Which agencies need attention?', 'description' => 'Contracts ending within 30 days, and agencies with three or more overdue projects.', 'category' => 'Agencies'],
         ];
     }
@@ -82,6 +83,33 @@ class AdminAnswers extends AnswerSet
         return $this->ticketList('Tickets close to missing their time', 'Oldest first', $tickets, 'No open ticket is close to its time limit.', 'warning');
     }
 
+    /** A checklist for last month, counted by plain rules: what still needs an administrator before the month can be closed and paid. */
+    private function monthEnd(): array
+    {
+        $month = $this->today()->subMonthNoOverflow();
+        $period = $month->format('Y-m');
+        $from = $month->startOfMonth()->toDateString();
+        $to = $month->endOfMonth()->toDateString();
+        $corrections = DB::table('attendance_corrections')->where('status', 'pending')->whereBetween('work_date', [$from, $to])->count();
+        $leave = DB::table('leave_requests')->where('status', 'pending')->whereDate('start_date', '<=', $to)->whereDate('end_date', '>=', $from)->count();
+        $closed = DB::table('attendance_month_closes')->where('month', $period)->whereNull('reopened_by')->whereNotNull('closed_by')->exists();
+        $employees = DB::table('users')->where('role', 'employee')->where('is_active', true)->count();
+        $invoiced = DB::table('salary_invoices')->where('month', $period)->count();
+
+        $items = [
+            ['title' => $corrections === 0 ? 'Attendance corrections: none waiting' : "Attendance corrections waiting: {$corrections}", 'tone' => $corrections === 0 ? 'success' : 'warning', 'href' => '/admin/attendance'],
+            ['title' => $leave === 0 ? 'Leave requests: none waiting' : "Leave requests waiting: {$leave}", 'tone' => $leave === 0 ? 'success' : 'warning', 'href' => '/admin/attendance'],
+            ['title' => $closed ? 'The month is closed' : 'The month is not closed yet', 'tone' => $closed ? 'success' : 'warning', 'href' => '/admin/attendance'],
+            ['title' => $closed ? "Salary invoices issued: {$invoiced} of {$employees} employees" : 'Salary invoices: close the month first', 'tone' => $closed && $invoiced < $employees ? 'warning' : ($closed ? 'success' : null), 'href' => '/admin/attendance'],
+        ];
+
+        return [
+            'title' => 'Month end: '.$month->format('F Y'),
+            'blocks' => [$this->listBlock('Checklist', $items)],
+            'empty_message' => null,
+        ];
+    }
+
     private function agenciesAttention(): array
     {
         $today = $this->today();
@@ -116,6 +144,7 @@ class AdminAnswers extends AnswerSet
             'admin_sla_risk' => $this->slaRisk(),
             'admin_unassigned_tickets' => $this->unassignedTickets(),
             'admin_agencies_attention' => $this->agenciesAttention(),
+            'admin_month_end' => $this->monthEnd(),
             default => null,
         };
     }

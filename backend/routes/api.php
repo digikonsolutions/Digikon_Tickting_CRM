@@ -392,6 +392,15 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
     Route::post('/admin/rush-requests/{id}/quote', [AdminRushRequestController::class, 'quote'])->whereNumber('id');
     Route::post('/admin/rush-requests/{id}/reject', [AdminRushRequestController::class, 'reject'])->whereNumber('id');
     Route::get('/admin/charges', [AdminRushRequestController::class, 'charges']);
+    // Employee performance reviews (off unless config/performance.php switches them on): scorecards, an AI draft, the human review, bonus advice.
+    Route::get('/admin/performance', [\App\Http\Controllers\AdminPerformanceController::class, 'index'])->middleware('throttle:insights');
+    Route::get('/admin/performance/{employee}', [\App\Http\Controllers\AdminPerformanceController::class, 'show'])->whereNumber('employee')->middleware('throttle:insights');
+    Route::post('/admin/performance/{employee}/draft', [\App\Http\Controllers\AdminPerformanceController::class, 'draft'])->whereNumber('employee')->middleware('throttle:work-order');
+    Route::put('/admin/performance/{employee}/review', [\App\Http\Controllers\AdminPerformanceController::class, 'review'])->whereNumber('employee')->middleware('throttle:work-order');
+    Route::post('/admin/performance/{employee}/publish', [\App\Http\Controllers\AdminPerformanceController::class, 'publish'])->whereNumber('employee')->middleware('throttle:work-order');
+    Route::post('/admin/performance/{employee}/bonus-decision', [\App\Http\Controllers\AdminPerformanceController::class, 'decide'])->whereNumber('employee')->middleware('throttle:work-order');
+    // How many AI uses a day an agency's plan includes (empty = the general limit).
+    Route::patch('/admin/agencies/{agency}/ai-limit', [\App\Http\Controllers\AdminAgencyController::class, 'updateAiLimit'])->whereNumber('agency')->middleware('throttle:work-order');
     // Agencies that need a look, with the reasons (read only).
     Route::get('/admin/agency-health', \App\Http\Controllers\AdminAgencyHealthController::class);
     // The on-call rota of our own team (who is told first about a critical support ticket).

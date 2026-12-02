@@ -48,6 +48,7 @@ class AiCreditUseTest extends TestCase
             'app/Http/Controllers/TicketDraftController.php',
             'app/Models/AiUsage.php', // only names the budget class in its comment
             'app/Providers/AppServiceProvider.php', // only says which writer a setting means
+            'app/Services/Performance/Reviews.php', // the admin's "draft a review" button, behind its own switches
         ], $users);
     }
 

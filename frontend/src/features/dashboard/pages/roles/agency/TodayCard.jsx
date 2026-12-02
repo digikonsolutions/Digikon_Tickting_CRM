@@ -21,8 +21,24 @@ export function TodayCard() {
   }
   if (!data?.sections) return null
 
+  // The morning brief: the first things waiting on this person, each one tap away.
+  const start = data.sections.filter((section) => section.waiting_on_you).flatMap((section) => section.items.map((item) => ({ ...item, section: section.title }))).slice(0, 3)
+
   return (
     <Panel title="Today" subtitle={data.headline}>
+      {start.length > 0 && (
+        <div className="today-brief">
+          <strong>Start here</strong>
+          <ol aria-label="Start here">
+            {start.map((item) => (
+              <li key={item.link + item.title}>
+                <span>{item.title}<small>{item.section}{item.detail ? ` · ${item.detail}` : ''}</small></span>
+                <Link className="ui-button ui-button-secondary ui-button-sm" to={item.link} aria-label={`Open ${item.ref ? `${item.ref}: ` : ''}${item.title}`}>Open</Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {data.sections.length > 0 && (
         <div className="today-sections">
           {data.sections.map((section) => (

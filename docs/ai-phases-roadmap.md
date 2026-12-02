@@ -25,6 +25,26 @@ AI-assisted employee performance reviews. Details and reasons are in [ai-layer-p
 - **4.3** "Write the update for my client" on the project page, from ticket titles, statuses and hours only (off unless `AI_UPDATE_ENABLED=true`).
 - **Not done:** 4.4 morning brief (needs your call on what the one-tap actions should be) and 5.1 performance scorecard (needs your decisions on weights, whether employees see it, and a legal or HR check first).
 
+**Final wave status (2026-12-02): the rest of the roadmap, built with these decisions.** You asked me to decide; here is what I chose and why.
+
+| Open item | Decision | Why |
+|---|---|---|
+| 5.1 Scorecard | **Built**, off unless `PERFORMANCE_REVIEWS_ENABLED=true`; weights and thresholds in `config/performance.php` | Scoring people is sensitive: it must be switched on deliberately |
+| Who sets weights and tiers | **Management, in `config/performance.php`**; I set sensible defaults (reliability 25, delivery 25, quality 20, estimating 10, hours 10, ratings 10) | One visible place, with a policy version recorded on every advice |
+| Do employees see it? | **Yes: the published review (your admin feedback) is theirs to read and reply to**, through the existing feedback screen. The raw scorecard is not shown to them | Transparency without handing out numbers that are only a starting point |
+| Legal or HR check | **A precondition for switching it on**, not a build step. Also update the monitoring notice | I cannot do that for you |
+| 5.2 AI draft | **Built**: numbers only go to the AI (no names, no agency text, no private notes); any item with a number that is not in the scorecard, or that mentions pay, is dropped; a person must review, save and publish | The AI writes about the numbers, never decides |
+| 5.3 Bonus advice | **Built**: eligible, needs a look or not eligible, with reasons, from a written policy; amounts only from tiers you set (none by default); an administrator approves or declines; **no payroll line is created** | Advice, never a payment |
+| 5.5 Calibration | **Built** into the list page: average, lowest, highest and confidence counts | To judge whether the weights treat people fairly |
+| 4.4 Morning brief | **Built** as "Start here" on the Today card: the first three things waiting on you, one tap each | Uses what already exists, no AI, no cost |
+| 4.5 Ask chips per page | **Built**: three questions that suit the page | Free (rules) |
+| 4.6 AI uses in plans | **Built**: an administrator sets an agency's own number of AI uses a day (empty = the general limit) | Lets AI uses be a plan feature; the price list is yours |
+| 3.5 Month-end helper | **Built** as an admin Ask answer: a checklist for last month | Counts only |
+| 1.15 AI triage of desk messages | **Not built**: the suggested reply already answers well in Urdu and Spanish, and rules decide who is told | Revisit with real desk data |
+| 1.16 Prompt caching | **Not built**: the prompts are small, and saving needs a measured run | Do not add complexity for a guess |
+| 1.14 weights tuning, 1.17 auto-assign | **Not built**: no real decisions to learn from yet | Needs data first |
+| 2.6 WhatsApp or SMS | **Not built**: needs a paid provider | You said no new paid services |
+
 **How to read each phase:** *Uses AI* says whether real Claude is involved. *Real run* says whether a real API run is
 wanted, which always needs your OK first and has a printed cost cap. *Size*: S = about a day, M = a few days, L = a week or more.
 

@@ -44,6 +44,7 @@ return [
         'admin_urgent_unanswered' => ['critical ticket', 'urgent ticket', 'critical ticket nobody', 'urgent ticket nobody', 'critical unanswered', 'critical waiting'],
         'admin_sla_risk' => ['sla', 'miss time', 'missing time', 'breach', 'breached', 'close to breach', 'running out of time'],
         'admin_unassigned_tickets' => ['ticket no owner', 'unassigned ticket', 'ticket without owner', 'ticket nobody took'],
+        'admin_month_end' => ['month end', 'close month', 'month close', 'payroll checklist', 'salary invoice', 'end of month', 'left to do month'],
         'admin_agencies_attention' => ['agency need attention', 'agency at risk', 'contract ending', 'contract expiring', 'risky agency'],
 
         'client_today' => ['today', 'need me today', 'summary', 'needs attention', 'what should i do'],

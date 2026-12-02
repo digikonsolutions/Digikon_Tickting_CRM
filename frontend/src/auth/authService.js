@@ -1829,6 +1829,29 @@ export const authService = {
   async replyDeskThread(id, message) {
     return request(`/agency/desk/threads/${id}/reply`, { method: 'POST', body: JSON.stringify({ message }) })
   },
+  // Employee performance reviews (administrators only; off unless switched on on the server).
+  async listPerformance(period) {
+    return request(`/admin/performance?period=${encodeURIComponent(period)}`)
+  },
+  async getPerformance(id, period) {
+    return request(`/admin/performance/${id}?period=${encodeURIComponent(period)}`)
+  },
+  async draftPerformanceReview(id, period) {
+    return request(`/admin/performance/${id}/draft?period=${encodeURIComponent(period)}`, { method: 'POST' })
+  },
+  async savePerformanceReview(id, period, body) {
+    return request(`/admin/performance/${id}/review?period=${encodeURIComponent(period)}`, { method: 'PUT', body: JSON.stringify(body) })
+  },
+  async publishPerformanceReview(id, period, rating) {
+    return request(`/admin/performance/${id}/publish?period=${encodeURIComponent(period)}`, { method: 'POST', body: JSON.stringify({ rating }) })
+  },
+  async decideBonus(id, period, decision, note = null) {
+    return request(`/admin/performance/${id}/bonus-decision?period=${encodeURIComponent(period)}`, { method: 'POST', body: JSON.stringify({ decision, note }) })
+  },
+  // How many AI uses a day an agency's plan includes; null means the general limit (administrators only).
+  async setAgencyAiLimit(agencyId, limit) {
+    return request(`/admin/agencies/${agencyId}/ai-limit`, { method: 'PATCH', body: JSON.stringify({ limit }) })
+  },
   // Agencies that need a look, with the reasons (administrators only).
   async getAgencyHealth() {
     return request('/admin/agency-health')

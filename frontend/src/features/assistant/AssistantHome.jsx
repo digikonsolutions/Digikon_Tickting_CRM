@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Icon, Spinner } from '../../components/ui'
+import { pageQuestions } from './pageQuestions'
 
 const ICONS = { ticket: 'ticket', project: 'briefcase', support: 'alert', request: 'users' }
 
@@ -44,6 +45,22 @@ function QuestionButton({ question, onAsk, disabled }) {
   )
 }
 
+// Three questions that suit the page the person is on, so the panel starts with something useful instead of a blank box.
+function ThisPage({ categories, onAsk, disabled }) {
+  const { pathname } = useLocation()
+  const questions = pageQuestions(pathname, categories)
+  if (questions.length === 0) return null
+
+  return (
+    <div className="as-category as-this-page">
+      <h4>Ask about this page</h4>
+      <div className="as-chips">
+        {questions.map((question) => <QuestionButton key={question.key} question={question} onAsk={onAsk} disabled={disabled} />)}
+      </div>
+    </div>
+  )
+}
+
 function Questions({ categories, onAsk, disabled }) {
   return categories.map((category) => (
     <div key={category.name} className="as-category">
@@ -75,6 +92,7 @@ export function AssistantHome({ catalog, started, onAsk, onStart, onNavigate, on
     return (
       <div className="as-suggestions">
         <h3 className="as-suggestions-title">{started ? 'Ask something else' : 'What would you like to know?'}</h3>
+        {!started && <ThisPage categories={categories} onAsk={onAsk} disabled={disabled} />}
         <Questions categories={categories} onAsk={onAsk} disabled={disabled} />
       </div>
     )
@@ -82,6 +100,7 @@ export function AssistantHome({ catalog, started, onAsk, onStart, onNavigate, on
 
   return (
     <div className="as-home">
+      {!started && <ThisPage categories={categories} onAsk={onAsk} disabled={disabled} />}
       {!started && (
         <>
           <h3 className="as-suggestions-title">What can I do for you?</h3>
