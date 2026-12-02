@@ -47,6 +47,31 @@ beforeEach(() => {
   api.suggestTicketProject.mockResolvedValue(answer)
 })
 
+describe('projects with no hours left', () => {
+  const withHours = [
+    { id: 7, title: 'Dentist site', status: 'in_progress', estimated_hours: '12.00', hours: { total: 12, allocated: 4, remaining: 8 } },
+    { id: 8, title: 'Gym newsletter', status: 'in_progress', estimated_hours: '4.00', hours: { total: 4, allocated: 4, remaining: 0 } },
+  ]
+
+  it('shows what each project has left and does not let a full one be picked', async () => {
+    api.listAgencyProjects.mockResolvedValue({ projects: withHours })
+    open()
+
+    const full = await screen.findByRole('option', { name: 'Gym newsletter · no hours left' })
+    expect(full).toBeDisabled()
+    expect(screen.getByRole('option', { name: 'Dentist site · 8 h left' })).toBeEnabled()
+  })
+
+  it('warns at once, and keeps Create ticket off, when a full project is already chosen', async () => {
+    api.listAgencyProjects.mockResolvedValue({ projects: withHours })
+    api.listProjectTickets.mockResolvedValue({ tickets: [{ id: 1, status: 'todo', estimated_hours: '4.00' }] })
+    open({ projectId: 8 })
+
+    expect(await screen.findByText(/This project has no hours left for another ticket/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create ticket' })).toBeDisabled()
+  })
+})
+
 describe('similar tickets', () => {
   it('warns about open tickets that may already say the same, with links', async () => {
     const user = userEvent.setup()

@@ -15,6 +15,9 @@ import '../../services/services.css'
 const FORM_ID = 'ticket-form'
 const hours = (value) => `${Number(value).toFixed(Number(value) % 1 === 0 ? 0 : 2)} h`
 
+// The hours a project still has for tickets, or null while it has no planned hours to measure against.
+const hoursLeft = (project) => (projectHoursTotal(project) !== null && Number.isFinite(Number(project?.hours?.remaining)) ? Number(project.hours.remaining) : null)
+
 // Create a ticket on an open project, or edit one. The remaining hours of the chosen project are shown next to the
 // estimate; the server still enforces the cap.
 export function TicketFormModal({ ticket, projectId: initialProject, onClose, onSaved }) {
@@ -57,6 +60,8 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
   const remaining = total !== null ? total - used : null
   const typed = Number(values.estimated_hours)
   const over = remaining !== null && typed > remaining + 1e-9
+  // The chosen project has no hours left for another ticket: say so now, not after the form is sent.
+  const noRoom = !editing && Boolean(project) && (remaining !== null ? remaining <= 1e-9 : (hoursLeft(project) ?? 1) <= 0)
   const set = (field) => (event) => {
     setValues((current) => ({ ...current, [field]: event.target.value }))
     if (field === 'title' || field === 'description') setTouched((current) => ({ ...current, [field]: true }))
@@ -142,9 +147,19 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
         <FormSection title="Ticket">
           <Select id="ticket-project" label="Project" required value={projectId} disabled={editing || projects.isLoading} onChange={(event) => setProjectId(event.target.value)} error={fieldError('work_item_id')}>
             <option value="">{projects.isLoading ? 'Loading projects…' : 'Choose a project'}</option>
-            {(projects.data?.projects ?? []).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+            {(projects.data?.projects ?? []).map((item) => {
+              const room = hoursLeft(item)
+              const full = room !== null && room <= 0
+              // A project with nothing left cannot take a ticket: it is shown, but cannot be picked (unless it is already the chosen one).
+              return (
+                <option key={item.id} value={item.id} disabled={!editing && full && String(item.id) !== projectId}>
+                  {item.title}{room === null ? '' : full ? ' · no hours left' : ` · ${hours(room)} left`}
+                </option>
+              )
+            })}
             {editing && !project && <option value={projectId}>{ticket.project_title ?? 'Current project'}</option>}
           </Select>
+          {noRoom && <Alert variant="warning">This project has no hours left for another ticket. Choose another project, or ask for more hours on this one.</Alert>}
           <Input ref={first} id="ticket-title" label="Title" required maxLength={160} value={values.title} onChange={set('title')} error={fieldError('title')} />
           <Textarea id="ticket-description" label="Description" required rows={4} value={values.description} onChange={set('description')} error={fieldError('description')} helperText="What should be done, and how will you know it is finished?" />
           {!editing && !noProjects && <TicketDraftHelper title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} onUse={applyDraft} />}
@@ -177,7 +192,7 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
           </FormSection>
         )}
         <ApiErrorMessage error={error && error.status !== 422 ? error : null} />
-        <FormActions submitLabel={editing ? 'Save changes' : 'Create ticket'} loadingLabel="Saving…" loading={saving} disabled={noProjects || (!editing && !projectId)} disabledReason={noProjects ? 'Create a project first.' : 'Choose a project.'} onCancel={onClose} />
+        <FormActions submitLabel={editing ? 'Save changes' : 'Create ticket'} loadingLabel="Saving…" loading={saving} disabled={noProjects || noRoom || (!editing && !projectId)} disabledReason={noProjects ? 'Create a project first.' : noRoom ? 'This project has no hours left.' : 'Choose a project.'} onCancel={onClose} />
       </form>
     </Modal>
   )
