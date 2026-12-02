@@ -9,6 +9,7 @@ import { useServerNow } from '../useServerNow'
 import { usePunch } from '../usePunch'
 import { AccessLine } from './AccessParts'
 import { ProgressBar, StatusPill } from './AttendanceParts'
+import { DeviceStatus } from './DeviceStatus'
 import '../attendance.css'
 
 const HEADLINE = {
@@ -98,6 +99,7 @@ export function AttendanceSnapshot() {
       </div>
 
       <AccessLine access={today.access} />
+      <DeviceStatus access={today.access} />
       {problem && <p className="att-snap-error" role="alert">{problem}</p>}
       {prompt}
     </section>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { usePunch } from '../usePunch'
 import { DevicesCard } from '../components/AccessParts'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { Alert, Button, Card, Skeleton, useToast } from '../../../components/ui'
@@ -15,6 +15,7 @@ import { LeaveWork } from '../components/LeaveWork'
 import { UnsentPunch } from '../components/UnsentPunch'
 import { PhoneCard } from '../components/PhoneCard'
 import { ComputerCard } from '../components/ComputerCard'
+import { COMPUTER_ANCHOR, PHONE_ANCHOR } from '../components/DeviceStatus'
 import { rememberUnsent } from '../unsent'
 
 const DONE_COPY = {
@@ -50,6 +51,14 @@ export function AttendanceTodayPage() {
     window.addEventListener('focus', refresh)
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh) }
   }, [reload])
+
+  // Arriving from "My devices" on the home page: scroll to the set-up card that was asked for once the page has loaded.
+  const { hash } = useLocation()
+  const loaded = Boolean(data)
+  useEffect(() => {
+    if (!loaded || !hash) return
+    document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: 'center' })
+  }, [loaded, hash])
 
   // The server's answer to an action shows at once; the next full reload replaces it.
   const today = fresh && fresh.base === data ? fresh.today : data?.today
@@ -124,8 +133,8 @@ export function AttendanceTodayPage() {
           <Card title="This month" description="Your totals so far" footer={<Link className="adm-link" to="/my-work/attendance/calendar">Open the calendar</Link>}>
             <SummaryTiles summary={data.month.summary} compact />
           </Card>
-          <PhoneCard onChanged={reload} />
-          <ComputerCard onChanged={reload} />
+          <div id={PHONE_ANCHOR}><PhoneCard onChanged={reload} /></div>
+          <div id={COMPUTER_ANCHOR}><ComputerCard onChanged={reload} /></div>
           <DevicesCard access={today.access} />
           <Card title="Need something fixed?">
             <p className="att-muted">Forgot to check in or out, or need time off?</p>
