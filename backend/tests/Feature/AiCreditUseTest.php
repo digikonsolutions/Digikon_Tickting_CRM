@@ -39,6 +39,7 @@ class AiCreditUseTest extends TestCase
             'app/Console/Commands/TryTicketDrafts.php',
             'app/Http/Controllers/AiSettingsController.php', // only asks whether the helpers are on; it spends nothing
             'app/Http/Controllers/ChatAiController.php',
+            'app/Http/Controllers/DeskOwnerController.php', // the owner's "Suggest a reply" button
             'app/Http/Controllers/TalkController.php',
             'app/Http/Controllers/TicketDraftController.php',
             'app/Models/AiUsage.php', // only names the budget class in its comment

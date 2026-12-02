@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DeskMessage;
 use App\Models\DeskSetting;
 use App\Models\DeskThread;
+use App\Services\Ai\ReplySuggestions;
 use App\Services\AwayDesk\Availability;
 use App\Services\AwayDesk\Desk;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +52,15 @@ class DeskOwnerController extends Controller
         return $this->conversation($found->refresh());
     }
 
+    /** A draft reply for the owner to read and change. One press is one AI use; nothing is sent to the client. */
+    public function suggestReply(Request $request, int $thread, ReplySuggestions $suggestions): JsonResponse
+    {
+        $found = $this->find($request, $thread);
+        $result = $suggestions->suggest($request->user(), $found);
+
+        return response()->json($result + ['usage' => $suggestions->allowance($request->user())]);
+    }
+
     public function done(Request $request, int $thread): JsonResponse
     {
         $found = $this->find($request, $thread);
@@ -85,7 +95,14 @@ class DeskOwnerController extends Controller
 
     private function conversation(DeskThread $thread): JsonResponse
     {
-        return response()->json(['thread' => $this->summary($thread), 'messages' => $this->desk->messages($thread)]);
+        $suggestions = app(ReplySuggestions::class);
+        $user = request()->user();
+        $available = $suggestions->available($user);
+
+        return response()->json([
+            'thread' => $this->summary($thread), 'messages' => $this->desk->messages($thread),
+            'suggest' => ['available' => $available, 'usage' => $available ? $suggestions->allowance($user) : null],
+        ]);
     }
 
     /** @return array<string, mixed> */

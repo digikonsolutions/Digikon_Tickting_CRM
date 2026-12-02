@@ -23,10 +23,12 @@ function Message({ message, mine }) {
  * One away desk conversation and its message box (left out without "onSend"). "me" is the sender shown on the right:
  * client or owner. Suggested questions are offered to a client under the assistant's latest message only.
  */
-export function DeskConversation({ messages, me, onSend, label, placeholder, emptyText, suggestions }) {
+export function DeskConversation({ messages, me, onSend, label, placeholder, emptyText, suggestions, suggestReply }) {
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [suggesting, setSuggesting] = useState(false)
+  const [note, setNote] = useState(null)
   const inputId = useId()
   const listRef = useRef(null)
   const lastId = messages.at(-1)?.id
@@ -50,6 +52,27 @@ export function DeskConversation({ messages, me, onSend, label, placeholder, emp
     }
   }
 
+  // "Suggest a reply" (owner only, where the server offers it): the draft lands in the message box to read and change.
+  async function suggest() {
+    if (suggesting) return
+    setSuggesting(true)
+    setError(null)
+    setNote(null)
+    try {
+      const result = await suggestReply()
+      if (result.reply) {
+        setDraft(result.reply)
+        setNote('Suggested reply added below. Read it and change it before you send.')
+      } else {
+        setNote(result.message ?? 'No reply could be suggested.')
+      }
+    } catch (reason) {
+      setError(getErrorMessage(reason))
+    } finally {
+      setSuggesting(false)
+    }
+  }
+
   const last = messages.at(-1)
   const offered = me !== 'client' || !onSend ? [] :last?.from === 'bot' && last.suggestions.length ? last.suggestions : messages.length ? [] : suggestions ?? []
 
@@ -65,6 +88,12 @@ export function DeskConversation({ messages, me, onSend, label, placeholder, emp
         </div>
       )}
       {error && <Alert variant="error">{error}</Alert>}
+      {suggestReply && (
+        <div className="desk-suggest">
+          <Button type="button" size="sm" variant="secondary" loading={suggesting} loadingText="Writing…" onClick={suggest}>Suggest a reply</Button>
+          <span className="desk-note" aria-live="polite">{note}</span>
+        </div>
+      )}
       {onSend && <form className="desk-form" onSubmit={(event) => { event.preventDefault(); void send(draft.trim()) }}>
         <label htmlFor={inputId} className="sr-only">{label}</label>
         <textarea

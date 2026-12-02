@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   replyDeskThread: vi.fn(),
   finishDeskThread: vi.fn(),
   saveDeskSettings: vi.fn(),
+  suggestDeskReply: vi.fn(),
 }))
 vi.mock('../../auth/authService', () => ({ authService: api, getErrorMessage: (error) => error.message }))
 
@@ -109,6 +110,36 @@ describe('the owner at the away desk', () => {
 
     await waitFor(() => expect(api.finishDeskThread).toHaveBeenCalledWith(7))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark as done' })).not.toBeInTheDocument())
+  })
+
+  it('has no suggest button unless the server offers it', async () => {
+    open(<OwnerDesk />, '/agency/messages?thread=7')
+
+    expect(await screen.findByLabelText('Reply to Carl One')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Suggest a reply' })).not.toBeInTheDocument()
+  })
+
+  it('puts a suggested reply in the box to read and change, and sends nothing by itself', async () => {
+    api.getDeskThread.mockResolvedValue({ ...conversation(), suggest: { available: true, usage: { limit: 50, used: 0, left: 50, paused: false } } })
+    api.suggestDeskReply.mockResolvedValue({ reply: 'Thanks. Which page is down, and since when?', message: null, reused: false })
+    open(<OwnerDesk />, '/agency/messages?thread=7')
+    fireEvent.click(await screen.findByRole('button', { name: 'Suggest a reply' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Reply to Carl One')).toHaveValue('Thanks. Which page is down, and since when?'))
+    expect(screen.getByText('Suggested reply added below. Read it and change it before you send.')).toBeInTheDocument()
+    expect(api.suggestDeskReply).toHaveBeenCalledWith(7)
+    expect(api.replyDeskThread).not.toHaveBeenCalled()
+  })
+
+  it('says why when no reply could be suggested and leaves the box alone', async () => {
+    api.getDeskThread.mockResolvedValue({ ...conversation(), suggest: { available: true, usage: null } })
+    api.suggestDeskReply.mockResolvedValue({ reply: null, message: 'The AI helper has reached its limit for today. Please fill in the ticket yourself.', reused: false })
+    open(<OwnerDesk />, '/agency/messages?thread=7')
+    fireEvent.change(await screen.findByLabelText('Reply to Carl One'), { target: { value: 'My own words' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a reply' }))
+
+    expect(await screen.findByText(/has reached its limit for today/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Reply to Carl One')).toHaveValue('My own words')
   })
 
   it('saves the away settings', async () => {

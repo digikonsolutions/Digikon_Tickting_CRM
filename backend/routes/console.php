@@ -41,6 +41,9 @@ Schedule::command('tickets:run-recurring')->dailyAt('06:00')->timezone(config('s
 // The morning reminder to agency owners and clients with tickets to look at (in the app only, no AI).
 Schedule::command('summary:daily')->dailyAt(config('daily_summary.time'))->days(array_map(fn (int $day): int => $day % 7, config('support.hours.days')))->timezone(config('support.timezone'))->withoutOverlapping();
 
+// The owner's week in plain sentences, each Monday morning (in the app only, no AI).
+Schedule::command('digest:weekly')->weeklyOn(1, config('daily_summary.time'))->timezone(config('support.timezone'))->withoutOverlapping();
+
 // Away desk messages past their retention period.
 Schedule::command('away-desk:prune')->dailyAt('03:45');
 

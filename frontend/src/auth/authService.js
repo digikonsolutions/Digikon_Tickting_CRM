@@ -1807,6 +1807,10 @@ export const authService = {
   async replyDeskThread(id, message) {
     return request(`/agency/desk/threads/${id}/reply`, { method: 'POST', body: JSON.stringify({ message }) })
   },
+  // A draft reply for the owner to read and change: one AI use per press, and nothing is sent to the client.
+  async suggestDeskReply(id) {
+    return request(`/agency/desk/threads/${id}/suggest-reply`, { method: 'POST' })
+  },
   async finishDeskThread(id) {
     return request(`/agency/desk/threads/${id}/done`, { method: 'POST' })
   },

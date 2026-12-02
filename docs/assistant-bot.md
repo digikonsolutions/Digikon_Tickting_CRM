@@ -40,6 +40,13 @@ Switch: `AI_CHAT_ENABLED=true` in `backend/.env`, on top of the other AI switche
 | Send a support ticket to the support team | yes | yes | no |
 | Ask for more hours, an employee, a renewal or an upgrade | yes | no | no |
 | Work out a message the rules did not understand (picks an answer or a flow) | yes | yes | one use per press |
+| Show which client messages are waiting, and which projects may miss their date | yes | no | no |
+| Refuse a request to change something ("delete the ticket") at once, without using the AI | yes | yes | no |
+| Suggest a reply to a client's away-desk message (a draft the owner reads, changes and sends) | yes | no | one use per press, off unless `AI_REPLY_ENABLED=true` |
+
+The owner's own switch for all AI helpers is on the dashboard ("AI helpers"). Turning it off stops ticket drafts, chat,
+smart fill and suggested replies for the owner and the clients of that agency. The weekly digest, the "may already be
+asked" warning, the split hint and the usual-hours line use no AI and are not affected.
 
 ## What it never does
 

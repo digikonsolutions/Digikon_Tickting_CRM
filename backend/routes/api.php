@@ -85,6 +85,7 @@ Route::middleware('web')->prefix('agency')->group(function () {
         Route::get('/inbox', [$c, 'index'])->middleware('throttle:insights');
         Route::get('/threads/{thread}', [$c, 'show'])->whereNumber('thread')->middleware('throttle:insights');
         Route::post('/threads/{thread}/reply', [$c, 'reply'])->whereNumber('thread')->middleware('throttle:work-order');
+        Route::post('/threads/{thread}/suggest-reply', [$c, 'suggestReply'])->whereNumber('thread')->middleware('throttle:work-order');
         Route::post('/threads/{thread}/done', [$c, 'done'])->whereNumber('thread')->middleware('throttle:work-order');
         Route::put('/settings', [$c, 'settings'])->middleware('throttle:work-order');
     });

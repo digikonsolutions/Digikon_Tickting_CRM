@@ -45,6 +45,20 @@ return [
     'reuse_days' => 30,
 
     /*
+    | "Suggest a reply" on a client's away-desk conversation (App\Services\Ai\ReplySuggestions): a draft for the owner to
+    | read and change, never sent by itself. Off unless switched on, on top of the switches above, because the latest lines
+    | of the conversation are then sent to the AI company. One press is one use.
+    */
+    'reply' => [
+        'enabled' => filter_var(env('AI_REPLY_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_output_tokens' => 400,
+        'prompt_overhead_tokens' => 500,
+        // How many of the latest lines are sent, and the most of one line, in characters.
+        'lines' => 8,
+        'line_chars' => 600,
+    ],
+
+    /*
     | The assistant's conversation (App\Services\Ai\Conversation): typed messages are answered by the model, which may
     | look up the person's own work and fill in forms for them to check. Off unless switched on, on top of the switches
     | above, because what is typed and what is looked up is then sent to the AI company. One typed message counts as one

@@ -62,6 +62,7 @@ function Thread({ id, onChanged }) {
           placeholder="Write your reply"
           emptyText="No messages."
           onSend={async (text) => apply(await authService.replyDeskThread(id, text))}
+          suggestReply={shown.suggest?.available ? () => authService.suggestDeskReply(id) : undefined}
         />
       </div>
     </Card>
