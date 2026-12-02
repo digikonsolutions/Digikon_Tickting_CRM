@@ -102,6 +102,7 @@
 .as-block { display: grid; gap: .4rem; min-width: 0; }
 .as-block-title { margin: 0; color: var(--color-muted); font-size: var(--text-xs); font-weight: 700; }
 .as-muted { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.as-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; }
 .as-loading { display: inline-flex; align-items: center; gap: .45rem; }
 .as-error { margin: 0; color: var(--color-danger-700); font-size: var(--text-sm); }
 :root[data-theme="dark"] .as-error { color: var(--color-danger-600); }

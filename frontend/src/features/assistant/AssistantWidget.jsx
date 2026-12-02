@@ -8,6 +8,7 @@ import { AssistantHome } from './AssistantHome'
 import { ChatReply } from './ChatReply'
 import { DescribeCard } from './DescribeCard'
 import { FlowCard } from './FlowCard'
+import { TurnFeedback } from './TurnFeedback'
 import { useFlow } from './useFlow'
 
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -292,6 +293,7 @@ export function AssistantWidget() {
                         onAskAi={() => send(entry.question, { useAi: true, replace: entry.id })}
                       />
                     )}
+                    {entry.status === 'done' && entry.typed && <TurnFeedback key={entry.result?.turn} turn={entry.result?.turn} />}
                   </div>
                 </li>
               ))}

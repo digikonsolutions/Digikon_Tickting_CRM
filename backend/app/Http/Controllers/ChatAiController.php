@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\Ai\Conversation;
 use App\Services\Ai\QuestionHelp;
 use App\Services\Assistant\Chat;
+use App\Services\Assistant\TurnLog;
 use App\Services\UserAccountService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class ChatAiController extends Controller
         ]);
     }
 
-    public function ask(Request $request, QuestionHelp $help, Chat $chat, UserAccountService $accounts): JsonResponse
+    public function ask(Request $request, QuestionHelp $help, Chat $chat, UserAccountService $accounts, TurnLog $log): JsonResponse
     {
         $this->ensureUsable($request, $chat, $accounts);
         $user = $request->user();
@@ -47,7 +48,9 @@ class ChatAiController extends Controller
                 : ['understood' => false, 'answer' => null, 'reply' => $picked['message'], 'suggestions' => $chat->starters($user), 'flow' => null];
         }
 
-        return response()->json($result + ['reused' => $reused, 'test_mode' => $help->testMode(), 'usage' => $help->allowance($user)]);
+        $turn = $log->record($user, 'pick', $message, $result, ! $reused);
+
+        return response()->json($result + ['turn' => $turn, 'reused' => $reused, 'test_mode' => $help->testMode(), 'usage' => $help->allowance($user)]);
     }
 
     private function ensureUsable(Request $request, Chat $chat, UserAccountService $accounts): void

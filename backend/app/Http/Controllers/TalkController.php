@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\Ai\Conversation;
 use App\Services\Ai\QuestionHelp;
 use App\Services\Assistant\Chat;
+use App\Services\Assistant\TurnLog;
 use App\Services\UserAccountService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Illuminate\Validation\Rule;
  */
 class TalkController extends Controller
 {
-    public function __invoke(Request $request, Conversation $conversation, Chat $chat, QuestionHelp $help, UserAccountService $accounts): JsonResponse
+    public function __invoke(Request $request, Conversation $conversation, Chat $chat, QuestionHelp $help, UserAccountService $accounts, TurnLog $log): JsonResponse
     {
         $user = $request->user();
         abort_unless($accounts->canUseAccount($user) && $chat->agencyUser($user), 403, 'Your account cannot use the assistant right now.');
@@ -36,21 +37,21 @@ class TalkController extends Controller
         $draft = isset($data['draft']) ? ['form' => $data['draft']['form'], 'filled' => $data['draft']['filled'] ?? []] : null;
 
         if ($draft === null && $chat->isFree($user, $message)) {
-            return $this->respond($user, $help, $chat->reply($user, $message), false);
+            return $this->respond($user, $help, $log, $message, $chat->reply($user, $message), false);
         }
         $result = $conversation->reply($user, $message, $data['history'] ?? [], $draft);
         if ($result['notice'] !== null) {
-            return $this->respond($user, $help, $chat->reply($user, $message), false, $result['notice']);
+            return $this->respond($user, $help, $log, $message, $chat->reply($user, $message), false, $result['notice']);
         }
 
-        return $this->respond($user, $help, [
+        return $this->respond($user, $help, $log, $message, [
             'understood' => true, 'answer' => null, 'answers' => $result['answers'], 'reply' => $result['reply'], 'suggestions' => [], 'flow' => $result['flow'],
         ], true);
     }
 
     /** @param  array<string, mixed>  $result */
-    private function respond($user, QuestionHelp $help, array $result, bool $ai, ?string $notice = null): JsonResponse
+    private function respond($user, QuestionHelp $help, TurnLog $log, string $message, array $result, bool $ai, ?string $notice = null): JsonResponse
     {
-        return response()->json($result + ['answers' => [], 'ai' => $ai, 'notice' => $notice, 'usage' => $help->allowance($user)]);
+        return response()->json($result + ['answers' => [], 'ai' => $ai, 'notice' => $notice, 'usage' => $help->allowance($user), 'turn' => $log->record($user, 'talk', $message, $result, $ai)]);
     }
 }

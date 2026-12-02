@@ -1913,6 +1913,10 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { understood: true, answer: null, reply: 'The assistant needs the API.', suggestions: [] }
     return request('/assistant/chat', { method: 'POST', body: JSON.stringify({ message }) })
   },
+  async rateAssistantTurn(turn, rating) {
+    if (AUTH_MODE === 'mock') return { rating: rating === 'none' ? null : rating }
+    return request(`/assistant/turns/${turn}/feedback`, { method: 'POST', body: JSON.stringify({ rating }) })
+  },
   async getAssistantAiStatus() {
     if (AUTH_MODE === 'mock') return { available: false, test_mode: false, usage: null }
     return request('/assistant/chat/ai')

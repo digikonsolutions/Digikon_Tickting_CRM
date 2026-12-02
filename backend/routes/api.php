@@ -560,6 +560,7 @@ Route::middleware(['web', 'auth', 'throttle:insights'])->prefix('assistant')->gr
     Route::post('/ask', [AssistantController::class, 'ask']);
     // Typed questions (agency owners and clients). The first is answered by rules; only "chat/ai" can reach the AI.
     Route::post('/chat', \App\Http\Controllers\ChatController::class);
+    Route::post('/turns/{turn}/feedback', \App\Http\Controllers\ChatFeedbackController::class);
     Route::get('/chat/ai', [\App\Http\Controllers\ChatAiController::class, 'status']);
     Route::post('/chat/ai', [\App\Http\Controllers\ChatAiController::class, 'ask'])->middleware('throttle:work-order');
     // The AI conversation, where it is switched on.
