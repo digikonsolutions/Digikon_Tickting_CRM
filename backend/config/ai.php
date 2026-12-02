@@ -24,6 +24,10 @@ return [
     // and the most that may ever be spent (US dollars).
     'daily_call_limit' => (int) env('AI_DAILY_CALL_LIMIT', 50),
     'agency_daily_limit' => (int) env('AI_AGENCY_DAILY_LIMIT', 50),
+    // Inside one agency: the most one client may use a day, and how many of the agency's uses are kept for its owner
+    // (clients cannot take them).
+    'client_daily_limit' => (int) env('AI_CLIENT_DAILY_LIMIT', 20),
+    'owner_reserve' => (int) env('AI_OWNER_RESERVE', 10),
     'budget_usd' => (float) env('AI_BUDGET_USD', 6),
 
     // The model, its list price per million tokens (prompts up to 100K) and the longest reply asked for. Change the
@@ -39,4 +43,23 @@ return [
 
     // The same request from the same agency is answered from the saved reply for this many days.
     'reuse_days' => 30,
+
+    /*
+    | The assistant's conversation (App\Services\Ai\Conversation): typed messages are answered by the model, which may
+    | look up the person's own work and fill in forms for them to check. Off unless switched on, on top of the switches
+    | above, because what is typed and what is looked up is then sent to the AI company. One typed message counts as one
+    | use, however many requests it takes (at most "max_rounds").
+    */
+    'chat' => [
+        'enabled' => filter_var(env('AI_CHAT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_rounds' => 3,
+        'max_output_tokens' => 700,
+        // How many earlier lines of the conversation are sent along.
+        'history' => 8,
+        // The most of one answer on the open form that is sent, in characters.
+        'form_value_chars' => 500,
+        // The most of one looked-up result that is sent, in characters.
+        'result_chars' => 2500,
+        'prompt_overhead_tokens' => 500,
+    ],
 ];

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\Assistant\AssistantService;
+use App\Services\Assistant\BotProfile;
+use App\Services\Assistant\Chat;
 use App\Services\UserAccountService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,11 +16,13 @@ class AssistantController extends Controller
     {
     }
 
-    public function questions(Request $request): JsonResponse
+    public function questions(Request $request, Chat $chat, BotProfile $profile): JsonResponse
     {
         $this->ensureUsable($request);
+        $types = $chat->offeredTo($request->user());
 
-        return response()->json($this->assistant->questions($request->user()));
+        // "chat" tells the panel whether this person may type too; "bot" is who the assistant is to them.
+        return response()->json($this->assistant->questions($request->user()) + ['chat' => $types, 'bot' => $types ? $profile->for($request->user()) : null]);
     }
 
     public function ask(Request $request): JsonResponse

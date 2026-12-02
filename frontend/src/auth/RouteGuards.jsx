@@ -58,6 +58,9 @@ const AGENCY_NAV = Object.freeze([
   { to: '/agency/projects', label: 'Projects', icon: 'briefcase', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
   { to: '/agency/tickets', label: 'Project tickets', icon: 'ticket', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], also: ['/tickets/'] },
   { to: '/agency/support', label: 'Support', icon: 'chat', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  // One address, two screens: the owner's away desk, and a client's conversation with their agency.
+  { to: '/agency/messages', label: 'Away desk', icon: 'inbox', section: 'Workspace', roles: [ROLES.AGENCY_OWNER] },
+  { to: '/agency/messages', label: 'Messages', icon: 'inbox', section: 'Workspace', roles: [ROLES.AGENCY_CLIENT] },
   { to: '/agency/employees', label: 'Employees', icon: 'users', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], badgeKey: 'rush' },
   { to: '/agency/reports', label: 'Reports', icon: 'chart', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
   { to: '/agency/work-history', label: 'Work history', icon: 'image', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },

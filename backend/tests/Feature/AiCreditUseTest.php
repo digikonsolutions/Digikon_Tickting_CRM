@@ -7,7 +7,10 @@ use App\Models\Agency;
 use App\Models\AiUsage;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Ai\ChatModel;
+use App\Services\Ai\ClaudeRequest;
 use App\Services\Ai\ClaudeTicketWriter;
+use App\Services\Ai\QuestionMatcher;
 use App\Services\Ai\TicketWriter;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,14 +19,15 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * API credit can only be spent from two places: the "Help me fill this ticket" button and the sample command someone
- * runs by hand. These tests fail if anything else ever gets a way to the AI.
+ * API credit can only be spent from four places: the "Help me fill this ticket" button, the chat's "Ask Claude" button,
+ * the AI conversation (its own switch, off by default) and the sample command someone runs by hand. These tests fail if
+ * anything else ever gets a way to the AI.
  */
 class AiCreditUseTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_only_the_helper_button_and_the_sample_command_can_reach_the_ai(): void
+    public function test_only_the_known_places_can_reach_the_ai(): void
     {
         $users = collect(File::allFiles(app_path()))->merge(File::allFiles(base_path('routes')))
             ->filter(fn ($file): bool => preg_match('/Services\\\\Ai\\\\|Anthropic\\\\|api\.anthropic\.com/', $file->getContents()) === 1)
@@ -33,6 +37,8 @@ class AiCreditUseTest extends TestCase
 
         $this->assertSame([
             'app/Console/Commands/TryTicketDrafts.php',
+            'app/Http/Controllers/ChatAiController.php',
+            'app/Http/Controllers/TalkController.php',
             'app/Http/Controllers/TicketDraftController.php',
             'app/Models/AiUsage.php', // only names the budget class in its comment
             'app/Providers/AppServiceProvider.php', // only says which writer a setting means
@@ -55,6 +61,9 @@ class AiCreditUseTest extends TestCase
         };
         $this->app->bind(TicketWriter::class, $touched);
         $this->app->bind(ClaudeTicketWriter::class, $touched);
+        $this->app->bind(QuestionMatcher::class, $touched);
+        $this->app->bind(ChatModel::class, $touched);
+        $this->app->bind(ClaudeRequest::class, $touched);
         $agency = Agency::create(['name' => 'Northwind']);
         $owner = User::factory()->create(['role' => Role::AgencyOwner, 'agency_id' => $agency->id]);
         $admin = User::factory()->create(['role' => Role::Admin]);
@@ -66,6 +75,10 @@ class AiCreditUseTest extends TestCase
         $this->actingAs($owner)->getJson('/api/agency/daily-summary')->assertOk()->assertJsonPath('total', 1);
         $this->actingAs($owner)->postJson('/api/agency/ticket-suggestions', ['title' => 'Booking form'])->assertOk();
         $this->actingAs($admin)->postJson('/api/staff/tickets/DG-1/assignee-suggestion')->assertOk();
+        // Typed chat questions, understood or not, and the preset buttons.
+        $this->actingAs($owner)->postJson('/api/assistant/chat', ['message' => 'What needs me today?'])->assertOk()->assertJsonPath('understood', true);
+        $this->actingAs($owner)->postJson('/api/assistant/chat', ['message' => 'banana weather'])->assertOk()->assertJsonPath('understood', false);
+        $this->actingAs($owner)->postJson('/api/assistant/ask', ['question_key' => 'owner_today'])->assertOk();
         $this->artisan('summary:daily')->assertSuccessful();
         $this->artisan('tickets:sla-sweep')->assertSuccessful();
 

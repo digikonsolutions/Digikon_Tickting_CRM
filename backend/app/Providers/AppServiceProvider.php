@@ -28,6 +28,18 @@ class AppServiceProvider extends ServiceProvider
             'fake' => $app->make(\App\Services\Ai\FakeTicketWriter::class),
             default => new \App\Services\Ai\NullTicketWriter(),
         });
+        // Typed chat questions Claude is asked to place, with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeRequest::class, fn () => new \App\Services\Ai\ClaudeRequest());
+        $this->app->bind(\App\Services\Ai\QuestionMatcher::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeQuestionMatcher::class),
+            'fake' => $app->make(\App\Services\Ai\FakeQuestionMatcher::class),
+            default => new \App\Services\Ai\NullQuestionMatcher(),
+        });
+        $this->app->bind(\App\Services\Ai\ChatModel::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeChatModel::class),
+            'fake' => $app->make(\App\Services\Ai\FakeChatModel::class),
+            default => new \App\Services\Ai\NullChatModel(),
+        });
     }
 
     /**

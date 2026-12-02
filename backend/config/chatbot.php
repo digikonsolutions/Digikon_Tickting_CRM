@@ -1,0 +1,50 @@
+<?php
+
+/*
+| Typed questions in the "Ask" panel, for agency owners and clients. Reading a message changes nothing. What the
+| assistant can help create, and its how-to answers, are in config/assistant_bot.php.
+|
+| A typed question is first matched here, by plain rules: no AI, no cost, nothing leaves the system. A rule is a set of
+| words that must all appear, in any order; the longest matching rule wins, and a tie shows both questions to choose
+| from. Plurals do not matter. Read by App\Services\Assistant\Chat.
+|
+| Only when the rules do not understand may the person ask Claude to pick the question, with a button (see config/ai.php
+| for the switches and limits it shares with the ticket helper).
+*/
+
+return [
+    'max_length' => 300,
+
+    // Words skipped before looking for a change asked for ("please can you delete ...").
+    'polite' => ['please', 'pls', 'can', 'could', 'would', 'you', 'kindly', 'hey', 'hi', 'hello', 'bot'],
+
+    'greetings' => ['hi', 'hello', 'hey', 'salam', 'help', 'thanks', 'thank you', 'good morning', 'good afternoon', 'what can you do', 'what can i ask'],
+
+    'rules' => [
+        'my_account' => ['my account', 'my role', 'my profile'],
+
+        'owner_today' => ['today', 'need me', 'needs attention', 'waiting for me', 'waiting on me', 'what should i do', 'summary'],
+        'owner_overdue_tickets' => ['overdue', 'late', 'overdue ticket', 'late ticket', 'delayed ticket', 'past due', 'ticket past due date'],
+        'owner_overdue_projects' => ['overdue', 'late', 'overdue project', 'late project', 'delayed project', 'project behind', 'at risk'],
+        'owner_blocked_tickets' => ['blocked', 'stuck'],
+        'owner_waiting_on_client' => ['waiting client', 'waiting customer', 'client input', 'client reply', 'on hold'],
+        'owner_employee_capacity' => ['busy', 'capacity', 'available', 'who free', 'free employee', 'employee workload', 'employee hour', 'team workload'],
+        'owner_client_workload' => ['client work', 'client workload', 'each client', 'per client'],
+        'owner_agency_overview' => ['overview', 'agency doing', 'we doing', 'performance', 'completion rate'],
+        'owner_contract' => ['contract', 'hour left', 'hour remaining', 'hour used', 'renew', 'renewal', 'seat', 'my plan'],
+
+        'client_today' => ['today', 'need me today', 'summary', 'needs attention', 'what should i do'],
+        'client_overdue_tickets' => ['overdue', 'late', 'past due', 'delayed'],
+        'client_needs_my_input' => ['my input', 'need me', 'need from me', 'waiting for me', 'waiting on me', 'waiting for my answer', 'pending from me'],
+        'client_my_projects' => ['my project', 'project status', 'status project', 'progress'],
+        'client_upcoming_deadlines' => ['deadline', 'due soon', 'due week', 'upcoming', 'due next'],
+        'client_my_specialists' => ['busy', 'employee', 'specialist', 'who working'],
+    ],
+
+    // The one request made to Claude when asked to: how long its reply may be, and tokens allowed for the
+    // instructions when its cost is estimated beforehand.
+    'ai' => [
+        'max_output_tokens' => 100,
+        'prompt_overhead_tokens' => 700,
+    ],
+];

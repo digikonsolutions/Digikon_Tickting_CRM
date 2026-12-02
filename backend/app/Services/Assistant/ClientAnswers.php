@@ -11,9 +11,13 @@ use Illuminate\Support\Facades\DB;
 /** Agency client questions: only the client's own projects and the employees they hold. */
 class ClientAnswers extends AnswerSet
 {
+    use AgencyTicketAnswers;
+
     public function questions(User $user): array
     {
         return [
+            ['key' => 'client_today', 'label' => 'What needs me today?', 'description' => 'What waits on you and what to keep an eye on.', 'category' => 'Today'],
+            ['key' => 'client_overdue_tickets', 'label' => 'Which of my tickets are overdue?', 'description' => 'Your unfinished project tickets past their due date.', 'category' => 'My projects'],
             ['key' => 'client_my_projects', 'label' => 'What is the status of my projects?', 'description' => 'Your open projects with ticket progress and due dates.', 'category' => 'My projects'],
             ['key' => 'client_needs_my_input', 'label' => 'Does anything need my input?', 'description' => 'Tickets paused until you answer.', 'category' => 'My projects'],
             ['key' => 'client_upcoming_deadlines', 'label' => 'What is due in the next two weeks?', 'description' => 'Your open projects due within 14 days.', 'category' => 'My projects'],
@@ -28,6 +32,8 @@ class ClientAnswers extends AnswerSet
             'client_needs_my_input' => $this->needsInput($user),
             'client_upcoming_deadlines' => $this->deadlines($user),
             'client_my_specialists' => $this->specialists($user),
+            'client_today' => $this->todayAnswer($user),
+            'client_overdue_tickets' => $this->sectionAnswer($user, 'overdue', 'Your overdue tickets', 'None of your tickets is past its due date.'),
             default => null,
         };
     }

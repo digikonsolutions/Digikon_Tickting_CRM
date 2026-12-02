@@ -41,6 +41,9 @@ Schedule::command('tickets:run-recurring')->dailyAt('06:00')->timezone(config('s
 // The morning reminder to agency owners and clients with tickets to look at (in the app only, no AI).
 Schedule::command('summary:daily')->dailyAt(config('daily_summary.time'))->days(array_map(fn (int $day): int => $day % 7, config('support.hours.days')))->timezone(config('support.timezone'))->withoutOverlapping();
 
+// Away desk messages past their retention period.
+Schedule::command('away-desk:prune')->dailyAt('03:45');
+
 // Attendance: close days left open after the shift, and send the check-in and check-out reminders (each once).
 Schedule::command('attendance:close-stale')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('attendance:remind')->everyFiveMinutes()->withoutOverlapping();

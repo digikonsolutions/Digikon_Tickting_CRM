@@ -1,0 +1,72 @@
+# The assistant ("Ask" button): what it is
+
+For agency owners and agency clients. Other roles only get preset questions.
+
+## Promise
+
+- Always on, day and night. The people behind it are not: it says when they are away and keeps what you send.
+- It creates nothing until you press the button on the summary.
+- It has no rights of its own: it uses the same requests, checks and permissions as the normal screens.
+- It works by rules. It uses AI only when you press **Ask Claude to understand this**, or, where the **AI chat** is
+  switched on, for what you type.
+
+## AI chat and smart fill (off by default)
+
+Switch: `AI_CHAT_ENABLED=true` in `backend/.env`, on top of the other AI switches (`AI_ENABLED`, `AI_DRIVER`,
+`AI_AGENCY_IDS`).
+
+| Part | How it works |
+|---|---|
+| Smart fill | Pick what to create (or just say it), write one sentence, and the summary comes filled in. One request |
+| Conversation | Free wording, follow-ups and changes ("make it urgent"). It looks up your own work through fixed functions |
+| Free anyway | Greetings, a ticket ID alone, preset questions, picked options and "Ask me step by step" |
+| When it cannot | Limit reached, budget used or an error: the rules answer and forms are asked step by step |
+
+- Tools the model has: look up a preset question, find a ticket, read a how-to, fill a form. None changes anything.
+- Sent to the AI company: what is typed, up to 8 earlier lines, the open form's answers, and the details looked up for a
+  question (ticket titles, names, dates). Project and employee names are matched here, so smart fill does not send lists.
+- Text that looks like a password or key is not sent. A looked-up result holding one is shown to the person only.
+- One typed message is one use of the daily limit, with at most 3 requests behind it.
+
+## What it does
+
+| It can | Owner | Client | Uses AI |
+|---|---|---|---|
+| Answer questions about your work (today, overdue, blocked, projects, team, contract) | yes | own work only | no |
+| Show a ticket by its ID | yes | own work only | no |
+| Answer how-to questions (tickets, projects, support, hours, priorities, passwords) | yes | yes | no |
+| Create a project ticket | yes | yes | no |
+| Start a project request | yes | yes | no |
+| Send a support ticket to the support team | yes | yes | no |
+| Ask for more hours, an employee, a renewal or an upgrade | yes | no | no |
+| Work out a message the rules did not understand (picks an answer or a flow) | yes | yes | one use per press |
+
+## What it never does
+
+- Change, assign, approve or delete work.
+- Decide prices, hours, dates or contracts.
+- Show another agency's work, or (to a client) another client's.
+- Keep or send text that looks like a password or key where it checks for one.
+
+## Who answers when the assistant cannot
+
+| Person | Goes to | When they are away |
+|---|---|---|
+| Client | Their agency, in **Messages** (the away desk) | The away desk takes the message and alerts for urgent ones |
+| Agency owner | The support team, as a support ticket or a request | Saved; the assistant says when support is back. A critical incident goes straight to a manager |
+
+## Where to change it
+
+| What | File |
+|---|---|
+| Flows offered, how-to answers, the "never does" words | `backend/config/assistant_bot.php` |
+| Wording understood for questions | `backend/config/chatbot.php` |
+| Away desk replies | `backend/config/away_desk.php` |
+| Support hours | `backend/config/support.php` |
+| The questions each flow asks | `frontend/src/features/assistant/flows.js` |
+| AI switches, limits and budget | `backend/config/ai.php` and `backend/.env` |
+
+## Not built
+
+Actions by the assistant on its own, attachments in the chat, email or WhatsApp, voice, AI chat for admins and
+employees.

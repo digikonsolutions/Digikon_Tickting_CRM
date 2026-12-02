@@ -2,39 +2,51 @@
 
 namespace App\Services\Ai;
 
+use App\Enums\Role;
 use App\Models\AiUsage;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 
 /**
  * Keeps the AI helper inside its limits. A call is written down, at its highest likely cost, before it is made, one
  * caller at a time, so two people asking together cannot both take the last place.
+ *
+ * Inside one agency the allowance is shared fairly: a client has a daily limit of their own, and the last few uses of
+ * the agency's day are kept for the owner, so one client cannot leave the owner without the helper.
  */
 class AiBudget
 {
     public const DAY_FULL = 'The AI helper has reached its limit for today. Please fill in the ticket yourself.';
 
+    public const PERSON_FULL = 'You have used your share of the AI helper for today. Please fill in the ticket yourself.';
+
     public const SPENT = 'The AI helper is paused because its budget is used up. Please fill in the ticket yourself.';
 
-    /** Calls made since midnight: by everyone, or by one agency. */
-    public function callsToday(?int $agencyId = null): int
+    /** Calls made since midnight: by everyone, by one agency, or by one person. */
+    public function callsToday(?int $agencyId = null, ?int $userId = null): int
     {
         return AiUsage::query()->where('created_at', '>=', CarbonImmutable::now(config('app.timezone'))->startOfDay())
-            ->when($agencyId !== null, fn ($query) => $query->where('agency_id', $agencyId))->count();
+            ->when($agencyId !== null, fn ($query) => $query->where('agency_id', $agencyId))
+            ->when($userId !== null, fn ($query) => $query->where('user_id', $userId))->count();
     }
 
     /**
      * What one agency has used today and may still use. "left" also honours the limit for the whole installation, and
-     * is nothing once the budget cannot pay for another call. No money figure is given.
+     * is nothing once the budget cannot pay for another call. For a client it also honours their own limit and the
+     * uses kept back for the owner. No money figure is given.
      *
      * @return array{limit: int, used: int, left: int, paused: bool}
      */
-    public function allowance(int $agencyId, float $nextCost = 0.0): array
+    public function allowance(int $agencyId, float $nextCost = 0.0, ?User $user = null): array
     {
         $limit = (int) config('ai.agency_daily_limit');
         $used = $this->callsToday($agencyId);
         $paused = $this->spent() + $nextCost > (float) config('ai.budget_usd');
         $left = $paused ? 0 : max(0, min($limit - $used, (int) config('ai.daily_call_limit') - $this->callsToday()));
+        if (! $paused && $user !== null && $user->role === Role::AgencyClient) {
+            $left = max(0, min($left - $this->ownerReserve(), (int) config('ai.client_daily_limit') - $this->callsToday($agencyId, $user->id)));
+        }
 
         return ['limit' => $limit, 'used' => $used, 'left' => $left, 'paused' => $paused];
     }
@@ -60,9 +72,19 @@ class AiBudget
     {
         return Cache::lock('ai-budget', 10)->block(5, function () use ($attributes, $estimate): AiUsage|string {
             $agency = $attributes['agency_id'] ?? null;
+            $person = $attributes['user_id'] ?? null;
             if ($this->callsToday() >= (int) config('ai.daily_call_limit')
                 || ($agency !== null && $this->callsToday((int) $agency) >= (int) config('ai.agency_daily_limit'))) {
                 return self::DAY_FULL;
+            }
+            if ($agency !== null && $person !== null && $this->isClient((int) $person)) {
+                // A client has a limit of their own, and cannot take the uses kept for the owner.
+                if ($this->callsToday((int) $agency, (int) $person) >= (int) config('ai.client_daily_limit')) {
+                    return self::PERSON_FULL;
+                }
+                if ($this->callsToday((int) $agency) >= (int) config('ai.agency_daily_limit') - $this->ownerReserve()) {
+                    return self::DAY_FULL;
+                }
             }
             if ($this->spent() + $estimate > (float) config('ai.budget_usd')) {
                 return self::SPENT;
@@ -70,5 +92,16 @@ class AiBudget
 
             return AiUsage::create([...$attributes, 'status' => 'pending', 'cost_usd' => $estimate]);
         });
+    }
+
+    /** Uses of the agency's day that only its owner can take, never more than half of the day. */
+    private function ownerReserve(): int
+    {
+        return min((int) config('ai.owner_reserve'), intdiv((int) config('ai.agency_daily_limit'), 2));
+    }
+
+    private function isClient(int $userId): bool
+    {
+        return User::query()->find($userId, ['id', 'role'])?->role === Role::AgencyClient;
     }
 }

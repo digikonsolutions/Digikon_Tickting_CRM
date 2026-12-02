@@ -39,6 +39,7 @@ import {
 import { AdminEmployeePage } from '../features/activity'
 import { AdminTimelineReviewsPage, TimelineReviewPage } from '../features/timeline'
 import { AdminHistoryPage, AgencyWorkHistoryPage } from '../features/history'
+import { AgencyMessagesPage } from '../features/awayDesk'
 import { TimeSummaryPage } from '../features/time'
 import { TicketPage } from '../features/tickets'
 import { MyFeedbackPage } from '../features/feedback'
@@ -189,6 +190,7 @@ export function AppRoutes() {
             <Route path="/agency/work-history" element={<AgencyWorkHistoryPage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT]} />}>
+            <Route path="/agency/messages" element={<AgencyMessagesPage />} />
             <Route path="/agency/reports" element={<AgencyReportsPage />} />
             <Route path="/agency/projects" element={<AgencyProjectsPage />} />
             <Route path="/agency/projects/new" element={<AgencyProjectCreatePage />} />

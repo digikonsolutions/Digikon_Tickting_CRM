@@ -66,6 +66,20 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Tickets that need the agency today, by plain rules (no AI).
     Route::get('/daily-summary', \App\Http\Controllers\DailySummaryController::class)
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
+    // The away desk (rules only, no AI): a client's own conversation, and the owner's settings, inbox and replies.
+    Route::middleware(['auth', 'role:agency_client', 'agency.active'])->prefix('desk')->group(function () {
+        $c = \App\Http\Controllers\DeskClientController::class;
+        Route::get('/', [$c, 'show'])->middleware('throttle:insights');
+        Route::post('/messages', [$c, 'store'])->middleware('throttle:work-order');
+    });
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active'])->prefix('desk')->group(function () {
+        $c = \App\Http\Controllers\DeskOwnerController::class;
+        Route::get('/inbox', [$c, 'index'])->middleware('throttle:insights');
+        Route::get('/threads/{thread}', [$c, 'show'])->whereNumber('thread')->middleware('throttle:insights');
+        Route::post('/threads/{thread}/reply', [$c, 'reply'])->whereNumber('thread')->middleware('throttle:work-order');
+        Route::post('/threads/{thread}/done', [$c, 'done'])->whereNumber('thread')->middleware('throttle:work-order');
+        Route::put('/settings', [$c, 'settings'])->middleware('throttle:work-order');
+    });
     Route::get('/requests', [AgencyRequestController::class, 'index'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     Route::post('/requests', [AgencyRequestController::class, 'store'])
@@ -510,6 +524,12 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->group(functio
 Route::middleware(['web', 'auth', 'throttle:insights'])->prefix('assistant')->group(function () {
     Route::get('/questions', [AssistantController::class, 'questions']);
     Route::post('/ask', [AssistantController::class, 'ask']);
+    // Typed questions (agency owners and clients). The first is answered by rules; only "chat/ai" can reach the AI.
+    Route::post('/chat', \App\Http\Controllers\ChatController::class);
+    Route::get('/chat/ai', [\App\Http\Controllers\ChatAiController::class, 'status']);
+    Route::post('/chat/ai', [\App\Http\Controllers\ChatAiController::class, 'ask'])->middleware('throttle:work-order');
+    // The AI conversation, where it is switched on.
+    Route::post('/talk', \App\Http\Controllers\TalkController::class)->middleware('throttle:work-order');
 });
 
 // Private reports: an employee writes to one administrator; only those two can reach it (see PrivateReportController).

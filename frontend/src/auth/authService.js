@@ -1776,6 +1776,30 @@ export const authService = {
     return request('/work-items/mine')
   },
   // In-app assistant: the signed-in role's preset questions ({ categories }) and their answers from live data.
+  // The away desk (rules only, no AI): a client's own conversation, or the owner's inbox, settings and replies.
+  async getDesk() {
+    if (AUTH_MODE === 'mock') return { enabled: false, away: false, team: 'Your agency', retention_days: 90, starters: [], messages: [] }
+    return request('/agency/desk')
+  },
+  async sendDeskMessage(message) {
+    return request('/agency/desk/messages', { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  async getDeskInbox() {
+    if (AUTH_MODE === 'mock') return { settings: { enabled: false, away_now: false, email_urgent: false, work_days: [1, 2, 3, 4, 5], work_start: '09:00', work_end: '18:00', timezone: 'UTC', saved: false, away: false }, report: { waiting: 0, urgent: 0, messages_24h: 0, answered_24h: 0 }, threads: [] }
+    return request('/agency/desk/inbox')
+  },
+  async getDeskThread(id) {
+    return request(`/agency/desk/threads/${id}`)
+  },
+  async replyDeskThread(id, message) {
+    return request(`/agency/desk/threads/${id}/reply`, { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  async finishDeskThread(id) {
+    return request(`/agency/desk/threads/${id}/done`, { method: 'POST' })
+  },
+  async saveDeskSettings(settings) {
+    return request('/agency/desk/settings', { method: 'PUT', body: JSON.stringify(settings) })
+  },
   async getAssistantQuestions() {
     if (AUTH_MODE === 'mock') return { categories: [] }
     return request('/assistant/questions')
@@ -1783,6 +1807,24 @@ export const authService = {
   async askAssistant(questionKey, params = {}) {
     if (AUTH_MODE === 'mock') return { question_key: questionKey, title: '', generated_at: new Date().toISOString(), blocks: [], empty_message: 'The assistant needs the API.' }
     return request('/assistant/ask', { method: 'POST', body: JSON.stringify({ question_key: questionKey, params }) })
+  },
+  async sendAssistantMessage(message) {
+    if (AUTH_MODE === 'mock') return { understood: true, answer: null, reply: 'The assistant needs the API.', suggestions: [] }
+    return request('/assistant/chat', { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  async getAssistantAiStatus() {
+    if (AUTH_MODE === 'mock') return { available: false, test_mode: false, usage: null }
+    return request('/assistant/chat/ai')
+  },
+  // The AI conversation, only where the server says it is on: one AI use for a message the rules cannot answer exactly.
+  async talkToAssistant(body) {
+    if (AUTH_MODE === 'mock') return { understood: true, answer: null, answers: [], reply: 'The assistant needs the API.', suggestions: [], flow: null, notice: null }
+    return request('/assistant/talk', { method: 'POST', body: JSON.stringify(body) })
+  },
+  // One AI use: call it only when the person presses the button.
+  async askAssistantAi(message) {
+    if (AUTH_MODE === 'mock') return { understood: false, answer: null, reply: 'The assistant needs the API.', suggestions: [] }
+    return request('/assistant/chat/ai', { method: 'POST', body: JSON.stringify({ message }) })
   },
   // Reports: computed in SQL, scoped by authenticated user.
   async getReport(scope, type, params = {}) {
