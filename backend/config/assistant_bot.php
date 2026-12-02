@@ -24,11 +24,11 @@ return [
         ],
         'support' => [
             'roles' => ['agency_owner', 'agency_client'], 'title' => 'Get help from support', 'hint' => 'Something is broken, or you need a hand',
-            'rules' => ['support ticket', 'get help', 'need help', 'contact support', 'contact admin', 'ask admin', 'help from admin', 'report problem', 'report bug', 'report issue', 'something broken', 'not working', 'site down', 'website down'],
+            'rules' => ['support ticket', 'get help', 'need help', 'contact support', 'talk support', 'speak support', 'talk someone', 'talk to person', 'contact admin', 'ask admin', 'help from admin', 'report problem', 'report bug', 'report issue', 'something broken', 'not working', 'site down', 'website down'],
         ],
         'request' => [
             'roles' => ['agency_owner'], 'title' => 'Ask for more', 'hint' => 'Hours, an employee, renewal or upgrade',
-            'rules' => ['request more hour', 'need more hour', 'buy more hour', 'add more hour', 'request employee', 'need employee', 'new employee', 'another employee', 'request renewal', 'renew contract', 'renew plan', 'upgrade plan', 'request upgrade'],
+            'rules' => ['request more hour', 'need more hour', 'buy more hour', 'add more hour', 'request employee', 'need employee', 'new employee', 'another employee', 'extra employee', 'more employee', 'another developer', 'another designer', 'another person', 'more people', 'ask more hour', 'extra hour', 'more hour for', 'request renewal', 'renew contract', 'renew plan', 'upgrade plan', 'request upgrade'],
         ],
     ],
 

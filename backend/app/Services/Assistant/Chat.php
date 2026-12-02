@@ -85,6 +85,10 @@ class Chat
         // "today" beside a real topic ("who is busy today") only says when: the topic wins.
         $topics = array_values(array_filter($best, fn (string $key): bool => ! str_ends_with($key, '_today')));
         $best = $topics === [] ? $best : $topics;
+        // "How many hours has Ann used" or "what did Ann do today" is about that person's work, not the plan or the day.
+        if ($named !== null && isset($choices['owner_employee_capacity']) && array_intersect($best, ['owner_contract', 'owner_today']) !== []) {
+            $best = ['owner_employee_capacity'];
+        }
         if (count($best) > 1) {
             return $this->result(understood: false, reply: self::WHICH, suggestions: $this->labelled($choices, $best));
         }
@@ -96,7 +100,9 @@ class Chat
     public function isFree(User $user, string $message): bool
     {
         $words = $this->words($message);
-        if ($words === [] || $this->isGreeting($words) || preg_match('/^\s*[A-Za-z]{2,10}-\d{1,7}\s*[?.]?\s*$/', $message) === 1) {
+        // A request to change something ("delete the ticket") is refused by the rules, never taken to the model, which
+        // could only waste a use and might fill a form for it.
+        if ($words === [] || $this->isGreeting($words) || $this->isChange($words) || preg_match('/^\s*[A-Za-z]{2,10}-\d{1,7}\s*[?.]?\s*$/', $message) === 1) {
             return true;
         }
 

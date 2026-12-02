@@ -42,6 +42,8 @@ class OwnerAnswers extends AnswerSet
             ['key' => 'owner_overdue_projects', 'label' => 'Which of our projects are overdue or at risk?', 'description' => 'Open projects past due, or due within two days with open tickets.', 'category' => 'Projects'],
             ['key' => 'owner_waiting_on_client', 'label' => 'Which tickets are waiting on a client?', 'description' => 'Tickets paused until a client answers, longest wait first.', 'category' => 'Tickets'],
             ['key' => 'owner_client_workload', 'label' => 'How much work does each client have?', 'description' => 'Open projects and scheduled hours this month, per client.', 'category' => 'Clients'],
+            ['key' => 'owner_client_messages', 'label' => 'Which client messages are waiting?', 'description' => 'Messages your clients sent while you were away, urgent ones first.', 'category' => 'Clients'],
+            ['key' => 'owner_at_risk', 'label' => 'Which projects may miss their date?', 'description' => 'Projects due soon that need more hours than are scheduled.', 'category' => 'Projects'],
         ];
     }
 
@@ -72,6 +74,8 @@ class OwnerAnswers extends AnswerSet
             'owner_overdue_tickets' => $this->sectionAnswer($user, 'overdue', 'Overdue tickets', 'No ticket is past its due date.'),
             'owner_blocked_tickets' => $this->sectionAnswer($user, 'blocked', 'Blocked tickets', 'No ticket is blocked.'),
             'owner_contract' => $this->contract($user),
+            'owner_client_messages' => $this->sectionAnswer($user, 'desk', 'Client messages waiting', 'No client message is waiting for you.'),
+            'owner_at_risk' => $this->sectionAnswer($user, 'at_risk', 'Projects that may miss their date', 'Every project due soon has enough time scheduled.'),
             default => null,
         };
     }
