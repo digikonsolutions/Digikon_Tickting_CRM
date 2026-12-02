@@ -24,14 +24,24 @@ class Chat
 
     public const WHICH = 'I am not sure which one you mean. Pick one below.';
 
+    public const EMPLOYEE_READ_ONLY = 'I only show your own work. To change a ticket, use the buttons on the ticket itself.';
+
+    public const EMPLOYEE_GREETING = 'Ask me about your day, your tickets, deadlines or hours, or type a ticket ID.';
+
     private const ROLES = [Role::AgencyOwner, Role::AgencyClient];
 
     public function __construct(private AssistantService $assistant, private TicketLookup $tickets, private BotProfile $profile) {}
 
-    /** Agency owners and clients, and our own administrators (who ask about the platform, by rules only). */
+    /** Agency owners and clients, and our own administrators and employees (who ask about the platform or their own work, by rules only). */
     public function offeredTo(User $user): bool
     {
-        return $user->role === Role::Admin || (in_array($user->role, self::ROLES, true) && $user->agency_id !== null);
+        return $user->role === Role::Admin || $user->role === Role::Employee || $this->agencyUser($user);
+    }
+
+    /** Agency owners and clients: the only people the AI helpers serve. */
+    public function agencyUser(User $user): bool
+    {
+        return in_array($user->role, self::ROLES, true) && $user->agency_id !== null;
     }
 
     /**
@@ -44,11 +54,12 @@ class Chat
     {
         $words = $this->words($message);
 
+        $employee = $user->role === Role::Employee;
         if ($words === [] || $this->isGreeting($words)) {
-            return $this->result(reply: self::GREETING, suggestions: $this->starters($user));
+            return $this->result(reply: $employee ? self::EMPLOYEE_GREETING : self::GREETING, suggestions: $this->starters($user));
         }
         if ($this->isChange($words)) {
-            return $this->result(reply: self::READ_ONLY, suggestions: $this->starters($user));
+            return $this->result(reply: $employee ? self::EMPLOYEE_READ_ONLY : self::READ_ONLY, suggestions: $this->starters($user));
         }
         // An agency's own ticket by its ID; our administrators open tickets in the support queue instead.
         if ($user->role !== Role::Admin && preg_match('/\b([A-Za-z]{2,10}-\d{1,7})\b/', $message, $found) === 1) {
@@ -169,6 +180,7 @@ class Chat
         $first = match ($user->role) {
             Role::Admin => ['admin_platform_overview', 'admin_on_call', 'admin_urgent_unanswered', 'admin_sla_risk'],
             Role::AgencyClient => ['client_today', 'client_my_projects', 'client_needs_my_input', 'client_overdue_tickets'],
+            Role::Employee => ['employee_today', 'employee_attention', 'employee_deadlines', 'employee_waiting'],
             default => ['owner_today', 'owner_overdue_tickets', 'owner_employee_capacity', 'owner_contract'],
         };
 
@@ -188,12 +200,13 @@ class Chat
     /** @return array<string, array<string, mixed>> */
     private function helpFor(User $user): array
     {
-        // The how-to answers are written for agencies.
+        // The how-to answers are written for agencies; employees get the topics written for them ("roles" names them).
         if ($user->role === Role::Admin) {
             return [];
         }
+        $employee = $user->role === Role::Employee;
 
-        return array_filter(config('assistant_bot.help', []), fn (array $t): bool => ! isset($t['roles']) || in_array($user->role->value, $t['roles'], true));
+        return array_filter(config('assistant_bot.help', []), fn (array $t): bool => isset($t['roles']) ? in_array($user->role->value, $t['roles'], true) : ! $employee);
     }
 
     /**

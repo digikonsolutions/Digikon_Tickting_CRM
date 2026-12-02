@@ -23,7 +23,15 @@ return [
     'rules' => [
         'my_account' => ['my account', 'my role', 'my profile'],
 
-        'owner_today' => ['today', 'need me', 'needs attention', 'waiting for me', 'waiting on me', 'what should i do', 'summary'],
+        // Employees: their own work only.
+    'employee_my_week' => ['my week', 'this week', 'week look', 'my schedule', 'planned hour', 'my plan', 'how busy'],
+    'employee_open_tickets' => ['open ticket', 'my ticket', 'ticket assigned', 'assigned to me', 'what ticket', 'all ticket'],
+    'employee_logged_time' => ['logged', 'time logged', 'hour logged', 'how much time', 'my time', 'hour worked', 'timesheet'],
+    'employee_today' => ['today', 'work today', 'work on today', 'what should i do', 'plan today', 'what next', 'next up'],
+    'employee_attention' => ['attention', 'overdue', 'late', 'blocked', 'change requested', 'need me', 'needs me', 'my move', 'stuck'],
+    'employee_waiting' => ['wait client', 'waiting client', 'waiting for client', 'waiting on client', 'client reply', 'in review', 'with client', 'waiting review'],
+    'employee_deadlines' => ['deadline', 'due soon', 'due week', 'due next', 'upcoming', 'due date'],
+    'owner_today' => ['today', 'need me', 'needs attention', 'waiting for me', 'waiting on me', 'what should i do', 'summary'],
         'owner_overdue_tickets' => ['overdue', 'late', 'overdue ticket', 'late ticket', 'delayed ticket', 'past due', 'ticket past due date'],
         'owner_overdue_projects' => ['overdue', 'late', 'overdue project', 'late project', 'delayed project', 'project behind', 'at risk'],
         'owner_blocked_tickets' => ['blocked', 'stuck'],

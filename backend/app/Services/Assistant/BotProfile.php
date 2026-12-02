@@ -26,7 +26,7 @@ class BotProfile
         $team = $user->agency ? AgencyBrandingPresenter::displayName($user->agency) : 'your team';
 
         return [
-            'name' => $user->role === Role::Admin ? 'Admin assistant' : "{$team} assistant",
+            'name' => match ($user->role) { Role::Admin => 'Admin assistant', Role::Employee => 'Work assistant', default => "{$team} assistant" },
             'support' => $this->support($now ?? CarbonImmutable::now()),
             'actions' => $this->actions($user),
             'agency' => $this->agency($user, $team),

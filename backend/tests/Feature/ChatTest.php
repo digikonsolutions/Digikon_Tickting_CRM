@@ -97,16 +97,13 @@ class ChatTest extends TestCase
         $this->postJson('/api/assistant/chat', ['message' => 'today'])->assertUnauthorized();
         $this->actingAs($this->owner)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
         $this->actingAs($this->carl)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
-        // Administrators may type too (rules only, never the AI); employees only have the preset questions.
-        $admin = User::factory()->create(['role' => Role::Admin]);
-        $this->actingAs($admin)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
-        $this->actingAs($admin)->postJson('/api/assistant/chat', ['message' => 'today'])->assertOk();
-        $this->actingAs($admin)->postJson('/api/assistant/chat/ai', ['message' => 'today'])->assertForbidden();
-        foreach ([Role::Employee] as $role) {
+        // Administrators and employees may type too (rules only, never the AI).
+        foreach ([Role::Admin, Role::Employee] as $role) {
             $user = User::factory()->create(['role' => $role]);
-            $this->actingAs($user)->getJson('/api/assistant/questions')->assertJsonPath('chat', false);
-            $this->actingAs($user)->postJson('/api/assistant/chat', ['message' => 'today'])->assertForbidden();
+            $this->actingAs($user)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
+            $this->actingAs($user)->postJson('/api/assistant/chat', ['message' => 'today'])->assertOk();
             $this->actingAs($user)->postJson('/api/assistant/chat/ai', ['message' => 'today'])->assertForbidden();
+            $this->actingAs($user)->postJson('/api/assistant/talk', ['message' => 'today', 'history' => [], 'form' => null])->assertForbidden();
         }
         $this->alpha->update(['status' => 'suspended']);
         $this->actingAs($this->owner->fresh())->postJson('/api/assistant/chat', ['message' => 'today'])->assertForbidden();
@@ -118,6 +115,113 @@ class ChatTest extends TestCase
         $this->actingAs($this->owner)->postJson('/api/assistant/chat', ['message' => str_repeat('a', 301)])->assertStatus(422);
     }
 
+    // ---- employees: their own work, by rules only -------------------------------------------------------
+
+    public function test_employee_wording_reaches_the_right_question(): void
+    {
+        $expected = [
+            'What should I work on today?' => 'employee_today',
+            'what is my week like' => 'employee_my_week',
+            'show my open tickets' => 'employee_open_tickets',
+            'how much time have I logged' => 'employee_logged_time',
+            'anything blocked or overdue?' => 'employee_attention',
+            'which tickets wait on the client' => 'employee_waiting',
+            'what deadlines are coming' => 'employee_deadlines',
+        ];
+        foreach ($expected as $message => $key) {
+            $this->assertSame($key, $this->say($this->eve, $message)['answer']['question_key'] ?? null, $message);
+        }
+        foreach (app(Chat::class)->choices($this->eve) as $key => $label) {
+            $this->assertSame($key, $this->say($this->eve, $label)['answer']['question_key'] ?? null, $label);
+        }
+    }
+
+    public function test_an_employee_is_greeted_and_refused_changes_in_their_own_words(): void
+    {
+        $hello = $this->say($this->eve, 'hello');
+        $this->assertSame(Chat::EMPLOYEE_GREETING, $hello['reply']);
+        $this->assertSame(['employee_today', 'employee_attention', 'employee_deadlines', 'employee_waiting'], array_column($hello['suggestions'], 'key'));
+
+        foreach (['delete ALPH-1', 'approve the ticket', 'close it'] as $message) {
+            $result = $this->say($this->eve, $message);
+            $this->assertSame([Chat::EMPLOYEE_READ_ONLY, null], [$result['reply'], $result['flow']], $message);
+        }
+        // Nothing for creating work: that is the agency's side.
+        $this->assertNull($this->say($this->eve, 'create a new ticket')['flow']);
+        $this->assertFalse($this->say($this->eve, 'create a new ticket')['understood']);
+    }
+
+    public function test_employee_answers_cover_only_their_own_tickets(): void
+    {
+        $website = (int) DB::table('work_items')->where('title', 'Website')->value('id');
+        $this->ticket($website, $this->alpha, 3, 'Add footer', 'todo', '2026-03-06');
+        $this->ticket($website, $this->alpha, 4, 'Wait for copy', 'waiting_on_client', '2026-03-25');
+        Ticket::query()->where('number', 3)->where('agency_id', $this->alpha->id)->first()->allocations()->create(['work_date' => '2026-03-04', 'hours' => 3]);
+
+        $titles = fn (array $answer): string => json_encode(array_column(array_merge(...array_column($answer['blocks'], 'items')), 'title'));
+
+        $attention = $this->say($this->eve, 'what needs my attention')['answer'];
+        $this->assertStringContainsString('Fix header', $titles($attention));        // overdue, mine
+        $this->assertStringContainsString('Beta secret plan', $titles($attention));  // overdue, mine (another agency's project is still my work)
+        $this->assertStringNotContainsString('Connect form', $titles($attention));   // Eli's blocked ticket
+
+        $today = $this->say($this->eve, 'what should I work on today')['answer'];
+        $this->assertStringContainsString('Add footer', $titles($today));
+        $this->assertStringContainsString('3 h planned', json_encode(array_column(array_merge(...array_column($today['blocks'], 'items')), 'meta')));
+
+        $deadlines = $this->say($this->eve, 'what is due in the next 7 days')['answer'];
+        $this->assertStringContainsString('Add footer', $titles($deadlines));
+        $this->assertStringNotContainsString('Wait for copy', $titles($deadlines));
+
+        $waiting = $this->say($this->eve, 'what is waiting on the client')['answer'];
+        $this->assertStringContainsString('Wait for copy', $titles($waiting));
+
+        // The other employee sees none of this.
+        $eli = User::query()->where('name', 'Eli Two')->first();
+        $this->assertStringNotContainsString('Add footer', $titles($this->say($eli, 'what should I work on today')['answer']));
+        $this->assertSame('Nothing is waiting on the client.', $this->say($eli, 'what is waiting on the client')['answer']['empty_message']);
+    }
+
+    public function test_an_employee_opens_only_tickets_on_their_own_projects(): void
+    {
+        $mine = $this->say($this->eve, 'ALPH-1')['answer'];
+        $this->assertSame('ALPH-1 · Fix header', $mine['title']);
+        $this->assertSame('Agency', $mine['blocks'][0]['items'][1]['label']);
+        $this->assertSame('/tickets/ALPH-1', $mine['blocks'][1]['items'][0]['href']);
+
+        // Another employee's ticket, a support ticket and a made-up one all read the same.
+        foreach (['ALPH-2', 'ALPH-1001', 'ZZZ-9'] as $reference) {
+            $answer = $this->say($this->eve, $reference)['answer'];
+            $this->assertSame([], $answer['blocks'], $reference);
+            $this->assertStringContainsString('could not find', $answer['empty_message'], $reference);
+        }
+        // The owner still sees the employee, not the agency.
+        $this->assertSame('Employee', $this->say($this->owner, 'ALPH-1')['answer']['blocks'][0]['items'][1]['label']);
+    }
+
+    public function test_employees_get_their_own_how_to_answers_and_not_the_agency_ones(): void
+    {
+        $timer = $this->say($this->eve, 'how do I start a timer')['answer'];
+        $this->assertSame('help_emp_timer', $timer['question_key']);
+        $this->assertSame('help_emp_review', $this->say($this->eve, 'how do I send work for review')['answer']['question_key']);
+        $this->assertSame('help_password', $this->say($this->eve, 'how do I change my password')['answer']['question_key']);
+
+        // "How to create a ticket" is written for agencies: an employee is not given it.
+        $agencyOnly = $this->say($this->eve, 'how do I create a ticket');
+        $this->assertFalse($agencyOnly['understood']);
+        $this->assertNull($agencyOnly['answer']);
+        // And an owner never gets the employee how-to.
+        $this->assertNotSame('help_emp_timer', $this->say($this->owner, 'how do I start a timer')['answer']['question_key'] ?? null);
+    }
+
+    public function test_the_employee_assistant_has_its_own_name_and_no_create_actions(): void
+    {
+        $bot = $this->bot($this->eve);
+
+        $this->assertSame('Work assistant', $bot['name']);
+        $this->assertSame([], $bot['actions']);
+        $this->assertNull($bot['agency']);
+    }
     // ---- rules ----------------------------------------------------------------------------------------
 
     public function test_owner_wording_reaches_the_right_question(): void

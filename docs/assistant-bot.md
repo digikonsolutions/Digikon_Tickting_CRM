@@ -1,6 +1,7 @@
 # The assistant ("Ask" button): what it is
 
-For agency owners and agency clients. Other roles only get preset questions.
+For agency owners and agency clients. Employees get a typed "Work assistant" that answers about their own tickets by
+rules only (no AI, free, read-only). Other roles only get preset questions.
 
 ## Promise
 

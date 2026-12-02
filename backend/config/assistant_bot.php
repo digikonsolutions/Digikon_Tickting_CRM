@@ -86,15 +86,44 @@ return [
             'text' => 'Open Clients and add them. They receive an invitation to set their password.',
             'link' => ['Clients', '/agency/clients'], 'roles' => ['agency_owner'],
         ],
-        'help_password' => [
+        'help_emp_timer' => [
+            'title' => 'How to track your time', 'rules' => ['how timer', 'how start timer', 'how track time', 'how log time', 'how log hour', 'how stop timer'], 'roles' => ['employee'],
+            'text' => 'Press Start timer on a ticket that is in progress. Only one timer runs at a time and it stops by itself when the ticket changes status. You can also log time by hand for the last 14 days, and change your own entry for 48 hours.',
+            'link' => ['Your time', '/my-work/time'],
+        ],
+        'help_emp_review' => [
+            'title' => 'How to send work for review', 'rules' => ['how send review', 'how submit work', 'how finish ticket', 'how deliver', 'how complete ticket', 'how send ticket'], 'roles' => ['employee'],
+            'text' => 'Open the ticket and choose Send to review. If the ticket has a work order, fill in the Delivery part first: what you did and at least one link to what you delivered. Only the client can approve it.',
+            'link' => ['Your tickets', '/my-work/tickets'],
+        ],
+        'help_emp_blocked' => [
+            'title' => 'Blocked, or a question for the client', 'rules' => ['how blocked', 'how mark blocked', 'how ask client', 'how question client', 'how stuck', 'how ask question'], 'roles' => ['employee'],
+            'text' => 'On the ticket choose Mark blocked (say why) or Ask client (write your question). Both need a short comment. Unblock the ticket when you can carry on.',
+            'link' => ['Your tickets', '/my-work/tickets'],
+        ],
+        'help_emp_hours' => [
+            'title' => 'Asking for more hours', 'rules' => ['how more hour', 'how extra hour', 'how request hour', 'need more hour', 'how longer ticket', 'ticket take longer'], 'roles' => ['employee'],
+            'text' => 'Open the ticket, find Hours and ask for extra hours with a reason. The agency owner or client approves or declines, and the dates are planned again if they approve.',
+            'link' => ['Your tickets', '/my-work/tickets'],
+        ],
+        'help_emp_project' => [
+            'title' => 'Starting and finishing a project', 'rules' => ['how start project', 'how finish project', 'how project done', 'how mark project', 'how complete project'], 'roles' => ['employee'],
+            'text' => 'Start project is available when the schedule is confirmed and you have no other project in progress. Mark done is available when no tickets are left open.',
+            'link' => ['Your projects', '/my-work/projects'],
+        ],
+        'help_emp_week' => [
+            'title' => 'Your week and your queue', 'rules' => ['how week planner', 'how queue', 'how schedule work', 'how planned', 'who decide order'], 'roles' => ['employee'],
+            'text' => 'The agency decides the order of your projects and the dates follow from it. See what is planned for each day in the Week page. You cannot change the order yourself.',
+            'link' => ['Your week', '/my-work/week'],
+        ],        'help_password' => [
             'title' => 'Passwords and access', 'rules' => ['my password', 'change password', 'forgot password', 'reset password', 'how password', 'how login', 'forgot login', 'share access'],
             'text' => 'Change your own password in My profile. Never type passwords or keys into tickets or messages; the team will arrange a safe way to share access.',
-            'link' => ['My profile', '/profile'],
+            'link' => ['My profile', '/profile'], 'roles' => ['agency_owner', 'agency_client', 'agency_member', 'employee'],
         ],
         'help_notifications' => [
             'title' => 'Notifications and email', 'rules' => ['notification', 'email setting', 'stop email', 'too many email'],
             'text' => 'Choose what reaches you in the app and by email in Notification settings.',
-            'link' => ['Notification settings', '/settings/notifications'],
+            'link' => ['Notification settings', '/settings/notifications'], 'roles' => ['agency_owner', 'agency_client', 'agency_member', 'employee'],
         ],
     ],
 ];

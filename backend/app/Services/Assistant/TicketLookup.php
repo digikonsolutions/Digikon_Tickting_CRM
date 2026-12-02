@@ -37,13 +37,24 @@ class TicketLookup extends AnswerSet
             return ['title' => "Ticket {$reference}", 'blocks' => [], 'empty_message' => "I could not find ticket {$reference} among the tickets you can see."];
         }
 
-        return $ticket->usesLifecycle() ? $this->support($ticket) : $this->project($ticket);
+        return $ticket->usesLifecycle() ? $this->support($ticket) : $this->project($ticket, $user);
     }
 
     private function find(User $user, string $reference): ?Ticket
     {
         [$prefix, $number] = explode('-', $reference, 2) + [1 => ''];
         $ownPrefix = mb_strtoupper((string) $user->agency?->ticket_prefix);
+
+        // An employee opens only the tickets on projects they are assigned to.
+        if ($user->role === Role::Employee) {
+            $ticket = Ticket::query()->with(['agency', 'workItem.employee:id,name'])
+                ->whereHas('workItem', fn ($w) => $w->where('employee_id', $user->id))
+                ->where(fn ($q) => $q->where('ref', $reference)
+                    ->orWhere(fn ($project) => $project->whereNull('type')->where('number', (int) $number)->whereHas('agency', fn ($a) => $a->where('ticket_prefix', $prefix))))
+                ->first();
+
+            return $ticket !== null && $this->access->canView($user, $ticket) ? $ticket : null;
+        }
 
         $ticket = Ticket::query()->with(['agency', 'workItem.employee:id,name'])
             ->where('agency_id', $user->agency_id)
@@ -79,7 +90,7 @@ class TicketLookup extends AnswerSet
         ];
     }
 
-    private function project(Ticket $ticket): array
+    private function project(Ticket $ticket, User $viewer): array
     {
         $late = $ticket->due_date !== null && ! in_array($ticket->status, ['done', 'cancelled'], true) && $ticket->due_date->toDateString() < $this->today()->toDateString();
 
@@ -88,7 +99,9 @@ class TicketLookup extends AnswerSet
             'blocks' => [
                 $this->stats('Project ticket', [
                     ['label' => 'Status', 'value' => self::PROJECT_STATUS[$ticket->status] ?? TicketStatus::label($ticket->status)],
-                    ['label' => 'Employee', 'value' => $ticket->workItem?->employee?->name ?? 'None yet'],
+                    $viewer->role === Role::Employee
+                        ? ['label' => 'Agency', 'value' => $ticket->agency?->name ?? '—']
+                        : ['label' => 'Employee', 'value' => $ticket->workItem?->employee?->name ?? 'None yet'],
                     ['label' => 'Due', 'value' => $this->date($ticket->due_date?->toDateString()) ?? 'No date', 'tone' => $late ? 'danger' : null, 'hint' => $late ? 'Past its due date' : null],
                     ['label' => 'Project', 'value' => $ticket->workItem?->title ?? '—'],
                 ]),
