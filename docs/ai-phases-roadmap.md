@@ -10,6 +10,13 @@ AI-assisted employee performance reviews. Details and reasons are in [ai-layer-p
 - **2.2** the guided support form already existed; the "may already be reported" check is now matched on subject and description together, in the owner's own view only.
 - **4.1** "time saved" in the owner's results card, with its assumptions shown: built and tested.
 
+**Wave 2 status (2026-12-02): built and tested with the fake AI.**
+- **2.3** critical tickets nobody takes or answers: the backup on call is told after 15 real minutes, everyone after 30 (settings in `config/support.php`); the agency sees nothing of it.
+- **2.4** on-call rota: admin page `/admin/on-call` (who is first, who is backup, shifts); with nobody on shift the managers are told, as before.
+- **2.5** agencies see an honest one-line status on a support ticket (no promised time, nothing about the rota).
+- **3.1** admins can type questions in Ask (rules only, never AI): on call, critical tickets nobody picked up, tickets near their time, tickets with no owner, agencies that need attention, plus the five existing ones.
+- **4.2** paste a client's email and get ticket drafts to look at (off unless `AI_EMAIL_ENABLED=true`; no real run yet).
+
 **How to read each phase:** *Uses AI* says whether real Claude is involved. *Real run* says whether a real API run is
 wanted, which always needs your OK first and has a printed cost cap. *Size*: S = about a day, M = a few days, L = a week or more.
 

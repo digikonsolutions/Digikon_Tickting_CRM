@@ -29,6 +29,9 @@ return [
     'at_risk_ratio' => 0.75,
     'pause_while_waiting_for_agency' => true,
     'unassigned_escalation_minutes' => ['default' => 120, 'urgent' => 15],
+    // A critical ticket nobody has taken or answered, in real minutes (not working minutes): the backup on call is told
+    // after "first", the managers and everyone on call after "second".
+    'urgent_escalation_minutes' => ['first' => 15, 'second' => 30],
 
     'reopen_days' => 14,
     'auto_close_days' => 7,

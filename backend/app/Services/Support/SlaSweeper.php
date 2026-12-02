@@ -27,6 +27,7 @@ class SlaSweeper
             'at_risk' => $this->flagClocks($now, 'at_risk'),
             'breached' => $this->flagClocks($now, 'breached'),
             'unassigned' => $this->escalateUnassigned($now),
+            'urgent_unanswered' => $this->escalateUrgent($now),
             'reminders' => $this->remindAgencies($now),
             'stalled' => $this->escalateStalled($now),
             'auto_closed' => $this->autoClose($now),
@@ -69,6 +70,37 @@ class SlaSweeper
             $limit = (int) (config("support.unassigned_escalation_minutes.{$ticket->priority}") ?? config('support.unassigned_escalation_minutes.default', 120));
             if ($this->sla->calendar()->businessMinutesBetween(CarbonImmutable::instance($ticket->created_at), $now) >= $limit && $this->once($ticket, 'escalated_unassigned')) {
                 $this->recorder->record($ticket, 'escalated_unassigned', ['minutes' => $limit], null, 'internal');
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * A critical ticket nobody has taken or answered. Critical problems do not wait for the morning, so this counts real
+     * minutes, not working minutes: after the first limit the backup on call is told, after the second the managers and
+     * everyone on call. Each step is written once (the event is its own marker). The agency sees nothing of this.
+     */
+    private function escalateUrgent(CarbonImmutable $now): int
+    {
+        $count = 0;
+        $first = (int) config('support.urgent_escalation_minutes.first', 15);
+        $second = (int) config('support.urgent_escalation_minutes.second', 30);
+        $tickets = Ticket::query()->whereNotNull('type')->where('priority', 'urgent')->where('status', 'new')->whereNull('assigned_to_id')->get();
+        foreach ($tickets as $ticket) {
+            // Anyone on our side answering the agency counts as taking it.
+            $answered = TicketEvent::query()->where('ticket_id', $ticket->id)->where('type', 'comment')->where('visibility', 'public')
+                ->whereNotIn('actor_role', ['agency_owner', 'agency_client', 'agency_member'])->exists();
+            if ($answered) {
+                continue;
+            }
+            $minutes = (int) CarbonImmutable::instance($ticket->created_at)->diffInMinutes($now);
+            if ($minutes >= $second && $this->once($ticket, 'urgent_escalated')) {
+                $this->recorder->record($ticket, 'urgent_escalated', ['minutes' => $second], null, 'internal');
+                $count++;
+            } elseif ($minutes >= $first && $this->once($ticket, 'urgent_unacknowledged')) {
+                $this->recorder->record($ticket, 'urgent_unacknowledged', ['minutes' => $first], null, 'internal');
                 $count++;
             }
         }

@@ -52,6 +52,6 @@ class ChatAiController extends Controller
 
     private function ensureUsable(Request $request, Chat $chat, UserAccountService $accounts): void
     {
-        abort_unless($accounts->canUseAccount($request->user()) && $chat->offeredTo($request->user()), 403, 'Your account cannot use the assistant right now.');
+        abort_unless($accounts->canUseAccount($request->user()) && $chat->offeredTo($request->user()) && $request->user()->role !== \App\Enums\Role::Admin, 403, 'Your account cannot use the assistant right now.');
     }
 }

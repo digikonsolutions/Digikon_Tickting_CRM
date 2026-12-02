@@ -1637,6 +1637,11 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { available: false, test_mode: false }
     return request('/agency/ticket-draft')
   },
+  // "Paste an email, get the work": ticket drafts to look at from a client's email. Creates no ticket.
+  async ticketsFromEmail(email) {
+    if (AUTH_MODE === 'mock') return { tickets: [], message: 'The helper needs the live server.', reused: false }
+    return request('/agency/ticket-draft/email', { method: 'POST', body: JSON.stringify({ email }) })
+  },
   async draftTicket(data) {
     if (AUTH_MODE === 'mock') return { draft: null, message: 'The helper needs the live server.', test_mode: false }
     return request('/agency/ticket-draft', { method: 'POST', body: JSON.stringify(data) })
@@ -1811,6 +1816,16 @@ export const authService = {
   },
   async replyDeskThread(id, message) {
     return request(`/agency/desk/threads/${id}/reply`, { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  // The on-call rota of our own team (administrators only).
+  async getOnCall() {
+    return request('/admin/on-call')
+  },
+  async addOnCallShift(body) {
+    return request('/admin/on-call/shifts', { method: 'POST', body: JSON.stringify(body) })
+  },
+  async removeOnCallShift(id) {
+    return request(`/admin/on-call/shifts/${id}`, { method: 'DELETE' })
   },
   // "Ask support about this": what the support form would start with, then the owner's checked version sent as a ticket.
   async getDeskSupportDraft(id) {

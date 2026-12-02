@@ -16,6 +16,7 @@ import {
   AdminProjectDetailPage,
   AdminProjectsPage,
   AdminRushRequestsPage,
+  AdminOnCallPage,
   AdminTicketsPage,
   AdminUsersPage,
 } from '../features/admin'
@@ -113,6 +114,7 @@ export function AppRoutes() {
             <Route path="/admin/reports" element={<AdminReportsPage />} />
             <Route path="/admin/assignments" element={<AdminAssignmentsPage />} />
             <Route path="/admin/rush-requests" element={<AdminRushRequestsPage />} />
+            <Route path="/admin/on-call" element={<AdminOnCallPage />} />
             <Route path="/admin/time" element={<TimeSummaryPage scope="admin" />} />
             <Route path="/admin/employees" element={<AdminUsersPage key={ROLES.EMPLOYEE} role={ROLES.EMPLOYEE} title="Employees" createTo="/admin/employees/new" createLabel="Create employee" />} />
             <Route path="/admin/employees/new" element={<AdminCreateEmployeePage />} />

@@ -42,6 +42,7 @@ Switch: `AI_CHAT_ENABLED=true` in `backend/.env`, on top of the other AI switche
 | Work out a message the rules did not understand (picks an answer or a flow) | yes | yes | one use per press |
 | Show which client messages are waiting, and which projects may miss their date | yes | no | no |
 | Refuse a request to change something ("delete the ticket") at once, without using the AI | yes | yes | no |
+| Turn a pasted client email into ticket drafts to look at | yes | yes | one use per press, off unless `AI_EMAIL_ENABLED=true` |
 | Suggest a reply to a client's away-desk message (a draft the owner reads, changes and sends) | yes | no | one use per press, off unless `AI_REPLY_ENABLED=true` |
 
 The owner's own switch for all AI helpers is on the dashboard ("AI helpers"). Turning it off stops ticket drafts, chat,

@@ -81,6 +81,7 @@ class TalkTest extends TestCase
     {
         $this->postJson('/api/assistant/talk', ['message' => 'hi'])->assertUnauthorized();
         foreach ([Role::Admin, Role::Employee] as $role) {
+            // Not even an administrator: the AI conversation is for agency owners and clients.
             $this->talk(User::factory()->create(['role' => $role]), 'banana')->assertForbidden();
         }
     }

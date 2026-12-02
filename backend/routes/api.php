@@ -238,6 +238,7 @@ Route::middleware('web')->prefix('agency')->group(function () {
     Route::middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order'])->prefix('ticket-draft')->group(function () {
         Route::get('/', [\App\Http\Controllers\TicketDraftController::class, 'status']);
         Route::post('/', [\App\Http\Controllers\TicketDraftController::class, 'store']);
+        Route::post('/email', [\App\Http\Controllers\TicketDraftController::class, 'email']);
     });
     // White-label branding: everyone in the agency reads it; only the owner changes it.
     Route::get('/branding', [AgencyBrandingController::class, 'show'])
@@ -385,6 +386,10 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
     Route::post('/admin/rush-requests/{id}/quote', [AdminRushRequestController::class, 'quote'])->whereNumber('id');
     Route::post('/admin/rush-requests/{id}/reject', [AdminRushRequestController::class, 'reject'])->whereNumber('id');
     Route::get('/admin/charges', [AdminRushRequestController::class, 'charges']);
+    // The on-call rota of our own team (who is told first about a critical support ticket).
+    Route::get('/admin/on-call', [\App\Http\Controllers\AdminOnCallController::class, 'index']);
+    Route::post('/admin/on-call/shifts', [\App\Http\Controllers\AdminOnCallController::class, 'store'])->middleware('throttle:work-order');
+    Route::delete('/admin/on-call/shifts/{shift}', [\App\Http\Controllers\AdminOnCallController::class, 'destroy'])->whereNumber('shift')->middleware('throttle:work-order');
     Route::get('/admin/assignments', [EmployeeAssignmentController::class, 'adminIndex']);
     Route::delete('/admin/assignments/{assignment}', [EmployeeAssignmentController::class, 'adminDestroy']);
     Route::get('/admin/tickets', [TicketController::class, 'adminIndex']);

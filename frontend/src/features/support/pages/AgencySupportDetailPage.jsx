@@ -134,6 +134,7 @@ export function AgencySupportDetailPage() {
           <LifecyclePriorityBadge priority={ticket.priority} label={ticket.priority_label} />
           <TypeBadge label={ticket.type_label} />
         </div>
+        {ticket.status_note && <p className="sup-note" role="status">{ticket.status_note}</p>}
         {ticket.respond_by && <p className="sup-respond">We aim to respond by <strong>{ticket.respond_by}</strong></p>}
       </div>
 

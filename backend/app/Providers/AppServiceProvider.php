@@ -28,6 +28,13 @@ class AppServiceProvider extends ServiceProvider
             'fake' => $app->make(\App\Services\Ai\FakeTicketWriter::class),
             default => new \App\Services\Ai\NullTicketWriter(),
         });
+        // "Paste an email, get the work", with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeEmailSplitter::class, fn () => new \App\Services\Ai\ClaudeEmailSplitter());
+        $this->app->bind(\App\Services\Ai\EmailSplitter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeEmailSplitter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeEmailSplitter::class),
+            default => new \App\Services\Ai\NullEmailSplitter(),
+        });
         // The suggested reply on the away desk, with the same driver setting.
         $this->app->bind(\App\Services\Ai\ClaudeReplyWriter::class, fn () => new \App\Services\Ai\ClaudeReplyWriter());
         $this->app->bind(\App\Services\Ai\ReplyWriter::class, fn ($app) => match (config('ai.driver')) {

@@ -89,8 +89,32 @@ class TicketPresenter
             'can_reopen' => $t->usesLifecycle() && in_array($t->status, ['resolved', 'closed'], true) && $workflow->insideReopenWindow($t),
             // Soft target only: the time we aim to respond by. At-risk and breached flags never leave the staff side.
             'respond_by' => self::respondBy($t),
+            'status_note' => self::statusNote($t),
             'flagged_secret' => false,
         ];
+    }
+
+    /**
+     * Where the ticket stands, in plain words for the agency: honest, no promised time, and nothing about our internal
+     * alerts or who is on call. Null where the status badge already says everything.
+     */
+    public static function statusNote(Ticket $t): ?string
+    {
+        if (! $t->usesLifecycle()) {
+            return null;
+        }
+        $name = $t->relationLoaded('assignee') ? $t->assignee?->name : null;
+
+        return match (TicketStatus::lifecycle($t->status)) {
+            'new' => $t->priority === 'urgent'
+                ? 'Support has this and has been alerted because it is critical. Nobody has replied yet.'
+                : 'Support has your ticket. Nobody has replied yet.',
+            'triage' => 'Support is looking at your ticket to decide who should take it.',
+            'assigned', 'in_progress' => ($name ? "{$name} is working on this." : 'Someone from support is working on this.').' There is no fixed time yet.',
+            'waiting_third_party' => 'Support is waiting for another party. You do not need to do anything now.',
+            'qa' => 'The work is being checked before we tell you it is done.',
+            default => null,
+        };
     }
 
     /** @return array<string, mixed> */

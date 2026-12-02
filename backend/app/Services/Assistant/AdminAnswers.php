@@ -3,6 +3,7 @@
 namespace App\Services\Assistant;
 
 use App\Models\User;
+use App\Services\Support\OnCall;
 use App\Services\Reports\AgencySummaryReport;
 use App\Services\Reports\AssignmentReport;
 use App\Services\Reports\EmployeeUtilizationReport;
@@ -22,6 +23,81 @@ class AdminAnswers extends AnswerSet
             ['key' => 'admin_unassigned_employees', 'label' => 'Which employees are unassigned?', 'description' => 'Active employees that no agency holds right now.', 'category' => 'People'],
             ['key' => 'admin_over_capacity', 'label' => 'Who is over capacity this week?', 'description' => 'Employees scheduled above 90% of their 36 h week.', 'category' => 'People'],
             ['key' => 'admin_top_agencies', 'label' => 'Which agencies have the most scheduled work this month?', 'description' => 'Top five agencies by scheduled hours.', 'category' => 'Agencies'],
+            ['key' => 'admin_on_call', 'label' => 'Who is on call?', 'description' => 'Who is told first about a critical ticket right now, and who is the backup.', 'category' => 'Support'],
+            ['key' => 'admin_urgent_unanswered', 'label' => 'Which critical tickets has nobody picked up?', 'description' => 'Critical support tickets with no owner and no answer, oldest first.', 'category' => 'Support'],
+            ['key' => 'admin_sla_risk', 'label' => 'Which tickets are close to missing their time?', 'description' => 'Open support tickets whose answer or fix time is nearly up or already missed.', 'category' => 'Support'],
+            ['key' => 'admin_unassigned_tickets', 'label' => 'Which support tickets have no owner?', 'description' => 'New support tickets nobody has taken, oldest first.', 'category' => 'Support'],
+            ['key' => 'admin_agencies_attention', 'label' => 'Which agencies need attention?', 'description' => 'Contracts ending within 30 days, and agencies with three or more overdue projects.', 'category' => 'Agencies'],
+        ];
+    }
+
+    private const FINISHED = ['resolved', 'closed', 'rejected', 'cancelled'];
+
+    private function onCall(): array
+    {
+        $now = app(OnCall::class)->now();
+
+        return [
+            'title' => 'Who is on call',
+            'blocks' => $now->isEmpty() ? [$this->text('Nobody is on shift. The managers are told about critical tickets.', 'warning')] : [
+                $this->listBlock('On call now, first to be told first', $now->map(fn ($u, int $i): array => ['title' => $u->name, 'meta' => $i === 0 ? 'First' : 'Backup', 'href' => '/admin/on-call'])->all()),
+            ],
+            'empty_message' => null,
+        ];
+    }
+
+    /** @param  \Illuminate\Support\Collection<int, \App\Models\Ticket>  $tickets */
+    private function ticketList(string $title, string $heading, $tickets, string $empty, string $tone): array
+    {
+        return [
+            'title' => $title,
+            'blocks' => [$this->listBlock($heading, $tickets->map(fn ($t): array => [
+                'title' => "{$t->ref} · {$t->title}", 'subtitle' => $t->agency?->name, 'meta' => $t->created_at?->diffForHumans(), 'tone' => $tone, 'href' => "/staff/tickets/{$t->ref}",
+            ])->all())],
+            'empty_message' => $tickets->isEmpty() ? $empty : null,
+        ];
+    }
+
+    private function urgentUnanswered(): array
+    {
+        $tickets = \App\Models\Ticket::query()->with('agency:id,name')->whereNotNull('type')->where('priority', 'urgent')->where('status', 'new')->whereNull('assigned_to_id')
+            ->orderBy('created_at')->limit(10)->get();
+
+        return $this->ticketList('Critical tickets nobody has picked up', 'Oldest first', $tickets, 'Every critical ticket has an owner or an answer.', 'danger');
+    }
+
+    private function unassignedTickets(): array
+    {
+        $tickets = \App\Models\Ticket::query()->with('agency:id,name')->whereNotNull('type')->whereNotNull('ref')->whereNull('assigned_to_id')->whereIn('status', ['new', 'triage'])
+            ->orderBy('created_at')->limit(10)->get();
+
+        return $this->ticketList('Support tickets with no owner', 'Oldest first', $tickets, 'Every open support ticket has an owner.', 'warning');
+    }
+
+    private function slaRisk(): array
+    {
+        $ids = DB::table('ticket_sla_clocks')->whereNull('met_at')->whereNull('paused_at')->where(fn ($q) => $q->whereNotNull('at_risk_at')->orWhereNotNull('breached_at'))->pluck('ticket_id');
+        $tickets = \App\Models\Ticket::query()->with('agency:id,name')->whereIn('id', $ids)->whereNotIn('status', self::FINISHED)->orderBy('created_at')->limit(10)->get();
+
+        return $this->ticketList('Tickets close to missing their time', 'Oldest first', $tickets, 'No open ticket is close to its time limit.', 'warning');
+    }
+
+    private function agenciesAttention(): array
+    {
+        $today = $this->today();
+        $ending = DB::table('agency_contracts as c')->join('agencies as a', 'a.id', '=', 'c.agency_id')->whereIn('c.status', ['trial', 'active', 'paused'])
+            ->whereNotNull('c.end_date')->whereDate('c.end_date', '>=', $today->toDateString())->whereDate('c.end_date', '<=', $today->addDays(30)->toDateString())
+            ->orderBy('c.end_date')->get(['a.id', 'a.name', 'c.end_date']);
+        $late = DB::table('work_items as wi')->join('agencies as a', 'a.id', '=', 'wi.agency_id')->whereIn('wi.status', ProjectReport::OPEN)
+            ->whereRaw('DATE(wi.due_date) < ?', [$today->toDateString()])->selectRaw('a.id, a.name, COUNT(*) AS n')->groupBy('a.id', 'a.name')->havingRaw('COUNT(*) >= 3')->orderByDesc('n')->get();
+
+        return [
+            'title' => 'Agencies that need attention',
+            'blocks' => array_values(array_filter([
+                $ending->isEmpty() ? null : $this->listBlock('Contract ends within 30 days', $ending->map(fn (object $r): array => ['title' => $r->name, 'meta' => 'Ends '.$this->date((string) $r->end_date), 'tone' => 'warning', 'href' => "/admin/agencies/{$r->id}"])->all()),
+                $late->isEmpty() ? null : $this->listBlock('Three or more overdue projects', $late->map(fn (object $r): array => ['title' => $r->name, 'meta' => "{$r->n} overdue", 'tone' => 'danger', 'href' => "/admin/agencies/{$r->id}"])->all()),
+            ])),
+            'empty_message' => $ending->isEmpty() && $late->isEmpty() ? 'No agency needs attention right now.' : null,
         ];
     }
 
@@ -35,6 +111,11 @@ class AdminAnswers extends AnswerSet
             'admin_unassigned_employees' => $this->unassigned(),
             'admin_over_capacity' => $this->overCapacity($scope),
             'admin_top_agencies' => $this->topAgencies($scope),
+            'admin_on_call' => $this->onCall(),
+            'admin_urgent_unanswered' => $this->urgentUnanswered(),
+            'admin_sla_risk' => $this->slaRisk(),
+            'admin_unassigned_tickets' => $this->unassignedTickets(),
+            'admin_agencies_attention' => $this->agenciesAttention(),
             default => null,
         };
     }

@@ -429,6 +429,8 @@ class AdminDashboardService
             'sla_breached' => 'SLA breached ('.($payload['kind'] ?? 'response').')',
             'sla_at_risk' => 'SLA at risk ('.($payload['kind'] ?? 'response').')',
             'escalated_unassigned' => 'Escalated: left unassigned too long',
+            'urgent_unacknowledged' => 'Critical ticket not picked up: backup on call told',
+            'urgent_escalated' => 'Critical ticket still not picked up: everyone told',
             'waiting_reminder' => 'Reminder sent while waiting on the agency',
             'waiting_stalled' => 'Stalled while waiting on a reply',
             'quote_sent' => 'A quote was sent',

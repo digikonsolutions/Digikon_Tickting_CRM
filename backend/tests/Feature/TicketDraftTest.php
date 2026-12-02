@@ -40,7 +40,7 @@ class TicketDraftTest extends TestCase
     public function test_it_is_off_until_switched_on(): void
     {
         $this->assertFalse(config('ai.enabled'));
-        $this->actingAs($this->owner)->getJson('/api/agency/ticket-draft')->assertOk()->assertExactJson(['available' => false, 'test_mode' => false, 'usage' => null]);
+        $this->actingAs($this->owner)->getJson('/api/agency/ticket-draft')->assertOk()->assertExactJson(['available' => false, 'email' => false, 'test_mode' => false, 'usage' => null]);
         $this->ask(['title' => 'Booking form'])->assertNotFound();
         $this->assertSame(0, AiUsage::query()->count());
     }

@@ -92,12 +92,17 @@ class ChatTest extends TestCase
 
     // ---- who may type ---------------------------------------------------------------------------------
 
-    public function test_only_agency_owners_and_clients_can_type_a_question(): void
+    public function test_only_agency_owners_clients_and_admins_can_type_a_question(): void
     {
         $this->postJson('/api/assistant/chat', ['message' => 'today'])->assertUnauthorized();
         $this->actingAs($this->owner)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
         $this->actingAs($this->carl)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
-        foreach ([Role::Admin, Role::Employee] as $role) {
+        // Administrators may type too (rules only, never the AI); employees only have the preset questions.
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $this->actingAs($admin)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
+        $this->actingAs($admin)->postJson('/api/assistant/chat', ['message' => 'today'])->assertOk();
+        $this->actingAs($admin)->postJson('/api/assistant/chat/ai', ['message' => 'today'])->assertForbidden();
+        foreach ([Role::Employee] as $role) {
             $user = User::factory()->create(['role' => $role]);
             $this->actingAs($user)->getJson('/api/assistant/questions')->assertJsonPath('chat', false);
             $this->actingAs($user)->postJson('/api/assistant/chat', ['message' => 'today'])->assertForbidden();
@@ -274,7 +279,7 @@ class ChatTest extends TestCase
         $this->assertFalse($closed['open']);
         $this->assertStringContainsString('Back Thu 5 Mar, 10:00', $closed['note']);
 
-        $this->actingAs(User::factory()->create(['role' => Role::Admin]))->getJson('/api/assistant/questions')->assertJsonPath('bot', null);
+        $this->actingAs(User::factory()->create(['role' => Role::Admin]))->getJson('/api/assistant/questions')->assertJsonPath('bot.name', 'Admin assistant');
     }
 
     public function test_a_client_is_told_about_their_agency_only_when_messages_are_on(): void

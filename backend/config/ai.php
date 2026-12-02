@@ -44,6 +44,19 @@ return [
     // The same request from the same agency is answered from the saved reply for this many days.
     'reuse_days' => 30,
 
+    /*
+    | "Paste an email, get the work" (App\Services\Ai\EmailTickets): a client's email is split into ticket drafts to look at,
+    | never into tickets. Off unless switched on, on top of the switches above, because the pasted email is then sent to the
+    | AI company. One press is one use.
+    */
+    'email' => [
+        'enabled' => filter_var(env('AI_EMAIL_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_chars' => 6000,
+        'max_tickets' => 5,
+        'max_output_tokens' => 900,
+        'prompt_overhead_tokens' => 500,
+    ],
+
     // The owner's "time saved" figure (App\Services\HelperReport) is an estimate: these are the minutes assumed per item.
     'value' => ['minutes' => ['ticket_draft_used' => 6, 'reply_suggested' => 2, 'chat_answer' => 1]],
 

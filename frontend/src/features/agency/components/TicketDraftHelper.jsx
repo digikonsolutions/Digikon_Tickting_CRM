@@ -3,13 +3,14 @@ import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { Alert, Button } from '../../../components/ui'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
+import { EmailToTickets } from './EmailToTickets'
 import './ticketSuggestions.css'
 
 const label = (value) => value[0].toUpperCase() + value.slice(1)
 
 // "Help me fill this ticket": asks for one draft when pressed and shows it to be read first. Using it only fills the
 // form. The button is not drawn at all unless the server offers the helper to this agency.
-export function TicketDraftHelper({ title, description, hours, serviceType, onUse }) {
+export function TicketDraftHelper({ title, description, hours, serviceType, onUse, onUseEmail }) {
   const loadStatus = useCallback(async () => (await authService.getTicketDraftStatus?.()) ?? { available: false }, [])
   const status = useAsync(loadStatus).data
   const [answer, setAnswer] = useState(null)
@@ -43,6 +44,7 @@ export function TicketDraftHelper({ title, description, hours, serviceType, onUs
   const typed = String(hours ?? '').trim()
   return (
     <div className="tk-suggest">
+      {onUseEmail && <EmailToTickets status={status} onUse={onUseEmail} />}
       <div className="tk-suggest-ask">
         <Button type="button" variant="secondary" onClick={ask} disabled={!named} loading={loading} loadingText="Writing…">Help me fill this ticket</Button>
         <p className="ui-field-help">{named ? 'Writes a draft for you to check. Never include passwords.' : 'Write a few words in the title first.'}</p>

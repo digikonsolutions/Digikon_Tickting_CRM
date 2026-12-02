@@ -89,6 +89,11 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
     setUseStarter(true)
     if (answer.priority === 'high') setValues((current) => (current.priority === 'normal' ? { ...current, priority: 'high' } : current))
   }
+  // A ticket found in a pasted email fills only the title and description.
+  function applyEmail(item) {
+    setTouched({ title: true, description: true })
+    setValues((current) => ({ ...current, title: item.title, description: item.description }))
+  }
   function applyDraft(draft, draftId) {
     if (draftId) setHelped((current) => ({ ...current, draft_id: draftId }))
     setTouched({ title: true, description: true })
@@ -162,7 +167,7 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
           {noRoom && <Alert variant="warning">This project has no hours left for another ticket. Choose another project, or ask for more hours on this one.</Alert>}
           <Input ref={first} id="ticket-title" label="Title" required maxLength={160} value={values.title} onChange={set('title')} error={fieldError('title')} />
           <Textarea id="ticket-description" label="Description" required rows={4} value={values.description} onChange={set('description')} error={fieldError('description')} helperText="What should be done, and how will you know it is finished?" />
-          {!editing && !noProjects && <TicketDraftHelper title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} onUse={applyDraft} />}
+          {!editing && !noProjects && <TicketDraftHelper title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} onUse={applyDraft} onUseEmail={applyEmail} />}
           {!editing && !noProjects && (
             <TicketSuggestions title={values.title} description={values.description} hours={values.estimated_hours} serviceType={serviceType} chosenProjectId={projectId} onUse={applySuggestion}
               onAnswer={(result) => { if (result.suggestion_id) setHelped((current) => ({ ...current, suggestion_id: result.suggestion_id })) }} />

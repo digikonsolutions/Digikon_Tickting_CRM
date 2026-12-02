@@ -113,11 +113,14 @@ class WhiteLabelLeakTest extends TestCase
     public function test_the_assistant_and_ai_helpers_are_clean_for_the_owner_and_the_client(): void
     {
         // The test writers: plain rules, nothing leaves the machine.
-        config(['ai.enabled' => true, 'ai.driver' => 'fake', 'ai.agencies' => '*', 'ai.chat.enabled' => true]);
+        config(['ai.enabled' => true, 'ai.driver' => 'fake', 'ai.agencies' => '*', 'ai.chat.enabled' => true, 'ai.email.enabled' => true]);
         $reads = ['/api/agency/daily-summary', '/api/assistant/questions', '/api/assistant/chat/ai', '/api/agency/ticket-draft'];
         $posts = [
             ['/api/agency/ticket-suggestions', ['title' => 'Website header workflow']],
             ['/api/agency/ticket-draft', ['title' => 'Fix the header', 'description' => 'The logo is blurry on phones.']],
+            ['/api/agency/ticket-draft/email', ['email' => "Hi, two things:
+1. The logo is blurry on phones
+2. Please fix the footer links"]],
             ['/api/assistant/chat', ['message' => 'What needs me today?']],
             ['/api/assistant/chat', ['message' => 'Which of our projects are overdue or at risk?']],
             ['/api/assistant/chat', ['message' => 'who is on my team']],

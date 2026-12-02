@@ -28,9 +28,10 @@ class Chat
 
     public function __construct(private AssistantService $assistant, private TicketLookup $tickets, private BotProfile $profile) {}
 
+    /** Agency owners and clients, and our own administrators (who ask about the platform, by rules only). */
     public function offeredTo(User $user): bool
     {
-        return in_array($user->role, self::ROLES, true) && $user->agency_id !== null;
+        return $user->role === Role::Admin || (in_array($user->role, self::ROLES, true) && $user->agency_id !== null);
     }
 
     /**
@@ -49,7 +50,8 @@ class Chat
         if ($this->isChange($words)) {
             return $this->result(reply: self::READ_ONLY, suggestions: $this->starters($user));
         }
-        if (preg_match('/\b([A-Za-z]{2,10}-\d{1,7})\b/', $message, $found) === 1) {
+        // An agency's own ticket by its ID; our administrators open tickets in the support queue instead.
+        if ($user->role !== Role::Admin && preg_match('/\b([A-Za-z]{2,10}-\d{1,7})\b/', $message, $found) === 1) {
             return $this->result(answer: $this->ticket($user, $found[1]));
         }
 
@@ -164,9 +166,11 @@ class Chat
     public function starters(User $user): array
     {
         $choices = $this->choices($user);
-        $first = $user->role === Role::AgencyClient
-            ? ['client_today', 'client_my_projects', 'client_needs_my_input', 'client_overdue_tickets']
-            : ['owner_today', 'owner_overdue_tickets', 'owner_employee_capacity', 'owner_contract'];
+        $first = match ($user->role) {
+            Role::Admin => ['admin_platform_overview', 'admin_on_call', 'admin_urgent_unanswered', 'admin_sla_risk'],
+            Role::AgencyClient => ['client_today', 'client_my_projects', 'client_needs_my_input', 'client_overdue_tickets'],
+            default => ['owner_today', 'owner_overdue_tickets', 'owner_employee_capacity', 'owner_contract'],
+        };
 
         return $this->labelled($choices, $first);
     }
@@ -174,12 +178,21 @@ class Chat
     /** @return array<string, array<string, mixed>> */
     private function flowsFor(User $user): array
     {
+        if ($user->role === Role::Admin) {
+            return [];
+        }
+
         return array_filter(config('assistant_bot.flows', []), fn (array $f): bool => in_array($user->role->value, $f['roles'], true));
     }
 
     /** @return array<string, array<string, mixed>> */
     private function helpFor(User $user): array
     {
+        // The how-to answers are written for agencies.
+        if ($user->role === Role::Admin) {
+            return [];
+        }
+
         return array_filter(config('assistant_bot.help', []), fn (array $t): bool => ! isset($t['roles']) || in_array($user->role->value, $t['roles'], true));
     }
 
