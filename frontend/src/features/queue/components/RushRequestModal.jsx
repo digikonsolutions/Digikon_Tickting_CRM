@@ -4,7 +4,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, FieldRow, FormActions, Input, Modal, Select, Textarea } from '../../../components/ui'
 import { useAsync } from '../../../hooks/useAsync'
 import { todayStr } from '../../../lib/format'
-import { ServiceFields } from '../../services/ServiceFields'
+import { ServiceLineFields } from '../../services/ServiceLineFields'
 import { buildFromAnswers, cleanDetails, fieldsFor, missingRequired, typeOf } from '../../services/serviceCatalog'
 import '../../services/services.css'
 import { MAX_RUSH_HOURS as MAX_HOURS, validateRush } from '../queueFormat'
@@ -106,7 +106,7 @@ export function RushRequestModal({ assignments = [], defaultAssignmentId = '', d
             {assignments.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.employee.name}</option>)}
           </Select>
         )}
-        <ServiceFields catalog={catalog} scope="project" serviceType={serviceType} details={details} onChange={changeService} errors={serviceError} />
+        <ServiceLineFields catalog={catalog} scope="project" serviceType={serviceType} details={details} onChange={changeService} errors={serviceError} />
         <Input id="rush-title" label="Title" required maxLength={160} value={values.title} onChange={set('title')} error={fieldError('title')} />
         <Textarea id="rush-description" label="What is needed" rows={4} maxLength={5000} required value={values.description} onChange={set('description')} error={fieldError('description')} />
         {!insert && <Textarea id="rush-skills" label="Skills you need (optional)" rows={2} maxLength={2000} value={values.skills_notes} onChange={set('skills_notes')} error={fieldError('skills_notes')} />}

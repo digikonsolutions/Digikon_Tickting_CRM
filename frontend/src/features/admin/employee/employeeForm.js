@@ -4,6 +4,7 @@ export const DEPARTMENTS = [
   { value: 'ghl', label: 'GoHighLevel (GHL)' },
   { value: 'web', label: 'Web' },
   { value: 'software', label: 'Software' },
+  { value: 'ads', label: 'Ads (Meta and Google)' },
   { value: 'design', label: 'Design' },
   { value: 'qa', label: 'QA' },
   { value: 'other', label: 'Other' },

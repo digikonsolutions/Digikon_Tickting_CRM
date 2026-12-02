@@ -1,10 +1,20 @@
-// Helpers for the GHL service catalog. The catalog itself lives on the server (config/service_catalog.php) and is
+// Helpers for the service catalog. The catalog itself lives on the server (config/service_catalog.php) and is
 // fetched with authService.getServiceCatalog(), so adding a service or a field there changes every form.
 //
 // A type is { key, label, fields: [{ key, label, type: 'select'|'checkbox'|'url'|'text', options?, required?, ticket?, max? }] }.
 // "details" are the answers, keyed by field key, plus an optional free `notes`.
 
 export const typeOf = (catalog, key) => (catalog?.types ?? []).find((type) => type.key === key) ?? null
+
+// The kind of work a service belongs to. A service that names none is GoHighLevel work.
+export const lineOf = (type) => type?.line ?? 'ghl'
+
+// The catalog narrowed to the services of one line.
+export const catalogForLine = (catalog, line) => (catalog ? { ...catalog, types: (catalog.types ?? []).filter((type) => lineOf(type) === line) } : catalog)
+
+// Whether work asking for these services is offered the GoHighLevel parts of a form. Naming no service means GHL, and
+// one GHL service among others is enough (the server decides the same way: ServiceCatalog::isGhlWork).
+export const isGhlWork = (catalog, keys) => keys.length === 0 || keys.some((key) => lineOf(typeOf(catalog, key)) === 'ghl')
 
 // Fields asked on the project form, or the lighter ticket form.
 export function fieldsFor(type, scope) {

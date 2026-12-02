@@ -32,6 +32,9 @@ class AdminEmployeeProfileResource extends JsonResource
             'email' => $employee->email,
             'is_active' => $employee->is_active,
             'photo_url' => $employee->photoUrl(),
+            // Support permissions as stored. Triage and delivery manager only take effect while employee dispatch is on.
+            'staff_capabilities' => array_values($employee->staff_capabilities ?? []),
+            'employee_dispatch' => (bool) config('support.employee_dispatch', false),
             'completeness' => $profiles->completeness($employee),
             'profile' => [
                 'employee_code' => $p?->employee_code,

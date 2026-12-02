@@ -6,7 +6,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, FieldRow, FormActions, FormSection, Input, Modal, Select, Textarea } from '../../../components/ui'
 import { FilePicker } from '../../briefs/components/FilePicker'
 import { PRIORITIES, uploadErrorMessage } from '../../briefs/briefData'
-import { ServiceFields } from '../../services/ServiceFields'
+import { ServiceLineFields } from '../../services/ServiceLineFields'
 import { buildFromAnswers, cleanDetails, typeOf } from '../../services/serviceCatalog'
 import { TicketSuggestions } from './TicketSuggestions'
 import { TicketDraftHelper } from './TicketDraftHelper'
@@ -147,7 +147,7 @@ export function TicketFormModal({ ticket, projectId: initialProject, onClose, on
       <form id={FORM_ID} className="ui-form" onSubmit={submit} noValidate>
         {noProjects && <Alert variant="info">You need an open project before you can create a ticket.</Alert>}
         <FormSection title="What is this about?" description="Optional. Pick a service to get a few quick questions; the title and description are written for you.">
-          <ServiceFields catalog={catalog} scope="ticket" serviceType={serviceType} details={details} onChange={changeService} errors={serviceError} />
+          <ServiceLineFields catalog={catalog} defaultService={project?.services?.[0]?.key ?? project?.service_type} scope="ticket" serviceType={serviceType} details={details} onChange={changeService} errors={serviceError} />
         </FormSection>
         <FormSection title="Ticket">
           <Select id="ticket-project" label="Project" required value={projectId} disabled={editing || projects.isLoading} onChange={(event) => setProjectId(event.target.value)} error={fieldError('work_item_id')}>

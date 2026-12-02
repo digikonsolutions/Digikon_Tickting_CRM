@@ -1,25 +1,29 @@
 import { useMemo, useState } from 'react'
 import { Badge, Icon, Input } from '../../../../components/ui'
+import { catalogForLine } from '../../../services/serviceCatalog'
 
 // The services an agency can ask for, grouped, with a search box and ready-made packages. A package only ticks services;
 // every one can still be changed. `selected` is a list of service keys; the parent owns it.
-export function ServicePicker({ catalog, selected, onToggle, onPackage }) {
+export function ServicePicker({ catalog, line, selected, onToggle, onPackage }) {
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
+  const offered = useMemo(() => (line ? catalogForLine(catalog, line) : catalog)?.types ?? [], [catalog, line])
   const groups = useMemo(() => (catalog?.groups ?? []).map((group) => ({
     ...group,
-    types: (catalog.types ?? []).filter((type) => type.group === group.key && (!q || `${type.label} ${type.description}`.toLowerCase().includes(q))),
-  })).filter((group) => group.types.length > 0), [catalog, q])
+    types: offered.filter((type) => type.group === group.key && (!q || `${type.label} ${type.description}`.toLowerCase().includes(q))),
+  })).filter((group) => group.types.length > 0), [catalog, offered, q])
+  // A package is shown with the line its services belong to.
+  const packages = (catalog?.packages ?? []).filter((pkg) => pkg.services.some((key) => offered.some((type) => type.key === key)))
   const typeByKey = Object.fromEntries((catalog?.types ?? []).map((type) => [type.key, type]))
 
   if (!catalog) return <p className="ui-field-help" role="status">Loading the list of services…</p>
   return (
     <div className="pc-picker">
-      <section aria-label="Packages" className="pc-packages">
+      {packages.length > 0 && <section aria-label="Packages" className="pc-packages">
         <h3>Start from a package</h3>
         <p className="ui-field-help">Ticks the services that usually go together. You can add or remove any of them.</p>
         <ul>
-          {(catalog.packages ?? []).map((pkg) => {
+          {packages.map((pkg) => {
             const all = pkg.services.every((key) => selected.includes(key))
             return (
               <li key={pkg.key}>
@@ -32,7 +36,7 @@ export function ServicePicker({ catalog, selected, onToggle, onPackage }) {
             )
           })}
         </ul>
-      </section>
+      </section>}
 
       <Input label="Search the services" type="search" placeholder="For example chatbot, calendar, reviews" value={query} onChange={(event) => setQuery(event.target.value)} />
 
@@ -59,7 +63,7 @@ export function ServicePicker({ catalog, selected, onToggle, onPackage }) {
           </ul>
         </fieldset>
       ))}
-      {groups.length === 0 && <p className="ui-field-help">No service matches &ldquo;{query}&rdquo;. Choose &ldquo;Something else&rdquo; and describe it.</p>}
+      {groups.length === 0 && <p className="ui-field-help">No service matches &ldquo;{query}&rdquo;. Try another kind of work, or choose Other and describe it.</p>}
     </div>
   )
 }

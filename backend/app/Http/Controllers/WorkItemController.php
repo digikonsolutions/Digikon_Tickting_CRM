@@ -817,6 +817,7 @@ class WorkItemController extends Controller
                 ...($withDetails ? $this->employeeCard($item->employee) : []),
             ] : null,
             'service_type' => $item->service_type,
+            'ghl_work' => $item->isGhlWork(),
             'details' => $item->details,
             'brief' => $this->briefPayload($item, $withAccess),
             'brief_summary' => app(ProjectBriefService::class)->summary($item),

@@ -42,7 +42,7 @@ return [
             'load_max' => -24,
         ],
         // Which employee departments do each service (a key of config/support.php services).
-        'departments' => ['ghl' => ['ghl'], 'ai' => ['ghl', 'software'], 'n8n_api' => ['software', 'ghl'], 'website_funnel' => ['web', 'ghl', 'design']],
+        'departments' => ['ghl' => ['ghl'], 'ai' => ['ghl', 'software'], 'n8n_api' => ['software', 'ghl'], 'website_funnel' => ['web', 'ghl', 'design'], 'web' => ['web', 'software', 'design'], 'meta_ads' => ['ads'], 'google_ads' => ['ads']],
         // A ticket team (config/support.php types) that needs a particular staff capability.
         'team_capability' => ['finance' => 'finance', 'delivery_manager' => 'delivery_manager'],
     ],

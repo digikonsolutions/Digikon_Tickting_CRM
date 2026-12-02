@@ -1617,6 +1617,10 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { kpis: null }
     return request(`/staff/dashboard?${new URLSearchParams(Object.entries({ from, to }).filter(([, value]) => value))}`)
   },
+  async setStaffCapabilities(userId, capabilities) {
+    if (AUTH_MODE === 'mock') return { person: { id: userId, capabilities } }
+    return request(`/staff/people/${encodeURIComponent(userId)}/capabilities`, { method: 'PATCH', body: JSON.stringify({ capabilities }) })
+  },
   async listStaffPeople() {
     if (AUTH_MODE === 'mock') return { people: [] }
     return request('/staff/people')

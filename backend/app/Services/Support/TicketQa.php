@@ -20,7 +20,7 @@ class TicketQa
     /** The lists that suit a ticket: its service's list plus the regression list for bugs. @return list<string> */
     public static function listsFor(Ticket $ticket): array
     {
-        $byService = ['ghl' => ['ghl_crm', 'ghl_workflows'], 'ai' => ['ai_agent'], 'website_funnel' => ['website_funnel'], 'n8n_api' => ['integration']];
+        $byService = ['ghl' => ['ghl_crm', 'ghl_workflows'], 'ai' => ['ai_agent'], 'website_funnel' => ['website_funnel'], 'web' => ['website_funnel'], 'n8n_api' => ['integration']];
         $lists = $byService[$ticket->service] ?? [];
         if ($ticket->type === 'workflow_automation' && ! in_array('ghl_workflows', $lists, true)) {
             $lists[] = 'ghl_workflows';

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class EmployeeProfile extends Model
 {
-    public const DEPARTMENTS = ['ghl', 'web', 'software', 'design', 'qa', 'other'];
+    public const DEPARTMENTS = ['ghl', 'web', 'ads', 'software', 'design', 'qa', 'other'];
     public const AVAILABILITY = ['available', 'partial', 'unavailable'];
     public const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contract'];
     public const EMPLOYMENT_STATUSES = ['probation', 'active', 'notice', 'left'];

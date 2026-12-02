@@ -7,8 +7,8 @@ import { Alert, FormActions, FormSection, Input, Modal, Select, Textarea } from 
 import { can } from '../../../lib/permissions'
 import { toDateStr, todayStr } from '../../../lib/format'
 import { FilePicker, ProjectBriefFields, readProjectBrief, uploadErrorMessage } from '../../briefs'
-import { ServiceFields } from '../../services/ServiceFields'
-import { buildFromAnswers, cleanDetails, missingRequired, typeOf } from '../../services/serviceCatalog'
+import { ServiceLineFields } from '../../services/ServiceLineFields'
+import { buildFromAnswers, cleanDetails, isGhlWork, missingRequired, typeOf } from '../../services/serviceCatalog'
 import { useAsync } from '../../../hooks/useAsync'
 import { BriefForm } from '../../workorder/BriefForm'
 import { useProjectBrief } from '../../workorder/useProjectBrief'
@@ -65,6 +65,7 @@ export function ProjectFormModal({ project, assignments, assignmentsLoading, def
   }
   const type = typeOf(catalog, serviceType)
   const missing = missingRequired(type, details, 'project')
+  const ghlWork = isGhlWork(catalog, serviceType ? [serviceType] : [])
   function changeService(next) {
     setServiceType(next.serviceType)
     setDetails(next.details)
@@ -113,7 +114,7 @@ export function ProjectFormModal({ project, assignments, assignmentsLoading, def
           service_type: serviceType, details: cleanDetails(type, details, 'project'), ...readProjectBrief(form),
         }
         if (hours !== null) body.estimated_hours = hours
-        const ghl = ghlBrief.payload()
+        const ghl = ghlWork ? ghlBrief.payload() : {}
         if (Object.keys(ghl).length) body.ghl_brief = ghl
         if (canSchedule) Object.assign(body, { start_date: values.start_date, due_date: values.due_date })
         const { project: saved } = await authService.createAgencyProject(body)
@@ -137,7 +138,7 @@ export function ProjectFormModal({ project, assignments, assignmentsLoading, def
           <Alert variant="info" className="ui-form-callout">You need an employee on your agency before creating a project. <Link to="/agency/employees">Go to Employees</Link>.</Alert>
         )}
         <FormSection title="What do you need?" description="Pick a service and answer a few questions. The title and description below are written for you.">
-          <ServiceFields catalog={catalog} scope="project" serviceType={serviceType} details={details} onChange={changeService} errors={serviceError} />
+          <ServiceLineFields catalog={catalog} scope="project" serviceType={serviceType} details={details} onChange={changeService} errors={serviceError} />
         </FormSection>
         <FormSection title="Basics" description={serviceType ? 'Written from your answers. Change them if you like.' : undefined}>
           <Input id="project-title" label="Project title" required maxLength={160} value={values.title} onChange={set('title')} error={fieldError('title')} />
@@ -159,7 +160,7 @@ export function ProjectFormModal({ project, assignments, assignmentsLoading, def
             <FilePicker files={files} onChange={setFiles} notice={fileNotice} onNotice={setFileNotice} disabled={saving} />
           </FormSection>
         )}
-        {!editing && (
+        {!editing && ghlWork && (
           <FormSection title="GoHighLevel brief" description="Optional. Tell us about the account, the scope and your brand once, and every ticket starts from it. You can add or change it later.">
             <BriefForm brief={ghlBrief} errors={error?.errors} idPrefix="new-brief" />
           </FormSection>

@@ -87,7 +87,8 @@ class ProjectBriefService
         $sections = GhlBrief::assemble($row, $this->canSeeInternal($viewer));
 
         return $sections + [
-            'completeness' => GhlBrief::completeness(GhlBrief::assemble($row)),
+            // The score lists missing GHL answers, so other kinds of work get none.
+            'completeness' => $item->isGhlWork() ? GhlBrief::completeness(GhlBrief::assemble($row)) : null,
             'source' => $row->source,
             'ghl_synced_at' => $row->ghl_synced_at?->toISOString(),
             'updated_at' => $row->updated_at?->toISOString(),

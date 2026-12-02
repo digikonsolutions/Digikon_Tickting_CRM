@@ -46,7 +46,7 @@ return [
         'low' => ['label' => 'P4 Low', 'short' => 'P4'],
     ],
 
-    'services' => ['ghl' => 'GoHighLevel', 'ai' => 'AI', 'n8n_api' => 'n8n / API', 'website_funnel' => 'Website / Funnel', 'other' => 'Other'],
+    'services' => ['ghl' => 'GoHighLevel', 'ai' => 'AI', 'n8n_api' => 'n8n / API', 'website_funnel' => 'Website / Funnel', 'web' => 'Web development', 'meta_ads' => 'Meta ads', 'google_ads' => 'Google ads', 'other' => 'Other'],
 
     'resolution_categories' => [
         'fixed' => 'Fixed', 'configuration_updated' => 'Configuration updated', 'information_provided' => 'Information provided', 'user_error' => 'User error',

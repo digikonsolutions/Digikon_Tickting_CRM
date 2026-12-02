@@ -2,6 +2,12 @@
 
 .emp-page { display: grid; gap: var(--space-5); }
 .emp-tabpanel { display: grid; gap: var(--space-5); margin-top: var(--space-4); min-width: 0; }
+.emp-permissions { display: grid; gap: var(--space-4); }
+.emp-permissions fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.emp-permissions legend { padding: 0; font-weight: 600; color: var(--color-heading); }
+.emp-permissions ul { display: grid; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.emp-permissions label { display: flex; align-items: center; gap: var(--space-2); }
+.emp-permissions li p { margin: 0; padding-left: calc(1rem + var(--space-2)); }
 .emp-empty { margin: 0; color: var(--color-muted); font-size: .9rem; }
 .emp-icon-button { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); cursor: pointer; }
 .emp-icon-button:hover { background: var(--color-surface-sunken); color: var(--color-heading); }

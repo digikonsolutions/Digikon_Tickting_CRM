@@ -58,7 +58,7 @@ export function BriefContext({ brief, section }) {
 
 // The work-order sections of the ticket form: requirements, GHL targets, inputs, dependencies, environment, testing and
 // the checklist. Everything is optional; none of it changes the hours or the schedule.
-export function WorkOrderFields({ details, errors, siblings = [], brief, disabled }) {
+export function WorkOrderFields({ details, errors, siblings = [], brief, showGhl = true, disabled }) {
   const { state, setField, isLoading, template } = details
   const uid = useId()
   const e = (path) => errors?.[`${P}.${path}`]?.[0]
@@ -78,7 +78,7 @@ export function WorkOrderFields({ details, errors, siblings = [], brief, disable
         <UrlInput label="Loom or screen recording" value={state.requirements.loom_url} onChange={(event) => setField('requirements.loom_url', event.target.value)} error={e('requirements.loom_url')} />
       </Section>
 
-      <Section id="ghl" title={SECTION_TITLES.ghl} errors={errors}>
+      {(showGhl || state.ghl.refs.length > 0) && <Section id="ghl" title={SECTION_TITLES.ghl} errors={errors}>
         <Input label="Location ID" maxLength={80} value={state.ghl.location_id} onChange={(event) => setField('ghl.location_id', event.target.value)} error={e('ghl.location_id')} helperText="Taken from the project brief when it has one." />
         <RepeatableList legend="What this ticket touches" items={state.ghl.refs} onChange={(next) => setField('ghl.refs', next)} max={30} addLabel="Add a target" blank={{ type: 'workflow', name: '', ghl_id: '', url: '' }} error={e('ghl.refs')}
           renderRow={(row, update, index) => (
@@ -93,7 +93,7 @@ export function WorkOrderFields({ details, errors, siblings = [], brief, disable
               </FieldRow>
             </>
           )} />
-      </Section>
+      </Section>}
 
       <Section id="inputs" title={SECTION_TITLES.inputs} errors={errors}>
         <ChipInput label="What the client must supply" value={state.inputs.client_supplies} onChange={(next) => setField('inputs.client_supplies', next)} max={30} error={e('inputs.client_supplies')} helperText="Copy, images, logins, approvals." />

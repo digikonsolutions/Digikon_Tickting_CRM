@@ -694,6 +694,7 @@ class TicketController extends Controller
                 'status' => $project->status,
                 'agency_name' => $project->agency?->name,
                 'employee' => $project->employee ? ['id' => $project->employee->id, 'name' => $project->employee->name] : null,
+                'ghl_work' => $project->isGhlWork(),
                 'ghl_brief' => app(\App\Services\ProjectBriefService::class)->full($project, $request->user()),
             ],
             'timeline' => $timeline,

@@ -50,6 +50,7 @@ return [
     'departments' => [
         'ghl' => 'GoHighLevel (GHL)',
         'web' => 'Web',
+        'ads' => 'Advertising',
         'software' => 'Software',
         'design' => 'Design',
         'qa' => 'QA',

@@ -1,9 +1,9 @@
 <?php
 
 /*
-| The GoHighLevel (GHL) services an agency can order, in one place. The create-project and create-ticket forms are
-| drawn from this list, and the same list validates what they send (App\Support\ServiceCatalog), so adding a service
-| or a field here is all it takes.
+| The services an agency can order, in one place. The create-project and create-ticket forms are drawn from this
+| list, and the same list validates what they send (App\Support\ServiceCatalog), so adding a service or a field here
+| is all it takes. Each service belongs to a line (see `lines` and `services_meta`); a service that names none is GHL.
 |
 | A type has a label and a list of fields. A field is:
 |   key       stored under `details.<key>` (letters, digits and underscores)
@@ -273,10 +273,78 @@ return [
                 ]],
                 ['key' => 'priority_support', 'label' => 'Priority response', 'type' => 'select', 'ticket' => false, 'options' => ['yes' => 'Yes', 'no' => 'No']],
             ],
-        ],        'other' => [
+        ],
+        'web_new' => [
+            'label' => 'New website',
+            'fields' => [
+                ['key' => 'site_type', 'label' => 'Type of site', 'type' => 'select', 'required' => true, 'ticket' => true, 'options' => [
+                    'business' => 'Business website', 'online_store' => 'Online store', 'landing' => 'Landing page', 'portfolio' => 'Portfolio', 'booking' => 'Booking site', 'other' => 'Something else',
+                ]],
+                ['key' => 'platform', 'label' => 'Platform', 'type' => 'select', 'required' => true, 'ticket' => true, 'options' => [
+                    'wordpress' => 'WordPress', 'shopify' => 'Shopify', 'custom' => 'Custom build', 'not_sure' => 'Not sure, please advise',
+                ]],
+                ['key' => 'pages', 'label' => 'Pages (how many, which)', 'type' => 'text', 'max' => 200, 'ticket' => false],
+                ['key' => 'content', 'label' => 'Text and images', 'type' => 'select', 'ticket' => false, 'options' => ['provided' => 'We will provide them', 'needed' => 'Please create them']],
+                ['key' => 'hosting', 'label' => 'Domain and hosting', 'type' => 'select', 'ticket' => false, 'options' => [
+                    'have_both' => 'We have both', 'have_domain' => 'We have a domain only', 'need_both' => 'We need both', 'not_sure' => 'Not sure',
+                ]],
+                ['key' => 'reference_url', 'label' => 'A site you like', 'type' => 'url', 'ticket' => false],
+            ],
+        ],
+        'web_changes' => [
+            'label' => 'Website changes or fixes',
+            'fields' => [
+                ['key' => 'site_url', 'label' => 'Website address', 'type' => 'url', 'required' => true, 'ticket' => true],
+                ['key' => 'change', 'label' => 'What is wrong or wanted', 'type' => 'text', 'required' => true, 'max' => 300, 'ticket' => true],
+                ['key' => 'platform', 'label' => 'Platform', 'type' => 'select', 'ticket' => true, 'options' => [
+                    'wordpress' => 'WordPress', 'shopify' => 'Shopify', 'custom' => 'Custom build', 'not_sure' => 'Not sure',
+                ]],
+            ],
+        ],
+        'meta_ads' => [
+            'label' => 'Meta ads (Facebook and Instagram)',
+            'fields' => [
+                ['key' => 'goal', 'label' => 'Goal', 'type' => 'select', 'required' => true, 'ticket' => true, 'options' => [
+                    'leads' => 'Leads', 'sales' => 'Sales', 'messages' => 'Messages', 'awareness' => 'Awareness',
+                ]],
+                ['key' => 'placements', 'label' => 'Where the ads show', 'type' => 'checkbox', 'required' => true, 'ticket' => true, 'options' => [
+                    'facebook' => 'Facebook', 'instagram' => 'Instagram', 'messenger' => 'Messenger', 'whatsapp' => 'WhatsApp',
+                ]],
+                ['key' => 'budget', 'label' => 'Monthly ad budget', 'type' => 'text', 'required' => true, 'max' => 80, 'ticket' => false],
+                ['key' => 'audience', 'label' => 'Target audience and location', 'type' => 'text', 'max' => 300, 'ticket' => true],
+                ['key' => 'creatives', 'label' => 'Ad images and videos', 'type' => 'select', 'ticket' => false, 'options' => ['provided' => 'We will provide them', 'needed' => 'Please create them']],
+                ['key' => 'landing_url', 'label' => 'Landing page', 'type' => 'url', 'ticket' => true],
+            ],
+        ],
+        'google_ads' => [
+            'label' => 'Google ads',
+            'fields' => [
+                ['key' => 'campaign_type', 'label' => 'Campaign type', 'type' => 'select', 'required' => true, 'ticket' => true, 'options' => [
+                    'search' => 'Search', 'display' => 'Display', 'video' => 'Video', 'shopping' => 'Shopping', 'not_sure' => 'Not sure, please advise',
+                ]],
+                ['key' => 'goal', 'label' => 'Goal', 'type' => 'select', 'required' => true, 'ticket' => true, 'options' => [
+                    'leads' => 'Leads', 'sales' => 'Sales', 'calls' => 'Phone calls', 'awareness' => 'Awareness',
+                ]],
+                ['key' => 'budget', 'label' => 'Monthly ad budget', 'type' => 'text', 'required' => true, 'max' => 80, 'ticket' => false],
+                ['key' => 'locations', 'label' => 'Where to show the ads', 'type' => 'text', 'max' => 200, 'ticket' => true],
+                ['key' => 'keywords', 'label' => 'Keywords or products', 'type' => 'text', 'max' => 300, 'ticket' => false],
+                ['key' => 'landing_url', 'label' => 'Landing page', 'type' => 'url', 'ticket' => true],
+                ['key' => 'tracking', 'label' => 'Conversion tracking in place', 'type' => 'select', 'ticket' => false, 'options' => ['yes' => 'Yes', 'no' => 'No', 'not_sure' => 'Not sure']],
+            ],
+        ],
+        'other' => [
             'label' => 'Something else',
             'fields' => [],
         ],
+    ],
+
+    // The kinds of work, in the order the forms offer them. GHL is the first and the default.
+    'lines' => [
+        'ghl' => 'GoHighLevel',
+        'web' => 'Web development',
+        'meta_ads' => 'Meta ads',
+        'google_ads' => 'Google ads',
+        'other' => 'Other',
     ],
 
     /*
@@ -290,6 +358,8 @@ return [
         'booking_phone' => 'Booking and phone',
         'money_delivery' => 'Payments, courses and reporting',
         'people' => 'People',
+        'websites' => 'Websites',
+        'ads' => 'Advertising',
         'other' => 'Other',
     ],
 
@@ -316,7 +386,11 @@ return [
         'reporting' => ['group' => 'money_delivery', 'description' => 'Dashboards and reports that show what is working.', 'hours' => [2, 12]],
         'training' => ['group' => 'people', 'description' => 'Teach your team to use what we built.', 'hours' => [1, 8]],
         'retainer' => ['group' => 'people', 'description' => 'A set number of hours every month for upkeep and improvements.', 'hours' => [5, 60]],
-        'other' => ['group' => 'other', 'description' => 'Something that does not fit above. Tell us what you need.', 'hours' => null],
+        'web_new' => ['line' => 'web', 'group' => 'websites', 'description' => 'A new website, online store or landing page.', 'hours' => null],
+        'web_changes' => ['line' => 'web', 'group' => 'websites', 'description' => 'Fix or change a website you already have.', 'hours' => null],
+        'meta_ads' => ['line' => 'meta_ads', 'group' => 'ads', 'description' => 'Set up and run ads on Facebook and Instagram.', 'hours' => null],
+        'google_ads' => ['line' => 'google_ads', 'group' => 'ads', 'description' => 'Set up and run ads on Google search, display, video or shopping.', 'hours' => null],
+        'other' => ['line' => 'other', 'group' => 'other', 'description' => 'Something that does not fit above. Tell us what you need.', 'hours' => null],
     ],
 
     // Ready-made bundles. They only tick services; every one stays editable.
@@ -331,6 +405,9 @@ return [
     'employee_request' => [
         'roles' => [
             'ghl_builder' => 'GHL builder',
+            'web_developer' => 'Web developer',
+            'meta_ads_specialist' => 'Meta ads specialist',
+            'google_ads_specialist' => 'Google ads specialist',
             'automation_specialist' => 'Automation specialist',
             'designer' => 'Designer',
             'copywriter' => 'Copywriter',

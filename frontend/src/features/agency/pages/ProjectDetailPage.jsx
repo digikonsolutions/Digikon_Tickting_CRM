@@ -270,7 +270,7 @@ export function ProjectDetailPage() {
       <ProjectServicesView services={project.services} />
       <ProjectHoursPanel hours={project.hours} />
       <ProjectBriefView brief={project.brief} />
-      {(project.ghl_brief || canEdit) && (
+      {project.ghl_work !== false && (project.ghl_brief || canEdit) && (
         <Card title="GoHighLevel brief" description="Give this once; every ticket starts from it." header={(
           <div className="project-tickets-header">
             <div><h2>GoHighLevel brief</h2><p>Give this once; every ticket starts from it.</p></div>
@@ -280,6 +280,7 @@ export function ProjectDetailPage() {
           {project.ghl_brief ? <GhlBriefView brief={project.ghl_brief} /> : <p className="ui-field-help">No brief yet.</p>}
         </Card>
       )}
+      {project.ghl_work === false && project.ghl_brief && <Card title="Project brief"><GhlBriefView brief={project.ghl_brief} /></Card>}
       <ProjectFiles projectId={project.id} />
       <TimelinePanel projectId={project.id} onChanged={reload} />
       <Card
