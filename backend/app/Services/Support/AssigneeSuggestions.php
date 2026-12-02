@@ -105,9 +105,10 @@ class AssigneeSuggestions
         $points = config('ticket_suggestions.support.points');
         $reasons = [];
         $matched = 0;
+        $team = in_array($ticket->service, (array) config('support.team_services'), true);
 
         if ($withAgency) {
-            $matched += $points['same_agency'];
+            $matched += $points[$team ? 'team_same_agency' : 'same_agency'];
             $reasons[] = 'Already works with '.($ticket->agency?->name ?? 'this agency').'.';
         }
         [$skillPoints, $skillReason] = $this->matching->skillMatch($person, $text);
@@ -117,7 +118,7 @@ class AssigneeSuggestions
         }
         $department = $person->employeeProfile?->department;
         if ($department !== null && in_array($department, config("ticket_suggestions.support.departments.{$ticket->service}", []), true)) {
-            $matched += $points['department'];
+            $matched += $points[$team ? 'team_department' : 'department'];
             $reasons[] = 'Their department handles '.config("support.services.{$ticket->service}").'.';
         }
         if ($similar > 0) {

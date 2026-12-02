@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
@@ -8,6 +8,8 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Card, CopyButton, EmptyState, LifecyclePriorityBadge, LifecycleStatusBadge, PageHeader, PlainText, PRIORITY_OPTIONS, RelativeTime, Select, Skeleton, SlaIndicator, Tabs, TypeBadge, useToast } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
 import { FilesTab } from '../../tickets/components/FilesTab'
+import { TimerButton } from '../../time/components/TimerButton'
+import { announceTimerChanged, onTimerChanged } from '../../time/timeEvents'
 import { RequestCard } from '../components/RequestCard'
 import { TicketActivityTab } from '../components/TicketActivityTab'
 import { TicketConversation } from '../components/TicketConversation'
@@ -47,6 +49,8 @@ export function StaffTicketPage() {
   const { data, error: loadError, isLoading, reload } = useAsync(load)
   const ticket = data?.ticket
   const meta = data?.meta
+  // A timer can be stopped from the header too, so the button and the logged time follow it.
+  useEffect(() => onTimerChanged(reload), [reload])
 
   if (isLoading && !data) return <section className="page" role="status" aria-label="Loading ticket"><Skeleton variant="row" /><Skeleton variant="card" /></section>
   if (loadError?.status === 404 || (!ticket && !loadError)) return <section className="page"><EmptyState title="Ticket not found" action={<Link className="ui-button ui-button-primary" to="/staff/tickets">Back to the queue</Link>}>We could not find {ref}, or it is not in your queue.</EmptyState></section>
@@ -67,7 +71,7 @@ export function StaffTicketPage() {
     try {
       await call()
       showToast(text)
-      await reload()
+      announceTimerChanged() // a change of owner or status can stop a running timer; this also reloads the ticket
     } catch (reason) {
       setError(reason)
     }
@@ -98,6 +102,7 @@ export function StaffTicketPage() {
           <div className="sup-next" role="group" aria-label="Next steps">
             <span className="sup-next-label">Next step</span>
             {transitions.map((item, index) => <Button key={item.to} type="button" size="sm" variant={item.to === 'rejected' ? 'ghost' : index === 0 || item.to === 'resolved' ? 'primary' : 'secondary'} onClick={() => setTransition(item)}>{item.label}</Button>)}
+            {ticket.timer && <TimerButton ticket={{ id: ticket.id, key: ticket.ref, status: ticket.status, timer_running: ticket.timer.running }} />}
             {transitions.length === 0 && <span className="ui-field-help">No status changes are available to you right now.</span>}
             {canRoute && !ticket.converted_to && <Button type="button" size="sm" variant="ghost" onClick={() => setConverting(true)}>Convert…</Button>}
             {ticket.can_return && <NotMine ticketRef={ticket.ref} onDone={() => { showToast('Sent back to the administrators.'); navigate('/staff/tickets') }} />}
@@ -122,7 +127,7 @@ export function StaffTicketPage() {
               {tab === 'activity' && <TicketActivityTab ticketId={ticket.id} role={user.role} />}
               {tab === 'files' && <FilesTab ticket={ticket} readOnly={closed} allowInternal />}
               {tab === 'qa' && <QaTab key={ticket.id + ticket.status} ticket={ticket} meta={meta} onChanged={reload} />}
-              {tab === 'time' && <TimeTab key={ticket.id} ticket={ticket} closed={closed} />}
+              {tab === 'time' && <TimeTab key={`${ticket.id}-${ticket.timer?.running ? 'running' : 'stopped'}-${ticket.status}`} ticket={ticket} closed={closed} />}
             </div>
           </div>
         </div>
@@ -177,7 +182,7 @@ export function StaffTicketPage() {
         </aside>
       </div>
       {converting && <ConvertModal ticket={ticket} onClose={() => setConverting(false)} onDone={() => { setConverting(false); reload() }} />}
-      {transition && <TransitionModal ticket={ticket} transition={transition} meta={meta} onClose={() => setTransition(null)} onDone={() => { setTransition(null); showToast('Status updated.'); reload() }} />}
+      {transition && <TransitionModal ticket={ticket} transition={transition} meta={meta} onClose={() => setTransition(null)} onDone={() => { setTransition(null); showToast('Status updated.'); announceTimerChanged() }} />}
     </section>
   )
 }

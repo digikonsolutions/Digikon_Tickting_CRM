@@ -62,7 +62,7 @@ export function TimesheetTab({ refreshKey = 0, onLoaded }) {
                 <tbody>
                   {data.tickets.map((ticket) => (
                     <tr key={ticket.ticket_id}>
-                      <th scope="row"><Link to={`/tickets/${ticket.key}`}><TicketKey ticketKey={ticket.key} /> {ticket.title}</Link></th>
+                      <th scope="row"><Link to={`${ticket.support ? '/staff/tickets' : '/tickets'}/${ticket.key}`}><TicketKey ticketKey={ticket.key} /> {ticket.title}</Link></th>
                       <td>{formatHours(ticket.logged_hours)}</td>
                       <td>{formatHours(ticket.scheduled_hours)}</td>
                     </tr>

@@ -34,6 +34,10 @@ return [
         'points' => [
             'same_agency' => 40,     // already assigned to the ticket's agency
             'department' => 15,      // their department does this service
+            // The same two for services the shared team does (config/support.php team_services): the right department
+            // matters far more than already working with the agency, whose dedicated employee does other work.
+            'team_department' => 60,
+            'team_same_agency' => 5,
             'similar' => 3,          // each finished ticket of the same service or type
             'similar_max' => 15,
             'capability' => 30,      // holds the capability the ticket's team needs

@@ -48,6 +48,10 @@ return [
 
     'services' => ['ghl' => 'GoHighLevel', 'ai' => 'AI', 'n8n_api' => 'n8n / API', 'website_funnel' => 'Website / Funnel', 'web' => 'Web development', 'meta_ads' => 'Meta ads', 'google_ads' => 'Google ads', 'other' => 'Other'],
 
+    // Services the shared internal team does without a dedicated employee. On a ticket with no project, their time uses
+    // the agency's monthly plan hours (unless the ticket is non-billable or complimentary).
+    'team_services' => ['web', 'meta_ads', 'google_ads'],
+
     'resolution_categories' => [
         'fixed' => 'Fixed', 'configuration_updated' => 'Configuration updated', 'information_provided' => 'Information provided', 'user_error' => 'User error',
         'third_party_issue' => 'Third-party issue', 'duplicate' => 'Duplicate', 'out_of_scope' => 'Out of scope', 'converted_to_project' => 'Converted to project', 'no_issue_found' => 'No issue found',

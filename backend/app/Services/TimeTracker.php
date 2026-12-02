@@ -67,13 +67,20 @@ class TimeTracker
     {
         $this->assertAssignedEmployee($user, $ticket);
         $workItem = $ticket->workItem;
-        if (! in_array($ticket->status, config('time.timer_statuses'), true) || ! in_array($workItem->status, ['scheduled', 'in_progress'], true)) {
+        if ($workItem === null) {
+            // A support ticket done by the team, outside any project.
+            if ($ticket->status !== 'in_progress') {
+                throw ValidationException::withMessages(['ticket' => 'Move the ticket to In progress before starting the timer.']);
+            }
+        } elseif (! in_array($ticket->status, config('time.timer_statuses'), true) || ! in_array($workItem->status, ['scheduled', 'in_progress'], true)) {
             throw ValidationException::withMessages([
                 'ticket' => 'A timer can only run while the ticket is in progress or has changes requested.',
             ]);
         }
 
-        app(PlanHours::class)->assertOpen((int) $ticket->agency_id, 'ticket');
+        if (PlanHours::countsTicket($ticket)) {
+            app(PlanHours::class)->assertOpen((int) $ticket->agency_id, 'ticket');
+        }
         app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'ticket');
 
         return DB::transaction(function () use ($user, $ticket, $workItem): array {
@@ -86,7 +93,7 @@ class TimeTracker
             $now = $this->now();
             $started = TimeEntry::create([
                 'ticket_id' => $ticket->id,
-                'work_item_id' => $workItem->id,
+                'work_item_id' => $workItem?->id,
                 'user_id' => $user->id,
                 'entry_date' => $now->toDateString(),
                 'started_at' => $now,
@@ -264,7 +271,7 @@ class TimeTracker
             'entry_date' => $entry->entry_date->toDateString(),
             'source' => $entry->source,
             'stop_reason' => $entry->stop_reason,
-        ], $actor);
+        ], $actor, $ticket->usesLifecycle() ? 'internal' : 'public'); // agencies never see time on support tickets
     }
 
     /* ---- manual entries --------------------------------------------------------------------- */
@@ -306,7 +313,8 @@ class TimeTracker
         $minutes = $data['minutes'] ?? $entry->minutes;
         $this->assertEntryRules($entry->user, $date, $minutes, $entry->id, $actor->role === Role::Admin);
         // An administrator may correct records freely; an employee cannot add hours the plan does not have.
-        if ($actor->role !== Role::Admin && $minutes > (int) $entry->minutes && ($agencyId = $entry->agencyId()) !== null) {
+        $counts = $entry->work_item_id !== null || ($entry->ticket !== null && PlanHours::countsTicket($entry->ticket));
+        if ($actor->role !== Role::Admin && $counts && $minutes > (int) $entry->minutes && ($agencyId = $entry->agencyId()) !== null) {
             app(PlanHours::class)->assertCanLog($agencyId, $date, $minutes, 'minutes', (int) $entry->minutes);
         }
 

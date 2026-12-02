@@ -72,7 +72,7 @@ export function TimerPill() {
     <div className="timer-pill-slot">
       {entry && (
         <div className="timer-pill" role="group" aria-label="Running timer">
-          <Link to={entry.ticket ? `/tickets/${entry.ticket.key}` : '/my-work'} className="timer-pill-link" title={entry.ticket?.title ?? entry.project?.title}>
+          <Link to={entry.ticket ? `${entry.ticket.support ? '/staff/tickets' : '/tickets'}/${entry.ticket.key}` : '/my-work'} className="timer-pill-link" title={entry.ticket?.title ?? entry.project?.title}>
             <span className="timer-pill-dot" aria-hidden="true" />
             <span className="timer-pill-key">{entry.ticket?.key ?? entry.project?.title}</span>
             <time className="timer-pill-clock">{formatClock(seconds)}</time>

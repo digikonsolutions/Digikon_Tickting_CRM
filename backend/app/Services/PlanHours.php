@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\Role;
 use App\Models\AgencyContract;
+use App\Models\Ticket;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Notifications\PlanHoursNotice;
@@ -83,18 +84,56 @@ class PlanHours
         return ['start' => $start->toDateString(), 'end' => $end->toDateString()];
     }
 
-    /** Minutes logged on the agency's work in a plan month; running timers count up to now when asked. */
-    public function usedMinutes(int $agencyId, array $period, bool $withRunning = false, ?int $clientId = null): int
+    /** Billing choices that keep a shared-team ticket's time out of the plan's hours. */
+    private const UNCOUNTED_BILLING = ['non_billable', 'complimentary'];
+
+    /**
+     * Whether time on this ticket uses the plan's hours. Project work always does. A support ticket without a project
+     * does when its service is done by the shared team (config support.team_services) and it is not free of charge.
+     */
+    public static function countsTicket(Ticket $ticket): bool
     {
-        $query = fn (): Builder => DB::table('time_entries as te')
+        if ($ticket->work_item_id !== null || ! $ticket->usesLifecycle()) {
+            return true;
+        }
+
+        return in_array($ticket->service, (array) config('support.team_services'), true)
+            && ! in_array($ticket->billing_status, self::UNCOUNTED_BILLING, true);
+    }
+
+    /** The same rule for a query joined to tickets as "t", for tickets without a project. */
+    private static function teamTickets(Builder $query): void
+    {
+        $query->whereNull('t.work_item_id')->whereNotNull('t.type')->whereIn('t.service', (array) config('support.team_services'))
+            ->where(fn (Builder $q) => $q->whereNull('t.billing_status')->orWhereNotIn('t.billing_status', self::UNCOUNTED_BILLING));
+    }
+
+    /** Timer and project time entries that use the agency's plan hours. */
+    private function countedEntries(int $agencyId): Builder
+    {
+        return DB::table('time_entries as te')
             ->leftJoin('work_items as w', 'w.id', '=', 'te.work_item_id')
             ->leftJoin('tickets as t', 't.id', '=', 'te.ticket_id')
             ->whereNull('te.deleted_at')
             ->whereRaw('COALESCE(w.agency_id, t.agency_id) = ?', [$agencyId])
+            ->where(fn (Builder $q) => $q->whereNotNull('te.work_item_id')->orWhere(fn (Builder $team) => self::teamTickets($team)));
+    }
+
+    /** Minutes logged on the agency's work in a plan month; running timers count up to now when asked. */
+    public function usedMinutes(int $agencyId, array $period, bool $withRunning = false, ?int $clientId = null): int
+    {
+        $query = fn (): Builder => $this->countedEntries($agencyId)
             ->when($clientId !== null, fn ($q) => $q->where('w.client_id', $clientId))
             ->whereDate('te.entry_date', '>=', $period['start'])
             ->whereDate('te.entry_date', '<=', $period['end']);
         $minutes = (int) $query()->whereNotNull('te.minutes')->sum('te.minutes');
+        // Time written by hand in the support console on a shared-team ticket. It belongs to no project, so to no one client.
+        if ($clientId === null) {
+            $minutes += (int) DB::table('ticket_time_entries as s')->join('tickets as t', 't.id', '=', 's.ticket_id')
+                ->where('t.agency_id', $agencyId)->where(fn (Builder $q) => self::teamTickets($q))
+                ->whereDate('s.entry_date', '>=', $period['start'])->whereDate('s.entry_date', '<=', $period['end'])
+                ->sum('s.minutes');
+        }
         if ($withRunning) {
             $now = CarbonImmutable::now(config('app.timezone'));
             foreach ($query()->where('te.source', 'timer')->whereNull('te.ended_at')->pluck('te.id') as $id) {
@@ -273,11 +312,8 @@ class PlanHours
 
     private function stopTimers(int $agencyId): void
     {
-        $running = DB::table('time_entries as te')
-            ->leftJoin('work_items as w', 'w.id', '=', 'te.work_item_id')
-            ->leftJoin('tickets as t', 't.id', '=', 'te.ticket_id')
-            ->whereNull('te.deleted_at')->where('te.source', 'timer')->whereNull('te.ended_at')
-            ->whereRaw('COALESCE(w.agency_id, t.agency_id) = ?', [$agencyId])
+        // Only timers that draw on the pool stop: other support work is not part of the plan.
+        $running = $this->countedEntries($agencyId)->where('te.source', 'timer')->whereNull('te.ended_at')
             ->pluck('te.user_id')->unique();
         foreach (User::query()->whereIn('id', $running)->get() as $user) {
             app(TimeTracker::class)->stop($user, 'plan_hours');

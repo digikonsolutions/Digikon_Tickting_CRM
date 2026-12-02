@@ -123,6 +123,10 @@ class SupportTicketService
                 $changes['assigned_team'] = $data['assigned_team'];
             }
             $locked->forceFill($changes)->save();
+            // The previous owner's timer does not keep running on work that moved to someone else.
+            if ($locked->work_item_id === null && $locked->wasChanged('assigned_to_id')) {
+                app(\App\Services\TimeTracker::class)->stopForTickets([$locked->id], 'reassigned');
+            }
             $locked->load(['assignee', 'reviewer']);
             $after = ['owner' => $locked->assignee?->name, 'team' => $locked->assigned_team, 'reviewer' => $locked->reviewer?->name];
             if ($before !== $after) {

@@ -267,6 +267,7 @@ class StaffTicketController extends Controller
             'resolution_categories' => collect(config('support.resolution_categories'))->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values(),
             'teams' => collect(config('support.types'))->pluck('team')->unique()->values(),
             'capabilities' => StaffCapability::ALL,
+            'services' => collect(config('support.services'))->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values(),
         ]);
     }
 

@@ -150,6 +150,10 @@ class TicketPresenter
             'waiting' => $t->waiting_kind ? ['kind' => $t->waiting_kind, 'reason' => $t->waiting_reason, 'follow_up_date' => $t->follow_up_date?->toDateString()] : null,
             'first_response_at' => $t->first_response_at?->toISOString(),
             'resolution' => $t->resolution_summary ? ['summary' => $t->resolution_summary, 'category' => $t->resolution_category, 'root_cause' => $t->root_cause, 'resolved_at' => $t->resolved_at?->toISOString(), 'closed_at' => $t->closed_at?->toISOString()] : null,
+            // A ticket without a project has a timer for the employee who owns it; null for everyone else.
+            'timer' => $t->usesLifecycle() && $t->work_item_id === null && app(\App\Services\TicketAccess::class)->isAssignedEmployee($viewer, $t)
+                ? ['running' => app(\App\Services\TimeTracker::class)->runningFor($viewer)?->ticket_id === $t->id]
+                : null,
             'allowed_transitions' => app(SupportWorkflow::class)->allowed($t, $viewer),
             'can_return' => app(SupportWorkflow::class)->canReturn($t, $viewer),
             'quotes' => app(TicketQuotes::class)->forStaff($t),

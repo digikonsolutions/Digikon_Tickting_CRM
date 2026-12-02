@@ -20,7 +20,8 @@ class TimeController extends Controller
 
     public function start(Request $request, Ticket $ticket): JsonResponse
     {
-        abort_if($ticket->usesLifecycle(), 404);
+        // Support tickets have a timer only when they have no project; their other time is written in the support console.
+        abort_if($ticket->usesLifecycle() && $ticket->work_item_id !== null, 404);
         $user = $request->user();
         $this->access->authorizeView($user, $ticket);
         $result = $this->time->start($user, $ticket);
@@ -116,6 +117,8 @@ class TimeController extends Controller
     {
         $user = $request->user();
         $this->access->authorizeView($user, $ticket);
+        // Agencies never see time on support tickets.
+        abort_if($ticket->usesLifecycle() && ! $this->access->canSeeInternal($user, $ticket), 404);
         $showEntries = $this->access->canSeeInternal($user, $ticket) || (bool) config('time.agency_sees_entries');
 
         $entries = $ticket->timeEntries()->with('user')->whereNotNull('minutes')
@@ -170,9 +173,8 @@ class TimeController extends Controller
         }
 
         $ticketIds = $logged->pluck('ticket_id')->merge($scheduled->pluck('ticket_id'))->unique()->values();
-        $tickets = Ticket::query()->with('agency')->whereIn('id', $ticketIds)->get()->map(fn (Ticket $ticket): array => [
+        $tickets = Ticket::query()->with('agency')->whereIn('id', $ticketIds)->get()->map(fn (Ticket $ticket): array => $this->ticketLink($ticket) + [
             'ticket_id' => $ticket->id,
-            'key' => $ticket->key,
             'title' => $ticket->title,
             'logged_hours' => TimeTracker::hours($logged->where('ticket_id', $ticket->id)->sum('minutes')),
             'scheduled_hours' => round((float) $scheduled->where('ticket_id', $ticket->id)->sum('hours'), 2),
@@ -195,6 +197,12 @@ class TimeController extends Controller
         ]);
     }
 
+    /** @return array{key: string|null, support: bool} a support ticket goes by its reference and opens in the support console */
+    private function ticketLink(Ticket $ticket): array
+    {
+        return $ticket->usesLifecycle() ? ['key' => $ticket->ref, 'support' => true] : ['key' => $ticket->key, 'support' => false];
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -203,7 +211,7 @@ class TimeController extends Controller
         $entry->loadMissing('user');
         $payload = $this->time->payload($entry, $viewer);
         if ($ticket) {
-            $payload['ticket'] = ['id' => $ticket->id, 'key' => $ticket->key, 'title' => $ticket->title];
+            $payload['ticket'] = ['id' => $ticket->id, 'title' => $ticket->title] + $this->ticketLink($ticket);
         } elseif ($entry->ticket_id === null) {
             $project = $entry->workItem()->first();
             $payload['project'] = $project ? ['id' => $project->id, 'title' => $project->title] : null;

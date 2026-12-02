@@ -206,7 +206,7 @@ class StaffSupportToolsController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'filters' => ['required', 'array'], 'filters.view' => ['nullable', 'string', 'max:30'], 'filters.q' => ['nullable', 'string', 'max:100'], 'filters.status' => ['nullable', 'string', 'max:30'],
-            'filters.priority' => ['nullable', 'string', 'max:10'], 'filters.type' => ['nullable', 'string', 'max:40'], 'filters.sort' => ['nullable', 'string', 'max:10'], 'filters.layout' => ['nullable', 'string', 'max:10'],
+            'filters.priority' => ['nullable', 'string', 'max:10'], 'filters.type' => ['nullable', 'string', 'max:40'], 'filters.service' => ['nullable', 'string', 'max:40'], 'filters.sort' => ['nullable', 'string', 'max:10'], 'filters.layout' => ['nullable', 'string', 'max:10'],
         ]);
         abort_if(DB::table('saved_views')->where('user_id', $request->user()->id)->count() >= 20, 422, 'You can keep up to 20 views.');
         DB::table('saved_views')->updateOrInsert(['user_id' => $request->user()->id, 'name' => $data['name']], ['filters' => json_encode(array_filter($data['filters'], fn ($v) => $v !== null && $v !== '')), 'updated_at' => now(), 'created_at' => now()]);

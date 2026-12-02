@@ -20,7 +20,7 @@ const MORE_VIEWS = [
 const ROUTING_VIEWS = ['unassigned', 'new', 'my']
 // Steps that need nothing more than a click. QA and the waiting, resolving and rejecting steps ask questions, so they are done one ticket at a time.
 const BULK_STATUSES = ['triage', 'assigned', 'in_progress']
-const FILTER_KEYS = ['q', 'status', 'priority', 'assigned_to_id']
+const FILTER_KEYS = ['q', 'status', 'priority', 'service', 'assigned_to_id']
 
 // The clock that matters next: the response clock until a first reply is sent, then the resolution clock.
 const nextClock = (sla) => (sla.response && sla.response.state !== 'met' ? { clock: sla.response, kind: 'response' } : { clock: sla.resolution, kind: 'resolution' })
@@ -34,7 +34,7 @@ export function StaffQueuePage() {
   const view = query.view ?? 'all'
   const page = Number(query.page ?? 1)
   const board = query.layout === 'board'
-  const load = useCallback(() => authService.listStaffTickets({ ...query, view, page, ...(board ? { per_page: 100 } : {}) }), [query.q, query.status, query.priority, query.type, query.sort, query.assigned_to_id, view, page, board]) // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => authService.listStaffTickets({ ...query, view, page, ...(board ? { per_page: 100 } : {}) }), [query.q, query.status, query.priority, query.service, query.type, query.sort, query.assigned_to_id, view, page, board]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data, error, isLoading, reload } = useAsync(load)
   const [selected, setSelected] = useState([])
   const [bulk, setBulk] = useState({ action: '', value: '' })
@@ -43,11 +43,12 @@ export function StaffQueuePage() {
   const [viewName, setViewName] = useState('')
   const [viewError, setViewError] = useState(null)
   const [people, setPeople] = useState([])
+  const [services, setServices] = useState([])
   const [moving, setMoving] = useState(null)
   const [moveError, setMoveError] = useState(null)
   useEffect(() => {
     authService.listSavedViews().then((result) => setViews(result.views)).catch(() => {})
-    authService.listStaffPeople().then((result) => setPeople(result.people)).catch(() => {})
+    authService.listStaffPeople().then((result) => { setPeople(result.people); setServices(result.services ?? []) }).catch(() => {})
   }, [])
 
   // A selection only ever covers tickets that are on screen, so a change of list starts a new one.
@@ -93,7 +94,7 @@ export function StaffQueuePage() {
     }
   }
   async function saveView() {
-    const filters = Object.fromEntries(['view', 'q', 'status', 'priority', 'sort', 'layout'].map((key) => [key, query[key] ?? '']))
+    const filters = Object.fromEntries(['view', 'q', 'status', 'priority', 'service', 'sort', 'layout'].map((key) => [key, query[key] ?? '']))
     if (await changeViews(() => authService.saveSavedView({ name: viewName.trim(), filters }))) setViewName('')
   }
   // A move (drag or menu) opens the same dialog as the ticket page, with exactly the fields that step needs.
@@ -137,6 +138,7 @@ export function StaffQueuePage() {
         <SearchField value={query.q ?? ''} onSearch={(q) => set({ q: q || undefined })} placeholder="ID, title or text (notes too)" />
         <Select label="Status" value={query.status ?? ''} onChange={(event) => set({ status: event.target.value })}><option value="">Any status</option>{LIFECYCLE_STATUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Select>
         <Select label="Priority" value={query.priority ?? ''} onChange={(event) => set({ priority: event.target.value })}><option value="">Any priority</option>{PRIORITY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Select>
+        <Select label="Service" value={query.service ?? ''} onChange={(event) => set({ service: event.target.value })}><option value="">Any service</option>{services.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</Select>
         <Select label="Sort" value={query.sort ?? 'updated'} onChange={(event) => set({ sort: event.target.value === 'updated' ? undefined : event.target.value })}><option value="updated">Recently updated</option><option value="sla">Deadline first</option><option value="priority">Priority first</option><option value="created">Newest</option></Select>
         <div className="sup-layout" role="group" aria-label="Layout">
           <Button type="button" variant={board ? 'secondary' : 'primary'} aria-pressed={!board} onClick={() => set({ layout: undefined })}>Table</Button>

@@ -1,6 +1,6 @@
 # Plan: Web development, Meta ads, Google ads and other services
 
-Status: Phase 1 is built and tested (not yet checked on screen, not deployed). Phases 2 to 6 are not built. Written 2 December 2026. Section 4 describes the app before Phase 1.
+Status: Phases 1 and 2 are built and tested (not yet checked on screen, not deployed). Phases 3 to 6 are not built. Written 2 December 2026. Section 4 describes the app before Phase 1.
 
 ## 1. Goal
 
@@ -40,11 +40,11 @@ The "Team lead" and "Quality assurance" login roles in the code are not used: th
 | Departments | GHL, Web, Software, Design, QA, Other. No Ads. |
 | Services and their questions | One list, all GHL (`backend/config/service_catalog.php`). The forms are drawn from it. |
 | Support ticket services | GoHighLevel, AI, n8n / API, Website / Funnel, Other. |
-| Tickets without a project | Admin can assign them. Time can be logged by hand. The timer is expected to fail (read in code, not yet tested). |
+| Tickets without a project | Admin can assign them. Time can be logged by hand in the support console only. The timer refuses them. |
 | Team leads | Only admins assign by default. The one dispatch switch is for everyone, not per service. |
 | Several people on one project | Not possible: a project has one employee and its tickets follow that person. |
 | Internal company work | Staff cannot create tickets, and every project needs an agency. |
-| Plan hours | Time logged on any of an agency's tickets or projects uses the monthly pool. |
+| Plan hours | Time on projects and project tickets uses the monthly pool. Time written in the support console does not. |
 
 ## 5. Phases
 
@@ -80,6 +80,8 @@ Done when: an agency can order each new service, and an admin can set up a speci
 5. Queue filter by service line.
 
 Done when: a Meta ads ticket can go from request to finished, with time recorded, without any project.
+
+How plan hours are counted: on a ticket without a project, timer time and hand-written time use the pool when the service is Web development, Meta ads or Google ads (`team_services` in `backend/config/support.php`) and the ticket is not marked non-billable or complimentary. Other support tickets keep working as before and do not use the pool.
 
 ### Phase 3: Team leads per service
 

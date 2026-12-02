@@ -321,6 +321,10 @@ class SupportWorkflow
             }
 
             $locked->forceFill($changes)->save();
+            // A timer only runs while the work is in progress.
+            if ($from === 'in_progress' && $locked->work_item_id === null) {
+                app(\App\Services\TimeTracker::class)->stopForTickets([$locked->id], 'status');
+            }
             $this->clocks($locked, $from, $to, $reopen);
             $this->recorder->record($locked, 'status_changed', $public, $actor, 'public');
             if ($internal !== []) {
