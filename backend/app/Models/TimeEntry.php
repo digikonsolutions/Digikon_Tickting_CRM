@@ -26,6 +26,29 @@ class TimeEntry extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Logged time uses up the agency's monthly plan hours; the plan ends the moment they are gone.
+        static::saved(function (TimeEntry $entry): void {
+            if ($entry->minutes === null) {
+                return;
+            }
+            \Illuminate\Support\Facades\DB::afterCommit(function () use ($entry): void {
+                $agencyId = $entry->agencyId();
+                if ($agencyId !== null) {
+                    app(\App\Services\PlanHours::class)->check($agencyId);
+                }
+            });
+        });
+    }
+
+    public function agencyId(): ?int
+    {
+        $id = $this->workItem()->value('agency_id') ?? $this->ticket()->value('agency_id');
+
+        return $id === null ? null : (int) $id;
+    }
+
     public function workItem(): BelongsTo
     {
         return $this->belongsTo(WorkItem::class);

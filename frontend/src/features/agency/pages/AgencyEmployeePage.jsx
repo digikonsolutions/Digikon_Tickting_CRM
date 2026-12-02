@@ -94,7 +94,9 @@ export function AgencyEmployeePage() {
             <div className="ep-facts">
               <div><small>Now working on</small><strong>{queue.now ? `${queue.now.ticket_key ? `${queue.now.ticket_key} · ` : ''}${queue.now.title}` : 'Nothing in progress'}</strong></div>
               <div><small>Today</small><CapacityBar used={Number(capacity.hours_today_used ?? 0)} budget={Number(capacity.daily_hours ?? 6)} ariaLabel="Hours booked today" /></div>
-              <div><small>This week</small><CapacityBar used={Number(capacity.hours_week_used ?? 0)} budget={Number(capacity.weekly_hours ?? 36)} ariaLabel="Hours booked this week" /></div>
+              {assignment.plan_month
+                ? <div><small>Plan month, {formatDateRange(assignment.plan_month.period_start, assignment.plan_month.period_end)}</small><CapacityBar used={assignment.plan_month.used} budget={assignment.plan_month.budget} showRemaining={false} ariaLabel="Hours booked this plan month" /></div>
+                : <div><small>This week</small><CapacityBar used={Number(capacity.hours_week_used ?? 0)} budget={Number(capacity.weekly_hours ?? 36)} ariaLabel="Hours booked this week" /></div>}
               <div><small>Open tasks</small><strong>{next.length + (queue.now ? 1 : 0)}</strong></div>
             </div>
             <Card title="Up next" description="In the order they will be worked on.">
@@ -137,7 +139,9 @@ export function AgencyEmployeePage() {
             </div>
             {usage.isLoading && !weekly ? <Skeleton variant="row" /> : (
               <>
-                <CapacityBar used={Number(weekly?.used ?? 0)} budget={weekCapacity.weekly_hours} ariaLabel="Hours booked this week" />
+                {assignment.plan_month
+                  ? <p><strong>{Number(weekly?.used ?? 0)} h</strong> booked this week. Hours come out of the plan month, with no weekly limit.</p>
+                  : <CapacityBar used={Number(weekly?.used ?? 0)} budget={weekCapacity.weekly_hours} ariaLabel="Hours booked this week" />}
                 <div className="ae-day-bars" aria-label="Hours used Monday through Saturday">
                   {(weekly?.days ?? []).map((day, index) => {
                     const hours = Number(day.used)

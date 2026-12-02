@@ -73,6 +73,7 @@ class TimeTracker
             ]);
         }
 
+        app(PlanHours::class)->assertOpen((int) $ticket->agency_id, 'ticket');
         app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'ticket');
 
         return DB::transaction(function () use ($user, $ticket, $workItem): array {
@@ -195,6 +196,7 @@ class TimeTracker
     public function startForProject(User $user, WorkItem $project): array
     {
         $this->assertProjectTime($user, $project, true);
+        app(PlanHours::class)->assertOpen((int) $project->agency_id, 'project');
         app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'project');
 
         return DB::transaction(function () use ($user, $project): array {
@@ -224,6 +226,7 @@ class TimeTracker
         $this->assertProjectTime($user, $project, false);
         $this->assertEntryRules($user, $date, $minutes, null);
         app(\App\Services\Attendance\WorkGate::class)->assertAttended($user, $date, 'entry_date');
+        app(PlanHours::class)->assertCanLog((int) $project->agency_id, $date, $minutes, 'minutes');
 
         return TimeEntry::create([
             'ticket_id' => null,
@@ -274,6 +277,7 @@ class TimeTracker
         }
         $this->assertEntryRules($user, $date, $minutes, null);
         app(\App\Services\Attendance\WorkGate::class)->assertAttended($user, $date, 'entry_date');
+        app(PlanHours::class)->assertCanLog((int) $ticket->agency_id, $date, $minutes, 'minutes');
 
         return DB::transaction(function () use ($user, $ticket, $date, $minutes, $note): TimeEntry {
             $entry = TimeEntry::create([
@@ -301,6 +305,10 @@ class TimeTracker
         $date = $data['entry_date'] ?? $entry->entry_date->toDateString();
         $minutes = $data['minutes'] ?? $entry->minutes;
         $this->assertEntryRules($entry->user, $date, $minutes, $entry->id, $actor->role === Role::Admin);
+        // An administrator may correct records freely; an employee cannot add hours the plan does not have.
+        if ($actor->role !== Role::Admin && $minutes > (int) $entry->minutes && ($agencyId = $entry->agencyId()) !== null) {
+            app(PlanHours::class)->assertCanLog($agencyId, $date, $minutes, 'minutes', (int) $entry->minutes);
+        }
 
         $before = $this->snapshotEntry($entry);
         $entry->fill([

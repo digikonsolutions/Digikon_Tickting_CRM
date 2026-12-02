@@ -88,9 +88,11 @@ class AgencyOwnerDashboardTest extends TestCase
         $d = $this->dashboard($owner);
         $types = array_column($d['needs_attention'], 'type');
 
-        foreach (['contract_ends_soon', 'overdue_projects', 'due_soon_projects', 'tickets_waiting', 'employee_near_capacity'] as $expected) {
+        foreach (['contract_ends_soon', 'overdue_projects', 'due_soon_projects', 'tickets_waiting'] as $expected) {
             $this->assertContains($expected, $types);
         }
+        // The plan sets monthly hours, so there is no "booked this week" warning.
+        $this->assertNotContains('employee_near_capacity', $types);
         $severities = array_column($d['needs_attention'], 'severity');
         $this->assertSame($severities, collect($severities)->sortBy(fn ($s) => ['danger' => 0, 'warning' => 1, 'info' => 2][$s])->values()->all());
         foreach ($d['needs_attention'] as $item) {

@@ -206,6 +206,9 @@ class WorkItemController extends Controller
                 ]);
             }
 
+            // Hours come out of the plan's shared pool for the month.
+            app(\App\Services\PlanHours::class)->assertRequestFits($agency->id, $requestedUnits / 100, 'estimated_hours');
+
             $item = WorkItem::create([
                 'agency_id' => $agency->id,
                 'client_id' => $creator->id,
@@ -244,7 +247,7 @@ class WorkItemController extends Controller
             // With admin-only scheduling nothing is allocated here: the request waits for an admin to plan its days.
             if (! $adminOnly) {
                 try {
-                    $queue->replan($lockedEmployee, null, $creator, 'added', ['work_item_id' => $item->id]);
+                    app(\App\Services\PlanHours::class)->guard($agency->id, $item->id, 'estimated_hours', fn () => $queue->replan($lockedEmployee, null, $creator, 'added', ['work_item_id' => $item->id]));
                 } catch (QueueConflict) {
                     throw ValidationException::withMessages([
                         'assignment_id' => 'This employee assignment does not have enough capacity in the selected date range. Extend the dates.',
@@ -316,7 +319,7 @@ class WorkItemController extends Controller
                 if (config('scheduling.admin_only_scheduling', true)) {
                     $this->applyRequestChanges($lockedItem, $user, $data);
                 } else {
-                    $this->rescheduleProject($lockedItem, $agency, $user, $data, $scheduler, $planner);
+                    app(\App\Services\PlanHours::class)->guard((int) $lockedItem->agency_id, $lockedItem->id, 'estimated_hours', fn () => $this->rescheduleProject($lockedItem, $agency, $user, $data, $scheduler, $planner));
                 }
             }
 
@@ -338,6 +341,10 @@ class WorkItemController extends Controller
     private function applyRequestChanges(WorkItem $item, User $user, array $data): void
     {
         if (array_key_exists('estimated_hours', $data) && abs((float) $data['estimated_hours'] - (float) $item->estimated_hours) >= 0.005) {
+            $extra = (float) $data['estimated_hours'] - (float) $item->estimated_hours;
+            if ($extra > 0) {
+                app(\App\Services\PlanHours::class)->assertRequestFits((int) $item->agency_id, $extra, 'estimated_hours');
+            }
             $item->update(['estimated_hours' => WorkItemScheduler::unitsToHours((int) round((float) $data['estimated_hours'] * 100))]);
             if (! $item->isAwaitingSchedule()) {
                 app(TimelineReview::class)->reopen($item->fresh(), $user, 'The agency changed the estimated hours.');
@@ -678,6 +685,7 @@ class WorkItemController extends Controller
             $locked = WorkItem::query()->lockForUpdate()->findOrFail($workItem->id);
             abort_unless($user->role === Role::Employee && $locked->employee_id === $user->id, 404);
             abort_unless($locked->status === 'scheduled', 422, 'Only a scheduled project can be started.');
+            app(\App\Services\PlanHours::class)->assertOpen((int) $locked->agency_id, 'status');
             app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'status');
             if ($locked->isAwaitingSchedule() || (TimelineReview::required() && $locked->timeline_status !== 'confirmed')) {
                 throw ValidationException::withMessages(['status' => 'This project can be started once its schedule is confirmed.']);

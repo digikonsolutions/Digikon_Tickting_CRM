@@ -197,10 +197,13 @@ class TimelineReview
             $before = ['days' => $this->days($locked), 'start' => $locked->start_date->toDateString(), 'due' => $locked->due_date->toDateString()];
             $rows = $this->validatedDays($locked, $employee, $days, $due);
 
-            DB::table('work_item_allocations')->where('work_item_id', $locked->id)->delete();
-            foreach ($rows as $row) {
-                DB::table('work_item_allocations')->insert(['work_item_id' => $locked->id, 'employee_id' => $employee->id, 'work_date' => $row['date'], 'hours' => WorkItemScheduler::unitsToHours($row['units'])]);
-            }
+            // The days draw from the plan's pool for the month; a plan with no hours left refuses them.
+            app(PlanHours::class)->guard((int) $locked->agency_id, $locked->id, 'days', function () use ($locked, $employee, $rows): void {
+                DB::table('work_item_allocations')->where('work_item_id', $locked->id)->delete();
+                foreach ($rows as $row) {
+                    DB::table('work_item_allocations')->insert(['work_item_id' => $locked->id, 'employee_id' => $employee->id, 'work_date' => $row['date'], 'hours' => WorkItemScheduler::unitsToHours($row['units'])]);
+                }
+            });
             $plannedUnits = array_sum(array_column($rows, 'units'));
             $differs = $plannedUnits !== (int) round((float) $locked->estimated_hours * 100);
             $cleanNote = $note !== null && trim($note) !== '' ? trim($note) : null;

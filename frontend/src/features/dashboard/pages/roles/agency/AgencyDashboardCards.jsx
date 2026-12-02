@@ -134,11 +134,12 @@ export function ContractCard({ dashboard, onRequest }) {
 
 export function EmployeesSection({ dashboard, onProfile, holdDisabled, holdReason }) {
   const { employees } = dashboard
+  const monthly = employees.some((employee) => employee.plan_month)
   return (
     <Card>
       <div className="adm-card-body">
         <div className="adm-card-head">
-          <div><h2>{dashboard.role === 'agency_owner' ? 'Our employees' : 'My employees'}</h2><p>{employees.length ? `${employees.length} held · hours booked on your projects this week` : 'Nobody held yet'}</p></div>
+          <div><h2>{dashboard.role === 'agency_owner' ? 'Our employees' : 'My employees'}</h2><p>{employees.length ? `${employees.length} held · hours booked on your projects ${monthly ? 'this plan month' : 'this week'}` : 'Nobody held yet'}</p></div>
           <Link className="adm-link" to="/agency/employees">Manage employees</Link>
         </div>
         {employees.length === 0 ? (
@@ -162,7 +163,9 @@ export function EmployeesSection({ dashboard, onProfile, holdDisabled, holdReaso
                   <Badge variant={AVAILABILITY_VARIANT[employee.availability] ?? 'slate'}>{labelOf(AVAILABILITY, employee.availability)}</Badge>
                   {employee.top_skills.map((skill) => <Badge key={skill} variant="slate">{skill}</Badge>)}
                 </div>
-                <CapacityBar used={employee.used_hours} budget={employee.budget_hours} showRemaining={false} ariaLabel={`${employee.name}: ${employee.utilization_percent}% of this week used`} label="this week" />
+                {employee.plan_month
+                  ? <CapacityBar used={employee.plan_month.used} budget={employee.plan_month.budget} showRemaining={false} ariaLabel={`${employee.name}: ${employee.plan_month.used} of ${employee.plan_month.budget} plan hours booked this month`} label="plan month" />
+                  : <CapacityBar used={employee.used_hours} budget={employee.budget_hours} showRemaining={false} ariaLabel={`${employee.name}: ${employee.utilization_percent}% of this week used`} label="this week" />}
                 <Button type="button" size="sm" variant="secondary" aria-label={`View ${employee.name}'s profile`} onClick={() => onProfile(employee.id)}>View profile</Button>
               </li>
             ))}

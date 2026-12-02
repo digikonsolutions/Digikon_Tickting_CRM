@@ -16,6 +16,8 @@ Schedule::command('attendance:digest')->weeklyOn(1, '09:00')->timezone(config('a
 
 // Closes timers that ran past the cap. Needs `php artisan schedule:work` (or a cron entry) to run.
 Schedule::command('time:stop-stale-timers')->hourly();
+// A plan ends the moment its monthly hours are used up, running timers included.
+Schedule::command('plans:check-hours')->everyFiveMinutes()->withoutOverlapping();
 
 // Closes work sessions whose heartbeats stopped and prunes old activity rows.
 Schedule::command('activity:maintain')->everyFiveMinutes();

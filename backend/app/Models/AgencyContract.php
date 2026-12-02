@@ -21,6 +21,7 @@ class AgencyContract extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'trial_end_date' => 'date',
+            'hours_exhausted_at' => 'datetime',
             'auto_renew' => 'boolean',
             'features' => 'array',
             'hours_per_month' => 'decimal:2',
@@ -35,6 +36,10 @@ class AgencyContract extends Model
         // Keeps the unique "one live contract per agency" column in step with the status.
         static::saving(function (AgencyContract $contract): void {
             $contract->live_agency_id = in_array($contract->status, self::LIVE, true) ? $contract->agency_id : null;
+            // Renewing (making it live again) clears the "ended because the hours ran out" mark.
+            if ($contract->live_agency_id !== null && $contract->isDirty('status')) {
+                $contract->hours_exhausted_at = null;
+            }
         });
     }
 

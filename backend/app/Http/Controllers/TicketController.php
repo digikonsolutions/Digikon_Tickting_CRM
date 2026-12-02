@@ -121,7 +121,7 @@ class TicketController extends Controller
             $this->ensureOpenProject($lockedWorkItem, allowCompleted: true);
 
             if ($lockedWorkItem->status === 'completed') {
-                $this->reopenCompletedProjectForFollowUp($lockedWorkItem, (float) $data['estimated_hours'], $user);
+                app(\App\Services\PlanHours::class)->guard((int) $lockedWorkItem->agency_id, $lockedWorkItem->id, 'estimated_hours', fn () => $this->reopenCompletedProjectForFollowUp($lockedWorkItem, (float) $data['estimated_hours'], $user));
             }
 
             $agency = Agency::query()->lockForUpdate()->findOrFail($lockedWorkItem->agency_id);

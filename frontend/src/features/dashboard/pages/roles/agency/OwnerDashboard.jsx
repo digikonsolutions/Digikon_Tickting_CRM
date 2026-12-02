@@ -48,10 +48,10 @@ function Overview({ dashboard }) {
   )
 }
 
-// One line per employee: this week's booked hours. Their browsing and snapshots live on the Work history page.
+// One line per employee: booked hours of the plan month (the week when the plan sets no hours). Their browsing and snapshots live on the Work history page.
 function Team({ employees, onProfile, onRequest }) {
   return (
-    <Panel title="Your team" subtitle="Hours booked this week" link={{ to: '/agency/employees', label: 'Manage employees' }}>
+    <Panel title="Your team" subtitle={employees.some((employee) => employee.plan_month) ? 'Hours booked from the plan month; bars show this week by day' : 'Hours booked this week'} link={{ to: '/agency/employees', label: 'Manage employees' }}>
       {employees.length === 0 ? (
         <div className="od-empty"><p><strong>No employees yet.</strong> Employees are assigned by your account manager.</p><Button type="button" size="sm" onClick={() => onRequest('employee')}>Request an employee</Button></div>
       ) : (
@@ -62,7 +62,7 @@ function Team({ employees, onProfile, onRequest }) {
                 <Avatar name={employee.name} src={employee.photo_url} />
                 <button type="button" className="ui-link-button" onClick={() => onProfile(employee.id)}>{employee.name}</button>
               </span>
-              <CapacityBar used={employee.used_hours} budget={employee.budget_hours} showRemaining={false} ariaLabel={`${employee.name}: ${employee.used_hours} of ${employee.budget_hours} hours this week`} />
+              <CapacityBar used={employee.plan_month?.used ?? employee.used_hours} budget={employee.plan_month?.budget ?? employee.budget_hours} showRemaining={false} ariaLabel={`${employee.name}: ${employee.plan_month?.used ?? employee.used_hours} of ${employee.plan_month?.budget ?? employee.budget_hours} hours ${employee.plan_month ? 'this plan month' : 'this week'}`} />
               <span className="od-days" role="img" aria-label={`Hours per day: ${employee.days.map((day) => `${formatDate(day.date)} ${hours(day.hours)}`).join(', ')}`}>
                 {employee.days.map((day) => <span key={day.date} title={`${formatDate(day.date)}: ${hours(day.hours)}`}><i style={{ height: `${Math.min(100, (day.hours / 6) * 100)}%` }} /></span>)}
               </span>

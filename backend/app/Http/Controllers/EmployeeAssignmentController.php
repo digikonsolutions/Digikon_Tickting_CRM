@@ -247,6 +247,7 @@ class EmployeeAssignmentController extends Controller
             'started_at' => $assignment->started_at?->toISOString(),
             'ended_at' => $assignment->ended_at?->toISOString(),
             'capacity' => WorkItemScheduler::capacity(),
+            'plan_month' => app(\App\Services\PlanHours::class)->forAssignment((int) $assignment->agency_id, $assignment->id),
         ];
 
         if ($weekDate !== null) {

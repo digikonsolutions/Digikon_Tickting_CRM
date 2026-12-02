@@ -78,6 +78,7 @@ class AgencyDashboardService
                 'client_accounts' => $this->limit($counts['client_accounts'], $limits['client_accounts']),
             ],
             'weekly' => $this->weekly($employees),
+            'plan_hours' => app(PlanHours::class)->summary($agency->id),
             'usage' => ['week_hours' => $usage['week_hours'], 'month_hours' => $usage['month_hours'], 'last_14_days' => $usage['last_14_days']],
             'employees' => $employees,
             'attention' => $this->insights->attention($agency->id, null, '/agency/projects', $contract, $usage['month_hours']),
@@ -122,6 +123,8 @@ class AgencyDashboardService
                 'open_projects' => $this->limit($counts['open_projects'], (int) config('scheduling.max_open_projects_per_client', 3)),
             ],
             'weekly' => $this->weekly($employees),
+            // Clients learn only that the plan has ended, never the agency's totals.
+            'plan_ended' => app(PlanHours::class)->ended($agency->id),
             'employees' => $employees,
             'attention' => $this->insights->attention($agency->id, $client->id, '/agency/my-projects', $contract, $poolUsed),
             'recent_projects' => $this->insights->recentProjects($agency->id, $client->id, 5),
