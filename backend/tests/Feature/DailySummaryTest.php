@@ -164,21 +164,15 @@ class DailySummaryTest extends TestCase
         $this->assertNotContains('at_risk', $keys);
     }
 
-    public function test_the_owner_hears_when_the_months_hours_near_the_plan_or_the_plan_is_ending(): void
+    public function test_the_contract_is_left_to_its_own_dashboard_cards_and_not_repeated_in_today(): void
     {
         \App\Models\AgencyContract::create([
             'agency_id' => $this->agency->id, 'plan_name' => 'Growth', 'status' => 'active', 'hours_per_month' => 13,
             'start_date' => '2026-11-01', 'end_date' => '2026-12-10',
         ]);
-
-        // December: the 12 scheduled hours of the project fall in this month.
         $this->travelTo(CarbonImmutable::parse('2026-12-01 09:00', config('app.timezone')));
-        $owner = collect($this->read($this->owner)->json('sections'))->firstWhere('key', 'plan');
 
-        $this->assertSame(['Hours this month', 'Plan ending'], array_column($owner['items'], 'title'));
-        $this->assertSame('12 h booked of 13 h in your plan', $owner['items'][0]['detail']);
-        $this->assertSame('Ends in 9 days', $owner['items'][1]['detail']);
-        $this->assertNull(collect($this->read($this->client)->json('sections'))->firstWhere('key', 'plan'), 'Plan business is for the owner');
+        $this->read($this->owner)->assertJsonPath('sections', []);
     }
 
     public function test_only_active_agency_owners_and_clients_may_read_it(): void

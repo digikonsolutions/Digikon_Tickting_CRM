@@ -50,7 +50,6 @@ class DailySummary
             $this->section('confirm', 'info', true, 'Solved support tickets to confirm', $this->toConfirm($viewer)),
             $this->section('overdue', 'danger', false, 'Tickets past their due date', $this->overdue($viewer, $today)),
             $this->section('at_risk', 'warning', false, 'Projects that may miss their date', $this->atRisk($viewer, $today)),
-            $this->section('plan', 'info', false, 'Your plan', $this->plan($viewer, $today)),
             $this->section('blocked', 'danger', false, 'Blocked tickets', $this->blocked($viewer)),
             $this->section('quiet', 'info', false, 'Tickets with no news lately', $this->quiet($viewer, $now)),
             $this->section('awaiting_schedule', 'info', false, 'Projects waiting for their dates', $this->awaitingSchedule($viewer)),
@@ -190,37 +189,6 @@ class DailySummary
                 'link' => "/agency/projects/{$p->id}",
             ];
         })->filter()->values();
-    }
-
-    /**
-     * What the owner's plan allows: hours booked this month against the plan, and a plan about to end. Owners only: it is
-     * the owner's business.
-     *
-     * @return Collection<int, array<string, mixed>>
-     */
-    private function plan(User $viewer, CarbonImmutable $today): Collection
-    {
-        if ($viewer->role !== Role::AgencyOwner) {
-            return collect();
-        }
-        $contract = app(AgencyContracts::class)->forAgency((int) $viewer->agency_id);
-        if ($contract === null) {
-            return collect();
-        }
-        $items = collect();
-        $included = AgencyContracts::limits($contract)['hours'];
-        if ($included !== null && $included > 0) {
-            $booked = (float) app(AgencyInsights::class)->usage((int) $viewer->agency_id)['month_hours'];
-            if ($booked >= $included * (float) config('daily_summary.plan_hours_warn')) {
-                $items->push(['ref' => null, 'title' => 'Hours this month', 'detail' => $this->hoursText($booked).' booked of '.$this->hoursText($included).' in your plan', 'link' => '/agency/dashboard']);
-            }
-        }
-        $days = AgencyContracts::daysRemaining($contract, $today);
-        if ($days !== null && $days >= 0 && $days <= (int) config('daily_summary.plan_end_days')) {
-            $items->push(['ref' => null, 'title' => 'Plan ending', 'detail' => $days === 0 ? 'Ends today' : 'Ends in '.$this->days($days), 'link' => '/agency/dashboard']);
-        }
-
-        return $items;
     }
 
     private function hoursText(float $hours): string

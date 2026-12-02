@@ -10,9 +10,6 @@ return [
     'quiet_days' => 3,
     // Looking ahead: a project due within this many days is checked for hours still needed against hours scheduled.
     'risk_days' => 14,
-    // The owner is told when the hours booked this month reach this share of the plan, and when the plan ends within this many days.
-    'plan_hours_warn' => 0.9,
-    'plan_end_days' => 30,
     // How many tickets each section lists; the count always covers all of them.
     'items' => 5,
     // When the reminders go out, in the support timezone, on support working days.
