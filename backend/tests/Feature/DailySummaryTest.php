@@ -134,6 +134,53 @@ class DailySummaryTest extends TestCase
         $this->read($this->owner)->assertJsonPath('total', 4);
     }
 
+    public function test_a_project_needing_more_hours_than_are_scheduled_before_its_date_is_flagged_ahead_of_time(): void
+    {
+        // 12 h scheduled before 11 Dec. Eight 2-hour tickets are 16 h of work, minus 2 h already logged on one of them.
+        foreach (range(1, 8) as $n) {
+            $ticket = $this->work(['status' => 'todo', 'estimated_hours' => 2, 'title' => "Part {$n}"]);
+        }
+        DB::table('time_entries')->insert(['ticket_id' => $ticket->id, 'work_item_id' => $this->project->id, 'user_id' => $this->project->employee_id, 'entry_date' => '2026-11-30', 'minutes' => 120, 'source' => 'manual', 'created_at' => now(), 'updated_at' => now()]);
+
+        $response = $this->read($this->owner)->assertOk();
+
+        $section = collect($response->json('sections'))->firstWhere('key', 'at_risk');
+        $this->assertSame(1, $section['count']);
+        $this->assertSame('Dentist site', $section['items'][0]['title']);
+        $this->assertSame('Emma Employee · Due 11 Dec: about 2 h more work than is scheduled', $section['items'][0]['detail']);
+        $this->assertFalse($section['waiting_on_you']);
+        $this->assertNull(collect($this->read($this->otherClient)->json('sections'))->firstWhere('key', 'at_risk'), 'Another client never sees this project');
+    }
+
+    public function test_a_project_with_enough_time_or_far_off_or_overdue_is_not_flagged(): void
+    {
+        $this->work(['status' => 'todo', 'estimated_hours' => 5]);
+        $far = $this->project($this->agency, $this->client, 'Far away');
+        $far->forceFill(['due_date' => '2027-03-01'])->save();
+        $this->work(['status' => 'todo', 'estimated_hours' => 30], $far);
+
+        $keys = array_column($this->read($this->owner)->json('sections'), 'key');
+
+        $this->assertNotContains('at_risk', $keys);
+    }
+
+    public function test_the_owner_hears_when_the_months_hours_near_the_plan_or_the_plan_is_ending(): void
+    {
+        \App\Models\AgencyContract::create([
+            'agency_id' => $this->agency->id, 'plan_name' => 'Growth', 'status' => 'active', 'hours_per_month' => 13,
+            'start_date' => '2026-11-01', 'end_date' => '2026-12-10',
+        ]);
+
+        // December: the 12 scheduled hours of the project fall in this month.
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 09:00', config('app.timezone')));
+        $owner = collect($this->read($this->owner)->json('sections'))->firstWhere('key', 'plan');
+
+        $this->assertSame(['Hours this month', 'Plan ending'], array_column($owner['items'], 'title'));
+        $this->assertSame('12 h booked of 13 h in your plan', $owner['items'][0]['detail']);
+        $this->assertSame('Ends in 9 days', $owner['items'][1]['detail']);
+        $this->assertNull(collect($this->read($this->client)->json('sections'))->firstWhere('key', 'plan'), 'Plan business is for the owner');
+    }
+
     public function test_only_active_agency_owners_and_clients_may_read_it(): void
     {
         $this->getJson('/api/agency/daily-summary')->assertUnauthorized();
@@ -187,10 +234,15 @@ class DailySummaryTest extends TestCase
         $employee = User::factory()->create(['role' => Role::Employee, 'name' => 'Emma Employee']);
         $assignment = EmployeeAssignment::create(['holder_id' => $client->id, 'agency_id' => $agency->id, 'employee_id' => $employee->id, 'status' => 'active', 'active_employee_id' => $employee->id, 'started_at' => now()]);
 
-        return WorkItem::create([
+        $project = WorkItem::create([
             'agency_id' => $agency->id, 'client_id' => $client->id, 'assignment_id' => $assignment->id, 'employee_id' => $employee->id,
             'title' => $title, 'description' => 'Work.', 'estimated_hours' => 20, 'start_date' => '2026-11-23', 'due_date' => '2026-12-11', 'status' => 'in_progress',
         ]);
+        // Plenty of scheduled time before the due date, so only the tests about running short see a project at risk.
+        DB::table('work_item_allocations')->insert(['work_item_id' => $project->id, 'employee_id' => $employee->id, 'work_date' => '2026-12-02', 'hours' => 6, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('work_item_allocations')->insert(['work_item_id' => $project->id, 'employee_id' => $employee->id, 'work_date' => '2026-12-03', 'hours' => 6, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $project;
     }
 
     private function work(array $extra, ?WorkItem $project = null): Ticket

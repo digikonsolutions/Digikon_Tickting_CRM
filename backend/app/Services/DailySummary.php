@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\Role;
+use App\Models\DeskThread;
 use App\Models\HoursRequest;
 use App\Models\Ticket;
 use App\Models\TicketComment;
@@ -12,6 +13,8 @@ use App\Models\WorkItem;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * What needs an agency's attention today, read from the database by plain rules: no AI, nothing leaves the system and
@@ -40,11 +43,14 @@ class DailySummary
         $today = $now->setTimezone((string) config('app.timezone'))->startOfDay();
 
         $sections = array_values(array_filter([
-            $this->section('support_reply', 'warning', true, 'Support tickets waiting for your reply', $this->supportReply($viewer, $now)),
+            $this->section('desk', 'warning', true, 'Client messages waiting for your reply', $this->deskMessages($viewer)),
+            $this->section('support_reply','warning', true, 'Support tickets waiting for your reply', $this->supportReply($viewer, $now)),
             $this->section('review', 'warning', true, 'Tickets waiting for your review or answer', $this->review($viewer)),
             $this->section('hours', 'warning', true, 'Requests for more hours to answer', $this->hoursRequests($viewer)),
             $this->section('confirm', 'info', true, 'Solved support tickets to confirm', $this->toConfirm($viewer)),
             $this->section('overdue', 'danger', false, 'Tickets past their due date', $this->overdue($viewer, $today)),
+            $this->section('at_risk', 'warning', false, 'Projects that may miss their date', $this->atRisk($viewer, $today)),
+            $this->section('plan', 'info', false, 'Your plan', $this->plan($viewer, $today)),
             $this->section('blocked', 'danger', false, 'Blocked tickets', $this->blocked($viewer)),
             $this->section('quiet', 'info', false, 'Tickets with no news lately', $this->quiet($viewer, $now)),
             $this->section('awaiting_schedule', 'info', false, 'Projects waiting for their dates', $this->awaitingSchedule($viewer)),
@@ -80,6 +86,26 @@ class DailySummary
             ->whereHas('workItem', fn ($q) => $q->where('agency_id', $viewer->agency_id)->whereIn('status', self::OPEN_PROJECTS))
             ->when($viewer->role === Role::AgencyClient, fn ($q) => $q->where(fn ($own) => $own->where('created_by', $viewer->id)
                 ->orWhereHas('workItem', fn ($w) => $w->where('client_id', $viewer->id))));
+    }
+
+    /**
+     * Away desk conversations the owner has not seen to, urgent ones first. Only the owner reads the desk.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function deskMessages(User $viewer): Collection
+    {
+        if ($viewer->role !== Role::AgencyOwner || ! Schema::hasTable('desk_threads')) {
+            return collect();
+        }
+
+        return DeskThread::query()->with('client:id,name')->where('agency_id', $viewer->agency_id)->where('needs_owner', true)
+            ->orderByDesc('urgent')->orderBy('last_message_at')->orderBy('id')->get()
+            ->map(fn (DeskThread $t): array => [
+                'ref' => null, 'title' => $t->client?->name ?? 'Former client',
+                'detail' => $t->urgent ? 'Urgent' : 'Waiting for your reply',
+                'link' => "/agency/messages?thread={$t->id}",
+            ]);
     }
 
     /** @return Collection<int, array<string, mixed>> */
@@ -122,6 +148,84 @@ class DailySummary
     {
         return $this->projectTickets($viewer)->whereNotNull('due_date')->whereDate('due_date', '<', $today->toDateString())->orderBy('due_date')->orderBy('id')->get()
             ->map(fn (Ticket $t): array => $this->projectItem($t, 'Due '.$t->due_date->format('j M')));
+    }
+
+    /**
+     * Open projects due soon whose unfinished tickets need more hours than are scheduled before the due date. Looks
+     * ahead, so a project already past its date is left to "overdue". Hours still needed are the estimate of each
+     * unfinished ticket less the time logged on it.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function atRisk(User $viewer, CarbonImmutable $today): Collection
+    {
+        $until = $today->addDays(max(1, (int) config('daily_summary.risk_days')));
+        $projects = WorkItem::query()->with('employee:id,name')->where('agency_id', $viewer->agency_id)->whereIn('status', self::OPEN_PROJECTS)
+            ->where('awaiting_schedule', false)
+            ->whereNotNull('due_date')->whereDate('due_date', '>=', $today->toDateString())->whereDate('due_date', '<=', $until->toDateString())
+            ->when($viewer->role === Role::AgencyClient, fn ($q) => $q->where('client_id', $viewer->id))
+            ->orderBy('due_date')->orderBy('id')->get();
+        if ($projects->isEmpty()) {
+            return collect();
+        }
+        $ids = $projects->pluck('id');
+        $needed = Ticket::query()->whereIn('work_item_id', $ids)->whereNotIn('status', self::PROJECT_FINISHED)
+            ->withSum('timeEntries as logged_minutes', 'minutes')->get(['id', 'work_item_id', 'estimated_hours'])
+            ->groupBy('work_item_id')
+            ->map(fn (Collection $tickets): float => (float) $tickets->sum(fn (Ticket $t): float => max(0.0, (float) $t->estimated_hours - (float) $t->logged_minutes / 60)));
+        $planned = DB::table('work_item_allocations as al')->whereIn('al.work_item_id', $ids)->whereDate('al.work_date', '>=', $today->toDateString())
+            ->selectRaw('al.work_item_id AS id, al.work_date AS d, al.hours AS hours')->get()->groupBy('id');
+
+        return $projects->map(function (WorkItem $p) use ($needed, $planned): ?array {
+            $due = $p->due_date->toDateString();
+            $scheduled = (float) ($planned[$p->id] ?? collect())->filter(fn (object $row): bool => substr((string) $row->d, 0, 10) <= $due)->sum('hours');
+            $short = round((float) ($needed[$p->id] ?? 0) - $scheduled, 2);
+            if ($short <= 0.25) {
+                return null;
+            }
+
+            return [
+                'ref' => null, 'title' => $p->title,
+                'detail' => ($p->employee?->name ? $p->employee->name.' · ' : '').'Due '.$p->due_date->format('j M').': about '.$this->hoursText($short).' more work than is scheduled',
+                'link' => "/agency/projects/{$p->id}",
+            ];
+        })->filter()->values();
+    }
+
+    /**
+     * What the owner's plan allows: hours booked this month against the plan, and a plan about to end. Owners only: it is
+     * the owner's business.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function plan(User $viewer, CarbonImmutable $today): Collection
+    {
+        if ($viewer->role !== Role::AgencyOwner) {
+            return collect();
+        }
+        $contract = app(AgencyContracts::class)->forAgency((int) $viewer->agency_id);
+        if ($contract === null) {
+            return collect();
+        }
+        $items = collect();
+        $included = AgencyContracts::limits($contract)['hours'];
+        if ($included !== null && $included > 0) {
+            $booked = (float) app(AgencyInsights::class)->usage((int) $viewer->agency_id)['month_hours'];
+            if ($booked >= $included * (float) config('daily_summary.plan_hours_warn')) {
+                $items->push(['ref' => null, 'title' => 'Hours this month', 'detail' => $this->hoursText($booked).' booked of '.$this->hoursText($included).' in your plan', 'link' => '/agency/dashboard']);
+            }
+        }
+        $days = AgencyContracts::daysRemaining($contract, $today);
+        if ($days !== null && $days >= 0 && $days <= (int) config('daily_summary.plan_end_days')) {
+            $items->push(['ref' => null, 'title' => 'Plan ending', 'detail' => $days === 0 ? 'Ends today' : 'Ends in '.$this->days($days), 'link' => '/agency/dashboard']);
+        }
+
+        return $items;
+    }
+
+    private function hoursText(float $hours): string
+    {
+        return rtrim(rtrim(number_format($hours, 2, '.', ''), '0'), '.').' h';
     }
 
     /** @return Collection<int, array<string, mixed>> */

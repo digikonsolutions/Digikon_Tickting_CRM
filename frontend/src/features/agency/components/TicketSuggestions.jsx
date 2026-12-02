@@ -48,6 +48,13 @@ export function TicketSuggestions({ title, description, hours, serviceType, chos
         <div aria-live="polite">
           {outdated && <p className="ui-field-help">You changed the ticket. Ask again to refresh these.</p>}
           {answer.message && <Alert variant="info">{answer.message}</Alert>}
+          {answer.usual_hours && (
+            <p className="ui-field-help" data-testid="usual-hours">
+              {answer.usual_hours.source === 'agency'
+                ? `Your finished ${answer.work_type?.label ?? 'tickets'} usually take about ${answer.usual_hours.hours} h (from ${answer.usual_hours.tickets} of your tickets).`
+                : `Work like this usually takes about ${answer.usual_hours.hours} h.`}
+            </p>
+          )}
           <ol className="tk-suggest-list" aria-label="Suggested people and projects">
             {answer.suggestions.map((item, index) => {
               const chosen = String(item.project.id) === String(chosenProjectId)

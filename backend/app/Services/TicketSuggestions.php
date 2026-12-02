@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
  */
 class TicketSuggestions
 {
-    public function __construct(private StaffTime $staffTime, private TicketTemplateRegistry $templates) {}
+    public function __construct(private StaffTime $staffTime, private TicketTemplateRegistry $templates, private AgencyUsualHours $usualHours) {}
 
     /**
      * @param  array{title: string, description?: string|null, service_type?: string|null, work_type?: string|null, estimated_hours?: float|int|string|null}  $request
@@ -68,6 +68,8 @@ class TicketSuggestions
                 default => null,
             },
             'work_type' => $workType,
+            // "Usually N h": this agency's own finished tickets of the type, else the general figure.
+            'usual_hours' => $this->usualHours->forType((int) $user->agency_id, $workType['key'] ?? null),
             'priority' => $this->priorityFor($text),
         ];
     }

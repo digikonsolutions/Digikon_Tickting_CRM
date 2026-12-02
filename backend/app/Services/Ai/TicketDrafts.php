@@ -4,10 +4,10 @@ namespace App\Services\Ai;
 
 use App\Models\AiUsage;
 use App\Models\User;
+use App\Services\AgencyUsualHours;
 use App\Services\Support\SecretScanner;
 use App\Services\TicketTemplateRegistry;
 use App\Support\ServiceCatalog;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -27,14 +27,7 @@ class TicketDrafts
 
     public function available(User $user): bool
     {
-        if (! config('ai.enabled') || $user->agency_id === null || ! $this->writer->ready()) {
-            return false;
-        }
-        $allowed = trim((string) config('ai.agencies'));
-        $listed = $allowed === '*' || in_array((string) $user->agency_id, array_map('trim', explode(',', $allowed)), true);
-
-        // Switched on before the database was updated: stay hidden instead of failing.
-        return $listed && Schema::hasTable('ai_usages');
+        return AiAccess::allows($user) && $this->writer->ready();
     }
 
     public function testMode(): bool
@@ -48,7 +41,7 @@ class TicketDrafts
         // The smallest call there can be: instructions and a full reply, with nothing typed.
         $next = $this->testMode() ? 0.0 : $this->estimate($this->request('', '', null));
 
-        return $this->budget->allowance((int) $user->agency_id, $next);
+        return $this->budget->allowance((int) $user->agency_id, $next, $user);
     }
 
     /**
@@ -63,7 +56,7 @@ class TicketDrafts
         if ($this->secrets->scan($title, $description) !== []) {
             throw ValidationException::withMessages(['description' => SecretScanner::MESSAGE]);
         }
-        $request = $this->request($title, $description, $input['service_type'] ?? null);
+        $request = $this->request($title, $description, $input['service_type'] ?? null, (int) $user->agency_id);
         $driver = (string) config('ai.driver');
         $model = $driver === 'fake' ? 'test-writer' : (string) config('ai.model');
         $hash = hash('sha256', json_encode([$driver, $model, $request]));
@@ -106,14 +99,15 @@ class TicketDrafts
      *
      * @return array{title: string, description: string, service: string|null, work_types: array<string, string>, usual_hours: array<string, int|float>}
      */
-    public function request(string $title, string $description, ?string $service): array
+    public function request(string $title, string $description, ?string $service, ?int $agencyId = null): array
     {
         return [
             'title' => $title,
             'description' => $description,
             'service' => ServiceCatalog::has($service) ? ServiceCatalog::types()[$service]['label'] : null,
             'work_types' => array_column($this->templates->all(), 'label', 'key'),
-            'usual_hours' => config('ticket_suggestions.usual_hours', []),
+            // The agency's own finished tickets, where it has enough of them, replace the general figure for that type.
+            'usual_hours' => $agencyId === null ? config('ticket_suggestions.usual_hours', []) : app(AgencyUsualHours::class)->merged($agencyId),
         ];
     }
 

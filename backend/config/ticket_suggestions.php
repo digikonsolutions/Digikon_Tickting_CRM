@@ -89,6 +89,10 @@ return [
         'qa_testing' => 2, 'training_handover' => 1.5, 'bug_fix' => 1.5, 'other' => 2,
     ],
 
+    // An agency's own usual hours for a work type (App\Services\AgencyUsualHours) are used once it has this many finished
+    // tickets of that type with time logged; below that the general table above applies.
+    'agency_hours' => ['min_tickets' => 5],
+
     // Any of these suggests "high" priority. "urgent" is never suggested: a person chooses it.
     'high_priority_words' => ['urgent', 'asap', 'immediately', 'broken', 'not working', 'is down', 'went down', 'cannot', "can't", 'losing'],
 ];

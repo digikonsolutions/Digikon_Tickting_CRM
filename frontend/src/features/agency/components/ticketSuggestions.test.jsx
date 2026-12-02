@@ -47,6 +47,33 @@ beforeEach(() => {
   api.suggestTicketProject.mockResolvedValue(answer)
 })
 
+describe('usual hours', () => {
+  it('says what the agency\'s own finished tickets usually take, or the general figure when it has too few', async () => {
+    const user = userEvent.setup()
+    api.suggestTicketProject.mockResolvedValueOnce({ ...answer, usual_hours: { hours: 1.5, tickets: 6, source: 'agency' } })
+    open()
+    await fill(user)
+    await user.click(await askButton())
+
+    expect(await screen.findByTestId('usual-hours')).toHaveTextContent('Your finished Calendar setup usually take about 1.5 h (from 6 of your tickets).')
+
+    api.suggestTicketProject.mockResolvedValueOnce({ ...answer, usual_hours: { hours: 2, tickets: null, source: 'general' } })
+    await user.click(await askButton())
+    await waitFor(() => expect(screen.getByTestId('usual-hours')).toHaveTextContent('Work like this usually takes about 2 h.'))
+  })
+
+  it('shows nothing when no figure is known', async () => {
+    const user = userEvent.setup()
+    api.suggestTicketProject.mockResolvedValueOnce({ ...answer, usual_hours: null })
+    open()
+    await fill(user)
+    await user.click(await askButton())
+
+    expect(await screen.findByText('Alice Able')).toBeInTheDocument()
+    expect(screen.queryByTestId('usual-hours')).not.toBeInTheDocument()
+  })
+})
+
 describe('ticket suggestions', () => {
   it('waits for a title, then shows who suits the ticket and why without creating anything', async () => {
     const user = userEvent.setup()
