@@ -35,7 +35,9 @@ class HelperReportTest extends TestCase
 
         $report->assertJsonPath('has_data', true)->assertJsonPath('projects', ['decided' => 4, 'accepted' => 3, 'rate' => 75])
             ->assertJsonPath('drafts.used', 2)->assertJsonPath('drafts.unchanged', 1)->assertJsonPath('drafts.changed.hours', 1)
-            ->assertJsonPath('uses', [['label' => 'Ticket drafts', 'ok' => 1, 'failed' => 1]]);
+            ->assertJsonPath('uses', [['label' => 'Ticket drafts', 'ok' => 1, 'failed' => 1]])
+            // Two drafts used at the assumed 6 minutes each; nothing else counts.
+            ->assertJsonPath('saved', ['minutes' => 12, 'parts' => [['label' => 'ticket drafts used', 'count' => 2, 'each' => 6]]]);
         $this->assertStringNotContainsString('Contoso', $report->getContent());
     }
 

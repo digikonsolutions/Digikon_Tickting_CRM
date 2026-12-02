@@ -15,8 +15,13 @@ describe('helper results card', () => {
       projects: { decided: 8, accepted: 6, rate: 75 },
       drafts: { used: 4, unchanged: 1, changed: { title: 0, description: 3, priority: 0, hours: 2, checklist: 1 } },
       uses: [{ label: 'Ticket drafts', ok: 4, failed: 1 }],
+      saved: { minutes: 90, parts: [{ label: 'ticket drafts used', count: 4, each: 6 }, { label: 'replies suggested', count: 33, each: 2 }] },
     })
     render(<HelperResultsCard />)
+
+    expect(await screen.findByText('About 1 h 30 min saved')).toBeInTheDocument()
+    expect(screen.getByText('33 replies suggested × 2 min')).toBeInTheDocument()
+    expect(screen.getByText('An estimate from fixed averages, not a measurement.')).toBeInTheDocument()
 
     expect(await screen.findByText('The first suggested project was taken 6 of 8 times (75%).')).toBeInTheDocument()
     expect(screen.getByText(/4 drafted tickets used, 1 without changes\. Most edited: description, hours\./)).toBeInTheDocument()

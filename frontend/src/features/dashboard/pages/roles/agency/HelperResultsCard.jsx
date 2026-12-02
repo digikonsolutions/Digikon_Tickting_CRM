@@ -19,11 +19,24 @@ export function HelperResultsCard() {
   const { data } = useAsync(load)
 
   if (!data?.has_data) return null
-  const { projects, drafts, uses } = data
+  const { projects, drafts, uses, saved } = data
+  const savedText = saved?.minutes > 0 ? (saved.minutes >= 60 ? `${Math.floor(saved.minutes / 60)} h ${saved.minutes % 60} min` : `${saved.minutes} min`) : null
   const edited = Object.entries(drafts.changed).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
 
   return (
     <Panel title="How the helpers did" subtitle="Counts from your own tickets. Nothing here names a person.">
+      {savedText && (
+        <div className="helper-saved">
+          <strong>About {savedText} saved</strong>
+          <details className="helper-saved-why">
+            <summary>How this is estimated</summary>
+            <ul>
+              {saved.parts.map((part) => <li key={part.label}>{part.count} {part.label} × {part.each} min</li>)}
+            </ul>
+            <p>An estimate from fixed averages, not a measurement.</p>
+          </details>
+        </div>
+      )}
       <ul className="helper-results" aria-label="Helper results">
         {projects.decided > 0 && (
           <li>The first suggested project was taken {projects.accepted} of {projects.decided} times ({projects.rate}%).</li>

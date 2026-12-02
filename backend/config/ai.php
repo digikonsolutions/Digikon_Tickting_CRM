@@ -44,6 +44,9 @@ return [
     // The same request from the same agency is answered from the saved reply for this many days.
     'reuse_days' => 30,
 
+    // The owner's "time saved" figure (App\Services\HelperReport) is an estimate: these are the minutes assumed per item.
+    'value' => ['minutes' => ['ticket_draft_used' => 6, 'reply_suggested' => 2, 'chat_answer' => 1]],
+
     /*
     | "Suggest a reply" on a client's away-desk conversation (App\Services\Ai\ReplySuggestions): a draft for the owner to
     | read and change, never sent by itself. Off unless switched on, on top of the switches above, because the latest lines
