@@ -45,6 +45,9 @@ class AttendancePhoneController extends Controller
             throw ValidationException::withMessages(['password' => ['That password is not correct.']]);
         }
 
+        $this->requirePhone($request);
+        $this->phones->ensureCanRegister($request->user(), 'phone');
+
         return response()->json($this->phones->registrationOptions($request->user()));
     }
 
@@ -52,11 +55,10 @@ class AttendancePhoneController extends Controller
     {
         $data = $request->validate(['challenge_id' => ['required', 'integer'], 'credential' => ['required', 'array']]);
         $agent = (string) $request->userAgent();
-        if (config('attendance.passkey.phones_only') && ! preg_match('/Android|iPhone|iPad/', $agent)) {
-            throw ValidationException::withMessages(['phone' => ['Set up your phone from the phone itself: open this page in its browser.']]);
-        }
+        $this->requirePhone($request);
         $user = $request->user();
-        $phone = $this->phones->register($user, (int) $data['challenge_id'], $data['credential'], AccessGuard::label($agent));
+        $this->phones->ensureCanRegister($user, 'phone');
+        $phone =$this->phones->register($user, (int) $data['challenge_id'], $data['credential'], AccessGuard::label($agent));
         $this->audit($request, 'phone_added', "{$user->name} set up {$phone->label}; waiting for approval");
         $this->notifier->employee($user, 'phone_added', 'A phone was added to your account', "{$phone->label} is waiting for approval. If this was not you, change your password and tell an administrator.");
         $this->notifier->admins('phone_waiting', 'A phone is waiting for approval', "{$user->name} set up {$phone->label}. Check it is really them, then approve it.", self::ADMIN_URL);
@@ -90,6 +92,14 @@ class AttendancePhoneController extends Controller
 
         // Without an approved phone the punch itself answers, according to the rule.
         return response()->json($step === null ? ['needed' => false] : ['needed' => true, 'mode' => $mode] + $step);
+    }
+
+    /** A phone is set up from the phone itself, never from a computer. */
+    private function requirePhone(Request $request): void
+    {
+        if (config('attendance.passkey.phones_only') && ! preg_match('/Android|iPhone|iPad/', (string) $request->userAgent())) {
+            throw ValidationException::withMessages(['phone' => ['Set up your phone from the phone itself: open this page in its browser.']]);
+        }
     }
 
     private function mode(\App\Models\User $user): string

@@ -45,6 +45,19 @@ class PhoneVerifier
 
     /* ------------------------------------------------------------- set-up */
 
+    /**
+     * A person may set up only a few new devices a day (switched-off ones count), so a stolen session cannot keep adding
+     * devices and an employee cannot flood the administrators with approvals.
+     */
+    public function ensureCanRegister(User $user, string $kind): void
+    {
+        $limit = max(1, (int) config('attendance.passkey.max_new_per_day', 3));
+        $recent = AttendancePhone::query()->where('user_id', $user->id)->ofKind($kind)->where('created_at', '>=', now()->subDay())->count();
+        if ($recent >= $limit) {
+            throw ValidationException::withMessages([$kind => ['You have set up '.($kind === 'computer' ? 'work computers' : 'phones')." {$recent} times today, which is the limit. Try again tomorrow or ask an administrator."]]);
+        }
+    }
+
     /** @return array{challenge_id: int, options: array<string, mixed>} */
     public function registrationOptions(User $user, string $kind = 'phone'): array
     {

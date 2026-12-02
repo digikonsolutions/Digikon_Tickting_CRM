@@ -51,6 +51,10 @@ class AdminAttendancePhoneController extends Controller
         if ($phone->revoked_at !== null) {
             throw ValidationException::withMessages(['phone' => ['This '.($phone->kind === 'computer' ? 'computer' : 'phone').' was switched off. The employee has to set it up again.']]);
         }
+        // Nobody approves their own device, whatever their role: another administrator must.
+        if ($phone->user_id === $request->user()->id) {
+            throw ValidationException::withMessages(['phone' => ['You cannot approve your own device. Ask another administrator.']]);
+        }
         if ($phone->approved_at === null) {
             $limit = $phone->kind === 'computer' ? max(1, (int) AttendancePolicyGroup::forUser($phone->user)->computer_limit) : 1;
             $usable = AttendancePhone::query()->where('user_id', $phone->user_id)->ofKind($phone->kind)->where('id', '!=', $phone->id)->usable()->count();

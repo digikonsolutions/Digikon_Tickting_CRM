@@ -27,6 +27,8 @@ return [
         'challenge_seconds' => 120,
         // Set-up is accepted from an Android phone or an iPhone only. Switch off to try it on a computer in development.
         'phones_only' => (bool) env('ATTENDANCE_PASSKEY_PHONES_ONLY', true),
+        // New phones or work computers one person may set up in 24 hours (switched-off ones count).
+        'max_new_per_day' => (int) env('ATTENDANCE_MAX_NEW_DEVICES_PER_DAY', 3),
     ],
 
     /*

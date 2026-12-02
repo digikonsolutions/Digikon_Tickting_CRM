@@ -63,7 +63,7 @@ class PhoneCheckInTest extends TestCase
     private function setUpPhone(FakePhone $phone, ?User $who = null): int
     {
         $who ??= $this->employee;
-        $step = $this->actingAs($who)->postJson('/api/attendance/phones/options', ['password' => $this->password])->assertOk()->json();
+        $step = $this->actingAs($who)->postJson('/api/attendance/phones/options', ['password' => $this->password], self::ANDROID)->assertOk()->json();
 
         return $this->postJson('/api/attendance/phones', ['challenge_id' => $step['challenge_id'], 'credential' => $phone->create($step['options'])], self::ANDROID)
             ->assertCreated()->assertJsonPath('phone.state', 'pending')->json('phone.id');
@@ -228,7 +228,7 @@ class PhoneCheckInTest extends TestCase
 
         // A computer cannot be set up as someone's phone.
         $this->at('2026-11-17 10:10');
-        $step = $this->actingAs($this->employee)->postJson('/api/attendance/phones/options', ['password' => $this->password])->json();
+        $step = $this->actingAs($this->employee)->postJson('/api/attendance/phones/options', ['password' => $this->password], self::ANDROID)->json();
         $this->postJson('/api/attendance/phones', ['challenge_id' => $step['challenge_id'], 'credential' => (new FakePhone)->create($step['options'])], ['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0'])->assertUnprocessable();
         // Nor can a set-up answered without verifying the owner.
         $unverified = new FakePhone;

@@ -55,6 +55,7 @@ class AttendanceComputerController extends Controller
             throw ValidationException::withMessages(['password' => ['That password is not correct.']]);
         }
         $this->refuseMobile($request);
+        $this->verifier->ensureCanRegister($request->user(), self::KIND);
 
         return response()->json($this->verifier->registrationOptions($request->user(), self::KIND));
     }
@@ -64,7 +65,8 @@ class AttendanceComputerController extends Controller
         $data = $request->validate(['challenge_id' => ['required', 'integer'], 'credential' => ['required', 'array']]);
         $this->refuseMobile($request);
         $user = $request->user();
-        $computer = $this->verifier->register($user, (int) $data['challenge_id'], $data['credential'], AccessGuard::label((string) $request->userAgent()), self::KIND);
+        $this->verifier->ensureCanRegister($user, self::KIND);
+        $computer =$this->verifier->register($user, (int) $data['challenge_id'], $data['credential'], AccessGuard::label((string) $request->userAgent()), self::KIND);
         $this->audit($request, 'computer_added', "{$user->name} set up {$computer->label}; waiting for approval");
         $this->notifier->employee($user, 'computer_added', 'A work computer was added to your account', "{$computer->label} is waiting for approval. If this was not you, change your password and tell an administrator.");
         $this->notifier->admins('computer_waiting', 'A work computer is waiting for approval', "{$user->name} set up {$computer->label}. Check it is really them, then approve it.", self::ADMIN_URL);
@@ -106,8 +108,9 @@ class AttendanceComputerController extends Controller
     public function verify(Request $request): JsonResponse
     {
         $data = $request->validate(['challenge_id' => ['required', 'integer'], 'credential' => ['required', 'array']]);
+        $this->refuseMobile($request);
         $user = $request->user();
-        $verified = $this->verifier->verify($user, 'work_session', ['challenge_id' => $data['challenge_id'], 'credential' => $data['credential']], self::KIND);
+        $verified =$this->verifier->verify($user, 'work_session', ['challenge_id' => $data['challenge_id'], 'credential' => $data['credential']], self::KIND);
         if ($verified === null) {
             throw ValidationException::withMessages(['computer' => ['The work computer confirmation did not work or took too long. Try again on your registered computer.']]);
         }
