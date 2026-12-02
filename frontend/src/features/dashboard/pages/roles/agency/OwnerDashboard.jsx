@@ -14,6 +14,7 @@ import { Panel, StatStrip } from './DashboardParts'
 import { ContractCard, UrgentCard } from './PriorityCards'
 import { TodayCard } from './TodayCard'
 import { HelperResultsCard } from './HelperResultsCard'
+import { AiHelperSwitch } from './AiHelperSwitch'
 import './agencyDashboard.css'
 import './ownerDashboard.css'
 
@@ -178,6 +179,7 @@ export function OwnerDashboard() {
       </div>
       <TodayCard />
       <HelperResultsCard />
+      <AiHelperSwitch />
       <Overview dashboard={dashboard} />
       <Team employees={dashboard.employees} onProfile={setProfileId} onRequest={setRequestType} />
 

@@ -66,6 +66,11 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Tickets that need the agency today, by plain rules (no AI).
     Route::get('/daily-summary', \App\Http\Controllers\DailySummaryController::class)
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
+    // The owner's own switch for the AI helpers, and what is sent when they are on.
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active', 'throttle:insights'])->prefix('ai-settings')->group(function () {
+        Route::get('/', [\App\Http\Controllers\AiSettingsController::class, 'show']);
+        Route::put('/', [\App\Http\Controllers\AiSettingsController::class, 'update'])->middleware('throttle:work-order');
+    });
     // How the ticket helpers have done for this agency (counts only). Owner only.
     Route::get('/helper-report', \App\Http\Controllers\HelperReportController::class)
         ->middleware(['auth', 'role:agency_owner', 'agency.active', 'throttle:insights']);

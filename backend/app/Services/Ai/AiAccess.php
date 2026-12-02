@@ -5,10 +5,19 @@ namespace App\Services\Ai;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
-/** Whether AI help is switched on for someone's agency (config/ai.php). Every AI feature asks here. */
+/**
+ * Whether AI help is switched on for someone's agency. Every AI feature asks here. Two switches must both be on: the
+ * installation's (config/ai.php, which names the agencies that may have it) and the agency owner's own.
+ */
 class AiAccess
 {
     public static function allows(User $user): bool
+    {
+        return self::offered($user) && self::ownerAllows($user);
+    }
+
+    /** Switched on for this person's agency by the installation, whatever its owner has chosen. */
+    public static function offered(User $user): bool
     {
         if (! config('ai.enabled') || $user->agency_id === null) {
             return false;
@@ -18,5 +27,11 @@ class AiAccess
 
         // Switched on before the database was updated: stay hidden instead of failing.
         return $listed && Schema::hasTable('ai_usages');
+    }
+
+    /** The owner has not turned the helpers off. A database without the column counts as on. */
+    public static function ownerAllows(User $user): bool
+    {
+        return $user->agency?->ai_helper_enabled !== false;
     }
 }

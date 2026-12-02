@@ -1609,6 +1609,14 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { total: 0, headline: 'All clear: nothing needs you right now.', sections: [] }
     return request('/agency/daily-summary')
   },
+  // The owner's own switch for the AI helpers, and a plain list of what is sent when they are on.
+  async getAiSettings() {
+    if (AUTH_MODE === 'mock') return { available: false, enabled: false, sent: [], never: [] }
+    return request('/agency/ai-settings')
+  },
+  async saveAiSettings(enabled) {
+    return request('/agency/ai-settings', { method: 'PUT', body: JSON.stringify({ enabled }) })
+  },
   // How the ticket helpers have done for the owner's agency (counts only).
   async getHelperReport() {
     if (AUTH_MODE === 'mock') return { days: 30, projects: { decided: 0, accepted: 0, rate: null }, drafts: { used: 0, unchanged: 0, changed: {} }, uses: [], has_data: false }
