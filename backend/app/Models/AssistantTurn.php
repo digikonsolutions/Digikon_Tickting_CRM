@@ -9,6 +9,16 @@ class AssistantTurn extends Model
 {
     protected $guarded = [];
 
+    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function agency(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Agency::class);
+    }
+
     protected function casts(): array
     {
         return ['understood' => 'boolean', 'used_ai' => 'boolean', 'rated_at' => 'datetime'];

@@ -1870,6 +1870,10 @@ export const authService = {
   async setAgencyAiLimit(agencyId, limit) {
     return request(`/admin/agencies/${agencyId}/ai-limit`, { method: 'PATCH', body: JSON.stringify({ limit }) })
   },
+  // The assistant's typed messages and their ratings (administrators only).
+  async getAssistantTurns(filter = 'all') {
+    return request(`/admin/assistant-turns?filter=${encodeURIComponent(filter)}`)
+  },
   // Agencies that need a look, with the reasons (administrators only).
   async getAgencyHealth() {
     return request('/admin/agency-health')

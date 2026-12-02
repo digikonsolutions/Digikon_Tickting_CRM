@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { authService } from '../../auth/authService'
+import { announceTimerChanged } from '../time/timeEvents'
 import { PunchPrompt } from './components/PunchPrompt'
 import { confirmWithComputer, confirmWithPhone } from './passkey'
 import { clearUnsent } from './unsent'
@@ -48,6 +49,8 @@ export function usePunch({ onDone, onError }) {
       const next = await authService.attendanceAction(action, sent)
       setAsking(null)
       clearUnsent()
+      // Checking out stops a running ticket timer on the server, so the header timer must look again now.
+      announceTimerChanged()
       onDone(next, action)
     } catch (reason) {
       const errors = reason.errors ?? {}

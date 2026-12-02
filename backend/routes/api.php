@@ -546,6 +546,7 @@ Route::middleware(['web', 'auth', 'role:employee'])->prefix('my')->group(functio
     Route::post('/feedback/{id}/reply', [\App\Http\Controllers\EmployeeFeedbackController::class, 'reply'])->whereNumber('id')->middleware('throttle:work-order');
 });
 Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get('/assistant-turns', [\App\Http\Controllers\AdminAssistantTurnController::class, 'index']);
     Route::get('/feedback/summary', [\App\Http\Controllers\EmployeeFeedbackController::class, 'adminSummary']);
     Route::get('/employees/{id}/feedback', [\App\Http\Controllers\EmployeeFeedbackController::class, 'adminShow'])->whereNumber('id');
     Route::get('/company-feedback/form', [\App\Http\Controllers\EmployeeFeedbackController::class, 'companyForm']);
