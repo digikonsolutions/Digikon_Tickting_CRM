@@ -57,6 +57,29 @@ return [
         'prompt_overhead_tokens' => 500,
     ],
 
+    /*
+    | The support copilot for our own staff (App\Services\Ai\SupportCopilot): a summary of a ticket's conversation or a draft
+    | reply to read and use. Off unless switched on. Only the ticket's text and public messages are sent, never internal notes.
+    */
+    'copilot' => [
+        'enabled' => filter_var(env('AI_COPILOT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_output_tokens' => 400,
+        'prompt_overhead_tokens' => 500,
+        'messages' => 10,
+        'text_chars' => 600,
+    ],
+
+    /*
+    | "Write the update for my client" (App\Services\Ai\ProjectUpdates): a progress update from a project's real facts, for the
+    | owner to read and change. Off unless switched on. Only ticket titles, statuses, hours and the planned finish are sent.
+    */
+    'update' => [
+        'enabled' => filter_var(env('AI_UPDATE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_output_tokens' => 400,
+        'prompt_overhead_tokens' => 500,
+        'tickets' => 25,
+    ],
+
     // The owner's "time saved" figure (App\Services\HelperReport) is an estimate: these are the minutes assumed per item.
     'value' => ['minutes' => ['ticket_draft_used' => 6, 'reply_suggested' => 2, 'chat_answer' => 1]],
 

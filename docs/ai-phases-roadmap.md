@@ -17,6 +17,14 @@ AI-assisted employee performance reviews. Details and reasons are in [ai-layer-p
 - **3.1** admins can type questions in Ask (rules only, never AI): on call, critical tickets nobody picked up, tickets near their time, tickets with no owner, agencies that need attention, plus the five existing ones.
 - **4.2** paste a client's email and get ticket drafts to look at (off unless `AI_EMAIL_ENABLED=true`; no real run yet).
 
+**Wave 3 status (2026-12-02): built and tested with the fake AI; no real run yet.**
+- **Fix** paste-an-email now says what it left out (a "Not turned into tickets" list), so nothing is dropped silently.
+- **3.2** support copilot on the staff ticket page: Summarise and Suggest a reply, public messages only, never internal notes (off unless `AI_COPILOT_ENABLED=true`).
+- **3.3** pricing guide in the rush-quote form: the middle half of past prices per hour for the same kind of request, the share accepted, and what that comes to; the admin still sets the price.
+- **3.4** admin page `/admin/agency-health`: agencies with reasons, serious first.
+- **4.3** "Write the update for my client" on the project page, from ticket titles, statuses and hours only (off unless `AI_UPDATE_ENABLED=true`).
+- **Not done:** 4.4 morning brief (needs your call on what the one-tap actions should be) and 5.1 performance scorecard (needs your decisions on weights, whether employees see it, and a legal or HR check first).
+
 **How to read each phase:** *Uses AI* says whether real Claude is involved. *Real run* says whether a real API run is
 wanted, which always needs your OK first and has a printed cost cap. *Size*: S = about a day, M = a few days, L = a week or more.
 

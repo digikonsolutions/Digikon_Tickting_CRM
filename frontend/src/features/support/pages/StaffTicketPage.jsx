@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
+import { TicketCopilot } from '../components/TicketCopilot'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Card, CopyButton, EmptyState, LifecyclePriorityBadge, LifecycleStatusBadge, PageHeader, PlainText, PRIORITY_OPTIONS, RelativeTime, Select, Skeleton, SlaIndicator, Tabs, TypeBadge, useToast } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
@@ -41,7 +42,7 @@ export function StaffTicketPage() {
   const [error, setError] = useState(null)
   const load = useCallback(async () => {
     const [ticket, people] = await Promise.all([authService.getStaffTicket(ref), authService.listStaffPeople().catch(() => ({ people: [] }))])
-    return { ticket: ticket.ticket, meta: people }
+    return { ticket: ticket.ticket, meta: people, copilot: Boolean(ticket.copilot?.available) }
   }, [ref])
   const { data, error: loadError, isLoading, reload } = useAsync(load)
   const ticket = data?.ticket
@@ -126,6 +127,7 @@ export function StaffTicketPage() {
           </div>
         </div>
         <aside className="sup-side" aria-label="Ticket details">
+          {data.copilot && <TicketCopilot ticketRef={ticket.ref} />}
           <Card title="Routing">
             {canRoute ? (
               <div className="sup-fields">

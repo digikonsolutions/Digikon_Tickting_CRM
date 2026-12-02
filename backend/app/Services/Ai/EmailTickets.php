@@ -38,7 +38,9 @@ class EmailTickets
     }
 
     /**
-     * @return array{tickets: list<array{title: string, description: string}>, message: string|null, reused: bool}
+     * "left_out" says what the email asked for that no ticket covers, so nothing is dropped silently.
+     *
+     * @return array{tickets: list<array{title: string, description: string}>, left_out: list<string>, message: string|null, reused: bool}
      */
     public function split(User $user, string $email): array
     {
@@ -59,14 +61,14 @@ class EmailTickets
         $saved = AiUsage::query()->where('agency_id', $user->agency_id)->where('input_hash', $hash)->where('purpose', self::PURPOSE)->where('status', 'ok')
             ->where('created_at', '>=', now()->subDays((int) config('ai.reuse_days')))->latest('id')->first();
         if ($saved !== null) {
-            return ['tickets' => (array) ($saved->reply['tickets'] ?? []), 'message' => null, 'reused' => true];
+            return ['tickets' => (array) ($saved->reply['tickets'] ?? []), 'left_out' => (array) ($saved->reply['left_out'] ?? []), 'message' => null, 'reused' => true];
         }
 
         $usage = $this->budget->reserve([
             'agency_id' => $user->agency_id, 'user_id' => $user->id, 'purpose' => self::PURPOSE, 'driver' => $driver, 'model' => $model, 'input_hash' => $hash,
         ], $driver === 'fake' ? 0.0 : $this->estimate($request));
         if (is_string($usage)) {
-            return ['tickets' => [], 'message' => $usage, 'reused' => false];
+            return ['tickets' => [], 'left_out' => [], 'message' => $usage, 'reused' => false];
         }
 
         try {
@@ -76,15 +78,33 @@ class EmailTickets
             // What it cost is unknown, so the estimate stays counted.
             $usage->update(['status' => 'failed']);
 
-            return ['tickets' => [], 'message' => self::FAILED, 'reused' => false];
+            return ['tickets' => [], 'left_out' => [], 'message' => self::FAILED, 'reused' => false];
         }
         $tickets = $this->checked($answer->draft['tickets'] ?? null);
+        $leftOut = $this->leftOut($answer->draft['left_out'] ?? []);
         $usage->update([
-            'status' => $tickets === null ? 'failed' : 'ok', 'reply' => $tickets === null ? null : ['tickets' => $tickets],
+            'status' => $tickets === null ? 'failed' : 'ok', 'reply' => $tickets === null ? null : ['tickets' => $tickets, 'left_out' => $leftOut],
             'input_tokens' => $answer->inputTokens, 'output_tokens' => $answer->outputTokens, 'cost_usd' => $this->budget->cost($answer->inputTokens, $answer->outputTokens),
         ]);
 
-        return ['tickets' => $tickets ?? [], 'message' => $tickets === null ? self::FAILED : ($tickets === [] ? self::NOTHING : null), 'reused' => false];
+        return ['tickets' => $tickets ?? [], 'left_out' => $tickets === null ? [] : $leftOut, 'message' => $tickets === null ? self::FAILED : ($tickets === [] ? self::NOTHING : null), 'reused' => false];
+    }
+
+    /** Short phrases only, none holding a secret, at most eight. @return list<string> */
+    private function leftOut(mixed $items): array
+    {
+        if (! is_array($items)) {
+            return [];
+        }
+        $clean = [];
+        foreach ($items as $item) {
+            $text = is_string($item) ? trim($item) : '';
+            if ($text !== '' && mb_strlen($text) <= 200 && $this->secrets->scan($text) === []) {
+                $clean[] = $text;
+            }
+        }
+
+        return array_slice($clean, 0, 8);
     }
 
     /** The most one call is likely to cost: the text and instructions sent, and an answer of full length. */

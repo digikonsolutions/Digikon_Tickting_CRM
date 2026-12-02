@@ -49,6 +49,17 @@ describe('paste an email, get the work', () => {
     expect(await screen.findByText('Saved answer from before: nothing was used.')).toBeInTheDocument()
   })
 
+  it('lists what the email asked for that no ticket covers, so nothing is forgotten', async () => {
+    api.ticketsFromEmail.mockResolvedValue({ tickets: [{ title: 'Fix it', description: 'x' }], left_out: ['add a thank-you page', 'test everything'], message: null, reused: false })
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn it into tickets' }))
+
+    const list = await screen.findByRole('list', { name: 'Left out of the tickets' })
+    expect(list).toHaveTextContent('add a thank-you page')
+    expect(list).toHaveTextContent('test everything')
+    expect(screen.getByText('Not turned into tickets:')).toBeInTheDocument()
+  })
+
   it('is not drawn unless the server offers it', async () => {
     const { container } = render(<EmailToTickets status={{ available: true, email: false }} onUse={() => {}} />)
 

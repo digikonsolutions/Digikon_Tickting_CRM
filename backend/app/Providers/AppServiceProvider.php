@@ -28,6 +28,20 @@ class AppServiceProvider extends ServiceProvider
             'fake' => $app->make(\App\Services\Ai\FakeTicketWriter::class),
             default => new \App\Services\Ai\NullTicketWriter(),
         });
+        // "Write the update for my client", with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeUpdateWriter::class, fn () => new \App\Services\Ai\ClaudeUpdateWriter());
+        $this->app->bind(\App\Services\Ai\UpdateWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeUpdateWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeUpdateWriter::class),
+            default => new \App\Services\Ai\NullUpdateWriter(),
+        });
+        // The support copilot for our own staff, with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeThreadAssistant::class, fn () => new \App\Services\Ai\ClaudeThreadAssistant());
+        $this->app->bind(\App\Services\Ai\ThreadAssistant::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeThreadAssistant::class),
+            'fake' => $app->make(\App\Services\Ai\FakeThreadAssistant::class),
+            default => new \App\Services\Ai\NullThreadAssistant(),
+        });
         // "Paste an email, get the work", with the same driver setting.
         $this->app->bind(\App\Services\Ai\ClaudeEmailSplitter::class, fn () => new \App\Services\Ai\ClaudeEmailSplitter());
         $this->app->bind(\App\Services\Ai\EmailSplitter::class, fn ($app) => match (config('ai.driver')) {

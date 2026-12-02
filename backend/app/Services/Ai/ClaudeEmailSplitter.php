@@ -20,6 +20,7 @@ class ClaudeEmailSplitter implements EmailSplitter
         - title: at most 12 words, plain and specific.
         - description: what is needed and how to know it is finished, at most 90 words, in the language of the email.
         - Never copy a password, key or private number into a ticket.
+        - left_out: every piece of work the client asks for now that is not covered by a ticket you wrote (because there were more than "max_tickets", or it was folded into another ticket), each as a short phrase of at most 10 words. An empty list when nothing is left out. Never list a question or a thank-you here.
         TEXT;
 
     private ClaudeRequest $claude;
@@ -39,8 +40,11 @@ class ClaudeEmailSplitter implements EmailSplitter
     {
         $schema = [
             'type' => 'object',
-            'properties' => ['tickets' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['title' => ['type' => 'string'], 'description' => ['type' => 'string']], 'required' => ['title', 'description'], 'additionalProperties' => false]]],
-            'required' => ['tickets'],
+            'properties' => [
+                'tickets' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['title' => ['type' => 'string'], 'description' => ['type' => 'string']], 'required' => ['title', 'description'], 'additionalProperties' => false]],
+                'left_out' => ['type' => 'array', 'items' => ['type' => 'string']],
+            ],
+            'required' => ['tickets', 'left_out'],
             'additionalProperties' => false,
         ];
 

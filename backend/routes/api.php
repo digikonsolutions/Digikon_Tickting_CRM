@@ -66,6 +66,11 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Tickets that need the agency today, by plain rules (no AI).
     Route::get('/daily-summary', \App\Http\Controllers\DailySummaryController::class)
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
+    // "Write the update for my client": a draft for the owner to read and change. Owner only.
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active'])->prefix('project-update')->group(function () {
+        Route::get('/', [\App\Http\Controllers\ProjectUpdateController::class, 'status'])->middleware('throttle:insights');
+        Route::post('/{workItem}', [\App\Http\Controllers\ProjectUpdateController::class, 'draft'])->whereNumber('workItem')->middleware('throttle:work-order');
+    });
     // The owner's own switch for the AI helpers, and what is sent when they are on.
     Route::middleware(['auth', 'role:agency_owner', 'agency.active', 'throttle:insights'])->prefix('ai-settings')->group(function () {
         Route::get('/', [\App\Http\Controllers\AiSettingsController::class, 'show']);
@@ -266,6 +271,7 @@ Route::post('/support/scan-text', [SupportTicketController::class, 'scanText'])-
 Route::middleware(['web', 'auth', 'role:admin,employee'])->prefix('staff')->group(function () {
     Route::get('/tickets', [StaffTicketController::class, 'index']);
     Route::get('/tickets/{ref}', [StaffTicketController::class, 'show'])->where('ref', '[A-Za-z]+-[0-9]+');
+    Route::post('/tickets/{ref}/copilot', [StaffTicketController::class, 'copilot'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/transition', [StaffTicketController::class, 'transition'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/assign', [StaffTicketController::class, 'assign'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/assignee-suggestion', [StaffTicketController::class, 'suggestAssignee'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
@@ -386,6 +392,8 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
     Route::post('/admin/rush-requests/{id}/quote', [AdminRushRequestController::class, 'quote'])->whereNumber('id');
     Route::post('/admin/rush-requests/{id}/reject', [AdminRushRequestController::class, 'reject'])->whereNumber('id');
     Route::get('/admin/charges', [AdminRushRequestController::class, 'charges']);
+    // Agencies that need a look, with the reasons (read only).
+    Route::get('/admin/agency-health', \App\Http\Controllers\AdminAgencyHealthController::class);
     // The on-call rota of our own team (who is told first about a critical support ticket).
     Route::get('/admin/on-call', [\App\Http\Controllers\AdminOnCallController::class, 'index']);
     Route::post('/admin/on-call/shifts', [\App\Http\Controllers\AdminOnCallController::class, 'store'])->middleware('throttle:work-order');

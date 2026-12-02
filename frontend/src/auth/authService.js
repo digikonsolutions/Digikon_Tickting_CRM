@@ -1459,6 +1459,10 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { ticket: { ref } }
     return request(`/staff/tickets/${encodeURIComponent(ref)}`, { method: 'PATCH', body: JSON.stringify(data) })
   },
+  // The support copilot for our own staff: a summary or a draft reply. Sends nothing.
+  async askTicketCopilot(ref, mode) {
+    return request(`/staff/tickets/${encodeURIComponent(ref)}/copilot`, { method: 'POST', body: JSON.stringify({ mode }) })
+  },
   async getStaffTicketTime(ref) {
     if (AUTH_MODE === 'mock') return { time: { entries: [], actual_minutes: 0, billable_minutes: 0, estimate_hours: null } }
     return request(`/staff/tickets/${encodeURIComponent(ref)}/time`)
@@ -1613,6 +1617,14 @@ export const authService = {
   async getDailySummary() {
     if (AUTH_MODE === 'mock') return { total: 0, headline: 'All clear: nothing needs you right now.', sections: [] }
     return request('/agency/daily-summary')
+  },
+  // "Write the update for my client": whether it is offered, and a draft from a project's real facts. Sends nothing.
+  async getProjectUpdateStatus() {
+    if (AUTH_MODE === 'mock') return { available: false }
+    return request('/agency/project-update')
+  },
+  async writeProjectUpdate(projectId) {
+    return request(`/agency/project-update/${projectId}`, { method: 'POST' })
   },
   // The owner's own switch for the AI helpers, and a plain list of what is sent when they are on.
   async getAiSettings() {
@@ -1816,6 +1828,10 @@ export const authService = {
   },
   async replyDeskThread(id, message) {
     return request(`/agency/desk/threads/${id}/reply`, { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  // Agencies that need a look, with the reasons (administrators only).
+  async getAgencyHealth() {
+    return request('/admin/agency-health')
   },
   // The on-call rota of our own team (administrators only).
   async getOnCall() {

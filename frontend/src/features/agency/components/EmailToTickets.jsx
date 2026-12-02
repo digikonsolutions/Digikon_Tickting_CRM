@@ -48,6 +48,13 @@ export function EmailToTickets({ status, onUse }) {
       <div aria-live="polite">
         {answer?.message && <Alert variant="info">{answer.message}</Alert>}
         {answer?.reused && answer.tickets.length > 0 && <p className="ui-field-help">Saved answer from before: nothing was used.</p>}
+        {answer?.left_out?.length > 0 && (
+          <Alert variant="warning">
+            <strong>Not turned into tickets:</strong>
+            <ul aria-label="Left out of the tickets">{answer.left_out.map((item) => <li key={item}>{item}</li>)}</ul>
+            Paste those on their own, or write them yourself, so nothing is forgotten.
+          </Alert>
+        )}
         {answer?.tickets?.length > 0 && (
           <ol className="tk-suggest-list" aria-label="Tickets found in the email">
             {answer.tickets.map((ticket) => (

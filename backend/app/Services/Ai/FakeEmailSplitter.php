@@ -25,11 +25,12 @@ class FakeEmailSplitter implements EmailSplitter
             }
         }
         $items = $items === [] ? [Str::limit(trim((string) preg_replace('/\s+/', ' ', $request['email'])), 400, '')] : $items;
+        $max = (int) $request['max_tickets'];
         $tickets = array_map(fn (string $item): array => [
             'title' => Str::limit(Str::ucfirst(rtrim($item, '.!? ')), 80, ''),
             'description' => "From the client's message: {$item}\n\nFinished when: the request above works and has been checked.",
-        ], array_slice($items, 0, (int) $request['max_tickets']));
+        ], array_slice($items, 0, $max));
 
-        return new WriterReply(['tickets' => $tickets]);
+        return new WriterReply(['tickets' => $tickets, 'left_out' => array_map(fn (string $item): string => Str::limit(rtrim($item, '.!? '), 80, ''), array_slice($items, $max))]);
     }
 }

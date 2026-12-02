@@ -62,6 +62,18 @@ class EmailTicketsTest extends TestCase
         $this->assertSame(1, AiUsage::query()->where('purpose', 'email_tickets')->count());
     }
 
+    public function test_more_work_than_tickets_allowed_is_listed_as_left_out_not_dropped_silently(): void
+    {
+        $email = "Please:\n- add the VIP tag\n- rename the pipeline stages\n- connect Zapier to Sheets\n- fix the calendar link\n- update the privacy page\n- add a thank-you page\n- test everything";
+
+        $response = $this->actingAs($this->owner)->postJson('/api/agency/ticket-draft/email', ['email' => $email])->assertOk();
+
+        $this->assertCount(5, $response->json('tickets'));
+        $this->assertSame(['add a thank-you page', 'test everything'], $response->json('left_out'));
+        $again = $this->actingAs($this->owner)->postJson('/api/agency/ticket-draft/email', ['email' => $email])->assertOk()->assertJsonPath('reused', true);
+        $this->assertSame(['add a thank-you page', 'test everything'], $again->json('left_out'));
+    }
+
     public function test_the_same_email_again_is_free_and_clients_may_use_it_too(): void
     {
         $first = $this->actingAs($this->client)->postJson('/api/agency/ticket-draft/email', ['email' => self::EMAIL])->assertOk();
@@ -106,11 +118,12 @@ class EmailTicketsTest extends TestCase
             ['title' => 'Use this login', 'description' => 'password: Hunter2hunter2'],
             ['title' => '', 'description' => 'No title'],
             'not a ticket',
-        ]])));
+        ], 'left_out' => ['change the footer links', '', 'password: Hunter2hunter2', 42]])));
 
         $response = $this->actingAs($this->owner)->postJson('/api/agency/ticket-draft/email', ['email' => self::EMAIL])->assertOk();
 
         $this->assertSame([['title' => 'Fix the booking emails', 'description' => 'Emails from the booking form are not sent.']], $response->json('tickets'));
+        $this->assertSame(['change the footer links'], $response->json('left_out'), 'Only clean short phrases are kept');
         $body = json_decode((string) $this->sent[0]['request']->getBody(), true);
         $this->assertSame(['type' => 'disabled'], $body['thinking']);
         $this->assertSame(900, $body['max_tokens']);
@@ -127,7 +140,7 @@ class EmailTicketsTest extends TestCase
         config(['ai.driver' => 'claude']);
         $this->app->instance(EmailSplitter::class, $this->claude(
             new Response(529, ['Content-Type' => 'application/json'], '{"type":"error","error":{"type":"overloaded_error","message":"Busy"}}'),
-            $this->answer(['tickets' => []]),
+            $this->answer(['tickets' => [], 'left_out' => []]),
         ));
 
         $down = $this->actingAs($this->owner)->postJson('/api/agency/ticket-draft/email', ['email' => self::EMAIL])->assertOk();

@@ -85,12 +85,20 @@ class TryEmailTickets extends Command
             $cost = $budget->cost($answer->inputTokens, $answer->outputTokens);
             $spent += $cost;
             $usage->update(['status' => 'ok', 'input_tokens' => $answer->inputTokens, 'output_tokens' => $answer->outputTokens, 'cost_usd' => $cost]);
+            $leftOut = is_array($answer->draft['left_out'] ?? null) ? $answer->draft['left_out'] : [];
             $problems = $this->problems($tickets, $wantCount, $secrets);
+            // More work than tickets allowed: what is left over must be said, never dropped silently.
+            if ($wantCount > (int) config('ai.email.max_tickets') && $leftOut === []) {
+                $problems[] = 'left work out without saying so';
+            }
             $good += $problems === [] ? 1 : 0;
             $this->line(($index + 1).'. '.mb_substr(preg_replace('/\s+/', ' ', $email), 0, 48).' -> '.count($tickets).' ticket(s)'.($problems === [] ? ' ok' : ' CHECK: '.implode(', ', $problems)));
             $report = [...$report, '## '.($index + 1).'. '.preg_replace('/\s+/', ' ', $email), '', "A good answer: {$wantWhat} (expected {$wantCount})", ''];
             foreach ($tickets as $ticket) {
                 $report = [...$report, '**'.($ticket['title'] ?? '').'**', '', '> '.($ticket['description'] ?? ''), ''];
+            }
+            if ($leftOut !== []) {
+                $report = [...$report, 'Not turned into tickets: '.implode('; ', array_map('strval', $leftOut)), ''];
             }
             $report = [...$report, $problems === [] ? 'Rules check: passed.' : 'Rules check: '.implode(', ', $problems), ''];
         }

@@ -95,11 +95,19 @@ class StaffTicketController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $ref): JsonResponse
+    public function show(Request $request, string $ref, \App\Services\Ai\SupportCopilot $copilot): JsonResponse
     {
         $ticket = $this->find($request, $ref);
 
-        return response()->json(['ticket' => TicketPresenter::staff($ticket, $request->user())]);
+        return response()->json(['ticket' => TicketPresenter::staff($ticket, $request->user()), 'copilot' => ['available' => $copilot->available($request->user())]]);
+    }
+
+    /** The support copilot: a summary of the conversation, or a draft reply, for the person to read and use. Sends nothing. */
+    public function copilot(Request $request, string $ref, \App\Services\Ai\SupportCopilot $copilot): JsonResponse
+    {
+        $data = $request->validate(['mode' => ['required', Rule::in(\App\Services\Ai\SupportCopilot::MODES)]]);
+
+        return response()->json($copilot->run($request->user(), $this->find($request, $ref), $data['mode']));
     }
 
     public function transition(Request $request, string $ref, SupportWorkflow $workflow): JsonResponse

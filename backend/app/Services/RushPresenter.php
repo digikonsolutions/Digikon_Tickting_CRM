@@ -78,6 +78,8 @@ class RushPresenter
             'id' => $request->id,
             'type' => $request->type,
             'status' => $request->status,
+            // A pricing guide from past quotes, only while a price is still to be set.
+            'quote_guide' => in_array($request->status, ['pending', 'quoted'], true) ? app(RushQuoteGuide::class)->for($request) : null,
             'agency' => ['id' => $request->agency_id, 'name' => $request->agency?->name],
             'requested_by' => ['id' => $request->requester?->id, 'name' => $request->requester?->name, 'role' => $request->requester?->role->value],
             'employee' => $request->assignment?->employee ? ['id' => $request->assignment->employee->id, 'name' => $request->assignment->employee->name] : null,
