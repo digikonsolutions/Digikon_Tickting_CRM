@@ -109,6 +109,19 @@ return [
     ],
 
     /*
+    | The assistant's conversation for our own staff: administrators and employees (they belong to no agency, so the agency
+    | switches above do not reach them). Off unless switched on, on top of AI_ENABLED, AI_DRIVER and AI_CHAT_ENABLED,
+    | because what a person types and the details looked up for it (their own tickets, or the platform figures for an
+    | administrator) are then sent to the AI company. Read-only: it only looks up, never changes or creates anything.
+    | Each person has a daily limit of their own, and everything still counts against the installation's limits and budget.
+    */
+    'staff' => [
+        'enabled' => filter_var(env('AI_STAFF_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'employee_daily_limit' => (int) env('AI_EMPLOYEE_DAILY_LIMIT', 20),
+        'admin_daily_limit' => (int) env('AI_ADMIN_DAILY_LIMIT', 50),
+    ],
+
+    /*
     | The assistant's conversation (App\Services\Ai\Conversation): typed messages are answered by the model, which may
     | look up the person's own work and fill in forms for them to check. Off unless switched on, on top of the switches
     | above, because what is typed and what is looked up is then sent to the AI company. One typed message counts as one

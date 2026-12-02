@@ -81,9 +81,11 @@ class TalkTest extends TestCase
     {
         $this->postJson('/api/assistant/talk', ['message' => 'hi'])->assertUnauthorized();
         foreach ([Role::Admin, Role::Employee] as $role) {
-            // Not even an administrator: the AI conversation is for agency owners and clients.
-            $this->talk(User::factory()->create(['role' => $role]), 'banana')->assertForbidden();
+            // Administrators and employees get it only when the staff switch is on (see StaffAiChatTest): off, it is not there.
+            $this->talk(User::factory()->create(['role' => $role]), 'banana')->assertNotFound();
         }
+        // Other roles never reach it.
+        $this->talk(User::factory()->create(['role' => Role::TeamLead]), 'banana')->assertForbidden();
     }
 
     public function test_what_the_rules_answer_exactly_costs_nothing(): void

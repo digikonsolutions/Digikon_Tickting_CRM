@@ -29,6 +29,24 @@ Switch: `AI_CHAT_ENABLED=true` in `backend/.env`, on top of the other AI switche
 - Text that looks like a password or key is not sent. A looked-up result holding one is shown to the person only.
 - One typed message is one use of the daily limit, with at most 3 requests behind it.
 
+## AI conversation for our own staff (off by default)
+
+Administrators and employees belong to no agency, so the agency switches do not reach them. They have their own:
+`AI_STAFF_ENABLED=true` in `backend/.env`, on top of `AI_ENABLED`, `AI_DRIVER` and `AI_CHAT_ENABLED`.
+
+- **Read-only.** Tools: look up one of the person's own preset questions, find a ticket, read a how-to. No form is ever
+  filled and nothing is created or changed.
+- **Scoped to the role.** An employee's model can only look up employee questions, and an employee's tickets only (the
+  same checks as the screens). An administrator gets the administrator questions (platform figures, agencies, tickets).
+  The model is told not to discuss other people's work, pay, performance or monitoring.
+- **Limits.** One typed message is one use. Each person has a daily limit of their own (`AI_EMPLOYEE_DAILY_LIMIT`, 20,
+  and `AI_ADMIN_DAILY_LIMIT`, 50). Everything also counts against the installation's daily limit and budget.
+- **Free anyway.** Greetings, a ticket ID alone, a preset question typed word for word, and a request to change
+  something (refused by the rules).
+- **Sent to the AI company.** What is typed, up to 8 earlier lines, and the details looked up for it (the person's own
+  tickets, or the platform figures for an administrator). Text that looks like a password or key is not sent.
+- **When it cannot.** Limit reached, budget used or an error: the rules answer.
+
 ## What it does
 
 | It can | Owner | Client | Uses AI |
@@ -77,5 +95,4 @@ asked" warning, the split hint and the usual-hours line use no AI and are not af
 
 ## Not built
 
-Actions by the assistant on its own, attachments in the chat, email or WhatsApp, voice, AI chat for admins and
-employees.
+Actions by the assistant on its own, attachments in the chat, email or WhatsApp, voice.

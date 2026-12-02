@@ -52,6 +52,22 @@ class AiBudget
         return ['limit' => $limit, 'used' => $used, 'left' => $left, 'paused' => $paused];
     }
 
+    /** What one administrator or employee may use a day, and how much of it is left (also honours the installation's limits). @return array{limit: int, used: int, left: int, paused: bool} */
+    public function staffAllowance(User $user, float $nextCost = 0.0): array
+    {
+        $limit = $this->staffLimit($user->role);
+        $used = $this->callsToday(null, $user->id);
+        $paused = $this->spent() + $nextCost > (float) config('ai.budget_usd');
+        $left = $paused ? 0 : max(0, min($limit - $used, (int) config('ai.daily_call_limit') - $this->callsToday()));
+
+        return ['limit' => $limit, 'used' => $used, 'left' => $left, 'paused' => $paused];
+    }
+
+    public function staffLimit(Role $role): int
+    {
+        return (int) config($role === Role::Admin ? 'ai.staff.admin_daily_limit' : 'ai.staff.employee_daily_limit');
+    }
+
     public function spent(): float
     {
         return (float) AiUsage::query()->sum('cost_usd');
@@ -85,6 +101,13 @@ class AiBudget
                 }
                 if ($this->callsToday((int) $agency) >= $this->agencyLimit((int) $agency) - $this->ownerReserve((int) $agency)) {
                     return self::DAY_FULL;
+                }
+            }
+            // Our own staff have no agency: each person has a daily limit of their own.
+            if ($agency === null && $person !== null) {
+                $role = User::query()->find($person, ['id', 'role'])?->role;
+                if ($role !== null && $this->callsToday(null, (int) $person) >= $this->staffLimit($role)) {
+                    return self::PERSON_FULL;
                 }
             }
             if ($this->spent() + $estimate > (float) config('ai.budget_usd')) {

@@ -20,13 +20,15 @@ class ChatAiController extends Controller
     {
         $this->ensureUsable($request, $chat, $accounts);
         $available = $help->available($request->user());
+        $talk = $conversation->available($request->user());
 
         // Only counts are read here: asking this never calls the AI. "talk" is the full conversation.
         return response()->json([
             'available' => $available,
-            'talk' => $conversation->available($request->user()),
-            'test_mode' => $available && $help->testMode(),
-            'usage' => $available ? $help->allowance($request->user()) : null,
+            'talk' => $talk,
+            'test_mode' => ($available || $talk) && $help->testMode(),
+            // Our own staff have no "Ask Claude" button, only the conversation, and their own daily count.
+            'usage' => $available || $talk ? $help->allowance($request->user()) : null,
         ]);
     }
 
@@ -55,6 +57,6 @@ class ChatAiController extends Controller
 
     private function ensureUsable(Request $request, Chat $chat, UserAccountService $accounts): void
     {
-        abort_unless($accounts->canUseAccount($request->user()) && $chat->agencyUser($request->user()), 403, 'Your account cannot use the assistant right now.');
+        abort_unless($accounts->canUseAccount($request->user()) && $chat->aiUser($request->user()), 403, 'Your account cannot use the assistant right now.');
     }
 }

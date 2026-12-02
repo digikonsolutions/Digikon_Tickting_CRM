@@ -38,7 +38,16 @@ class Chat
         return $user->role === Role::Admin || $user->role === Role::Employee || $this->agencyUser($user);
     }
 
-    /** Agency owners and clients: the only people the AI helpers serve. */
+    /**
+     * Who may reach the AI conversation paths at all: agency owners and clients, and our own administrators and employees.
+     * Whether the AI is actually switched on for them is decided by AiAccess.
+     */
+    public function aiUser(User $user): bool
+    {
+        return $this->agencyUser($user) || ($user->agency_id === null && in_array($user->role, [Role::Admin, Role::Employee], true));
+    }
+
+    /** Agency owners and clients: the people the agency-level AI helpers serve. */
     public function agencyUser(User $user): bool
     {
         return in_array($user->role, self::ROLES, true) && $user->agency_id !== null;

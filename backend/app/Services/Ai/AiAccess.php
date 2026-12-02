@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
@@ -14,6 +15,19 @@ class AiAccess
     public static function allows(User $user): bool
     {
         return self::offered($user) && self::ownerAllows($user);
+    }
+
+    /** Our own administrators and employees (no agency): switched on by the installation's staff switch. */
+    public static function staff(User $user): bool
+    {
+        return in_array($user->role, [Role::Admin, Role::Employee], true) && $user->agency_id === null
+            && config('ai.enabled') && config('ai.staff.enabled') && Schema::hasTable('ai_usages');
+    }
+
+    /** May this person use the AI conversation: an agency person whose agency has it, or our own staff. */
+    public static function conversation(User $user): bool
+    {
+        return self::allows($user) || self::staff($user);
     }
 
     /** Switched on for this person's agency by the installation, whatever its owner has chosen. */

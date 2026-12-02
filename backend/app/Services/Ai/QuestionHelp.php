@@ -40,6 +40,10 @@ class QuestionHelp
     {
         $next = $this->testMode() ? 0.0 : $this->estimate(['question' => '', 'choices' => []]);
 
+        if ($user->agency_id === null) {
+            return $this->budget->staffAllowance($user, $next);
+        }
+
         return $this->budget->allowance((int) $user->agency_id, $next, $user);
     }
 

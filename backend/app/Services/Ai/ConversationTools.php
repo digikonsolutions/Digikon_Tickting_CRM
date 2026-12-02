@@ -25,10 +25,10 @@ class ConversationTools
         $text = ['type' => 'string'];
         $number = ['type' => 'number'];
 
-        return [
+        $tools = [
             [
                 'name' => 'look_up',
-                'description' => 'Look up this person\'s own work, live. Questions: '.$this->listed($questions).'. For one employee\'s workload, also give their name.',
+                'description' => 'Look up this person\'s own work, live. Questions: '.$this->listed($questions).($forms === [] ? '.' : '. For one employee\'s workload, also give their name.'),
                 'inputSchema' => ['type' => 'object', 'properties' => ['question' => ['type' => 'string', 'enum' => array_keys($questions)], 'employee' => $text], 'required' => ['question']],
             ],
             [
@@ -41,6 +41,13 @@ class ConversationTools
                 'description' => 'How this app works. Topics: '.$this->listed($help).'.',
                 'inputSchema' => ['type' => 'object', 'properties' => ['topic' => ['type' => 'string', 'enum' => array_keys($help)]], 'required' => ['topic']],
             ],
+        ];
+        // Our own staff are offered no forms, so the tool is left out rather than offered with nothing to choose.
+        if ($forms === []) {
+            return $tools;
+        }
+
+        return [...$tools,
             [
                 'name' => 'fill_form',
                 'description' => 'Fill in a form for the person to check and send, as soon as they want something, even with details missing. Choose the form: '

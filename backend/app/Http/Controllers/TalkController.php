@@ -21,7 +21,7 @@ class TalkController extends Controller
     public function __invoke(Request $request, Conversation $conversation, Chat $chat, QuestionHelp $help, UserAccountService $accounts, TurnLog $log): JsonResponse
     {
         $user = $request->user();
-        abort_unless($accounts->canUseAccount($user) && $chat->agencyUser($user), 403, 'Your account cannot use the assistant right now.');
+        abort_unless($accounts->canUseAccount($user) && $chat->aiUser($user), 403, 'Your account cannot use the assistant right now.');
         $data = $request->validate([
             'message' => ['required', 'string', 'max:1000'],
             'history' => ['sometimes', 'array', 'max:20'],

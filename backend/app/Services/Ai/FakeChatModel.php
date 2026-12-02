@@ -30,7 +30,12 @@ class FakeChatModel implements ChatModel
 
             return $this->call('fill_form', ['form' => $form, 'title' => $title, 'description' => $words, 'priority' => 'normal'], 'Test mode: I filled in what I could.');
         }
-        $question = str_contains($instructions, 'agency client') ? 'client_today' : 'owner_today';
+        $question = match (true) {
+            str_contains($instructions, 'an employee of the company') => 'employee_today',
+            str_contains($instructions, 'an administrator of the company') => 'admin_platform_overview',
+            str_contains($instructions, 'agency client') => 'client_today',
+            default => 'owner_today',
+        };
 
         return $this->call('look_up', ['question' => $question]);
     }

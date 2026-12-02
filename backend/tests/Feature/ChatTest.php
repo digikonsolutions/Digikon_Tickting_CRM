@@ -97,13 +97,13 @@ class ChatTest extends TestCase
         $this->postJson('/api/assistant/chat', ['message' => 'today'])->assertUnauthorized();
         $this->actingAs($this->owner)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
         $this->actingAs($this->carl)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
-        // Administrators and employees may type too (rules only, never the AI).
+        // Administrators and employees may type too: by rules, and by the AI only where the staff switch is on (see StaffAiChatTest).
         foreach ([Role::Admin, Role::Employee] as $role) {
             $user = User::factory()->create(['role' => $role]);
             $this->actingAs($user)->getJson('/api/assistant/questions')->assertJsonPath('chat', true);
             $this->actingAs($user)->postJson('/api/assistant/chat', ['message' => 'today'])->assertOk();
-            $this->actingAs($user)->postJson('/api/assistant/chat/ai', ['message' => 'today'])->assertForbidden();
-            $this->actingAs($user)->postJson('/api/assistant/talk', ['message' => 'today', 'history' => [], 'form' => null])->assertForbidden();
+            $this->actingAs($user)->postJson('/api/assistant/chat/ai', ['message' => 'today'])->assertNotFound();
+            $this->actingAs($user)->postJson('/api/assistant/talk', ['message' => 'today', 'history' => [], 'form' => null])->assertNotFound();
         }
         $this->alpha->update(['status' => 'suspended']);
         $this->actingAs($this->owner->fresh())->postJson('/api/assistant/chat', ['message' => 'today'])->assertForbidden();
