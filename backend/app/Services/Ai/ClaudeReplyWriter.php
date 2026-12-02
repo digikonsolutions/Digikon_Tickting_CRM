@@ -17,6 +17,7 @@ class ClaudeReplyWriter implements ReplyWriter
         Write one short, polite reply from the owner to the client, in the language the client used, in plain simple sentences, at most 90 words.
         - Answer only from what the conversation says. Never invent facts, names, links, dates, prices, hours or results.
         - Never promise a price, a number of hours, a date, a fix or a response time. Say the owner will look into it when that is needed.
+        - Do not hint at timing either: never write "right away", "immediately", "shortly", "soon", "as soon as possible" or "today", in any language. Say "I will look into it" and nothing about when.
         - If something needed to help is missing (which page, which account, since when), ask for it in the reply.
         - Do not repeat what the automatic assistant already said. No greeting beyond a short one, no signature.
         TEXT;

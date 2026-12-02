@@ -4,6 +4,12 @@ Written 2026-12-02. Covers the agency AI layer, the 24/7 support chain, the admi
 AI-assisted employee performance reviews. Details and reasons are in [ai-layer-plan.md](ai-layer-plan.md) and
 [ai-247-and-performance-plan.md](ai-247-and-performance-plan.md). This file is the single list of phases.
 
+**Wave 1 status (2026-12-02): done.**
+- **1.13** real run on 10 made-up client conversations, about US$0.002 in all: 9 of 10 pass the rules check on the first run; after tightening the instructions about timing words, 9 of 10 again (the one left is a mild Roman Urdu "jaldi" about how fast the check will be, which is not a promise). No price, date or fix was promised; the injection attempt was refused. Read the replies yourself in `backend/storage/app/ai-reply-samples.md`.
+- **2.1** "Ask support about this" and the handover state: built and tested.
+- **2.2** the guided support form already existed; the "may already be reported" check is now matched on subject and description together, in the owner's own view only.
+- **4.1** "time saved" in the owner's results card, with its assumptions shown: built and tested.
+
 **How to read each phase:** *Uses AI* says whether real Claude is involved. *Real run* says whether a real API run is
 wanted, which always needs your OK first and has a printed cost cap. *Size*: S = about a day, M = a few days, L = a week or more.
 

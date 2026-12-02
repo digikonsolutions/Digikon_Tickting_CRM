@@ -36,6 +36,7 @@ class AiCreditUseTest extends TestCase
             ->sort()->values()->all();
 
         $this->assertSame([
+            'app/Console/Commands/TryDeskReplies.php',
             'app/Console/Commands/TryTicketDrafts.php',
             'app/Http/Controllers/AiSettingsController.php', // only asks whether the helpers are on; it spends nothing
             'app/Http/Controllers/ChatAiController.php',
