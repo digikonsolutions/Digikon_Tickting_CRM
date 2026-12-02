@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { authService, getErrorMessage } from '../../auth/authService'
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
+import { AskSupportModal } from './AskSupportModal'
 import { DeskConversation } from './DeskConversation'
 import { DeskSettings } from './DeskSettings'
 import { usePolling } from './usePolling'
@@ -25,6 +26,7 @@ function Thread({ id, onChanged }) {
   const { data, error, reload } = useAsync(load)
   const [changed, setChanged] = useState(null)
   const [failed, setFailed] = useState(null)
+  const [asking, setAsking] = useState(false)
   const shown = changed && changed.after === data ? changed.view : data
 
   usePolling(reload)
@@ -37,6 +39,8 @@ function Thread({ id, onChanged }) {
     setChanged({ after: data, view })
     await onChanged()
   }
+  const HANDOVER = { owner: 'Waiting for you', support: 'Waiting for support', answered: 'Support has answered' }
+  const canAskSupport = thread.handover !== 'support'
 
   async function finish() {
     setFailed(null)
@@ -50,8 +54,18 @@ function Thread({ id, onChanged }) {
   return (
     <Card title={thread.client} description={thread.bot_quiet_until ? 'You replied, so the assistant stays quiet here for now.' : undefined}>
       <div className="desk-thread-body">
-        {(thread.needs_owner || thread.bot_quiet_until) && (
-          <div><Button type="button" size="sm" variant="secondary" onClick={finish}>Mark as done</Button></div>
+        <div className="desk-thread-actions">
+          {HANDOVER[thread.handover] && <Badge variant={thread.handover === 'answered' ? 'green' : 'warning'}>{HANDOVER[thread.handover]}</Badge>}
+          {thread.support && <Link to={thread.support.link}>Support ticket {thread.support.ref}</Link>}
+          {(thread.needs_owner || thread.bot_quiet_until) && <Button type="button" size="sm" variant="secondary" onClick={finish}>Mark as done</Button>}
+          {canAskSupport && <Button type="button" size="sm" variant="secondary" onClick={() => setAsking(true)}>Ask support about this</Button>}
+        </div>
+        {asking && (
+          <AskSupportModal
+            threadId={id}
+            onClose={() => setAsking(false)}
+            onSent={async (result) => { setAsking(false); await apply({ thread: result.thread, messages: result.messages, suggest: result.suggest }) }}
+          />
         )}
         {failed && <Alert variant="error">{failed}</Alert>}
         <DeskConversation

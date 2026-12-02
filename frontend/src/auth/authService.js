@@ -1401,6 +1401,11 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { found: [] }
     return request('/support/scan-text', { method: 'POST', body: JSON.stringify({ text }) })
   },
+  // Open support tickets that may already say the same as the one being written. Creates nothing.
+  async findSimilarSupportTickets(body) {
+    if (AUTH_MODE === 'mock') return { similar: [] }
+    return request('/agency/support/similar', { method: 'POST', body: JSON.stringify(body) })
+  },
   async listSupportTickets(params = {}) {
     if (AUTH_MODE === 'mock') return { tickets: [], counts: {}, pagination: { current_page: 1, last_page: 1, total: 0 } }
     return request(`/agency/support/tickets?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null))}`)
@@ -1806,6 +1811,13 @@ export const authService = {
   },
   async replyDeskThread(id, message) {
     return request(`/agency/desk/threads/${id}/reply`, { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  // "Ask support about this": what the support form would start with, then the owner's checked version sent as a ticket.
+  async getDeskSupportDraft(id) {
+    return request(`/agency/desk/threads/${id}/support-draft`)
+  },
+  async askSupportAboutDeskThread(id, body) {
+    return request(`/agency/desk/threads/${id}/ask-support`, { method: 'POST', body: JSON.stringify(body) })
   },
   // A draft reply for the owner to read and change: one AI use per press, and nothing is sent to the client.
   async suggestDeskReply(id) {

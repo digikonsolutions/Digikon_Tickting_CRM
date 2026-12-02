@@ -85,6 +85,8 @@ Route::middleware('web')->prefix('agency')->group(function () {
         Route::get('/inbox', [$c, 'index'])->middleware('throttle:insights');
         Route::get('/threads/{thread}', [$c, 'show'])->whereNumber('thread')->middleware('throttle:insights');
         Route::post('/threads/{thread}/reply', [$c, 'reply'])->whereNumber('thread')->middleware('throttle:work-order');
+        Route::get('/threads/{thread}/support-draft', [$c, 'supportDraft'])->whereNumber('thread')->middleware('throttle:insights');
+        Route::post('/threads/{thread}/ask-support', [$c, 'askSupport'])->whereNumber('thread')->middleware('throttle:project-create');
         Route::post('/threads/{thread}/suggest-reply', [$c, 'suggestReply'])->whereNumber('thread')->middleware('throttle:work-order');
         Route::post('/threads/{thread}/done', [$c, 'done'])->whereNumber('thread')->middleware('throttle:work-order');
         Route::put('/settings', [$c, 'settings'])->middleware('throttle:work-order');
@@ -208,6 +210,7 @@ Route::middleware('web')->prefix('agency')->group(function () {
     Route::prefix('support')->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->group(function () {
         Route::get('/form', [SupportTicketController::class, 'form']);
         Route::post('/suggest-priority', [SupportTicketController::class, 'suggestPriority']);
+    Route::post('/similar', [SupportTicketController::class, 'similar'])->middleware('throttle:work-order');
         Route::get('/tickets', [SupportTicketController::class, 'index']);
         Route::post('/tickets', [SupportTicketController::class, 'store'])->middleware('throttle:project-create');
         Route::get('/tickets/{ref}', [SupportTicketController::class, 'show'])->where('ref', '[A-Za-z]+-[0-9]+');

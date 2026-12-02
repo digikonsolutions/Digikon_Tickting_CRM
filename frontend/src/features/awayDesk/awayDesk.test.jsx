@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   finishDeskThread: vi.fn(),
   saveDeskSettings: vi.fn(),
   suggestDeskReply: vi.fn(),
+  getDeskSupportDraft: vi.fn(),
+  askSupportAboutDeskThread: vi.fn(),
 }))
 vi.mock('../../auth/authService', () => ({ authService: api, getErrorMessage: (error) => error.message }))
 
@@ -110,6 +112,27 @@ describe('the owner at the away desk', () => {
 
     await waitFor(() => expect(api.finishDeskThread).toHaveBeenCalledWith(7))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark as done' })).not.toBeInTheDocument())
+  })
+
+  it('asks support about a conversation: checks the draft, sends it and shows where it stands', async () => {
+    api.getDeskSupportDraft.mockResolvedValue({ title: 'A client asked: Our site is down', description: 'One of our clients wrote:\n- Our site is down', expected_result: 'A clear answer I can give to the client.', urgent: true })
+    api.askSupportAboutDeskThread.mockResolvedValue({
+      ticket: { ref: 'ALPH-7001', title: 'x', link: '/agency/support/ALPH-7001' },
+      ...conversation({ handover: 'support', support: { ref: 'ALPH-7001', link: '/agency/support/ALPH-7001', status: 'new' } }),
+    })
+    open(<OwnerDesk />, '/agency/messages?thread=7')
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask support about this' }))
+
+    const subject = await screen.findByLabelText(/^Subject/)
+    expect(subject).toHaveValue('A client asked: Our site is down')
+    expect(screen.getByLabelText('Something is broken for the client right now')).toBeChecked()
+    fireEvent.change(subject, { target: { value: 'Site is down for a client' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send to support' }))
+
+    expect(await screen.findByText('Waiting for support')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Support ticket ALPH-7001' })).toHaveAttribute('href', '/agency/support/ALPH-7001')
+    expect(api.askSupportAboutDeskThread).toHaveBeenCalledWith(7, expect.objectContaining({ title: 'Site is down for a client', urgent: true }))
+    expect(screen.queryByRole('button', { name: 'Ask support about this' })).not.toBeInTheDocument()
   })
 
   it('has no suggest button unless the server offers it', async () => {

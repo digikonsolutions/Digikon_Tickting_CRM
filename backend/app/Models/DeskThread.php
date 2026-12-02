@@ -15,8 +15,14 @@ class DeskThread extends Model
     {
         return [
             'needs_owner' => 'boolean', 'urgent' => 'boolean', 'awaiting_details' => 'boolean',
-            'bot_quiet_until' => 'datetime', 'last_message_at' => 'datetime', 'last_alert_at' => 'datetime',
+            'bot_quiet_until' => 'datetime', 'last_message_at' => 'datetime', 'last_alert_at' => 'datetime', 'support_asked_at' => 'datetime',
         ];
+    }
+
+    /** The support ticket the owner made from this conversation, if any. */
+    public function supportTicket(): BelongsTo
+    {
+        return $this->belongsTo(Ticket::class, 'support_ticket_id');
     }
 
     public function client(): BelongsTo

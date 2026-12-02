@@ -28,7 +28,6 @@ class SimilarTickets
             return [];
         }
 
-        $found = [];
         $tickets = Ticket::query()->with('agency')->whereNull('type')->where('agency_id', $user->agency_id)
             ->whereNotIn('status', self::FINISHED)
             ->whereHas('workItem', fn ($q) => $q->where('agency_id', $user->agency_id)->whereIn('status', self::OPEN_PROJECTS))
@@ -36,6 +35,38 @@ class SimilarTickets
                 ->orWhereHas('workItem', fn ($w) => $w->where('client_id', $user->id))))
             ->latest('id')->limit((int) config('ticket_suggestions.similar.look_at'))->get();
 
+        return $this->rank($tickets, $words, $need, fn (Ticket $t): string => $t->key ? "/tickets/{$t->key}" : "/agency/projects/{$t->work_item_id}");
+    }
+
+    /**
+     * Open support tickets of the same agency that may already say the same, so a second one is not sent. An owner reads the
+     * agency's own; a client only the ones they opened. Plain word matching.
+     *
+     * @return list<array{key: string|null, title: string, status: string, link: string, shared: list<string>}>
+     */
+    public function findSupport(User $user, string $title, ?string $description = null): array
+    {
+        $words = $this->words($title.' '.$description);
+        $need = max(1, (int) config('ticket_suggestions.similar.min_shared'));
+        if (count($words) < $need) {
+            return [];
+        }
+        $tickets = Ticket::query()->where('agency_id', $user->agency_id)->whereNotNull('type')->whereNotNull('ref')
+            ->whereNotIn('status', ['resolved', 'closed', 'rejected', 'cancelled'])
+            ->when($user->role === Role::AgencyClient, fn ($q) => $q->where(fn ($own) => $own->where('created_by', $user->id)->orWhere('submitted_by_id', $user->id)))
+            ->latest('id')->limit((int) config('ticket_suggestions.similar.look_at'))->get();
+
+        return $this->rank($tickets, $words, $need, fn (Ticket $t): string => "/agency/support/{$t->ref}", true);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, Ticket>  $tickets
+     * @param  list<string>  $words
+     * @return list<array{key: string|null, title: string, status: string, link: string, shared: list<string>}>
+     */
+    private function rank($tickets, array $words, int $need, \Closure $link, bool $support = false): array
+    {
+        $found = [];
         foreach ($tickets as $ticket) {
             $theirs = $this->words($ticket->title.' '.$ticket->description);
             $shared = array_values(array_intersect($words, $theirs));
@@ -43,8 +74,8 @@ class SimilarTickets
             // a word is not a repeat.
             if (count($shared) >= $need && count($shared) / min(count($words), count($theirs)) >= (float) config('ticket_suggestions.similar.share')) {
                 $found[] = ['score' => count($shared) / max(count($words), count($theirs)), 'row' => [
-                    'key' => $ticket->key, 'title' => $ticket->title, 'status' => $ticket->status,
-                    'link' => $ticket->key ? "/tickets/{$ticket->key}" : "/agency/projects/{$ticket->work_item_id}",
+                    'key' => $support ? $ticket->ref : $ticket->key, 'title' => $ticket->title, 'status' => $ticket->status,
+                    'link' => $link($ticket),
                     'shared' => array_slice($shared, 0, 5),
                 ]];
             }

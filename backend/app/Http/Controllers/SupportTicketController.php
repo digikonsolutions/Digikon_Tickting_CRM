@@ -56,6 +56,14 @@ class SupportTicketController extends Controller
         return response()->json(['priority' => $priority, 'label' => config("support.priorities.{$priority}.label")]);
     }
 
+    /** Open support tickets of this agency that may already say the same, so the same problem is not sent twice. Creates nothing. */
+    public function similar(Request $request, \App\Services\SimilarTickets $similar): JsonResponse
+    {
+        $data = $request->validate(['title' => ['required', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:10000']]);
+
+        return response()->json(['similar' => $similar->findSupport($request->user(), $data['title'], $data['description'] ?? null)]);
+    }
+
     /** Text typed so far is scanned as the person writes, so the warning appears before they submit. */
     public function scanText(Request $request, SecretScanner $scanner): JsonResponse
     {

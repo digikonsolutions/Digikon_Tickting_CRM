@@ -71,9 +71,10 @@ export function AgencySupportNewPage() {
   useEffect(() => {
     if (values.title.trim().length < 4) return undefined
     let active = true
-    const timer = window.setTimeout(() => authService.listSupportTickets({ tab: 'open', q: values.title.trim(), per_page: 4 }).then((result) => { if (active) setSimilar(result.tickets) }).catch(() => {}), 500)
+    // Matched by the words of the subject and the description together, not by the subject alone.
+    const timer = window.setTimeout(() => authService.findSimilarSupportTickets({ title: values.title.trim(), description: values.description.trim().slice(0, 2000) }).then((result) => { if (active) setSimilar(result.similar) }).catch(() => {}), 700)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [values.title])
+  }, [values.title, values.description])
 
   const priority = values.priority || hint?.priority || 'normal'
   const projects = useMemo(() => form.data?.projects ?? [], [form.data])
@@ -200,7 +201,7 @@ export function AgencySupportNewPage() {
           </div>
           <aside className="sup-rail" aria-label="Help">
             <div className="sup-banner"><strong>Similar open tickets</strong>
-              {similar.length === 0 ? <span className="ui-field-help">Start typing a subject and we will check.</span> : <ul>{similar.map((item) => <li key={item.id}><Link to={`/agency/support/${item.ref}`}>{item.ref}: {item.title}</Link></li>)}</ul>}
+              {similar.length === 0 ? <span className="ui-field-help">Start typing a subject and we will check.</span> : <ul>{similar.map((item) => <li key={item.link}><Link to={item.link}>{item.key}: {item.title}</Link></li>)}</ul>}
             </div>
             <div className="sup-banner"><strong>Good to know</strong><ul><li>Include steps, links and examples.</li><li>One problem per ticket.</li><li>Never share a password or API key.</li></ul></div>
           </aside>

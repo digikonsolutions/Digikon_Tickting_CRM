@@ -84,3 +84,6 @@
   .desk-columns { grid-template-columns: minmax(0, 1fr); }
   .desk-message { max-width: 95%; }
 }
+
+.desk-thread-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.desk-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }

@@ -8,6 +8,7 @@ use App\Models\DeskThread;
 use App\Services\Ai\ReplySuggestions;
 use App\Services\AwayDesk\Availability;
 use App\Services\AwayDesk\Desk;
+use App\Services\AwayDesk\SupportHandover;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,7 +21,7 @@ class DeskOwnerController extends Controller
     public function index(Request $request): JsonResponse
     {
         $agencyId = $request->user()->agency_id;
-        $threads = DeskThread::query()->with('client:id,name')->where('agency_id', $agencyId)->whereNotNull('last_message_at')
+        $threads = DeskThread::query()->with(['client:id,name', 'supportTicket:id,ref,status'])->where('agency_id', $agencyId)->whereNotNull('last_message_at')
             ->orderByDesc('urgent')->orderByDesc('needs_owner')->orderByDesc('last_message_at')->orderByDesc('id')->limit(100)->get();
         $latest = DeskMessage::query()->whereIn('id', DeskMessage::query()->whereIn('desk_thread_id', $threads->pluck('id'))->where('sender', 'client')
             ->selectRaw('max(id)')->groupBy('desk_thread_id'))->pluck('body', 'desk_thread_id');
@@ -50,6 +51,27 @@ class DeskOwnerController extends Controller
         $this->desk->ownerReply($request->user(), $found, $message);
 
         return $this->conversation($found->refresh());
+    }
+
+    /** What the support form would start with for this conversation. Creates nothing. */
+    public function supportDraft(Request $request, int $thread, SupportHandover $handover): JsonResponse
+    {
+        return response()->json($handover->draft($this->find($request, $thread)));
+    }
+
+    /** "Ask support about this": the owner's checked draft becomes a support ticket of their own agency. */
+    public function askSupport(Request $request, int $thread, SupportHandover $handover): JsonResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'description' => ['required', 'string', 'max:10000'],
+            'expected_result' => ['required', 'string', 'max:5000'],
+            'urgent' => ['sometimes', 'boolean'],
+        ]);
+        $found = $this->find($request, $thread);
+        $ticket = $handover->send($request->user(), $found, $data);
+
+        return response()->json(['ticket' => ['ref' => $ticket->ref, 'title' => $ticket->title, 'link' => "/agency/support/{$ticket->ref}"]] + $this->conversation($found->refresh())->getData(true), 201);
     }
 
     /** A draft reply for the owner to read and change. One press is one AI use; nothing is sent to the client. */
@@ -90,7 +112,7 @@ class DeskOwnerController extends Controller
 
     private function find(Request $request, int $id): DeskThread
     {
-        return DeskThread::query()->with('client:id,name')->where('agency_id', $request->user()->agency_id)->findOrFail($id);
+        return DeskThread::query()->with(['client:id,name', 'supportTicket:id,ref,status'])->where('agency_id', $request->user()->agency_id)->findOrFail($id);
     }
 
     private function conversation(DeskThread $thread): JsonResponse
@@ -115,6 +137,9 @@ class DeskOwnerController extends Controller
             'urgent' => $t->urgent,
             'bot_quiet_until' => $t->bot_quiet_until?->isFuture() ? $t->bot_quiet_until->toIso8601String() : null,
             'last_message_at' => $t->last_message_at?->toIso8601String(),
+            // Where it stands: the assistant answered, waiting for the owner, waiting for support, or answered.
+            'handover' => app(SupportHandover::class)->state($t),
+            'support' => $t->supportTicket ? ['ref' => $t->supportTicket->ref, 'link' => "/agency/support/{$t->supportTicket->ref}", 'status' => $t->supportTicket->status] : null,
         ];
     }
 
