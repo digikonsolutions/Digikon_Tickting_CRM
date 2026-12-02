@@ -23,6 +23,9 @@ class AgencyDashboardTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // A Wednesday in the middle of a month: the figures here are for "this week" and "this month", and on the first
+        // days of a month the week straddles two months.
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-09 10:00', config('app.timezone')));
         $this->setUpWeek();
         $this->agency = $this->makeAgency('Northwind');
         $this->owner = $this->makeOwner($this->agency, 'Olivia Owner');
