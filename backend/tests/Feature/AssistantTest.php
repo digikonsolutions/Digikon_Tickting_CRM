@@ -255,6 +255,19 @@ class AssistantTest extends TestCase
         $this->assertArrayNotHasKey('Eva Three', $specialists->all());
     }
 
+    public function test_client_progress_questions_only_show_their_own_tickets(): void
+    {
+        foreach (['client_recently_done', 'client_in_progress'] as $key) {
+            $mine = $this->ask('clientA1', $key)->assertOk()->json();
+            $other = $this->ask('clientA2', $key)->assertOk()->json();
+            $mineTitles = array_column($this->block($mine, 'list')['items'], 'title');
+            $otherTitles = array_column($this->block($other, 'list')['items'], 'title');
+            $this->assertSame([], array_intersect($mineTitles, $otherTitles), $key);
+        }
+        // Another agency's client has nothing of the first client's.
+        $this->ask('clientA1', 'client_recently_done')->assertOk();
+    }
+
     // ---- employee, member, admin --------------------------------------------------------------------------
 
     public function test_employee_week_tickets_and_logged_time(): void

@@ -151,6 +151,8 @@ class ChatTest extends TestCase
             'do you need my input' => 'client_needs_my_input',
             'what deadlines are coming' => 'client_upcoming_deadlines',
             'how busy are my employees' => 'client_my_specialists',
+            'what was finished recently' => 'client_recently_done',
+            'what are you working on right now' => 'client_in_progress',
         ];
         foreach ($expected as $message => $key) {
             $this->assertSame($key, $this->say($this->carl, $message)['answer']['question_key'] ?? null, $message);

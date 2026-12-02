@@ -52,6 +52,8 @@ return [
         'client_needs_my_input' => ['my input', 'need me', 'need from me', 'waiting for me', 'waiting on me', 'waiting for my answer', 'pending from me'],
         'client_my_projects' => ['my project', 'project status', 'status project', 'progress'],
         'client_upcoming_deadlines' => ['deadline', 'due soon', 'due week', 'upcoming', 'due next'],
+        'client_recently_done' => ['finished', 'completed', 'done recently', 'recently done', 'what got done', 'delivered', 'what was done'],
+        'client_in_progress' => ['working on', 'in progress', 'being worked', 'right now', 'currently', 'under review', 'what is happening'],
         'client_my_specialists' => ['busy', 'employee', 'specialist', 'who working'],
     ],
 
