@@ -36,6 +36,7 @@ class AiCreditUseTest extends TestCase
             ->sort()->values()->all();
 
         $this->assertSame([
+            'app/Console/Commands/EvalChat.php', // the saved chat test set: spends credit only with --run, under its own cap
             'app/Console/Commands/TryDeskReplies.php',
             'app/Console/Commands/TryEmailTickets.php',
             'app/Console/Commands/TryTicketDrafts.php',

@@ -82,6 +82,20 @@ asked" warning, the split hint and the usual-hours line use no AI and are not af
 | Client | Their agency, in **Messages** (the away desk) | The away desk takes the message and alerts for urgent ones |
 | Agency owner | The support team, as a support ticket or a request | Saved; the assistant says when support is back. A critical incident goes straight to a manager |
 
+## The saved chat test set
+
+`backend/resources/chat-eval/cases.php` lists what people of each role type and what a good assistant does with it
+(admin, employee, owner, client). Add a case whenever a message goes wrong; the thumbs-down rows in the admin chat log
+(`/admin/assistant-log`) are the best source.
+
+| Check | Cost | How |
+|---|---|---|
+| Rules: each message is routed to the right question, how-to, form or refusal | free, runs with the test suite | `php artisan test --filter=ChatEvalTest` |
+| AI: the messages the rules do not settle go to Claude; each answer is checked (right tool, no create or change, own-role answers only, short, no secret) and written out to read | spends credit, capped | `php artisan ai:eval-chat --run --cap=0.20` (without `--run` it only runs the free rules half) |
+
+The AI run uses made-up people inside a transaction that is rolled back, so no real data is sent. It counts against the
+installation's daily call limit and the budget. The answers are saved to `backend/storage/app/ai-chat-eval.md`.
+
 ## Where to change it
 
 | What | File |
