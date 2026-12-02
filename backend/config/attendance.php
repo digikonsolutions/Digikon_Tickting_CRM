@@ -29,6 +29,16 @@ return [
         'phones_only' => (bool) env('ATTENDANCE_PASSKEY_PHONES_ONLY', true),
     ],
 
+    /*
+    | Work computers (laptop or PC). A computer is registered with its own unlock (Windows Hello, Touch ID or its PIN) and
+    | approved by an administrator. Where a policy group switches the rule on, check-in must be confirmed by that computer, and
+    | work can only be started from the browser that was verified at check-in. A phone or tablet cannot be registered as a
+    | computer. "session_hours" is how long one verification lasts at most (a check-out ends it sooner).
+    */
+    'computer' => [
+        'session_hours' => (int) env('ATTENDANCE_COMPUTER_SESSION_HOURS', 14),
+    ],
+
     // Correction kinds an employee can ask for.
     'correction_kinds' => ['missed_check_in', 'missed_check_out', 'wrong_times', 'missed_day'],
 

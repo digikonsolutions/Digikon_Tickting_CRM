@@ -54,11 +54,11 @@ class AttendanceController extends Controller
     {
         $decision = $this->access->evaluate($request, $request->user(), $action);
         // The punch and its access event are saved together or not at all.
-        $result = DB::transaction(function () use ($do, $decision): array {
+        $result = DB::transaction(function () use ($do, $decision, $request): array {
             $result = $do();
             $this->access->confirm($decision);
             if (! ($result['repeated'] ?? false)) {
-                $this->access->record($decision);
+                $this->access->record($decision, $request);
             }
 
             return $result;

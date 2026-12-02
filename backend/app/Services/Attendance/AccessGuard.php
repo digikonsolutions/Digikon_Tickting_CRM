@@ -31,7 +31,7 @@ class AccessGuard
 
     private const DEVICE_MESSAGE = 'This device is not approved yet. Ask your team lead or an administrator to approve it, or request a correction.';
 
-    public function __construct(private PhoneVerifier $phones) {}
+    public function __construct(private PhoneVerifier $phones, private WorkSessions $sessions) {}
 
     public static function clientIp(Request $request): ?string
     {
@@ -103,10 +103,27 @@ class AccessGuard
             }
         }
 
+        // The work-computer check: confirmed by the registered computer's own unlock, excused by an administrator, or neither.
+        $computerVerification = null;
+        $computerVerified = null;
+        if ($enforced && ($group->computer_mode ?? 'off') !== 'off') {
+            if ($this->phones->exemption($user, 'computer') !== null) {
+                $computerVerification = 'exempt';
+            } else {
+                $proof = $request->input('computer');
+                $computerVerified = is_array($proof) ? $this->phones->verify($user, $action, $proof, 'computer') : null;
+                $computerVerification = $computerVerified !== null ? 'verified' : 'unverified';
+                if ($computerVerified === null) {
+                    $broken[] = [$group->computer_mode, $this->computerMessage($user, is_array($proof))];
+                }
+            }
+        }
+
         $decision = [
             'user_id' => $user->id, 'group_id' => $group->id, 'device_id' => $device?->id, 'action' => $action, 'ip' => $ip,
             'network_status' => $network, 'device_status' => $deviceStatus, 'reason' => $reason, 'day_note' => $dayNote,
-            'review' => $broken !== [] || $deviceStatus === 'new' || $verification === 'exempt',
+            'review' => $broken !== [] || $deviceStatus === 'new' || $verification === 'exempt' || $computerVerification === 'exempt',
+            'computer_verification' => $computerVerification, 'computer_id' => $computerVerified['phone']->id ?? null, 'computer_proof' => $computerVerified,
             'verification' => $verification, 'phone_id' => $verified['phone']->id ?? null, 'attachment' => $verified['attachment'] ?? null,
             'phone_proof' => $verified,
         ];
@@ -144,12 +161,39 @@ class AccessGuard
         if (($decision['phone_proof'] ?? null) !== null) {
             $this->phones->consume($decision['phone_proof']);
         }
+        if (($decision['computer_proof'] ?? null) !== null) {
+            $this->phones->consume($decision['computer_proof']);
+        }
     }
 
     /** @param array<string, mixed> $decision */
-    public function record(array $decision): void
+    public function record(array $decision, ?Request $request = null): void
     {
         $this->log($decision, 'accepted');
+        $user = User::query()->find($decision['user_id']);
+        if ($user === null) {
+            return;
+        }
+        // A check-in confirmed by the work computer starts the session that lets work be started from this browser; a
+        // check-out ends it.
+        if ($decision['action'] === 'check_in' && ($decision['computer_proof'] ?? null) !== null && $request !== null) {
+            $this->sessions->start($user, $decision['computer_proof']['phone'], $request);
+        }
+        if ($decision['action'] === 'check_out') {
+            $this->sessions->end($user);
+        }
+    }
+
+    /** Why the work-computer check was not met, and what to do about it. */
+    private function computerMessage(User $user, bool $answered): string
+    {
+        return match ($this->phones->status($user, 'computer')) {
+            'none' => 'Register your work computer first (Attendance, My work computer), or ask an administrator.',
+            'pending' => 'Your work computer is waiting for an administrator to approve it.',
+            default => $answered
+                ? 'The work computer confirmation did not work or took too long. Try again on your registered computer.'
+                : 'Confirm with your registered work computer to continue. This must be done on that computer.',
+        };
     }
 
     /** Why the phone check was not met, and what to do about it. */
@@ -189,6 +233,7 @@ class AccessGuard
             'group' => $group->name,
             'network' => ['mode' => $enabled ? $group->network_mode : 'off', 'status' => $network],
             'device' => ['mode' => $enabled ? $group->device_mode : 'off', 'status' => $deviceStatus],
+            'computer' => ['mode' => $enabled ? ($group->computer_mode ?? 'off') : 'off', 'status' => $this->phones->status($user, 'computer'), 'session' => $this->sessions->current($user, $request) !== null],
             'phone' => [
                 'mode' => $enabled ? ($group->phone_mode ?? 'off') : 'off', 'status' => $this->phones->status($user),
                 'actions' => $group->checked_actions ?? AttendancePolicyGroup::DEFAULT_ACTIONS,
@@ -270,6 +315,7 @@ class AccessGuard
             'outcome' => $outcome, 'ip' => $decision['ip'], 'network_status' => $decision['network_status'], 'device_status' => $decision['device_status'],
             'reason' => $decision['reason'], 'day_note' => $decision['day_note'],
             'verification' => $decision['verification'], 'phone_id' => $decision['phone_id'], 'attachment' => $decision['attachment'],
+            'computer_verification' => $decision['computer_verification'] ?? null, 'computer_id' => $decision['computer_id'] ?? null,
             'review_status' => $outcome === 'accepted' && $decision['review'] ? 'pending' : 'none',
         ]);
     }

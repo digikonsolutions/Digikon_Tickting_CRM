@@ -7,7 +7,7 @@ import { dateLabel } from '../../attendanceFormat'
 const STATE = { pending: ['Waiting for approval', 'warning'], approved: ['Approved', 'success'], revoked: ['Switched off', 'slate'] }
 const day = (iso) => dateLabel(String(iso).slice(0, 10), { month: 'short', day: 'numeric' })
 const firstError = (reason) => Object.values(reason.errors ?? {}).flat()[0] ?? reason.message
-const NOBODY = { user_id: '', reason: '', ends_on: '' }
+const NOBODY = { user_id: '', kind: 'phone', reason: '', ends_on: '' }
 
 /** Says plainly when nothing asks for a phone yet, however many are approved. */
 function CheckOffNotice({ enabled, groups, onOpenGroups }) {
@@ -61,7 +61,7 @@ export function PhonesTab({ onChanged, enabled = true, groups = [], onOpenGroups
             {phones.map((phone) => (
               <li key={phone.id}>
                 <span className="att-devices-main">
-                  <strong>{phone.employee.name}: {phone.label} <Badge variant={STATE[phone.state][1]}>{STATE[phone.state][0]}</Badge></strong>
+                  <strong>{phone.employee.name}: {phone.kind === 'computer' ? 'Work computer, ' : ''}{phone.label} <Badge variant={STATE[phone.state][1]}>{STATE[phone.state][0]}</Badge></strong>
                   <small className="att-muted">Added {day(phone.added_at)}{phone.last_used_at ? ` · last used ${day(phone.last_used_at)}` : ''}{phone.synced ? ' · synced to their phone account' : ''}{phone.revoke_reason ? ` · ${phone.revoke_reason}` : ''}</small>
                 </span>
                 <span className="att-review-actions">
@@ -79,16 +79,20 @@ export function PhonesTab({ onChanged, enabled = true, groups = [], onOpenGroups
           <ul className="att-devices">
             {data.exemptions.map((item) => (
               <li key={item.id}>
-                <span className="att-devices-main"><strong>{item.employee.name}</strong><small className="att-muted">{item.reason}{item.ends_on ? ` · until ${day(item.ends_on)}` : ' · no end date'}</small></span>
+                <span className="att-devices-main"><strong>{item.employee.name}{item.kind === 'computer' ? ' (work computer)' : ''}</strong><small className="att-muted">{item.reason}{item.ends_on ? ` · until ${day(item.ends_on)}` : ' · no end date'}</small></span>
                 <Button type="button" size="sm" variant="secondary" onClick={() => act(() => authService.endPhoneExemption(item.id), 'Exemption ended.')}>End</Button>
               </li>
             ))}
           </ul>
         )}
-        <form className="ui-form att-form" onSubmit={async (event) => { event.preventDefault(); if (await act(() => authService.grantPhoneExemption({ user_id: Number(form.user_id), reason: form.reason.trim(), ends_on: form.ends_on || null }), 'Excused.')) setForm(NOBODY) }}>
+        <form className="ui-form att-form" onSubmit={async (event) => { event.preventDefault(); if (await act(() => authService.grantPhoneExemption({ user_id: Number(form.user_id), kind: form.kind, reason: form.reason.trim(), ends_on: form.ends_on || null }), 'Excused.')) setForm(NOBODY) }}>
           <Select id="ex-who" label="Employee" value={form.user_id} onChange={(event) => setForm({ ...form, user_id: event.target.value })}>
             <option value="">Choose…</option>
             {data.employees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </Select>
+          <Select id="ex-kind" label="Excused from" value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value })}>
+            <option value="phone">The phone check</option>
+            <option value="computer">The work computer rule</option>
           </Select>
           <Input id="ex-why" label="Why?" maxLength={300} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} />
           <Input id="ex-until" label="Until (optional)" type="date" value={form.ends_on} onChange={(event) => setForm({ ...form, ends_on: event.target.value })} />
@@ -99,6 +103,12 @@ export function PhonesTab({ onChanged, enabled = true, groups = [], onOpenGroups
       {data.without.length > 0 && (
         <Card title={`No approved phone yet (${data.without.length})`} description="Sort these out before choosing “Block” in a group.">
           <p>{data.without.map((person) => person.name).join(', ')}</p>
+        </Card>
+      )}
+
+      {data.without_computer?.length > 0 && (
+        <Card title={`No approved work computer yet (${data.without_computer.length})`} description="Sort these out before choosing “Block” for the work computer rule.">
+          <p>{data.without_computer.map((person) => person.name).join(', ')}</p>
         </Card>
       )}
 

@@ -46,11 +46,11 @@ class PhoneVerifier
     /* ------------------------------------------------------------- set-up */
 
     /** @return array{challenge_id: int, options: array<string, mixed>} */
-    public function registrationOptions(User $user): array
+    public function registrationOptions(User $user, string $kind = 'phone'): array
     {
         $challenge = $this->newChallenge($user, 'register', null);
 
-        return ['challenge_id' => $challenge->id, 'options' => $this->json($this->creationOptions($user, $challenge))];
+        return ['challenge_id' => $challenge->id, 'options' => $this->json($this->creationOptions($user, $challenge, $kind))];
     }
 
     /**
@@ -58,7 +58,7 @@ class PhoneVerifier
      *
      * @param  array<string, mixed>  $credential  what the browser answered
      */
-    public function register(User $user, int $challengeId, array $credential, string $label): AttendancePhone
+    public function register(User $user, int $challengeId, array $credential, string $label, string $kind = 'phone'): AttendancePhone
     {
         $challenge = $this->openChallenge($user, $challengeId, 'register', null);
         try {
@@ -67,23 +67,23 @@ class PhoneVerifier
                 throw new \RuntimeException('Not a set-up answer for an open challenge.');
             }
             $record = AuthenticatorAttestationResponseValidator::create($this->ceremonies()->creationCeremony())
-                ->check($answer->response, $this->creationOptions($user, $challenge), $this->rpId());
+                ->check($answer->response, $this->creationOptions($user, $challenge, $kind), $this->rpId());
         } catch (Throwable $e) {
             report($e);
-            throw ValidationException::withMessages(['phone' => ['The phone could not be set up. Start again, and confirm with your fingerprint, face or screen lock.']]);
+            throw ValidationException::withMessages([$kind => [$kind === 'computer' ? 'The computer could not be set up. Start again, and confirm with Windows Hello, Touch ID or your computer PIN.' : 'The phone could not be set up. Start again, and confirm with your fingerprint, face or screen lock.']]);
         }
 
-        return DB::transaction(function () use ($user, $challenge, $record, $label): AttendancePhone {
+        return DB::transaction(function () use ($user, $challenge, $record, $label, $kind): AttendancePhone {
             $this->useChallenge($challenge->id);
             $hash = hash('sha256', $record->publicKeyCredentialId);
             if (AttendancePhone::query()->where('credential_hash', $hash)->exists()) {
-                throw ValidationException::withMessages(['phone' => ['This phone is already set up.']]);
+                throw ValidationException::withMessages([$kind => [$kind === 'computer' ? 'This computer is already set up.' : 'This phone is already set up.']]);
             }
             // Only the newest request waits for approval.
-            AttendancePhone::query()->where('user_id', $user->id)->waiting()->update(['revoked_at' => now(), 'revoke_reason' => 'Replaced by a newer set-up']);
+            AttendancePhone::query()->where('user_id', $user->id)->ofKind($kind)->waiting()->update(['revoked_at' => now(), 'revoke_reason' => 'Replaced by a newer set-up']);
 
             return AttendancePhone::query()->create([
-                'user_id' => $user->id, 'credential_hash' => $hash, 'record' => $this->serializer()->serialize($record, 'json'),
+                'user_id' => $user->id, 'kind' => $kind, 'credential_hash' => $hash, 'record' => $this->serializer()->serialize($record, 'json'),
                 'label' => mb_substr($label, 0, 120), 'backup_eligible' => (bool) $record->backupEligible, 'backed_up' => (bool) $record->backupStatus,
             ]);
         });
@@ -92,9 +92,9 @@ class PhoneVerifier
     /* ------------------------------------------------------------ punching */
 
     /** @return array{challenge_id: int, options: array<string, mixed>}|null null when there is no approved phone */
-    public function punchOptions(User $user, string $action): ?array
+    public function punchOptions(User $user, string $action, string $kind = 'phone'): ?array
     {
-        $phones = AttendancePhone::query()->where('user_id', $user->id)->usable()->get();
+        $phones = AttendancePhone::query()->where('user_id', $user->id)->ofKind($kind)->usable()->get();
         if ($phones->isEmpty()) {
             return null;
         }
@@ -111,7 +111,7 @@ class PhoneVerifier
      * @param  array<string, mixed>  $proof  {challenge_id, credential}
      * @return array{phone: AttendancePhone, record: CredentialRecord, challenge_id: int, attachment: ?string}|null
      */
-    public function verify(User $user, string $action, array $proof): ?array
+    public function verify(User $user, string $action, array $proof, string $kind = 'phone'): ?array
     {
         try {
             $challenge = $this->openChallenge($user, (int) ($proof['challenge_id'] ?? 0), 'punch', $action);
@@ -123,7 +123,7 @@ class PhoneVerifier
             if (! $answer->response instanceof AuthenticatorAssertionResponse) {
                 return null;
             }
-            $phone = AttendancePhone::query()->where('user_id', $user->id)->usable()->where('credential_hash', hash('sha256', $answer->rawId))->first();
+            $phone = AttendancePhone::query()->where('user_id', $user->id)->ofKind($kind)->usable()->where('credential_hash', hash('sha256', $answer->rawId))->first();
             if ($phone === null) {
                 return null;
             }
@@ -156,33 +156,33 @@ class PhoneVerifier
 
     /* ----------------------------------------------------------- questions */
 
-    public function exemption(User $user): ?AttendancePhoneExemption
+    public function exemption(User $user, string $kind = 'phone'): ?AttendancePhoneExemption
     {
-        return AttendancePhoneExemption::query()->where('user_id', $user->id)->active(AttendancePolicy::for($user)->today())->latest('id')->first();
+        return AttendancePhoneExemption::query()->where('user_id', $user->id)->where('kind', $kind)->active(AttendancePolicy::for($user)->today())->latest('id')->first();
     }
 
     /** Where this person stands: exempt, ready (approved phone), pending (waiting) or none. */
-    public function status(User $user): string
+    public function status(User $user, string $kind = 'phone'): string
     {
-        if ($this->exemption($user) !== null) {
+        if ($this->exemption($user, $kind) !== null) {
             return 'exempt';
         }
-        $phones = AttendancePhone::query()->where('user_id', $user->id)->whereNull('revoked_at')->get();
+        $phones = AttendancePhone::query()->where('user_id', $user->id)->ofKind($kind)->whereNull('revoked_at')->get();
 
         return $phones->contains(fn (AttendancePhone $p) => $p->approved_at !== null) ? 'ready' : ($phones->isEmpty() ? 'none' : 'pending');
     }
 
     /* -------------------------------------------------------------- pieces */
 
-    private function creationOptions(User $user, AttendanceChallenge $challenge): PublicKeyCredentialCreationOptions
+    private function creationOptions(User $user, AttendanceChallenge $challenge, string $kind = 'phone'): PublicKeyCredentialCreationOptions
     {
-        $existing = AttendancePhone::query()->where('user_id', $user->id)->whereNull('revoked_at')->get()
+        $existing = AttendancePhone::query()->where('user_id', $user->id)->ofKind($kind)->whereNull('revoked_at')->get()
             ->map(fn (AttendancePhone $p) => $this->descriptor($this->record($p)))->all();
 
         return PublicKeyCredentialCreationOptions::create(
             PublicKeyCredentialRpEntity::create((string) config('attendance.passkey.name'), $this->rpId()),
             // An opaque handle: nothing that identifies the person is stored on the phone beside their sign-in name.
-            PublicKeyCredentialUserEntity::create($user->email, hash_hmac('sha256', 'attendance-phone|'.$user->id, (string) config('app.key'), true), $user->name),
+            PublicKeyCredentialUserEntity::create($user->email, hash_hmac('sha256', ($kind === 'computer' ? 'attendance-computer|' : 'attendance-phone|').$user->id, (string) config('app.key'), true), $user->name),
             Base64UrlSafe::decodeNoPadding($challenge->challenge),
             [
                 PublicKeyCredentialParameters::createPk(Algorithms::COSE_ALGORITHM_ES256),
@@ -239,7 +239,7 @@ class PhoneVerifier
     private function useChallenge(int $id): void
     {
         if (AttendanceChallenge::query()->where('id', $id)->whereNull('used_at')->update(['used_at' => now()]) !== 1) {
-            throw ValidationException::withMessages(['phone' => ['That phone confirmation was already used. Try again.']]);
+            throw ValidationException::withMessages(['phone' => ['That confirmation was already used. Try again.']]);
         }
     }
 

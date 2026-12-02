@@ -749,6 +749,24 @@ export const authService = {
   async reportPhoneLost(id) {
     return request(`/attendance/phones/${encodeURIComponent(id)}/lost`, { method: 'POST' })
   },
+  async getComputerChallenge(action) {
+    return request('/attendance/computer-challenge', { method: 'POST', body: JSON.stringify({ action }) })
+  },
+  async getMyComputers() {
+    return request('/attendance/computers')
+  },
+  async getComputerSetupOptions(password) {
+    return request('/attendance/computers/options', { method: 'POST', body: JSON.stringify({ password }) })
+  },
+  async saveComputer(data) {
+    return request('/attendance/computers', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async removeComputer(id) {
+    return request(`/attendance/computers/${encodeURIComponent(id)}/lost`, { method: 'POST' })
+  },
+  async verifyComputer(data) {
+    return request('/attendance/computer/verify', { method: 'POST', body: JSON.stringify(data) })
+  },
   async listAccessPhones() {
     return request('/admin/attendance/access/phones')
   },

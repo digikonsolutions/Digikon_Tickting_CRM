@@ -35,7 +35,7 @@ async function removeNetwork(id) {
 
 function GroupCard({ group, access, onChanged }) {
   const { showToast } = useToast()
-  const [form, setForm] = useState({ name: group.name, network_mode: group.network_mode, device_mode: group.device_mode, phone_mode: group.phone_mode ?? 'off', device_limit: group.device_limit, require_day_note: group.require_day_note, checked_actions: group.checked_actions })
+  const [form, setForm] = useState({ name: group.name, network_mode: group.network_mode, device_mode: group.device_mode, phone_mode: group.phone_mode ?? 'off', computer_mode: group.computer_mode ?? 'off', computer_limit: group.computer_limit ?? 1, device_limit: group.device_limit, require_day_note: group.require_day_note, checked_actions: group.checked_actions })
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [net, setNet] = useState({ label: '', cidr: '' })
@@ -45,7 +45,7 @@ function GroupCard({ group, access, onChanged }) {
   const [testResult, setTestResult] = useState(null)
   const [members, setMembers] = useState(false)
 
-  const dirty = form.name !== group.name || form.network_mode !== group.network_mode || form.device_mode !== group.device_mode || form.phone_mode !== (group.phone_mode ?? 'off') || Number(form.device_limit) !== group.device_limit
+  const dirty = form.name !== group.name || form.network_mode !== group.network_mode || form.device_mode !== group.device_mode || form.phone_mode !== (group.phone_mode ?? 'off') || form.computer_mode !== (group.computer_mode ?? 'off') || Number(form.computer_limit) !== (group.computer_limit ?? 1) || Number(form.device_limit) !== group.device_limit
     || form.require_day_note !== group.require_day_note || form.checked_actions.join() !== group.checked_actions.join()
   const toggleAction = (value) => setForm((current) => {
     const has = current.checked_actions.includes(value)
@@ -96,7 +96,7 @@ function GroupCard({ group, access, onChanged }) {
   }
 
   // Both warnings can be accepted knowingly: locking yourself out, or people without an approved phone.
-  const lockout = ['Your current connection', 'Without an approved phone'].some((start) => firstError(error)?.startsWith(start))
+  const lockout = ['Your current connection', 'Without an approved phone', 'Without an approved work computer'].some((start) => firstError(error)?.startsWith(start))
 
   return (
     <Card title={<>{group.name} {group.is_default && <Badge variant="slate">Default</Badge>}</>} description={`${group.member_count} ${group.member_count === 1 ? 'person' : 'people'}${group.is_default ? ' · everyone not placed in another group' : ''}`}>
@@ -116,6 +116,12 @@ function GroupCard({ group, access, onChanged }) {
         <Select id={`g-phone-${group.id}`} label="Phone check rule" value={form.phone_mode} onChange={(event) => setForm({ ...form, phone_mode: event.target.value })} helperText="What happens when the employee's approved phone does not confirm the punch.">
           {MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
         </Select>
+        <div className="att-form-row">
+          <Select id={`g-computer-${group.id}`} label="Work computer rule" value={form.computer_mode} onChange={(event) => setForm({ ...form, computer_mode: event.target.value })} helperText="Check-in and starting work only from the employee's approved laptop or PC. Use Flag for a day first, then Block.">
+            {MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+          </Select>
+          <Input id={`g-computers-${group.id}`} label="Computers per person" type="number" min="1" max="3" value={form.computer_limit} onChange={(event) => setForm({ ...form, computer_limit: event.target.value })} helperText="Approved work computers one person may have." />
+        </div>
         <fieldset className="att-fieldset">
           <legend className="ui-field-label">Rules apply to</legend>
           <div className="att-weekday-picks">
@@ -394,7 +400,7 @@ export function AdminAttendanceAccessPage() {
 
       {tab === 'groups' && (
         <>
-          {data.groups.map((group) => <GroupCard key={`${group.id}-${group.networks.length}-${group.network_mode}-${group.device_mode}-${group.phone_mode}`} group={group} access={data} onChanged={reload} />)}
+          {data.groups.map((group) => <GroupCard key={`${group.id}-${group.networks.length}-${group.network_mode}-${group.device_mode}-${group.phone_mode}-${group.computer_mode}-${group.computer_limit}`} group={group} access={data} onChanged={reload} />)}
           <Card title="New group" description="For example Office, Remote or Field team. New groups start in “flag”.">
             <form className="att-form-row att-net-form" onSubmit={createGroup}>
               <Input id="new-group" label="Group name" required value={name} onChange={(event) => setName(event.target.value)} error={createError && firstError(createError)} />

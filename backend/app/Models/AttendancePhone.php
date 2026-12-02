@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** A phone an employee confirms attendance with. Pending until approved; revoked ones are kept as history. */
+/** A phone or work computer an employee confirms attendance with. Pending until approved; revoked ones are kept as history. */
 class AttendancePhone extends Model
 {
     protected $guarded = [];
@@ -27,6 +27,12 @@ class AttendancePhone extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Phones or work computers: they share one table, told apart by kind. */
+    public function scopeOfKind(Builder $query, string $kind): void
+    {
+        $query->where('kind', $kind);
     }
 
     /** Approved and still switched on: the only phones that can confirm a punch. */

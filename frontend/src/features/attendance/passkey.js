@@ -46,6 +46,26 @@ export async function signWithPhone(options) {
   })
 }
 
+/**
+ * The work-computer step before a punch or a work session: `{ proof }`, `{}` when not needed, or `{ failed, mode }`.
+ * The computer's own unlock (Windows Hello, Touch ID or its PIN) confirms it.
+ */
+export async function confirmWithComputer(action) {
+  let step
+  try {
+    step = await authService.getComputerChallenge(ACTION[action] ?? action)
+  } catch {
+    return {}
+  }
+  if (!step?.needed) return {}
+  if (!phoneCheckSupported()) return { failed: 'This browser cannot check your work computer.', mode: step.mode }
+  try {
+    return { proof: { challenge_id: step.challenge_id, credential: await signWithPhone(step.options) } }
+  } catch {
+    return { failed: 'The work computer check was not completed. Use the unlock of your registered computer.', mode: step.mode }
+  }
+}
+
 const ACTION = { 'check-in': 'check_in', 'check-out': 'check_out', 'break/start': 'break_start', 'break/end': 'break_end' }
 
 /**

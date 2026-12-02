@@ -14,6 +14,7 @@ import { WorkStatus } from '../../self-service/WorkStatus'
 import { LeaveWork } from '../components/LeaveWork'
 import { UnsentPunch } from '../components/UnsentPunch'
 import { PhoneCard } from '../components/PhoneCard'
+import { ComputerCard } from '../components/ComputerCard'
 import { rememberUnsent } from '../unsent'
 
 const DONE_COPY = {
@@ -124,6 +125,7 @@ export function AttendanceTodayPage() {
             <SummaryTiles summary={data.month.summary} compact />
           </Card>
           <PhoneCard onChanged={reload} />
+          <ComputerCard onChanged={reload} />
           <DevicesCard access={today.access} />
           <Card title="Need something fixed?">
             <p className="att-muted">Forgot to check in or out, or need time off?</p>

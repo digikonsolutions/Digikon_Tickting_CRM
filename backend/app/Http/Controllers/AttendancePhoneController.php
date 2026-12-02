@@ -32,7 +32,7 @@ class AttendancePhoneController extends Controller
             'status' => $this->phones->status($user),
             'phones_only' => (bool) config('attendance.passkey.phones_only'),
             'exemption' => $exemption ? ['reason' => $exemption->reason, 'ends_on' => $exemption->ends_on?->toDateString()] : null,
-            'phones' => AttendancePhone::query()->where('user_id', $user->id)->whereNull('revoked_at')->orderByDesc('id')->get()
+            'phones' => AttendancePhone::query()->where('user_id', $user->id)->ofKind('phone')->whereNull('revoked_at')->orderByDesc('id')->get()
                 ->map(fn (AttendancePhone $p) => $this->payload($p))->values(),
         ]);
     }
@@ -66,7 +66,7 @@ class AttendancePhoneController extends Controller
 
     public function lost(Request $request, AttendancePhone $phone): JsonResponse
     {
-        abort_unless($phone->user_id === $request->user()->id, 404);
+        abort_unless($phone->user_id === $request->user()->id && $phone->kind === 'phone', 404);
         if ($phone->revoked_at === null) {
             $phone->forceFill(['revoked_at' => now(), 'revoked_by' => $request->user()->id, 'revoke_reason' => 'Reported lost by the employee'])->save();
             $this->audit($request, 'phone_lost', "{$request->user()->name} reported {$phone->label} lost");

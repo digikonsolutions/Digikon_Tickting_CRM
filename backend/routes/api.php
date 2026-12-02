@@ -667,6 +667,14 @@ Route::middleware(['web', 'auth', 'role:employee'])->prefix('attendance')->group
     Route::post('/phones', [$phone, 'store'])->middleware('throttle:attendance-phone');
     Route::post('/phones/{phone}/lost', [$phone, 'lost'])->whereNumber('phone')->middleware('throttle:work-order');
     Route::post('/phone-challenge', [$phone, 'challenge'])->middleware('throttle:attendance');
+    // The work computer (laptop or PC): registered with its own unlock, approved by an administrator, verified at check-in.
+    $computer = \App\Http\Controllers\AttendanceComputerController::class;
+    Route::get('/computers', [$computer, 'index']);
+    Route::post('/computers/options', [$computer, 'options'])->middleware('throttle:attendance-phone');
+    Route::post('/computers', [$computer, 'store'])->middleware('throttle:attendance-phone');
+    Route::post('/computers/{computer}/lost', [$computer, 'lost'])->whereNumber('computer')->middleware('throttle:work-order');
+    Route::post('/computer-challenge', [$computer, 'challenge'])->middleware('throttle:attendance');
+    Route::post('/computer/verify', [$computer, 'verify'])->middleware('throttle:attendance');
 });
 Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/attendance')->group(function () {
     $c = \App\Http\Controllers\AdminAttendanceController::class;

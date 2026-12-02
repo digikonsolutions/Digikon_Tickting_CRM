@@ -74,6 +74,8 @@ class AdminAttendanceAccessController extends Controller
             'device_mode' => ['sometimes', Rule::in(AttendancePolicyGroup::MODES)],
             'device_limit' => ['sometimes', 'integer', 'between:1,5'],
             'phone_mode' => ['sometimes', Rule::in(AttendancePolicyGroup::MODES)],
+            'computer_mode' => ['sometimes', Rule::in(AttendancePolicyGroup::MODES)],
+            'computer_limit' => ['sometimes', 'integer', 'between:1,3'],
             'require_day_note' => ['sometimes', 'boolean'],
             'checked_actions' => ['sometimes', 'array', 'min:1'],
             'checked_actions.*' => [Rule::in(self::ACTIONS)],
@@ -112,9 +114,23 @@ class AdminAttendanceAccessController extends Controller
             }
         }
 
+        // The work-computer check has its own clock too: a day in “flag” first, and a warning naming who it would stop.
+        $computer = $data['computer_mode'] ?? $group->computer_mode;
+        $computerStaged = $group->computer_staged_since ?? ($computer !== 'off' ? now() : null);
+        if ($computer === 'block' && $group->computer_mode !== 'block') {
+            if ($computerStaged === null || $computerStaged->gt(now()->subDay())) {
+                throw ValidationException::withMessages(['computer_mode' => ['Run the work computer check in “flag” for at least a day before blocking, so you can see who it would stop.']]);
+            }
+            $stopped = $this->withoutPhone($group, 'computer');
+            if ($stopped !== [] && empty($data['confirm_lockout'])) {
+                $names = implode(', ', array_slice($stopped, 0, 10)).(count($stopped) > 10 ? ' and '.(count($stopped) - 10).' more' : '');
+                throw ValidationException::withMessages(['computer_mode' => ["Without an approved work computer or an exemption these people could not check in or start work: {$names}. Sort them out first, or confirm that you want to continue anyway."]]);
+            }
+        }
+
         $changes = collect($data)->except('confirm_lockout')->all();
-        $group->fill($changes + ['staged_since' => $staged, 'phone_staged_since' => $phoneStaged])->save();
-        $this->audit($request, 'group_updated', "Group “{$group->name}”: network {$group->network_mode}, devices {$group->device_mode}, phone check {$group->phone_mode}");
+        $group->fill($changes + ['staged_since' => $staged, 'phone_staged_since' => $phoneStaged, 'computer_staged_since' => $computerStaged])->save();
+        $this->audit($request, 'group_updated', "Group “{$group->name}”: network {$group->network_mode}, devices {$group->device_mode}, phone check {$group->phone_mode}, work computer check {$group->computer_mode}");
 
         return response()->json(['group' => $this->groupPayload($group->load('networks'))]);
     }
@@ -295,12 +311,12 @@ class AdminAttendanceAccessController extends Controller
     }
 
     /** Active members who could not confirm a punch: no approved phone and no exemption. @return list<string> */
-    private function withoutPhone(AttendancePolicyGroup $group): array
+    private function withoutPhone(AttendancePolicyGroup $group, string $kind = 'phone'): array
     {
         $default = AttendancePolicyGroup::defaultGroup();
         $assigned = AttendanceSchedule::query()->whereNotNull('policy_group_id')->pluck('policy_group_id', 'user_id');
-        $covered = AttendancePhone::query()->usable()->pluck('user_id')
-            ->merge(AttendancePhoneExemption::query()->active(AttendancePolicy::teamToday())->pluck('user_id'))->unique()->all();
+        $covered = AttendancePhone::query()->ofKind($kind)->usable()->pluck('user_id')
+            ->merge(AttendancePhoneExemption::query()->where('kind', $kind)->active(AttendancePolicy::teamToday())->pluck('user_id'))->unique()->all();
 
         return User::query()->where('role', 'employee')->where('is_active', true)->whereNotIn('id', $covered)->orderBy('name')->get(['id', 'name'])
             ->filter(fn (User $u) => (int) ($assigned[$u->id] ?? $default->id) === $group->id)->pluck('name')->values()->all();
@@ -312,7 +328,7 @@ class AdminAttendanceAccessController extends Controller
         return [
             'id' => $g->id, 'name' => $g->name, 'is_default' => $g->is_default, 'network_mode' => $g->network_mode, 'device_mode' => $g->device_mode,
             'device_limit' => $g->device_limit, 'require_day_note' => $g->require_day_note, 'checked_actions' => $g->checked_actions ?? AttendancePolicyGroup::DEFAULT_ACTIONS,
-            'phone_mode' => $g->phone_mode,
+            'phone_mode' => $g->phone_mode, 'computer_mode' => $g->computer_mode, 'computer_limit' => (int) $g->computer_limit,
             'staged_since' => $g->staged_since, 'networks' => $g->networks->map(fn ($n) => $this->networkPayload($n))->values(),
         ];
     }

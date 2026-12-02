@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { authService } from '../../auth/authService'
 import { PunchPrompt } from './components/PunchPrompt'
-import { confirmWithPhone } from './passkey'
+import { confirmWithComputer, confirmWithPhone } from './passkey'
 import { clearUnsent } from './unsent'
 
 // A phone confirmation lasts two minutes on the server. Typing a note can take longer, so an older one is redone.
@@ -34,6 +34,16 @@ export function usePunch({ onDone, onError }) {
           sent.phone = check.proof
           at = Date.now()
         }
+      }
+      if (!sent.computer) {
+        const check = await confirmWithComputer(action)
+        if (check.failed && check.mode === 'block') {
+          // Strict: nothing is sent, because the server would refuse it anyway.
+          setAsking(null)
+          onError({ message: check.failed }, action)
+          return
+        }
+        if (check.proof) sent.computer = check.proof
       }
       const next = await authService.attendanceAction(action, sent)
       setAsking(null)

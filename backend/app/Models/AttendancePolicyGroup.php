@@ -15,7 +15,7 @@ class AttendancePolicyGroup extends Model
     protected $guarded = [];
 
     // A group made a moment ago has no database defaults loaded yet: the phone check must read as off, not as set.
-    protected $attributes = ['phone_mode' => 'off'];
+    protected $attributes = ['phone_mode' => 'off', 'computer_mode' => 'off', 'computer_limit' => 1];
 
     protected function casts(): array
     {
@@ -25,6 +25,7 @@ class AttendancePolicyGroup extends Model
             'is_default' => 'boolean',
             'staged_since' => 'datetime',
             'phone_staged_since' => 'datetime',
+            'computer_staged_since' => 'datetime',
         ];
     }
 
