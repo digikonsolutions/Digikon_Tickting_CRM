@@ -16,15 +16,13 @@ class StoreSupportTicketRequest extends FormRequest
 
     public function rules(): array
     {
-        return self::rulesFor((string) $this->input('type'), $this->user()?->agency_id) + $this->serviceRules();
+        return self::rulesFor((string) $this->input('type'), $this->user()?->agency_id) + self::serviceRules($this->input('service'), $this->input('service_type'));
     }
 
     /** The extra questions of a Web or ads ticket. All optional: the person may not know the answers yet. @return array<string, mixed> */
-    private function serviceRules(): array
+    public static function serviceRules(mixed $service, mixed $type): array
     {
-        $service = $this->input('service');
         $types = array_column(ServiceCatalog::supportQuestions(is_string($service) ? $service : null), 'key');
-        $type = $this->input('service_type');
         if (! is_string($type) || ! in_array($type, $types, true)) {
             return ['service_type' => ['nullable', 'string', Rule::in($types)], 'service_answers' => ['prohibited']];
         }

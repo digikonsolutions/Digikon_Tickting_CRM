@@ -149,6 +149,19 @@ class SupportToolsTest extends TestCase
         $this->actingAs($this->outsider())->deleteJson('/api/agency/support/recurring/'.DB::table('recurring_ticket_schedules')->value('id'))->assertNotFound();
     }
 
+    public function test_a_recurring_ticket_keeps_its_service_and_answers(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 07:00', 'UTC'));
+        $body = ['type' => 'technical_support', 'service' => 'meta_ads', 'service_type' => 'meta_ads', 'service_answers' => ['goal' => 'leads'], 'title' => 'Monthly ads', 'description' => 'Check the ads.', 'expected_result' => 'Leads.', 'details' => ['goal' => 'Leads'], 'frequency' => 'monthly', 'start_on' => '2026-11-30'];
+        $this->actingAs($this->u['client'])->postJson('/api/agency/support/recurring', [...$body, 'service' => 'ghl'])->assertUnprocessable()->assertJsonValidationErrors('service_type');
+        $this->actingAs($this->u['client'])->postJson('/api/agency/support/recurring', $body)->assertCreated();
+        $this->artisan('tickets:run-recurring')->assertSuccessful();
+        $ticket = Ticket::query()->where('title', 'Monthly ads')->sole();
+        $this->assertSame('meta_ads', $ticket->service);
+        $this->assertSame('meta_ads', $ticket->details['service_request']['type']);
+        $this->assertNotEmpty($ticket->details['service_request']['answers']);
+    }
+
     public function test_saved_views_are_personal_and_capped(): void
     {
         $a = $this->staff(['triage']);

@@ -24,7 +24,7 @@ class RunRecurringTickets extends Command
                 continue;
             }
             try {
-                $ticket = $service->create($user, ['type' => $row->type, 'title' => $row->title, 'description' => $row->description, 'expected_result' => $row->expected_result, 'details' => json_decode((string) $row->details, true) ?: [], 'end_client_id' => $row->end_client_id]);
+                $ticket = $service->create($user, ['type' => $row->type, 'title' => $row->title, 'description' => $row->description, 'expected_result' => $row->expected_result, 'details' => json_decode((string) $row->details, true) ?: [], 'end_client_id' => $row->end_client_id, 'service' => $row->service, 'service_type' => $row->service_type, 'service_answers' => json_decode((string) $row->service_answers, true) ?: []]);
                 $next = CarbonImmutable::parse($row->next_run_on);
                 do {
                     $next = $row->frequency === 'weekly' ? $next->addWeek() : $next->addMonthNoOverflow();
