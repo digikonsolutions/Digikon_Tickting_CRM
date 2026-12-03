@@ -211,6 +211,29 @@ describe('the team dashboard', () => {
     expect(screen.getByText('Spaces without a team lead')).toBeInTheDocument()
   })
 
+  it('lets a lead approve a task waiting for review, or send it back with a note', async () => {
+    const user = userEvent.setup()
+    const waiting = (id, title) => row({ id, title, status: 'in_review', space: { id: 3, name: 'Web', steps: [] }, list_name: 'Company website', assignees: [{ id: 2, name: 'Mo Member' }] })
+    api.getTeamDashboard.mockResolvedValue(dashboard({
+      sees_team: true, summary: { open: 2, blocked: 0, overdue: 0, due_today: 0, timing_now: 0 }, attention: { blocked: [], overdue: [] }, spaces_without_lead: [],
+      review: [waiting(20, 'Logo'), waiting(21, 'Banner')], my_tasks: { overdue: [], today: [], week: [], later: [], none: [] },
+    }))
+    api.addTeamComment.mockClear()
+    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    expect(await screen.findByText('Waiting for my review (2)')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Approve Logo' }))
+    await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(20, { status: 'done' }))
+
+    await user.click(screen.getByRole('button', { name: 'Send back Banner' }))
+    expect(screen.getByRole('button', { name: 'Send back' })).toBeDisabled()
+    await user.type(screen.getByLabelText(/What should change/), 'Make it bigger')
+    await user.click(screen.getByRole('button', { name: 'Send back' }))
+    await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(21, { status: 'in_progress' }))
+    expect(api.addTeamComment).toHaveBeenCalledWith(21, 'Sent back for changes: Make it bigger')
+    api.getTeamDashboard.mockImplementation(async () => dashboard())
+  })
+
   it('does not show an administrator who is not an employee an empty list of their own tasks', async () => {
     api.getTeamDashboard.mockResolvedValueOnce(dashboard({
       me: null, sees_team: true, summary: { open: 0, blocked: 0, overdue: 0, due_today: 0, timing_now: 0 }, attention: { blocked: [], overdue: [] }, spaces_without_lead: [],

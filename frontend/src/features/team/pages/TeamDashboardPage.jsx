@@ -8,6 +8,7 @@ import { Card, DueText, KpiCard, PageHeader, RelativeTime, Skeleton, Table } fro
 import { formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { MyTasks, QuickAdd } from '../components/MyTasks'
 import { PeriodPicker } from '../components/PeriodPicker'
+import { ReviewQueue } from '../components/ReviewQueue'
 import { taskLink, today } from '../teamTasks'
 import '../team.css'
 
@@ -59,6 +60,8 @@ export function TeamDashboardPage() {
               </ul>
             </Card>
           )}
+
+          {data.sees_team && <ReviewQueue tasks={data.review ?? []} onChanged={reload} />}
 
           {data.sees_team && (data.attention.blocked.length > 0 || data.attention.overdue.length > 0) && (
             <Card title="Needs attention">

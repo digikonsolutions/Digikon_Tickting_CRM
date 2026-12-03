@@ -245,6 +245,27 @@ class TeamTimeTest extends TestCase
         $this->assertSame([], $mine['spaces_without_lead']);
     }
 
+    public function test_a_lead_sees_the_tasks_waiting_for_review_and_can_approve_or_send_one_back(): void
+    {
+        $first = $this->task(['title' => 'Logo']);
+        $second = $this->task(['title' => 'Banner']);
+        $this->task(['title' => 'Not yet']);
+        foreach ([$first, $second] as $task) {
+            $this->actingAs($this->member)->patchJson("/api/team/tasks/{$task->id}", ['status' => 'in_review'])->assertOk();
+        }
+
+        foreach ([$this->lead, $this->admin] as $viewer) {
+            $this->assertEqualsCanonicalizing(['Logo', 'Banner'], array_column($this->actingAs($viewer)->getJson('/api/team/dashboard')->json('review'), 'title'));
+        }
+        $this->assertSame([], $this->actingAs($this->member)->getJson('/api/team/dashboard')->json('review'));
+
+        // Approving finishes it; sending it back moves it to In progress. Either way it leaves the queue.
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$first->id}", ['status' => 'done'])->assertOk();
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$second->id}", ['status' => 'in_progress'])->assertOk();
+        $this->actingAs($this->lead)->postJson("/api/team/tasks/{$second->id}/comments", ['body' => 'Sent back: make the logo bigger'])->assertSuccessful();
+        $this->assertSame([], $this->actingAs($this->lead)->getJson('/api/team/dashboard')->json('review'));
+    }
+
     public function test_the_admin_is_shown_spaces_that_nobody_leads(): void
     {
         // The three starting spaces have no lead yet; the space made in setUp has one.

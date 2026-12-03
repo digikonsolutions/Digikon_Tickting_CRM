@@ -41,6 +41,7 @@ class TeamDashboard
             'working_now' => $led === [] ? [] : $this->workingNow($all, $led),
             'summary' => $led === [] ? null : $this->summary($open, $led),
             'attention' => $led === [] ? ['blocked' => [], 'overdue' => []] : $this->attention($viewer, $open, $led, $standings),
+            'review' => $led === [] ? [] : $this->review($viewer, $open, $led, $standings),
             'spaces_without_lead' => $this->access->isAdmin($viewer) ? $this->spacesWithoutLead($spaces) : [],
             'progress' => $this->progress($open, $spaces),
             'workload' => $led === [] ? [] : $this->workload($open, $spaces, $led),
@@ -243,6 +244,13 @@ class TeamDashboard
             'overdue' => $tasks->filter(fn (TeamTask $t): bool => $t->status !== 'blocked' && $t->due_date !== null && $t->due_date->toDateString() < $today)
                 ->sortBy(fn (TeamTask $t): string => $t->due_date->toDateString())->take(10)->map($row)->values()->all(),
         ];
+    }
+
+    /** Tasks that wait for a lead's decision: in review, in a space this person leads, the longest waiting first. @param Collection<int, TeamTask> $open @param list<int> $led @param array<int, string> $standings @return list<array<string, mixed>> */
+    private function review(User $viewer, Collection $open, array $led, array $standings): array
+    {
+        return $this->unfinished($open, $led)->where('status', 'in_review')->sortBy('updated_at')->take(20)
+            ->map(fn (TeamTask $t): array => $this->row($viewer, $t, $standings))->values()->all();
     }
 
     /** @param Collection<int, TeamTask> $open @param list<int> $led @return Collection<int, TeamTask> */
