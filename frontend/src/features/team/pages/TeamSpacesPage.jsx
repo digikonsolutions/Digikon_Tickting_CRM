@@ -55,13 +55,14 @@ export function TeamSpacesPage() {
                 <div><dt>Members</dt><dd>{space.members.length}</dd></div>
               </dl>
               <div className="team-space-people">
-                <span className="team-avatars">{space.members.slice(0, 5).map((person) => <Avatar key={person.id} name={person.name} size="sm" />)}</span>
-                {leads.length > 0 ? <span className="team-meta">Led by {leads.join(', ')}</span> : <Badge variant="warning">No team lead yet</Badge>}
+                {space.members.length > 0 ? <span className="team-avatars">{space.members.slice(0, 5).map((person) => <Avatar key={person.id} name={person.name} size="sm" />)}</span> : <span className="team-meta">No members yet</span>}
+                {leads.length > 0 && <span className="team-meta">Led by {leads.join(', ')}</span>}
+                {space.members.length > 0 && leads.length === 0 && <Badge variant="warning">No team lead yet</Badge>}
               </div>
-              <div className="team-actions">
+              <div className="team-actions team-space-actions">
                 <Link className="ui-button ui-button-secondary ui-button-sm" to={`/team/spaces/${space.id}`} aria-label={`Open ${space.name}`}>Open</Link>
-                {space.archived ? <Badge>Archived</Badge> : !canManage && <Badge variant="info">{STANDINGS[space.standing]}</Badge>}
                 {canManage && <Button type="button" variant="ghost" size="sm" aria-label={`Manage ${space.name}`} onClick={() => setEditing(space)}>Manage</Button>}
+                {space.archived ? <Badge>Archived</Badge> : !canManage && <Badge variant="info">{STANDINGS[space.standing]}</Badge>}
               </div>
             </Card>
           )

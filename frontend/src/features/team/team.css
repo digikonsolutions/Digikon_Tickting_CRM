@@ -238,3 +238,13 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
   .team-taskrow { grid-template-columns: minmax(0, 1fr) !important; gap: .35rem; padding: .8rem 1rem; }
   .team-taskcell + .team-taskcell::before { content: attr(data-label); display: inline-block; min-width: 6.5rem; color: var(--color-muted); font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 }
+/* Department cards: the same shape whether or not there are members yet, with the actions pinned to the bottom. */
+.team-spaces { align-items: stretch; }
+.team-spaces .ui-card { display: flex; flex-direction: column; }
+.team-spaces .ui-card-body { flex: 1; gap: .75rem; }
+.team-space-stats { gap: .5rem; }
+.team-space-stats > div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .45rem .7rem; }
+.team-space-stats dd { font-size: 1.1rem; }
+.team-space-people { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 1.9rem; }
+.team-space-actions { margin-top: auto; padding-top: .75rem; border-top: 1px solid var(--color-border-soft); }
+.team-space-actions .team-actions, .team-space-actions { justify-content: flex-start; }
