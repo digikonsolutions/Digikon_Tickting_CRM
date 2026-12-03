@@ -32,6 +32,9 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 
 .team-panel { display: flex; flex-direction: column; gap: 1.25rem; }
 .team-panel h3 { margin: 0 0 .5rem; font-size: var(--text-md); }
+/* Seven sections do not fit one line in the panel: they wrap, so none is hidden off to the side. */
+.team-panel .ui-tabs { flex-wrap: wrap; overflow-x: visible; gap: 0 .15rem; }
+.team-panel .ui-tab { padding: .45rem .6rem; }
 
 .team-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 .team-group h3 { margin: .75rem 0 .25rem; font-size: var(--text-sm); color: var(--color-muted); }

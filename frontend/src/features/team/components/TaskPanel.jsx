@@ -152,7 +152,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
           </fieldset>
           <Textarea label="Description" rows={4} maxLength={10000} value={draft.description} onChange={set('description')} />
           <div className="team-actions">
-            <Button type="button" variant="ghost" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>
+            <Button type="button" variant="secondary" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>
             {!showDetails && <span className="team-meta">{detailsSummary}</span>}
           </div>
           {showDetails && <div className="team-fields">
