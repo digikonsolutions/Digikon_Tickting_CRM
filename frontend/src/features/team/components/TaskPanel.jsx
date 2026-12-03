@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
+import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton, Tabs, Textarea, useToast } from '../../../components/ui'
 import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { StatusSelect } from './StatusSelect'
@@ -39,6 +39,8 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
   const [isWarning, setWarning] = useState(false)
   const [isDeleting, setDeleting] = useState(false)
   const [subtitle, setSubtitle] = useState('')
+  const [showDetails, setDetails] = useState(false)
+  const [tab, setTab] = useState(task.parent ? 'checklist' : 'subtasks')
 
   const closed = space.archived || task.list.archived
   const canStatus = !closed && task.permissions.change_status
@@ -104,6 +106,24 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
   const others = task.assignees.filter((person) => !choosable.some((member) => member.id === person.id))
   const toggleAssignee = (id, on) => setDraft({ ...draft, assignee_ids: (on ? [...draft.assignee_ids, id] : draft.assignee_ids.filter((other) => other !== id)).sort((a, b) => a - b) })
 
+  // What is under "Details", in a few words, so closing it does not hide what is set.
+  const detailsSummary = [
+    draft.start_date && `Starts ${draft.start_date}`,
+    draft.repeat_every && repeatLabel(draft.repeat_every),
+    kinds.find((kind) => String(kind.id) === String(draft.team_kind_id))?.name,
+    draft.estimate_hours && `${draft.estimate_hours} h`,
+    draft.tags,
+  ].filter(Boolean).join(' · ') || 'Start date, repeat, kind of work, estimate, tags'
+  const tabs = [
+    ...(task.parent ? [] : [{ id: 'subtasks', label: 'Subtasks', count: task.subtasks_total }]),
+    { id: 'checklist', label: 'Checklist', count: (task.checklist ?? []).length },
+    { id: 'time', label: 'Time', count: (task.time_entries ?? []).length },
+    { id: 'comments', label: 'Comments', count: (task.comments ?? []).length },
+    { id: 'files', label: 'Files', count: (task.files ?? []).length },
+    { id: 'waits', label: 'Waits for', count: (task.waits_for ?? []).length },
+    { id: 'history', label: 'History', count: (task.history ?? []).length },
+  ]
+
   return (
     <div className="team-panel">
       {task.parent && <p><button type="button" className="team-link" onClick={() => onOpen(task.parent.id)}>Back to “{task.parent.title}”</button></p>}
@@ -111,18 +131,32 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
       <form className="ui-form" onSubmit={save} noValidate>
         <fieldset className="team-fields" disabled={closed}>
           <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />
-          <Textarea label="Description" rows={4} maxLength={10000} value={draft.description} onChange={set('description')} />
           <FieldRow>
             <StatusSelect label="Status" steps={setup?.statuses} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'} />
             <Select label="Priority" value={draft.priority} onChange={set('priority')}>
               {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
-          </FieldRow>
-          {baseOf(draft.status) === 'blocked' && <Input label="Blocked by" required maxLength={500} disabled={!canStatus} value={draft.blocked_reason} onChange={set('blocked_reason')} />}
-          <FieldRow>
-            <Input label="Start date" type="date" value={draft.start_date} onChange={set('start_date')} />
             <Input label="Due date" type="date" min={draft.start_date || undefined} value={draft.due_date} onChange={set('due_date')} />
           </FieldRow>
+          {baseOf(draft.status) === 'blocked' && <Input label="Blocked by" required maxLength={500} disabled={!canStatus} value={draft.blocked_reason} onChange={set('blocked_reason')} />}
+          <fieldset className="team-members">
+            <legend>Assigned to</legend>
+            {others.length > 0 && <p className="team-meta">Also: {others.map((person) => person.name).join(', ')}</p>}
+            {choosable.map((person) => (
+              <label key={person.id} className="team-member-row">
+                <input type="checkbox" checked={draft.assignee_ids.includes(person.id)} disabled={!person.is_active && !draft.assignee_ids.includes(person.id)} onChange={(event) => toggleAssignee(person.id, event.target.checked)} />
+                {person.id === userId ? `${person.name} (me)` : person.name}
+              </label>
+            ))}
+            {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This space has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
+          </fieldset>
+          <Textarea label="Description" rows={4} maxLength={10000} value={draft.description} onChange={set('description')} />
+          <div className="team-actions">
+            <Button type="button" variant="ghost" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>
+            {!showDetails && <span className="team-meta">{detailsSummary}</span>}
+          </div>
+          {showDetails && <div className="team-fields">
+          <Input label="Start date" type="date" value={draft.start_date} onChange={set('start_date')} />
           {!task.parent && task.permissions.set_repeat && (
             <Select label="Repeats" value={draft.repeat_every} onChange={set('repeat_every')} helperText={draft.repeat_every ? 'Needs a due date. The next one is made when this is done, or the morning after it was due.' : undefined}>
               <option value="">Does not repeat</option>
@@ -153,17 +187,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
               {lists.filter((list) => !list.archived || list.id === task.list_id).map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
             </Select>
           )}
-          <fieldset className="team-members">
-            <legend>Assigned to</legend>
-            {others.length > 0 && <p className="team-meta">Also: {others.map((person) => person.name).join(', ')}</p>}
-            {choosable.map((person) => (
-              <label key={person.id} className="team-member-row">
-                <input type="checkbox" checked={draft.assignee_ids.includes(person.id)} disabled={!person.is_active && !draft.assignee_ids.includes(person.id)} onChange={(event) => toggleAssignee(person.id, event.target.checked)} />
-                {person.id === userId ? `${person.name} (me)` : person.name}
-              </label>
-            ))}
-            {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This space has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
-          </fieldset>
+          </div>}
         </fieldset>
         <ApiErrorMessage error={failure} />
         {isWarning && (
@@ -174,16 +198,16 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         {!closed && <div className="team-actions"><Button type="submit" loading={busy} disabled={!isDirty || !draft.title.trim()}>Save changes</Button></div>}
       </form>
 
-      <TaskWaits task={task} tasks={tasks} closed={closed} onOpen={onOpen} onChanged={onChanged} />
-
-      <TaskChecklist task={task} closed={closed} onChanged={onChanged} />
-
-      <TaskTime task={task} isAdmin={isAdmin} closed={closed} onChanged={onChanged} />
+      <p className="team-meta">Progress: {task.progress}% · Created by {task.created_by ?? 'someone who has left'}</p>
       {isAdmin && <p><Link className="team-link" to={taskRecordsLink(task.id)}>Snapshots and activity</Link> <span className="team-meta">Only administrators see these.</span></p>}
 
-      <p className="team-meta">Progress: {task.progress}% · Created by {task.created_by ?? 'someone who has left'}</p>
+      <Tabs tabs={tabs} activeTab={tab} onChange={setTab} label="Task sections" />
 
-      {!task.parent && (
+      {tab === 'waits' && <TaskWaits task={task} tasks={tasks} closed={closed} onOpen={onOpen} onChanged={onChanged} />}
+      {tab === 'checklist' && <TaskChecklist task={task} closed={closed} onChanged={onChanged} />}
+      {tab === 'time' && <TaskTime task={task} isAdmin={isAdmin} closed={closed} onChanged={onChanged} />}
+
+      {tab === 'subtasks' && !task.parent && (
         <section>
           <h3>Subtasks {task.subtasks_total > 0 && `(${task.subtasks_done} of ${task.subtasks_total} done)`}</h3>
           <ul className="team-subtasks">
@@ -204,11 +228,11 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         </section>
       )}
 
-      <TaskFiles task={task} closed={closed} onChanged={onChanged} />
+      {tab === 'files' && <TaskFiles task={task} closed={closed} onChanged={onChanged} />}
 
-      <TaskComments task={task} closed={closed} onChanged={onChanged} />
+      {tab === 'comments' && <TaskComments task={task} closed={closed} onChanged={onChanged} />}
 
-      <section>
+      {tab === 'history' && <section>
         <h3>History</h3>
         <ul className="team-history">
           {task.history.map((event) => (
@@ -220,7 +244,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
 
       {!closed && !task.parent && space.permissions.setup && <SaveTemplate task={task} onChanged={onChanged} />}
 
