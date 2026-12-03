@@ -19,7 +19,8 @@ $install = $required ? 'The Digikon browser extension is required: you cannot st
 return [
     // 5.x: the extension has no off switch any more. .2 and .3 say that it is required.
     // 6.x: attendance is also compared with computer activity.
-    'version' => ($presence ? '6' : '5').'.'.($required ? ($snapshots ? 3 : 2) : ($snapshots ? 1 : 0)),
+    // 7.x and 8.x (without and with presence checking): internal team tasks are recorded too, and only administrators see that.
+    'version' => ($presence ? '8' : '7').'.'.($required ? ($snapshots ? 3 : 2) : ($snapshots ? 1 : 0)),
 
     // The first version that tells employees their agency owner can see browser history and work snapshots. An owner
     // sees only what was recorded after the employee accepted this version or a later one (App\Services\AgencyMonitoring).
@@ -31,7 +32,7 @@ return [
 
     // Shown once at login, in place of the full category list below. Keep it short; the detail stays here for the
     // record and for the invite email, but the in-app screen no longer lists every category.
-    'short_summary' => 'As part of working here, Digikon records your sign-ins, work sessions and ticket activity so your work can be reviewed. '.($required ? 'The Digikon browser extension is required to start work. It records browser tab activity, and may take small work snapshots, while you are signed in.' : 'If you install the Digikon browser extension, it may also record browser tab activity, and small work snapshots, while you are signed in.').' Digikon administrators can see this, and so can the owner of the agency you are assigned to, for the time you work for that agency. By continuing, you agree to this.',
+    'short_summary' => 'As part of working here, Digikon records your sign-ins, work sessions and ticket activity so your work can be reviewed. '.($required ? 'The Digikon browser extension is required to start work. It records browser tab activity, and may take small work snapshots, while you are signed in.' : 'If you install the Digikon browser extension, it may also record browser tab activity, and small work snapshots, while you are signed in.').' Digikon administrators can see this, and so can the owner of the agency you are assigned to, for the time you work for that agency, except what is recorded on an internal team task, which only Digikon administrators see. By continuing, you agree to this.',
 
     'categories' => [
         'sign_ins' => [
@@ -60,7 +61,7 @@ return [
         ],
         'browser_history' => [
             'label' => 'Browser tab history',
-            'description' => $install.' and only while you have a ticket or project in progress: when browser tabs are opened, closed, switched or navigated, with the website address (without anything after the "?" or "#"), page title and time spent, linked to that ticket. Nothing is kept outside that time or from private windows. The extension popup shows when recording is on. Digikon administrators can see this, and so can the owner of the agency you are assigned to, for the time you work for that agency and only what is recorded after you accept this notice. Nobody can change it. The extension has no off switch, and nothing is sent until you accept this notice.',
+            'description' => $install.' and only while you have a ticket or project in progress, or a timer running on an internal team task: when browser tabs are opened, closed, switched or navigated, with the website address (without anything after the "?" or "#"), page title and time spent, linked to that ticket or task. Nothing is kept outside that time or from private windows. The extension popup shows when recording is on. Digikon administrators can see this, and so can the owner of the agency you are assigned to, for the time you work for that agency and only what is recorded after you accept this notice. Only Digikon administrators see what is recorded on an internal team task. Nobody can change it. The extension has no off switch, and nothing is sent until you accept this notice.',
         ],
         ...($presence ? ['presence' => [
             'label' => 'Attendance compared with computer activity',
@@ -69,7 +70,7 @@ return [
         // Only present when snapshots are switched on, so the notice always matches what is recorded.
         ...($snapshots ? ['work_snapshots' => [
             'label' => 'Work snapshots',
-            'description' => $install.' whether or not a ticket is in progress: a small picture of the browser tab in front, on any website, taken every few minutes at a random time during working hours (:snapshot_hours). Nothing is taken when you are idle, in a private window, or outside working hours. The extension popup shows when the last picture was taken. Pictures show what is on the page, so avoid opening personal accounts while you work. Digikon administrators can see them, and so can the owner of the agency you are assigned to, for the time you work for that agency and only pictures taken after you accept this notice. They are linked to your ticket when one is in progress and are deleted after :snapshot_days days.',
+            'description' => $install.' whether or not a ticket or team task is in progress: a small picture of the browser tab in front, on any website, taken every few minutes at a random time during working hours (:snapshot_hours). Nothing is taken when you are idle, in a private window, or outside working hours. The extension popup shows when the last picture was taken. Pictures show what is on the page, so avoid opening personal accounts while you work. Digikon administrators can see them, and so can the owner of the agency you are assigned to, for the time you work for that agency and only pictures taken after you accept this notice; only Digikon administrators see pictures taken while you time an internal team task. They are linked to the ticket or team task you are working on, if any, and are deleted after :snapshot_days days.',
         ]] : []),
     ],
 
@@ -80,7 +81,7 @@ return [
         'Camera, microphone or location',
     ],
 
-    'viewers' => 'Digikon administrators, and the owner of the agency you are currently assigned to. The owner sees only the time you work for that agency, including browser tab history and work snapshots recorded after you accept this notice, and never your IP address. You cannot see this data in your own account.',
+    'viewers' => 'Digikon administrators, and the owner of the agency you are currently assigned to. The owner sees only the time you work for that agency, including browser tab history and work snapshots recorded after you accept this notice, never what is recorded on an internal team task, and never your IP address. You cannot see this data in your own account.',
 
     'retention' => 'Records are kept for :retention_days days and then deleted.',
 ];

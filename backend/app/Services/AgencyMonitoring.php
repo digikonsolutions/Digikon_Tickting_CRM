@@ -22,7 +22,7 @@ use Illuminate\Support\Collection;
  * - browser history and snapshots only from the moment the employee accepted a notice that names the agency owner as a
  *   viewer (config monitoring.agency_sharing_since): nothing recorded under an "administrators only" notice is shown;
  * - never anything linked to another agency's project or ticket;
- * - never browser history or snapshots from a moment the employee's timer ran on an internal team task.
+ * - never browser history or snapshots recorded on an internal team task.
  */
 class AgencyMonitoring
 {
@@ -70,13 +70,13 @@ class AgencyMonitoring
     /** @return Builder<BrowserHistoryEvent> */
     public function browsing(int $agencyId, Collection $people): Builder
     {
-        return $this->notTeamTime($this->agencyWork($this->within(BrowserHistoryEvent::query(), 'user_id', 'occurred_at', $people, 'shared_since'), $agencyId), 'browser_history_events', 'occurred_at');
+        return $this->agencyWork($this->within(BrowserHistoryEvent::query(), 'user_id', 'occurred_at', $people, 'shared_since'), $agencyId)->whereNull('team_task_id');
     }
 
     /** @return Builder<WorkSnapshot> */
     public function snapshots(int $agencyId, Collection $people): Builder
     {
-        return $this->notTeamTime($this->agencyWork($this->within(WorkSnapshot::query(), 'user_id', 'captured_at', $people, 'shared_since'), $agencyId), 'work_snapshots', 'captured_at');
+        return $this->agencyWork($this->within(WorkSnapshot::query(), 'user_id', 'captured_at', $people, 'shared_since'), $agencyId)->whereNull('team_task_id');
     }
 
     /** Sign-ins, work sessions and ticket activity: shared since the assignment began, as before. @return Builder<EmployeeActivityLog> */
@@ -96,16 +96,6 @@ class AgencyMonitoring
                 $any->orWhere(fn (Builder $one) => $one->where($who, $id)->where($when, '>=', $person[$from]->utc()->format('Y-m-d H:i:s')));
             }
         });
-    }
-
-    /** Nothing recorded while the person's timer ran on an internal team task. */
-    private function notTeamTime(Builder $query, string $table, string $when): Builder
-    {
-        return $query->whereNotExists(fn ($sub) => $sub->from('time_entries as team_time')
-            ->whereColumn('team_time.user_id', "{$table}.user_id")
-            ->whereNotNull('team_time.team_task_id')->whereNull('team_time.deleted_at')
-            ->whereColumn('team_time.started_at', '<=', "{$table}.{$when}")
-            ->where(fn ($q) => $q->whereNull('team_time.ended_at')->orWhereColumn('team_time.ended_at', '>=', "{$table}.{$when}")));
     }
 
     private function agencyWork(Builder $query, int $agencyId): Builder

@@ -29,6 +29,7 @@ const api = {
   getTeamDashboard: vi.fn(async () => dashboard()),
   startTeamTimer: vi.fn(async () => ({ stopped: false })),
   logTeamTime: vi.fn(async () => ({})),
+  getTeamPerson: vi.fn(async () => ({ person: { id: 4, name: 'Mia Mate' }, period: { key: 'week', from: '2026-11-30', to: '2026-12-06' }, tasks: [], entries: [], total_minutes: 0 })),
 }
 const dashboard = (extra = {}) => ({
   me: { today_minutes: 90, today_team_minutes: 60, week_minutes: 600, week_team_minutes: 120 }, sees_team: false, can_export: false,
@@ -37,11 +38,13 @@ const dashboard = (extra = {}) => ({
   hours: { key: 'week', from: '2026-11-30', to: '2026-12-06', total_minutes: 120, people: [], lists: [] }, ...extra,
 })
 vi.mock('../../auth/authService', () => ({ authService: api, getErrorMessage: (error) => error.message }))
-vi.mock('../../auth/useAuth', () => ({ useAuth: () => ({ user: me }) }))
+const signedIn = { user: me }
+vi.mock('../../auth/useAuth', () => ({ useAuth: () => signedIn }))
 vi.mock('../../components/ui', async (original) => ({ ...(await original()), useToast: () => ({ showToast: () => {} }) }))
 
 const { TeamSpacePage } = await import('./pages/TeamSpacePage')
 const { TeamDashboardPage } = await import('./pages/TeamDashboardPage')
+const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 
 const show = (path = '/team/spaces/3') => render(
   <MemoryRouter initialEntries={[path]}><Routes><Route path="/team/spaces/:id" element={<TeamSpacePage />} /></Routes></MemoryRouter>,
@@ -91,6 +94,22 @@ describe('the team dashboard', () => {
     expect(api.startTeamTimer).toHaveBeenCalledWith(10)
     expect(screen.queryByText('Workload')).not.toBeInTheDocument()
     expect(screen.queryByText('Working now')).not.toBeInTheDocument()
+  })
+})
+
+describe('a person’s page', () => {
+  const open = () => render(<MemoryRouter initialEntries={['/team/people/4']}><Routes><Route path="/team/people/:id" element={<TeamPersonPage />} /></Routes></MemoryRouter>)
+
+  it('offers snapshots and activity to the admin only', async () => {
+    const lead = open()
+    expect(await screen.findByText('Open tasks')).toBeInTheDocument()
+    expect(screen.queryByText('Snapshots and activity')).not.toBeInTheDocument()
+    lead.unmount()
+
+    signedIn.user = { id: 1, name: 'Admin', role: 'admin' }
+    open()
+    expect(await screen.findByRole('link', { name: 'Open their team task records for this period' })).toHaveAttribute('href', '/admin/history?team_person=4&from=2026-11-30&to=2026-12-06')
+    signedIn.user = me
   })
 })
 

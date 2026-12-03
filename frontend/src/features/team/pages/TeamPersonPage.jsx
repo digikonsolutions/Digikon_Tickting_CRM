@@ -1,17 +1,19 @@
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
+import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { Card, DueText, EmptyState, PageHeader, Skeleton, Table } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
 import { formatMinutes } from '../../time/timeEvents'
 import { PeriodPicker } from '../components/PeriodPicker'
-import { statusLabel, taskLink, today } from '../teamTasks'
+import { personRecordsLink, statusLabel, taskLink, today } from '../teamTasks'
 import '../team.css'
 
 /** One member's team tasks and hours, for their team lead or the admin. */
 export function TeamPersonPage() {
   const { id } = useParams()
+  const { user } = useAuth()
   const [range, setRange] = useState(() => ({ period: 'week', date: today() }))
   const { data, error, isLoading } = useAsync(useCallback(() => authService.getTeamPerson(id, range), [id, range]))
   const shown = data && String(data.person.id) === id ? data : null
@@ -42,6 +44,12 @@ export function TeamPersonPage() {
           ]}
         />
       </Card>
+      {user.role === 'admin' && (
+        <Card title="Snapshots and activity">
+          <p><Link className="ui-button ui-button-secondary ui-button-md" to={personRecordsLink(shown.person.id, shown.period.from, shown.period.to)}>Open their team task records for this period</Link></p>
+          <p className="team-meta">Only administrators see these. Opening them is recorded.</p>
+        </Card>
+      )}
       <Card title="Hours">
         <PeriodPicker period={range.period} date={range.date} shown={shown.period} onChange={setRange} />
         <p><strong>{formatMinutes(shown.total_minutes)}</strong> logged on team tasks</p>

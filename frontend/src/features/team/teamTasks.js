@@ -3,6 +3,9 @@ export const PRIORITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'
 export const STANDINGS = { admin: 'Admin', lead: 'Team lead', member: 'Member' }
 
 export const taskLink = (spaceId, taskId) => `/team/spaces/${spaceId}?task=${taskId}`
+// Snapshots and browser activity, on the administrator's history screen.
+export const taskRecordsLink = (taskId) => `/admin/history?team_task_id=${taskId}`
+export const personRecordsLink = (userId, from, to) => `/admin/history?team_person=${userId}&from=${from}&to=${to}`
 
 export const statusLabel = (key) => STATUSES.find(([value]) => value === key)?.[1] ?? key
 

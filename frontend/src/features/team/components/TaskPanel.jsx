@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskTime } from './TaskTime'
-import { draftChanges, openSubtasks, PRIORITIES, STATUSES, toDraft } from '../teamTasks'
+import { draftChanges, openSubtasks, PRIORITIES, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
 export function TaskPanel({ taskId, space, lists, kinds, userId, onOpen, onClose, onChanged }) {
@@ -155,6 +156,7 @@ function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChan
       </form>
 
       <TaskTime task={task} isAdmin={isAdmin} closed={closed} onChanged={onChanged} />
+      {isAdmin && <p><Link className="team-link" to={taskRecordsLink(task.id)}>Snapshots and activity</Link> <span className="team-meta">Only administrators see these.</span></p>}
 
       <p className="team-meta">Progress: {task.progress}% · Created by {task.created_by ?? 'someone who has left'}</p>
 

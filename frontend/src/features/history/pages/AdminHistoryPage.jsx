@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { Alert, Button, Card, FilterChips, Input, PageHeader, Select } from '../../../components/ui'
 import { useAsync } from '../../../hooks/useAsync'
-import { todayStr } from '../../../lib/format'
+import { formatDate, todayStr } from '../../../lib/format'
 import { HistoryOverview } from '../components/HistoryOverview'
 import { HistoryTimeline } from '../components/HistoryTimeline'
 import { SnapshotGallery } from '../components/SnapshotGallery'
@@ -21,7 +21,15 @@ export function AdminHistoryPage() {
   const [page, setPage] = useState(1)
   // Opened from a ticket (?ticket_id=): everything recorded while that ticket was in progress, whatever the date.
   const [params, setParams] = useSearchParams()
-  const ticketId = /^\d+$/.test(params.get('ticket_id') ?? '') ? params.get('ticket_id') : ''
+  const number = (key) => (/^\d+$/.test(params.get(key) ?? '') ? params.get(key) : '')
+  const day = (key) => (/^\d{4}-\d{2}-\d{2}$/.test(params.get(key) ?? '') ? params.get(key) : '')
+  const ticketId = number('ticket_id')
+  // Opened from Team tasks: one task (?team_task_id=), or one person's team task records (?team_person=&from=&to=).
+  const teamTaskId = number('team_task_id')
+  const teamPerson = teamTaskId ? '' : number('team_person')
+  const isTeam = Boolean(teamTaskId || teamPerson)
+  const teamFrom = day('from')
+  const teamTo = day('to')
 
   // Debounce the search box so typing does not fire a request per keystroke.
   useEffect(() => {
@@ -30,13 +38,18 @@ export function AdminHistoryPage() {
   }, [search])
 
   const range = rangeFor(preset, custom)
-  const validRange = Boolean(ticketId) || Boolean(range.from && range.to && range.from <= range.to)
-  const filters = useMemo(
-    () => (ticketId
-      ? { ticket_id: ticketId, employee_id: employeeId, event_type: eventType, q: query }
-      : { from: range.from, to: range.to, employee_id: employeeId, agency_id: agencyId, event_type: eventType, q: query }),
-    [ticketId, range.from, range.to, employeeId, agencyId, eventType, query],
-  )
+  const validRange = Boolean(ticketId) || isTeam || Boolean(range.from && range.to && range.from <= range.to)
+  const filters = useMemo(() => {
+    if (teamTaskId) return { team_task_id: teamTaskId, event_type: eventType, q: query }
+    if (teamPerson) return { team_only: 1, employee_id: teamPerson, from: teamFrom, to: teamTo, event_type: eventType, q: query }
+    if (ticketId) return { ticket_id: ticketId, employee_id: employeeId, event_type: eventType, q: query }
+    return { from: range.from, to: range.to, employee_id: employeeId, agency_id: agencyId, event_type: eventType, q: query }
+  }, [teamTaskId, teamPerson, teamFrom, teamTo, ticketId, range.from, range.to, employeeId, agencyId, eventType, query])
+  const pictures = teamTaskId
+    ? { teamTaskId }
+    : teamPerson
+      ? { teamOnly: true, employeeId: teamPerson, from: teamFrom, to: teamTo }
+      : { employeeId, ticketId, from: ticketId ? '' : range.from, to: ticketId ? '' : range.to }
 
   const loadPeople = useCallback(async () => {
     const [employees, owners] = await Promise.all([
@@ -66,10 +79,20 @@ export function AdminHistoryPage() {
         subtitle="Tab activity reported by employees' browser extension after they accepted the monitoring notice. Read-only."
       />
 
+      {isTeam && (
+        <Alert variant="info" title={teamTaskId ? 'One team task' : 'One person’s team task records'}>
+          {teamTaskId
+            ? `Showing what was recorded while ${events.data?.events?.[0]?.team_task?.title ? `“${events.data.events[0].team_task.title}”` : 'this task'} or its subtasks were timed.`
+            : `Showing what was recorded for ${events.data?.events?.[0]?.employee?.name ?? 'this person'} on team tasks${teamFrom && teamTo ? ` from ${formatDate(teamFrom)} to ${formatDate(teamTo)}` : ''}.`}
+          {' '}Only administrators can see this, and opening it is recorded.
+          <div className="ui-retry"><Button type="button" size="sm" variant="secondary" onClick={() => { setParams({}, { replace: true }); setPage(1) }}>Show all activity</Button></div>
+        </Alert>
+      )}
+
       <Card>
         <div className="history-filters">
-          <FilterChips label="Date range" options={PRESETS} value={preset} onChange={(value) => { setPreset(value); setPage(1) }} />
-          {preset === 'custom' && (
+          {!isTeam && <FilterChips label="Date range" options={PRESETS} value={preset} onChange={(value) => { setPreset(value); setPage(1) }} />}
+          {!isTeam && preset === 'custom' && (
             <div className="history-custom">
               <Input label="From" type="date" value={custom.from} max={custom.to || undefined} onChange={(event) => { setCustom((current) => ({ ...current, from: event.target.value })); setPage(1) }} />
               <Input label="To" type="date" value={custom.to} min={custom.from || undefined} max={todayStr()} onChange={(event) => { setCustom((current) => ({ ...current, to: event.target.value })); setPage(1) }} />
@@ -77,14 +100,14 @@ export function AdminHistoryPage() {
           )}
           <div className="history-filter-grid">
             <Input label="Search websites" type="search" value={search} placeholder="Domain or page title" onChange={(event) => setSearch(event.target.value)} />
-            <Select label="Employee" value={employeeId} onChange={changeFilter(setEmployeeId)}>
+            {!isTeam && <Select label="Employee" value={employeeId} onChange={changeFilter(setEmployeeId)}>
               <option value="">All employees</option>
               {(people.data?.employees ?? []).map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
-            </Select>
-            <Select label="Agency" value={agencyId} onChange={changeFilter(setAgencyId)}>
+            </Select>}
+            {!isTeam && <Select label="Agency" value={agencyId} onChange={changeFilter(setAgencyId)}>
               <option value="">All agencies</option>
               {(people.data?.agencies ?? []).map((agency) => <option key={agency.id} value={agency.id}>{agency.name}</option>)}
-            </Select>
+            </Select>}
             <Select label="Activity type" value={eventType} onChange={changeFilter(setEventType)}>
               {EVENT_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
@@ -103,7 +126,7 @@ export function AdminHistoryPage() {
       )}
       <HistoryOverview summary={summary.data} isLoading={summary.isLoading} />
       <HistoryTimeline data={events.data} error={events.error} isLoading={events.isLoading} reload={events.reload} onPage={setPage} />
-      <SnapshotGallery employeeId={employeeId} ticketId={ticketId} from={ticketId ? '' : range.from} to={ticketId ? '' : range.to} />
+      <SnapshotGallery {...pictures} />
     </section>
   )
 }

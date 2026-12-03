@@ -104,7 +104,7 @@ While signed in as an employee, open `<API address>/browser-history/status` in t
 | `Unauthenticated` | Not signed in on that domain: check `SESSION_DOMAIN` and that app and API share a parent domain |
 | Not authorized (403) | The account is not an employee |
 | `"tracking_allowed": false` | The work activity notice is not accepted |
-| `"recording": false` | No ticket or project is in progress |
+| `"recording": false` | No ticket, project or team task is in progress |
 | The app still says "Connect the browser extension" | Extension older than 1.3.0, or signed in to a different account in that browser |
 | `"snapshots": null` | Snapshots are off, or it is outside `SNAPSHOTS_HOURS_*` in `SNAPSHOTS_TIMEZONE` (default Asia/Karachi) |
 

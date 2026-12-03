@@ -8,10 +8,10 @@ import './snapshots.css'
 // Pictures of the browser tab in front, taken now and then in working hours (only when switched on, never on blocked
 // sites). This is the administrator's gallery (agency owners have their own, in Work history); read-only, and every
 // picture opened is written to the audit log.
-export function SnapshotGallery({ employeeId = '', ticketId = '', from = '', to = '' }) {
+export function SnapshotGallery({ employeeId = '', ticketId = '', teamTaskId = '', teamOnly = false, from = '', to = '' }) {
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState(null)
-  const load = useCallback(() => authService.getWorkSnapshots({ user_id: employeeId, ticket_id: ticketId, from, to }, { page }), [employeeId, ticketId, from, to, page])
+  const load = useCallback(() => authService.getWorkSnapshots({ user_id: employeeId, ticket_id: ticketId, team_task_id: teamTaskId, team_only: teamOnly ? 1 : '', from, to }, { page }), [employeeId, ticketId, teamTaskId, teamOnly, from, to, page])
   const { data, error, isLoading, reload } = useAsync(load)
   const items = data?.snapshots ?? []
 
@@ -27,7 +27,7 @@ export function SnapshotGallery({ employeeId = '', ticketId = '', from = '', to 
               <li key={item.id}>
                 <button type="button" className="sn-card" onClick={() => setOpen(item)} aria-label={`Open snapshot of ${item.employee.name} on ${item.domain}`}>
                   <img src={authService.workSnapshotUrl(item.id)} alt="" loading="lazy" crossOrigin="use-credentials" />
-                  <span className="sn-meta"><strong>{item.employee.name}</strong><small>{item.ticket ? `${item.ticket.key} · ` : ''}{item.domain}</small><small>{formatDateTime(item.captured_at)}</small></span>
+                  <span className="sn-meta"><strong>{item.employee.name}</strong><small>{item.ticket ? `${item.ticket.key} · ` : ''}{item.team_task ? `${item.team_task.title} · ` : ''}{item.domain}</small><small>{formatDateTime(item.captured_at)}</small></span>
                 </button>
               </li>
             ))}
@@ -38,7 +38,7 @@ export function SnapshotGallery({ employeeId = '', ticketId = '', from = '', to 
       {open && (
         <Modal open onClose={() => setOpen(null)} title={`${open.employee.name} · ${open.domain}`} className="sn-modal" footer={null}>
           <img className="sn-full" src={authService.workSnapshotUrl(open.id)} alt={`Snapshot of ${open.domain}${open.title ? `: ${open.title}` : ''}`} crossOrigin="use-credentials" />
-          <p className="sn-caption">{formatDateTime(open.captured_at)}{open.ticket ? ` · ${open.ticket.key} ${open.ticket.title}` : ''}{open.title ? ` · ${open.title}` : ''}</p>
+          <p className="sn-caption">{formatDateTime(open.captured_at)}{open.ticket ? ` · ${open.ticket.key} ${open.ticket.title}` : ''}{open.team_task ? ` · Team task: ${open.team_task.title}` : ''}{open.title ? ` · ${open.title}` : ''}</p>
         </Modal>
       )}
     </Card>

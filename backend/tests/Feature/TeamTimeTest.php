@@ -4,11 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Models\Agency;
-use App\Models\BrowserHistoryEvent;
 use App\Models\TeamTask;
 use App\Models\TimeEntry;
 use App\Models\User;
-use App\Services\AgencyMonitoring;
 use App\Services\PlanHours;
 use App\Services\TimeTracker;
 use Carbon\CarbonImmutable;
@@ -276,13 +274,5 @@ class TeamTimeTest extends TestCase
         $performance = $this->actingAs($owner)->getJson("/api/agency/employees/{$this->member->id}/performance?from=2026-12-01&to=2026-12-02")->assertOk();
         $this->assertEquals(0, $performance->json('totals.logged_hours'));
 
-        foreach (['during' => '2026-12-02 09:30:00', 'after' => '2026-12-02 11:00:00'] as $name => $at) {
-            BrowserHistoryEvent::query()->insert([
-                'user_id' => $this->member->id, 'client_event_id' => $name, 'event_type' => BrowserHistoryEvent::TYPES[0], 'tab_session_id' => 't',
-                'url' => "https://example.test/{$name}", 'domain' => 'example.test', 'occurred_at' => $at,
-            ]);
-        }
-        $people = collect([$this->member->id => ['user' => $this->member, 'since' => CarbonImmutable::parse('2026-11-01'), 'shared_since' => CarbonImmutable::parse('2026-11-01')]]);
-        $this->assertSame(['after'], app(AgencyMonitoring::class)->browsing($agency->id, $people)->pluck('client_event_id')->all());
     }
 }

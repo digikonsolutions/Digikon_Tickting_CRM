@@ -1,10 +1,12 @@
 # Plan: Team tasks, a separate module for the internal team
 
-Status: Stages A (spaces, team leads, lists, tasks, subtasks, history, notifications) and B (time on tasks, dashboards) built; Stages C to F not built. Written 3 December 2026; team lead role, employee parity and snapshots added the same day.
+Status: Stages A (spaces, team leads, lists, tasks, subtasks, history, notifications), B (time on tasks, dashboards) and C (snapshots and activity on tasks) built; Stages D to F not built. Written 3 December 2026; team lead role, employee parity and snapshots added the same day.
 
 Choices made while building Stage A: the three starting spaces and the kinds of work are created by the migration; leads create and rename lists, only the admin archives or restores them; a person removed from a space comes off its tasks.
 
-Choices made while building Stage B: only an employee assigned to a task logs time on it (admin accounts cannot); a task with logged time cannot be deleted; finishing, unassigning or archiving stops the running timer; in workload an estimate shared by several people is split between them; the hours CSV download is for the admin. Agencies are already kept from seeing snapshots and browser records taken while a team task is timed; linking them to the task is still Stage C.
+Choices made while building Stage B: only an employee assigned to a task logs time on it (admin accounts cannot); a task with logged time cannot be deleted; finishing, unassigning or archiving stops the running timer; in workload an estimate shared by several people is split between them; the hours CSV download is for the admin.
+
+Choices made while building Stage C: a running task timer comes before a ticket left in progress; a record keeps its task mark even if the time or task is later removed, so it never reaches an agency; the admin opens records from a task or a person page into the browser history screen, and each opening is written to the audit log (as is each picture); the monitoring notice changed, so its version went up (7.x, or 8.x with presence checking) and employees accept it again before anything more is recorded.
 
 ## 1. Goal
 

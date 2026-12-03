@@ -24,7 +24,7 @@ async function render() {
     state.textContent = 'Paused: accept the work activity notice in Digikon.'
     state.className = 'bad'
   } else if (!status.recording) {
-    state.textContent = 'Not recording: no ticket or project is in progress.'
+    state.textContent = 'Not recording: no ticket, project or team task is in progress.'
   } else {
     const work = status.activeWork
     state.textContent = work ? `Recording for ${work.ticket_key ? `${work.ticket_key} ` : ''}${work.title}.` : 'Recording.'
