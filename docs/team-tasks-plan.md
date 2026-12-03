@@ -1,6 +1,6 @@
 # Plan: Team tasks, a separate module for the internal team
 
-Status: Stages A (spaces, team leads, lists, tasks, subtasks, history, notifications), B (time on tasks, dashboards), C (snapshots and activity on tasks) and D (board, comments, files, checklists, tags) built; Stages E and F not built. Written 3 December 2026; team lead role, employee parity and snapshots added the same day.
+Status: Stages A (spaces, team leads, lists, tasks, subtasks, history, notifications), B (time on tasks, dashboards), C (snapshots and activity on tasks), D (board, comments, files, checklists, tags) and E (calendar, recurring tasks, daily summary, export) built; Stage F not built. Written 3 December 2026; team lead role, employee parity and snapshots added the same day.
 
 Choices made while building Stage A: the three starting spaces and the kinds of work are created by the migration; leads create and rename lists, only the admin archives or restores them; a person removed from a space comes off its tasks.
 
@@ -9,6 +9,10 @@ Choices made while building Stage B: only an employee assigned to a task logs ti
 Choices made while building Stage C: a running task timer comes before a ticket left in progress; a record keeps its task mark even if the time or task is later removed, so it never reaches an agency; the admin opens records from a task or a person page into the browser history screen, and each opening is written to the audit log (as is each picture); the monitoring notice changed, so its version went up (7.x, or 8.x with presence checking) and employees accept it again before anything more is recorded.
 
 Choices made while building Stage D: everyone who can open a space comments, adds files and works the checklist on its tasks; a person removes their own comments and files, a team lead or the admin any; a mention is written as @ and the full name, and reaches members of the space and admins; tags belong to one space and disappear when no task carries them; a checklist does not change progress, which still follows subtasks and status; the board shows all five statuses, and a card moves by dragging or with its status box; files follow the existing upload types and sizes, without zip archives, and at most 50 per task.
+
+Choices made while building Stage E: a team lead or the admin sets a task to repeat (every working day, week, two weeks or month), it needs a due date, and subtasks repeat with their task; the next one is made when the task is finished or the morning after its due date, with the same people, tags, checklist and subtasks, not started and without time, comments or files; missed dates are skipped; deleting the newest task of a series ends it, and an archived list or space makes nothing until restored. The daily summary is one notice in the app (no email) at the morning summary time on working days, for assignees about their own tasks and for leads about their teams. The calendar shows a month of tasks (not subtasks) on their due dates. The task export (CSV, per space) is for the team lead and the admin.
+
+Going live: the server scheduler must be running, or nothing repeats and no summary is sent.
 
 ## 1. Goal
 

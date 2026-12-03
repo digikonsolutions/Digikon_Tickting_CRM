@@ -12,12 +12,14 @@ use App\Models\TeamTask;
 use App\Models\User;
 use App\Services\Team\TeamAccess;
 use App\Services\Team\TeamPresenter;
+use App\Services\Team\TeamTaskExport;
 use App\Services\Team\TeamTasks;
 use App\Services\TimeTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Spaces with their members and leads, the lists inside them, and the admin's kinds of work. */
 class TeamSpaceController extends Controller
@@ -95,6 +97,14 @@ class TeamSpaceController extends Controller
         });
 
         return response()->json(['space' => $this->presenter->space($space->load('members'), 'admin')]);
+    }
+
+    public function export(Request $request, TeamSpace $space, TeamTaskExport $export): StreamedResponse
+    {
+        $standing = $this->access->enterSpace($request->user(), $space);
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can export the tasks.');
+
+        return $export->download($space, $standing);
     }
 
     /** One space with its lists and tasks. */

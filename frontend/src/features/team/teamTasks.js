@@ -1,5 +1,7 @@
 export const STATUSES = [['todo', 'To do'], ['in_progress', 'In progress'], ['in_review', 'In review'], ['blocked', 'Blocked'], ['done', 'Done']]
 export const PRIORITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']]
+export const REPEATS = [['daily', 'Every working day'], ['weekly', 'Every week'], ['two_weeks', 'Every two weeks'], ['monthly', 'Every month']]
+export const repeatLabel = (key) => REPEATS.find(([value]) => value === key)?.[1] ?? key
 export const STANDINGS = { admin: 'Admin', lead: 'Team lead', member: 'Member' }
 
 export const taskLink = (spaceId, taskId) => `/team/spaces/${spaceId}?task=${taskId}`
@@ -14,6 +16,17 @@ export function today(offsetDays = 0) {
   const date = new Date()
   date.setDate(date.getDate() + offsetDays)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export const shiftMonth = (month, by) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7)
+
+/** The days a month's calendar shows: whole weeks, Monday first, as YYYY-MM-DD. */
+export function calendarWeeks(month) {
+  const year = Number(month.slice(0, 4))
+  const index = Number(month.slice(5, 7)) - 1
+  const lead = (new Date(Date.UTC(year, index, 1)).getUTCDay() + 6) % 7
+  const length = new Date(Date.UTC(year, index + 1, 0)).getUTCDate()
+  return Array.from({ length: Math.ceil((lead + length) / 7) * 7 }, (_, i) => new Date(Date.UTC(year, index, 1 - lead + i)).toISOString().slice(0, 10))
 }
 
 export const isOverdue = (task) => Boolean(task.due_date) && task.status !== 'done' && task.due_date < today()
@@ -67,6 +80,7 @@ export function toDraft(task) {
     team_list_id: text(task.list_id),
     start_date: text(task.start_date),
     due_date: text(task.due_date),
+    repeat_every: text(task.repeat_every),
     estimate_hours: text(task.estimate_hours),
     tags: (task.tags ?? []).join(', '),
     assignee_ids: task.assignees.map((person) => person.id).sort((a, b) => a - b),

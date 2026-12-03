@@ -1699,6 +1699,9 @@ export const authService = {
   teamFileUrl(id) {
     return `${API_URL}/team/files/${encodeURIComponent(id)}`
   },
+  teamTasksCsvUrl(spaceId) {
+    return `${API_URL}/team/spaces/${encodeURIComponent(spaceId)}/export`
+  },
   async createTeamKind(name) {
     return request('/team/kinds', { method: 'POST', body: JSON.stringify({ name }) })
   },

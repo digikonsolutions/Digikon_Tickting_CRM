@@ -7,7 +7,7 @@ import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton,
 import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { TaskTime } from './TaskTime'
-import { draftChanges, openSubtasks, PRIORITIES, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
+import { draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
 export function TaskPanel({ taskId, space, lists, kinds, tags, userId, onOpen, onClose, onChanged }) {
@@ -68,7 +68,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
       setSaved(next)
       setDraft(next)
       setWarning(false)
-      showToast('Task saved.')
+      showToast(saved.repeat_every && !result.task.repeat_every && changes.status === 'done' ? 'Task saved. The next one was made.' : 'Task saved.')
       // Finishing a task, or taking someone off it, stops timers on the server.
       if ('status' in changes || 'assignee_ids' in changes) announceTimerChanged()
       onChanged()
@@ -123,6 +123,13 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
             <Input label="Start date" type="date" value={draft.start_date} onChange={set('start_date')} />
             <Input label="Due date" type="date" min={draft.start_date || undefined} value={draft.due_date} onChange={set('due_date')} />
           </FieldRow>
+          {!task.parent && task.permissions.set_repeat && (
+            <Select label="Repeats" value={draft.repeat_every} onChange={set('repeat_every')} helperText={draft.repeat_every ? 'Needs a due date. The next one is made when this is done, or the morning after it was due.' : undefined}>
+              <option value="">Does not repeat</option>
+              {REPEATS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </Select>
+          )}
+          {!task.permissions.set_repeat && task.repeat_every && <p className="team-meta">Repeats: {repeatLabel(task.repeat_every)}. A team lead changes this.</p>}
           <FieldRow>
             <Select label="Kind of work" value={draft.team_kind_id} onChange={set('team_kind_id')}>
               <option value="">None</option>
@@ -194,7 +201,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
         <ul className="team-history">
           {task.history.map((event) => (
             <li key={event.id}>
-              <strong>{event.actor ?? 'Someone'}</strong> {describe(event)} <span className="team-meta"><RelativeTime date={event.at} /></span>
+              <strong>{event.actor ?? (['next_made', 'repeated'].includes(event.action) ? 'The schedule' : 'Someone')}</strong> {describe(event)} <span className="team-meta"><RelativeTime date={event.at} /></span>
               {event.action === 'changed' && (
                 <ul>{event.changes.map((change) => <li key={change.field}>{change.field}{'from' in change || 'to' in change ? `: ${change.from ?? 'none'} → ${change.to ?? 'none'}` : ' changed'}</li>)}</ul>
               )}
@@ -207,7 +214,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
         <div className="team-actions">
           {isDeleting ? (
             <>
-              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? This cannot be undone.</span>
+              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? {task.repeat_every && 'It will not repeat any more. '}This cannot be undone.</span>
               <Button type="button" variant="danger" size="sm" loading={busy} onClick={remove}>Delete</Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(false)}>Keep it</Button>
             </>
@@ -220,6 +227,8 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
 
 function describe(event) {
   if (event.action === 'created') return 'created the task'
+  if (event.action === 'next_made') return `made the next one, due ${event.changes[0]?.to}`
+  if (event.action === 'repeated') return `made this task from the repeating one due ${event.changes[0]?.to}`
   if (event.action === 'subtask_added') return `added the subtask “${event.changes[0]?.to}”`
   if (event.action === 'subtask_deleted') return `deleted the subtask “${event.changes[0]?.from}”`
   const item = event.changes[0]?.to ?? event.changes[0]?.from

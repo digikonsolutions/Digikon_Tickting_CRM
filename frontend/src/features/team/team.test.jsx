@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { draftChanges, filterTasks, NO_FILTERS, toDraft } from './teamTasks'
+import { calendarWeeks, draftChanges, filterTasks, NO_FILTERS, shiftMonth, today, toDraft } from './teamTasks'
 
 const me = { id: 2, name: 'Mo Member', role: 'employee' }
 const row = (extra) => ({
@@ -22,6 +22,7 @@ const payload = () => ({
 })
 const api = {
   teamHoursCsvUrl: () => '#',
+  teamTasksCsvUrl: (id) => `/export/${id}`,
   getTeamSpace: vi.fn(async () => payload()),
   getTeamTask: vi.fn(async () => ({ task: { ...row(), description: null, list: { id: 5, name: 'Company website', archived: false }, parent: null, created_by: 'Lena Lead', history: [], time_entries: [], checklist: [{ id: 7, title: 'Test on a phone', done: false }], files: [], comments: [], mentionable: ['Lena Lead'] } })),
   updateTeamChecklistItem: vi.fn(async () => ({})),
@@ -150,5 +151,44 @@ describe('team task helpers', () => {
   it('sends only what changed', () => {
     const before = toDraft(row({ due_date: '2027-01-02' }))
     expect(draftChanges(before, { ...before, due_date: '', estimate_hours: '2.5', tags: 'shop, , urgent fix ' })).toEqual({ due_date: null, estimate_hours: 2.5, tags: ['shop', 'urgent fix'] })
+  })
+})
+
+describe('planning', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('lays a month out in whole weeks starting on Monday', () => {
+    const march = calendarWeeks('2027-03')
+    expect([march[0], march.at(-1), march.length]).toEqual(['2027-03-01', '2027-04-04', 35])
+    expect(calendarWeeks('2027-01')[0]).toBe('2026-12-28')
+    expect([shiftMonth('2027-01', -1), shiftMonth('2026-12', 1)]).toEqual(['2026-12', '2027-01'])
+  })
+
+  it('shows tasks on their due dates, finished ones too, and opens one', async () => {
+    const user = userEvent.setup()
+    api.getTeamSpace.mockResolvedValueOnce({ ...payload(), tasks: [row({ due_date: today() }), row({ id: 11, title: 'Finished today', status: 'done', due_date: today() }), row({ id: 12, title: 'Someday' })] })
+    show('/team/spaces/3?view=calendar')
+    expect(await screen.findByText('2 tasks are due this month. 1 without a due date is not on the calendar.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Someday' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Export tasks (CSV)' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Finished today' }))
+    expect(api.getTeamTask).toHaveBeenCalledWith(11)
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(screen.getByText(/Nothing is due this month/)).toBeInTheDocument()
+  })
+
+  it('gives a lead the export and the repeat setting', async () => {
+    const user = userEvent.setup()
+    const lead = payload()
+    lead.space = { ...lead.space, standing: 'lead', permissions: { manage: false, create_list: true, assign_others: true, export: true } }
+    api.getTeamSpace.mockResolvedValue(lead)
+    const detail = await api.getTeamTask()
+    api.getTeamTask.mockResolvedValue({ task: { ...detail.task, due_date: '2027-03-05', repeat_every: null, permissions: { change_status: true, set_repeat: true } } })
+    api.updateTeamTask.mockResolvedValueOnce({ task: { ...detail.task, due_date: '2027-03-05', repeat_every: 'weekly' } })
+    show('/team/spaces/3?task=10')
+    expect(await screen.findByRole('link', { name: 'Export tasks (CSV)' })).toHaveAttribute('href', '/export/3')
+    await user.selectOptions(await screen.findByLabelText('Repeats'), 'weekly')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(10, { repeat_every: 'weekly' }))
   })
 })

@@ -107,6 +107,7 @@ class TeamTaskController extends Controller
             'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'estimate_hours' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999'],
             'blocked_reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'repeat_every' => ['sometimes', 'nullable', Rule::in(array_keys(TeamTask::REPEATS))],
             'assignee_ids' => ['sometimes', 'array', 'max:50'],
             'assignee_ids.*' => ['integer'],
             'tags' => ['sometimes', 'array', 'max:10'],

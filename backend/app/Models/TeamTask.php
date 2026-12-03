@@ -15,12 +15,15 @@ class TeamTask extends Model
 
     public const PRIORITIES = ['low' => 'Low', 'normal' => 'Normal', 'high' => 'High', 'urgent' => 'Urgent'];
 
+    public const REPEATS = ['daily' => 'Every working day', 'weekly' => 'Every week', 'two_weeks' => 'Every two weeks', 'monthly' => 'Every month'];
+
     /** Progress of a task without subtasks. */
     private const STATUS_PROGRESS = ['todo' => 0, 'in_progress' => 40, 'blocked' => 40, 'in_review' => 80, 'done' => 100];
 
     protected $fillable = [
         'team_list_id', 'parent_id', 'title', 'description', 'team_kind_id', 'status', 'priority', 'start_date',
         'due_date', 'estimate_hours', 'blocked_reason', 'created_by_id', 'completed_at',
+        'repeat_every', 'repeat_day',
     ];
 
     protected $attributes = ['status' => 'todo', 'priority' => 'normal'];

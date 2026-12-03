@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DueText, PriorityBadge, Select } from '../../../components/ui'
-import { STATUSES } from '../teamTasks'
+import { repeatLabel, STATUSES } from '../teamTasks'
 import { TaskTags } from './TaskTags'
 import { TaskTimerButton } from './TaskTimerButton'
 
@@ -36,6 +36,7 @@ export function TeamBoard({ tasks, archived, busy, onOpen, onMove }) {
                 const counts = [
                   task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`,
                   task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`,
+                  task.repeat_every && repeatLabel(task.repeat_every),
                 ].filter(Boolean).join(' · ')
                 return (
                   <li

@@ -22,22 +22,25 @@ class TeamTasks
     private const LABELS = [
         'title' => 'Title', 'description' => 'Description', 'team_kind_id' => 'Kind of work', 'status' => 'Status',
         'priority' => 'Priority', 'start_date' => 'Start date', 'due_date' => 'Due date', 'estimate_hours' => 'Estimate',
-        'blocked_reason' => 'Blocked reason', 'team_list_id' => 'List',
+        'blocked_reason' => 'Blocked reason', 'team_list_id' => 'List', 'repeat_every' => 'Repeats',
     ];
 
-    public function __construct(private TeamAccess $access, private TimeTracker $time) {}
+    public function __construct(private TeamAccess $access, private TimeTracker $time, private TeamRepeats $repeats) {}
 
     /** @param array<string, mixed> $data validated task fields, optionally with assignee_ids */
     public function create(User $actor, TeamList $list, string $standing, array $data, ?TeamTask $parent = null): TeamTask
     {
         $ids = $this->ids($data['assignee_ids'] ?? []);
         $this->checkAssignees($actor, $list, $standing, [], $ids);
-        $data = $this->settle(new TeamTask, $data);
+        $new = new TeamTask(['parent_id' => $parent?->id]);
+        $this->checkRepeat($new, $standing, $data);
+        $data = $this->settle($new, $data);
 
         $task = DB::transaction(function () use ($actor, $list, $data, $ids, $parent): TeamTask {
             $task = TeamTask::create([
                 ...collect($data)->only(array_keys(self::LABELS))->all(),
                 'completed_at' => $data['status'] === 'done' ? now() : null,
+                'repeat_day' => $data['repeat_day'] ?? null,
                 'team_list_id' => $list->id,
                 'parent_id' => $parent?->id,
                 'created_by_id' => $actor->id,
@@ -77,11 +80,12 @@ class TeamTasks
             }
         }
 
+        $this->checkRepeat($task, $standing, $data);
         $data = $this->settle($task, $data);
         $oldStatus = $task->status;
 
         DB::transaction(function () use ($actor, $task, $data, $before, $after): void {
-            $task->fill(collect($data)->only(array_keys(self::LABELS))->all());
+            $task->fill(collect($data)->only([...array_keys(self::LABELS), 'repeat_day'])->all());
             $changes = $this->changes($task);
             $task->save();
             if (isset($changes['List'])) {
@@ -105,6 +109,10 @@ class TeamTasks
             // A finished task stops every timer on it; someone taken off it stops theirs.
             if (isset($data['status']) && $task->status === 'done') {
                 $this->time->stopForTeamTasks([$task->id], 'task_done');
+                // Finishing a repeating task brings the next one straight away.
+                if ($task->repeat_every !== null) {
+                    $this->repeats->makeNext($task, $actor);
+                }
             }
             $off = array_values(array_diff($before, $after));
             if ($off !== []) {
@@ -202,11 +210,36 @@ class TeamTasks
         }
         $data['status'] = $status;
 
+        $every = array_key_exists('repeat_every', $data) ? $data['repeat_every'] : $task->repeat_every;
+        if ($every !== null) {
+            if (! $due) {
+                throw ValidationException::withMessages(['due_date' => 'A repeating task needs a due date.']);
+            }
+            // A new rhythm or a new date sets the day of the month the series aims for.
+            if (! $task->exists || $every !== $task->repeat_every || $due !== $task->due_date?->toDateString()) {
+                $data['repeat_day'] = (int) substr($due, 8, 2);
+            }
+        } else {
+            $data['repeat_day'] = null;
+        }
+
         if ($task->exists && $status !== $task->status) {
             $task->completed_at = $status === 'done' ? now() : null;
         }
 
         return $data;
+    }
+
+    /** Repeating work is planning, so the lead or the admin sets it, on a task and not on a step of one. @param array<string, mixed> $data */
+    private function checkRepeat(TeamTask $task, string $standing, array $data): void
+    {
+        if (! array_key_exists('repeat_every', $data) || $data['repeat_every'] === $task->repeat_every) {
+            return;
+        }
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can change how a task repeats.');
+        if ($data['repeat_every'] !== null && $task->parent_id !== null) {
+            throw ValidationException::withMessages(['repeat_every' => 'A subtask repeats with its task.']);
+        }
     }
 
     /** @param list<int> $before @param list<int> $after */
@@ -252,6 +285,7 @@ class TeamTasks
 
         return match ($key) {
             'status' => TeamTask::STATUSES[$value] ?? (string) $value,
+            'repeat_every' => TeamTask::REPEATS[$value] ?? (string) $value,
             'priority' => TeamTask::PRIORITIES[$value] ?? (string) $value,
             'team_kind_id' => TeamKind::find($value)?->name,
             'team_list_id' => TeamList::find($value)?->name,

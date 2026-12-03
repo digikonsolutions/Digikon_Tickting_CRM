@@ -39,6 +39,7 @@ class TeamPresenter
                 'manage' => $standing === 'admin',
                 'create_list' => $this->access->leads($standing) && $space->archived_at === null,
                 'assign_others' => $this->access->leads($standing),
+                'export' => $this->access->leads($standing),
             ],
         ];
     }
@@ -69,6 +70,7 @@ class TeamPresenter
             'due_date' => $task->due_date?->toDateString(),
             'estimate_hours' => $task->estimate_hours,
             'blocked_reason' => $task->blocked_reason,
+            'repeat_every' => $task->repeat_every,
             'progress' => $task->progress(),
             'subtasks_total' => $task->subtasks->count(),
             'subtasks_done' => $task->subtasks->where('status', 'done')->count(),
@@ -84,6 +86,7 @@ class TeamPresenter
                 'start_timer' => $mine && $task->status !== 'done',
                 'change_status' => $this->access->canChangeStatus($viewer, $task, $standing),
                 'delete' => $this->access->canDelete($viewer, $task, $standing),
+                'set_repeat' => $this->access->leads($standing) && $task->parent_id === null,
             ],
         ];
     }

@@ -12,8 +12,9 @@ import { StatusModal } from '../components/StatusModal'
 import { TaskPanel } from '../components/TaskPanel'
 import { TaskTags } from '../components/TaskTags'
 import { TeamBoard } from '../components/TeamBoard'
+import { TeamCalendar } from '../components/TeamCalendar'
 import { TaskTimerButton } from '../components/TaskTimerButton'
-import { filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, statusLabel, STATUSES } from '../teamTasks'
+import { filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, repeatLabel, statusLabel, STATUSES } from '../teamTasks'
 import '../team.css'
 
 /** One space: its tasks as a list, with filters, adding in place and the task panel. */
@@ -27,7 +28,7 @@ function Space({ id }) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
-  const view = params.get('view') === 'board' ? 'board' : 'list'
+  const view = ['board', 'calendar'].includes(params.get('view')) ? params.get('view') : 'list'
   const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id), [id]))
   const [filters, setFilters] = useState(NO_FILTERS)
   const [title, setTitle] = useState('')
@@ -53,11 +54,11 @@ function Space({ id }) {
   const openLists = lists.filter((list) => !list.archived)
   const chosen = lists.find((list) => String(list.id) === filters.list) ?? null
   const addTo = chosen ? (chosen.archived ? null : chosen) : openLists.find((list) => String(list.id) === target) ?? openLists[0] ?? null
-  // The board's columns are the statuses, so it shows them all.
-  const shown = filterTasks(tasks, view === 'board' ? { ...filters, status: 'all' } : filters, user.id)
+  // The board's columns are the statuses, and the calendar is arranged by date, so those filters are for the list.
+  const shown = filterTasks(tasks, view === 'list' ? filters : { ...filters, status: 'all', ...(view === 'calendar' ? { due: 'all' } : {}) }, user.id)
   const openTaskId = Number(params.get('task')) || null
   const set = (key) => (event) => setFilters({ ...filters, [key]: event.target.value })
-  const address = (nextView, taskId) => setParams({ ...(nextView === 'board' ? { view: 'board' } : {}), ...(taskId ? { task: String(taskId) } : {}) }, { replace: true })
+  const address = (nextView, taskId) => setParams({ ...(nextView !== 'list' ? { view: nextView } : {}), ...(taskId ? { task: String(taskId) } : {}) }, { replace: true })
   const openTask = (taskId) => address(view, taskId)
 
   async function run(action) {
@@ -108,7 +109,7 @@ function Space({ id }) {
         <div>
           <button type="button" className="team-link team-title" onClick={() => openTask(task.id)}>{task.title}</button>
           <span className="team-meta">
-            {[!chosen && lists.find((list) => list.id === task.list_id)?.name, task.kind?.name, task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`, task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`].filter(Boolean).join(' · ')}
+            {[!chosen && lists.find((list) => list.id === task.list_id)?.name, task.kind?.name, task.repeat_every && repeatLabel(task.repeat_every), task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`, task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`].filter(Boolean).join(' · ')}
           </span>
           <TaskTags tags={task.tags} />
           {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
@@ -144,6 +145,7 @@ function Space({ id }) {
         subtitle={space.description ?? undefined}
         action={(
           <div className="team-actions">
+            {space.permissions.export && <a className="team-link" href={authService.teamTasksCsvUrl(space.id)}>Export tasks (CSV)</a>}
             {space.permissions.create_list && <Button type="button" variant="secondary" onClick={() => setListEditing(null)}>New list</Button>}
             {space.permissions.manage && <Button type="button" variant="secondary" onClick={() => setManaging(true)}>Members</Button>}
           </div>
@@ -152,7 +154,7 @@ function Space({ id }) {
       <p className="team-meta">{space.members.length === 0 ? 'No members yet.' : space.members.map((person) => (person.is_lead ? `${person.name} (team lead)` : person.name)).join(', ')}</p>
 
       <div className="team-actions" role="group" aria-label="View">
-        {[['list', 'List'], ['board', 'Board']].map(([key, label]) => (
+        {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar']].map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
         ))}
       </div>
@@ -189,13 +191,15 @@ function Space({ id }) {
             {tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
           </Select>
         )}
-        <Select label="Due date" value={filters.due} onChange={set('due')}>
-          <option value="all">Any</option>
-          <option value="overdue">Overdue</option>
-          <option value="today">Today</option>
-          <option value="week">Next 7 days</option>
-          <option value="none">No date</option>
-        </Select>
+        {view !== 'calendar' && (
+          <Select label="Due date" value={filters.due} onChange={set('due')}>
+            <option value="all">Any</option>
+            <option value="overdue">Overdue</option>
+            <option value="today">Today</option>
+            <option value="week">Next 7 days</option>
+            <option value="none">No date</option>
+          </Select>
+        )}
       </div>
 
       {chosen && (
@@ -227,6 +231,8 @@ function Space({ id }) {
         <EmptyState title="No lists yet">{space.permissions.create_list ? 'Create a list, then add tasks to it.' : 'A team lead creates the lists tasks are added to.'}</EmptyState>
       ) : chosen?.archived ? (
         <EmptyState title="This list is archived">Restore it to see its tasks.</EmptyState>
+      ) : view === 'calendar' ? (
+        <TeamCalendar tasks={shown} onOpen={openTask} />
       ) : view === 'board' ? (
         <TeamBoard tasks={shown} archived={space.archived} busy={busy} onOpen={openTask} onMove={changeStatus} />
       ) : (
