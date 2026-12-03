@@ -92,7 +92,7 @@ class TeamSpaceController extends Controller
                 app(TimeTracker::class)->stopForTeamTasks($space->tasks()->pluck('team_tasks.id'), 'task_archived');
             }
             if (array_key_exists('members', $data)) {
-                $this->setMembers($request->user(), $space, $data['members'] ?? []);
+                $this->setMembers($request->user(), $space, $data['members'] ?? [], $data['hand_over_to'] ?? null);
             }
         });
 
@@ -208,12 +208,20 @@ class TeamSpaceController extends Controller
             'members' => ['sometimes', 'nullable', 'array', 'max:200'],
             'members.*.user_id' => ['required', 'integer', 'distinct'],
             'members.*.is_lead' => ['sometimes', 'boolean'],
+            'hand_over_to' => ['sometimes', 'nullable', 'integer'],
         ];
     }
 
     /** Replaces the membership of a space. Internal people only; a deactivated member may stay but cannot be newly added. @param list<array{user_id: int, is_lead?: bool}> $members */
-    private function setMembers(User $actor, TeamSpace $space, array $members): void
+    private function setMembers(User $actor, TeamSpace $space, array $members, ?int $handOverTo = null): void
     {
+        $handTo = null;
+        if ($handOverTo !== null) {
+            $handTo = $this->eligible()->find($handOverTo);
+            if ($handTo === null || ! array_key_exists($handOverTo, collect($members)->mapWithKeys(fn (array $row): array => [(int) $row['user_id'] => true])->all())) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['hand_over_to' => 'Hand the tasks to an active person who stays in this space.']);
+            }
+        }
         $current = $space->members()->pluck('users.id')->all();
         $wanted = collect($members)->mapWithKeys(fn (array $row): array => [(int) $row['user_id'] => ['is_lead' => (bool) ($row['is_lead'] ?? false)]])->all();
         $added = array_values(array_diff(array_keys($wanted), $current));
@@ -222,7 +230,7 @@ class TeamSpaceController extends Controller
         }
 
         $space->members()->sync($wanted);
-        app(TeamTasks::class)->release($actor, $space->id, array_values(array_diff($current, array_keys($wanted))));
+        app(TeamTasks::class)->release($actor, $space->id, array_values(array_diff($current, array_keys($wanted))), $handTo);
     }
 
     /** @return list<array{id: int, name: string}> */

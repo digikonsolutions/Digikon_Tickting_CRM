@@ -259,6 +259,28 @@ class TeamTasksTest extends TestCase
         $this->actingAs($this->member)->getJson("/api/team/tasks/{$task->id}")->assertNotFound();
     }
 
+    public function test_open_tasks_of_someone_who_leaves_can_be_handed_to_a_person_who_stays(): void
+    {
+        $open = $this->task($this->lead, ['assignee_ids' => [$this->member->id]]);
+        $finished = $this->task($this->lead, ['title' => 'Old one', 'assignee_ids' => [$this->member->id]]);
+        $this->patchTask($this->lead, $finished, ['status' => 'done'])->assertOk();
+        $stay = [['user_id' => $this->lead->id, 'is_lead' => true], ['user_id' => $this->mate->id]];
+        $url = "/api/team/spaces/{$this->space->id}";
+
+        // Only a person who stays, and who is active, can receive the work.
+        $this->actingAs($this->admin)->patchJson($url, ['members' => $stay, 'hand_over_to' => $this->member->id])->assertUnprocessable()->assertJsonValidationErrors('hand_over_to');
+        $this->actingAs($this->admin)->patchJson($url, ['members' => $stay, 'hand_over_to' => $this->outsider->id])->assertUnprocessable();
+        $this->assertSame([$this->member->id], $open->assignees()->pluck('users.id')->all());
+
+        Notification::fake();
+        $this->actingAs($this->admin)->patchJson($url, ['members' => $stay, 'hand_over_to' => $this->mate->id])->assertOk();
+
+        $this->assertSame([$this->mate->id], $open->assignees()->pluck('users.id')->all());
+        $this->assertSame([], $finished->assignees()->pluck('users.id')->all(), 'a finished task is not handed on');
+        $this->assertSame('Mia Mate', $open->events()->latest('id')->first()->changes[0]['to']);
+        Notification::assertSentTo($this->mate, TeamTaskNotice::class);
+    }
+
     public function test_archiving_hides_without_erasing(): void
     {
         $task = $this->task($this->lead);

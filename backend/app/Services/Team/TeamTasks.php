@@ -163,7 +163,7 @@ class TeamTasks
     }
 
     /** Takes people who left a space off its tasks, and says so in each task's history. @param list<int> $userIds */
-    public function release(User $actor, int $spaceId, array $userIds): void
+    public function release(User $actor, int $spaceId, array $userIds, ?User $handTo = null): void
     {
         if ($userIds === []) {
             return;
@@ -171,15 +171,27 @@ class TeamTasks
         $tasks = TeamTask::query()
             ->whereHas('list', fn ($q) => $q->where('team_space_id', $spaceId))
             ->whereHas('assignees', fn ($q) => $q->whereIn('users.id', $userIds))
-            ->with('assignees')->get();
+            ->with('assignees', 'list.space')->get();
 
+        $given = collect();
         foreach ($tasks as $task) {
             $before = $task->assignees->pluck('id')->all();
             $after = array_values(array_diff($before, $userIds));
+            // Work that is still open goes to the person chosen, so it never ends up with nobody.
+            if ($handTo !== null && $task->status !== 'done' && ! in_array($handTo->id, $after, true)) {
+                $after[] = $handTo->id;
+                $given->push($task);
+            }
             $task->assignees()->sync($after);
             $task->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => [['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)]]]);
         }
         $this->time->stopForTeamTasks($tasks->pluck('id'), 'unassigned', $userIds);
+        if ($handTo !== null && $given->isNotEmpty()) {
+            $count = $given->count();
+            $this->tell($actor, $given->first(), collect([$handTo]), 'Tasks were handed over to you', $count === 1
+                ? "{$actor->name} gave you \"{$given->first()->title}\"."
+                : "{$actor->name} gave you {$count} open tasks, among them \"{$given->first()->title}\".");
+        }
     }
 
     /**
