@@ -6,6 +6,8 @@ import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, CopyButton, FormActions, FormSection, Input, LifecyclePriorityBadge, PageHeader, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { FilePicker, uploadErrorMessage } from '../../briefs'
+import { Answer } from '../../services/ServiceFields'
+import '../../services/services.css'
 import '../support.css'
 
 // One draft per person, so people who share a browser never see each other's unfinished ticket.
@@ -13,7 +15,7 @@ const draftKey = (userId) => `support-ticket-draft:${userId ?? 'anonymous'}`
 const readDraft = (key) => { try { return JSON.parse(window.localStorage.getItem(key) ?? 'null') } catch { return null } }
 const writeDraft = (key, value) => { try { window.localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage blocked: the form still works */ } }
 const clearDraft = (key) => { try { window.localStorage.removeItem(key) } catch { /* nothing to clear */ } }
-const BLANK = { type: '', title: '', description: '', expected_result: '', service: '', end_client_id: '', related_project_id: '', requested_deadline: '', details: {}, impact: { live_broken: false, revenue_affected: false, workaround: false }, priority: '', links: [] }
+const BLANK = { type: '', title: '', description: '', expected_result: '', service: '', service_type: '', service_answers: {}, end_client_id: '', related_project_id: '', requested_deadline: '', details: {}, impact: { live_broken: false, revenue_affected: false, workaround: false }, priority: '', links: [] }
 
 // One page, no wizard: choose what you need, answer the questions that type needs, add evidence, review and send.
 export function AgencySupportNewPage() {
@@ -77,6 +79,10 @@ export function AgencySupportNewPage() {
   }, [values.title, values.description])
 
   const priority = values.priority || hint?.priority || 'normal'
+  // Web and ads services ask a few questions of their own; a service with one kind of request needs no second choice.
+  const kinds = form.data?.service_questions?.[values.service] ?? []
+  const kind = kinds.length === 1 ? kinds[0] : kinds.find((item) => item.key === values.service_type)
+  const setAnswer = (key) => (value) => set({ service_answers: { ...values.service_answers, [key]: value } })
   const projects = useMemo(() => form.data?.projects ?? [], [form.data])
   const missing = [
     ['Subject', values.title], ['Description', values.description], ['Expected result', values.expected_result],
@@ -90,7 +96,8 @@ export function AgencySupportNewPage() {
     setError(null)
     const body = {
       type: values.type, title: values.title.trim(), description: values.description.trim(), expected_result: values.expected_result.trim(), details: values.details, impact: values.impact,
-      ...(values.service ? { service: values.service } : {}), ...(values.end_client_id ? { end_client_id: Number(values.end_client_id) } : {}),
+      ...(values.service ? { service: values.service } : {}),
+      ...(kind ? { service_type: kind.key, service_answers: Object.fromEntries(Object.entries(values.service_answers ?? {}).filter(([, value]) => value && value.length > 0)) } : {}), ...(values.end_client_id ? { end_client_id: Number(values.end_client_id) } : {}),
       ...(values.related_project_id ? { related_project_id: Number(values.related_project_id) } : {}), ...(values.requested_deadline ? { requested_deadline: values.requested_deadline } : {}),
       ...(values.priority ? { priority: values.priority } : {}), ...(values.type === 'critical_incident' ? { confirm_urgent: true } : {}),
     }
@@ -161,9 +168,15 @@ export function AgencySupportNewPage() {
                   <Select label="Related project" value={values.related_project_id} onChange={(event) => set({ related_project_id: event.target.value })} error={fieldError('related_project_id')}>
                     <option value="">None</option>{projects.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
                   </Select>
-                  <Select label="Service" value={values.service} onChange={(event) => set({ service: event.target.value })} error={fieldError('service')}>
+                  <Select label="Service" value={values.service} onChange={(event) => set({ service: event.target.value, service_type: '', service_answers: {} })} error={fieldError('service')}>
                     <option value="">Not sure</option>{(form.data.services ?? []).map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
                   </Select>
+                  {kinds.length > 1 && (
+                    <Select label="What do you need exactly?" value={values.service_type} onChange={(event) => set({ service_type: event.target.value, service_answers: {} })} error={fieldError('service_type')}>
+                      <option value="">Not sure</option>{kinds.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                    </Select>
+                  )}
+                  {kind?.fields.map((field) => <Answer key={`${kind.key}-${field.key}`} idPrefix="support-service" field={{ ...field, required: false }} value={values.service_answers?.[field.key]} onChange={setAnswer(field.key)} error={fieldError(`service_answers.${field.key}`)} />)}
                   <Input label="Subject" required maxLength={160} value={values.title} onChange={(event) => set({ title: event.target.value })} error={fieldError('title')} />
                   <Textarea label="Description" required rows={5} maxLength={10000} value={values.description} onChange={(event) => set({ description: event.target.value })} error={fieldError('description')} />
                   <Textarea label="Expected result" required rows={3} maxLength={5000} value={values.expected_result} onChange={(event) => set({ expected_result: event.target.value })} error={fieldError('expected_result')} helperText="What should happen when this is done or fixed?" />

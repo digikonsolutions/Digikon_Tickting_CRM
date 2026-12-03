@@ -121,6 +121,22 @@ class SharedTeamTicketTest extends TestCase
         $this->as($this->u['owner'])->getJson("/api/tickets/{$ticket->id}/time")->assertNotFound();
     }
 
+    public function test_a_web_or_ads_ticket_asks_its_own_questions_and_keeps_the_answers(): void
+    {
+        $form = $this->as($this->u['owner'])->getJson('/api/agency/support/form')->assertOk();
+        $this->assertSame(['web_new', 'web_changes'], array_column($form->json('service_questions.web'), 'key'));
+        $this->assertSame(['meta_ads'], array_column($form->json('service_questions.meta_ads'), 'key'));
+        $this->assertNull($form->json('service_questions.ghl'));
+
+        $body = ['type' => 'technical_support', 'service' => 'meta_ads', 'title' => 'Ads', 'description' => 'Leads please.', 'expected_result' => 'Leads.', 'details' => ['goal' => 'Receive leads'], 'service_type' => 'meta_ads'];
+        $this->postJson('/api/agency/support/tickets', [...$body, 'service_answers' => ['goal' => 'nonsense']])->assertUnprocessable()->assertJsonValidationErrors('service_answers.goal');
+        $this->postJson('/api/agency/support/tickets', [...$body, 'service' => 'ghl', 'service_answers' => ['goal' => 'leads']])->assertUnprocessable()->assertJsonValidationErrors('service_type');
+
+        $response = $this->postJson('/api/agency/support/tickets', [...$body, 'service_answers' => ['goal' => 'leads', 'placements' => ['facebook', 'instagram'], 'audience' => 'Lahore']])->assertCreated();
+        $answers = collect($this->getJson('/api/agency/support/tickets/'.$response->json('ticket.ref'))->assertOk()->json('ticket.answers'))->pluck('value', 'label');
+        $this->assertSame(['Meta ads (Facebook and Instagram)', 'Leads', 'Facebook, Instagram', 'Lahore'], [$answers['What was asked for'], $answers['Goal'], $answers['Where the ads show'], $answers['Target audience and location']]);
+    }
+
     public function test_a_timer_stops_when_the_work_stops_or_moves_to_someone_else(): void
     {
         $ticket = $this->inProgress();

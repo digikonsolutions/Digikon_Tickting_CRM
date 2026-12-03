@@ -38,6 +38,7 @@ class SupportTicketController extends Controller
         return response()->json([
             'types' => $types,
             'services' => collect(config('support.services'))->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values(),
+            'service_questions' => (object) collect(config('support.team_services'))->mapWithKeys(fn (string $key): array => [$key => \App\Support\ServiceCatalog::supportQuestions($key)])->all(),
             'priorities' => collect(config('support.priorities'))->map(fn (array $p, string $key): array => ['key' => $key] + $p)->values(),
             'end_clients' => EndClient::query()->where('agency_id', $agencyId)->orderBy('name')->get(['id', 'name']),
             'projects' => WorkItem::query()->where('agency_id', $agencyId)->whereIn('status', ['scheduled', 'in_progress'])->orderBy('title')->get(['id', 'title', 'client_id']),

@@ -95,6 +95,8 @@ Skip this phase while one admin can assign everything.
 
 ### Phase 4: Internal company work
 
+Replaced on 3 December 2026 by a separate Team tasks module: see `team-tasks-plan.md`. The points below are the earlier idea.
+
 1. Staff create tickets with no agency, for Digikon's own work.
 2. Internal time never touches a client's plan and never appears to agencies or clients.
 3. First step is a check of every screen and report that expects an agency.

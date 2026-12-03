@@ -348,11 +348,11 @@ export function TicketPage() {
             {tab === 'workorder' && (
               <div className="ticket-overview">
                 <WorkOrderBadges summary={ticket.details_summary} />
-                <WorkOrderPanel ticket={ticket} projectEmployeeId={project.employee?.id} />
+                <WorkOrderPanel ghlWork={project.ghl_work !== false} ticket={ticket} projectEmployeeId={project.employee?.id} />
                 {project.ghl_brief && <details className="tk-context"><summary>Project brief</summary><GhlBriefView brief={project.ghl_brief} /></details>}
               </div>
             )}
-            {tab === 'review' && <ReviewPanel key={version} ticket={ticket} role={user.role} onChanged={refresh} />}
+            {tab === 'review' && <ReviewPanel ghlWork={project.ghl_work !== false} key={version} ticket={ticket} role={user.role} onChanged={refresh} />}
             {tab === 'activity' && <TicketActivity key={version} ticket={ticket} role={user.role} onPosted={commentPosted} />}
             {tab === 'files' && <FilesTab ticket={ticket} readOnly={['done', 'cancelled'].includes(ticket.status)} onChanged={() => setVersion((value) => value + 1)} />}
             {tab === 'time' && <TimeTab ticket={ticket} role={user.role} isAssignedEmployee={isAssignedEmployee} version={version} onChanged={refresh} />}
@@ -385,7 +385,7 @@ export function TicketPage() {
         </aside>
       </div>
 
-      {packageOpen && <SubmitPackageDialog ticket={ticket} onClose={() => setPackageOpen(false)} onDone={async () => { setPackageOpen(false); showToast('Sent for review.'); await refresh() }} />}
+      {packageOpen && <SubmitPackageDialog ghlWork={project.ghl_work !== false} ticket={ticket} onClose={() => setPackageOpen(false)} onDone={async () => { setPackageOpen(false); showToast('Sent for review.'); await refresh() }} />}
       {dialogAction && (
         <ActionDialog ticket={ticket} action={dialogAction} onClose={() => setDialogAction(null)} onDone={dialogDone} />
       )}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\ServiceCatalog;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,7 +16,26 @@ class StoreSupportTicketRequest extends FormRequest
 
     public function rules(): array
     {
-        return self::rulesFor((string) $this->input('type'), $this->user()?->agency_id);
+        return self::rulesFor((string) $this->input('type'), $this->user()?->agency_id) + $this->serviceRules();
+    }
+
+    /** The extra questions of a Web or ads ticket. All optional: the person may not know the answers yet. @return array<string, mixed> */
+    private function serviceRules(): array
+    {
+        $service = $this->input('service');
+        $types = array_column(ServiceCatalog::supportQuestions(is_string($service) ? $service : null), 'key');
+        $type = $this->input('service_type');
+        if (! is_string($type) || ! in_array($type, $types, true)) {
+            return ['service_type' => ['nullable', 'string', Rule::in($types)], 'service_answers' => ['prohibited']];
+        }
+        $rules = ['service_type' => ['required', 'string'], 'service_answers' => ['nullable', 'array:'.implode(',', array_column(ServiceCatalog::fields($type, 'ticket'), 'key'))]];
+        foreach (ServiceCatalog::detailRules($type, 'ticket', true) as $key => $rule) {
+            if ($key !== 'details.notes') {
+                $rules['service_answers.'.substr($key, strlen('details.'))] = $rule;
+            }
+        }
+
+        return $rules;
     }
 
     /** @return array<string, mixed> shared with the recurring-ticket form, which needs the same answers */

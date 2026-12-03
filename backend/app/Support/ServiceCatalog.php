@@ -143,6 +143,27 @@ class ServiceCatalog
         return $rules;
     }
 
+    /**
+     * The short questions a support ticket asks for a service the shared team does: its catalog types (the line of
+     * the same name) with their ticket-sized fields. Empty for every other support service.
+     *
+     * @return list<array{key: string, label: string, fields: list<array<string, mixed>>}>
+     */
+    public static function supportQuestions(?string $service): array
+    {
+        if ($service === null || ! in_array($service, (array) config('support.team_services'), true)) {
+            return [];
+        }
+        $types = [];
+        foreach (self::types() as $key => $type) {
+            if (self::meta($key)['line'] === $service) {
+                $types[] = ['key' => $key, 'label' => $type['label'], 'fields' => self::fields($key, 'ticket')];
+            }
+        }
+
+        return $types;
+    }
+
     /** What the app needs to draw the forms. @return array<string, mixed> */
     public static function payload(): array
     {

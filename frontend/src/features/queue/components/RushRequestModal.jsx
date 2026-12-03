@@ -91,7 +91,7 @@ export function RushRequestModal({ assignments = [], defaultAssignmentId = '', d
         <fieldset className="queue-type-choice">
           <legend>What do you need?</legend>
           {[
-            ['priority_insert', 'Jump the queue', 'Put new work at the front of a team memberâ€™s queue, right behind what they have already started.'],
+            ['priority_insert', 'Jump the queue', 'Put new work at the front of a team member’s queue, right behind what they have already started.'],
             ['extra_employee', 'Another team member', 'Ask for extra hands for a short, urgent piece of work.'],
           ].map(([value, label, help]) => (
             <label key={value} className="queue-type-option">
@@ -116,7 +116,7 @@ export function RushRequestModal({ assignments = [], defaultAssignmentId = '', d
         </FieldRow>
         <Textarea id="rush-reason" label="Why is it urgent? (optional)" rows={2} maxLength={1000} value={values.reason} onChange={set('reason')} error={fieldError('reason')} />
         {error && Object.keys(error.errors ?? {}).length === 0 && <ApiErrorMessage error={error} />}
-        <FormActions submitLabel="Request a quote" loadingLabel="Sendingâ€¦" loading={saving} onCancel={onClose} />
+        <FormActions submitLabel="Request a quote" loadingLabel="Sending…" loading={saving} onCancel={onClose} />
       </form>
     </Modal>
   )

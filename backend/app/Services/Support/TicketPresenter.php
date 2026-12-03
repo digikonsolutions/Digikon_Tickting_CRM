@@ -47,10 +47,35 @@ class TicketPresenter
     {
         $details = is_array($t->details) ? $t->details : [];
 
+        return [...self::typeAnswers($t, $details), ...self::serviceAnswers($details['service_request'] ?? null)];
+    }
+
+    /** @param  array<string, mixed>  $details  @return list<array{label: string, value: string}> */
+    private static function typeAnswers(Ticket $t, array $details): array
+    {
         return collect(config("support.type_fields.{$t->type}", []))
             ->filter(fn (array $field, string $key): bool => is_scalar($details[$key] ?? null) && trim((string) $details[$key]) !== '')
             ->map(fn (array $field, string $key): array => ['label' => $field[0], 'value' => (string) $details[$key]])
             ->values()->all();
+    }
+
+    /** The Web or ads questions, with choices shown by their wording. @return list<array{label: string, value: string}> */
+    private static function serviceAnswers(mixed $request): array
+    {
+        if (! is_array($request) || ! \App\Support\ServiceCatalog::has($request['type'] ?? null)) {
+            return [];
+        }
+        $out = [['label' => 'What was asked for', 'value' => \App\Support\ServiceCatalog::types()[$request['type']]['label']]];
+        foreach (\App\Support\ServiceCatalog::fields($request['type'], 'ticket') as $field) {
+            $words = fn (mixed $v): string => (string) ($field['options'][$v] ?? $v);
+            $value = $request['answers'][$field['key']] ?? null;
+            $text = is_array($value) ? implode(', ', array_map($words, $value)) : (is_scalar($value) ? $words($value) : '');
+            if (trim($text) !== '') {
+                $out[] = ['label' => $field['label'], 'value' => $text];
+            }
+        }
+
+        return $out;
     }
 
     /** @return array<string, mixed> */
