@@ -197,6 +197,7 @@ function Space({ id }) {
         ))}
       </div>
 
+      {lists.length > 0 && <>
       <div className="team-actions" role="group" aria-label="Quick filters">
         {(view === 'list' || view === 'board') && quickFilters.map(([key, label, changes]) => (
           <Button key={key} type="button" size="sm" variant={isQuick(changes) ? 'primary' : 'secondary'} aria-pressed={isQuick(changes)} onClick={() => setFilters(isQuick(changes) ? { ...filters, ...resetOf(changes) } : { ...filters, ...changes })}>{label}</Button>
@@ -255,6 +256,7 @@ function Space({ id }) {
           {showMore ? 'Fewer filters' : `More filters${hiddenSet > 0 ? ` (${hiddenSet} set)` : ''}`}
         </Button>
       </div>
+      </>}
 
       {chosen && (
         <div className="team-actions">

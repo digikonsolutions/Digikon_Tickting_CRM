@@ -137,10 +137,24 @@ class TeamTasks
         $this->tellAssigned($actor, $task, array_values(array_diff($after, $before)));
         if ($task->status !== $oldStatus) {
             $this->tellStatus($actor, $task);
+            $this->tellReviewed($actor, $task, $oldStatus, $standing);
             $this->automate($actor, $task, $task->status);
         }
 
         return $task;
+    }
+
+    /** The people on a task hear when a lead or the admin decides on it: approved, or sent back (the reason is in a comment). */
+    private function tellReviewed(User $actor, TeamTask $task, string $oldStatus, string $standing): void
+    {
+        if ($oldStatus !== 'in_review' || ! $this->access->leads($standing)) {
+            return;
+        }
+        if ($task->status === 'done') {
+            $this->tell($actor, $task, $task->assignees, 'Your task was approved', "{$actor->name} approved \"{$task->title}\".");
+        } elseif ($task->status !== 'in_review') {
+            $this->tell($actor, $task, $task->assignees, 'Your task was sent back', "{$actor->name} moved \"{$task->title}\" back to ".(TeamTask::STATUSES[$task->status] ?? $task->status).'. Check the comments for what to change.');
+        }
     }
 
     private function automate(User $actor, TeamTask $task, string $trigger): void

@@ -36,6 +36,11 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .team-panel .ui-tabs { flex-wrap: wrap; overflow-x: visible; gap: 0 .15rem; }
 .team-panel .ui-tab { padding: .45rem .6rem; }
 
+/* The summary is a strip of small numbers, not a wall of big cards. */
+.team-page .team-summary { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+.team-page .team-summary .ui-kpi-card { padding: .7rem .85rem; gap: .2rem; }
+.team-page .team-summary .ui-kpi-icon { width: 1.75rem; height: 1.75rem; border-radius: .55rem; }
+.team-page .team-summary .ui-kpi-value { font-size: 1.5rem; }
 .team-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 .team-group h3 { margin: .75rem 0 .25rem; font-size: var(--text-sm); color: var(--color-muted); }
 .team-group.is-overdue h3 { color: var(--color-danger-700); }

@@ -245,6 +245,41 @@ class TeamTimeTest extends TestCase
         $this->assertSame([], $mine['spaces_without_lead']);
     }
 
+    public function test_the_people_on_a_task_hear_when_a_lead_approves_it_or_sends_it_back(): void
+    {
+        $approved = $this->task(['title' => 'Logo']);
+        $sentBack = $this->task(['title' => 'Banner']);
+        foreach ([$approved, $sentBack] as $task) {
+            $this->actingAs($this->member)->patchJson("/api/team/tasks/{$task->id}", ['status' => 'in_review'])->assertOk();
+        }
+
+        Notification::fake();
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$approved->id}", ['status' => 'done'])->assertOk();
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$sentBack->id}", ['status' => 'in_progress'])->assertOk();
+        Notification::assertSentTo($this->member, \App\Notifications\TeamTaskNotice::class, fn ($n) => $n->payload['title'] === 'Your task was approved' && str_contains($n->payload['body'], 'Logo'));
+        Notification::assertSentTo($this->member, \App\Notifications\TeamTaskNotice::class, fn ($n) => $n->payload['title'] === 'Your task was sent back' && str_contains($n->payload['body'], 'In progress'));
+        Notification::assertNotSentTo($this->lead, \App\Notifications\TeamTaskNotice::class);
+
+        // A person moving their own task out of review is not a decision, and nobody is told about it.
+        $own = $this->task(['title' => 'Own']);
+        Notification::fake();
+        $this->actingAs($this->member)->patchJson("/api/team/tasks/{$own->id}", ['status' => 'in_review'])->assertOk();
+        $this->actingAs($this->member)->patchJson("/api/team/tasks/{$own->id}", ['status' => 'in_progress'])->assertOk();
+        Notification::assertNotSentTo($this->member, \App\Notifications\TeamTaskNotice::class);
+    }
+
+    public function test_workload_and_the_summary_count_the_same_tasks(): void
+    {
+        $parent = $this->task(['title' => 'Checkout']);
+        $this->actingAs($this->lead)->postJson("/api/team/lists/{$this->listId}/tasks", ['title' => 'Step', 'parent_id' => $parent->id, 'assignee_ids' => [$this->member->id]])->assertCreated();
+        $this->task(['title' => 'Other']);
+
+        $all = $this->actingAs($this->lead)->getJson('/api/team/dashboard')->assertOk()->json();
+        $this->assertSame(2, $all['summary']['open']);
+        $this->assertSame(2, collect($all['workload'])->firstWhere('user.name', 'Mo Member')['open_tasks']);
+        $this->assertSame(2, $all['progress'][0]['open']);
+    }
+
     public function test_a_lead_sees_the_tasks_waiting_for_review_and_can_approve_or_send_one_back(): void
     {
         $first = $this->task(['title' => 'Logo']);

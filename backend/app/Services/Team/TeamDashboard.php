@@ -289,7 +289,8 @@ class TeamDashboard
     private function workload(Collection $open, Collection $spaces, array $led): array
     {
         $people = $spaces->only($led)->flatMap(fn (TeamSpace $s) => $s->members->where('is_active', true))->unique('id')->sortBy('name');
-        $tasks = $open->filter(fn (TeamTask $t): bool => $t->status !== 'done' && in_array($t->list->team_space_id, $led, true));
+        // The same tasks the summary and the progress table count: subtasks are steps of their task, not tasks of their own.
+        $tasks = $this->unfinished($open, $led);
 
         return $people->map(function (User $person) use ($tasks): array {
             $mine = $tasks->filter(fn (TeamTask $t): bool => $t->assignees->contains('id', $person->id));

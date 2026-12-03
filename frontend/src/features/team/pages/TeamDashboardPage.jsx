@@ -42,11 +42,11 @@ export function TeamDashboardPage() {
           )}
 
           {data.summary && (
-            <div className="team-cards" aria-label="Team summary">
+            <div className="team-summary" aria-label="Team summary">
               <KpiCard title="Open tasks" value={data.summary.open} icon="check" />
-              <KpiCard title="Blocked" value={data.summary.blocked} icon="alert" />
-              <KpiCard title="Overdue" value={data.summary.overdue} icon="calendar" />
-              <KpiCard title="Due today" value={data.summary.due_today} icon="clock" />
+              <KpiCard title="Blocked" value={data.summary.blocked} icon="alert" tone={data.summary.blocked > 0 ? 'danger' : 'teal'} />
+              <KpiCard title="Overdue" value={data.summary.overdue} icon="calendar" tone={data.summary.overdue > 0 ? 'danger' : 'teal'} />
+              <KpiCard title="Due today" value={data.summary.due_today} icon="clock" tone={data.summary.due_today > 0 ? 'warning' : 'teal'} />
               <KpiCard title="Timing now" value={data.summary.timing_now} icon="clock" />
             </div>
           )}
@@ -148,7 +148,7 @@ export function TeamDashboardPage() {
 
           {data.sees_team && (
             <Card title="Workload">
-              <p className="team-meta">Open tasks per person. An estimate shared by several people is split between them.</p>
+              <p className="team-meta">Open tasks per person, counted as in the summary: subtasks are not counted on their own. An estimate shared by several people is split between them.</p>
               <Table
                 emptyTitle="No members yet"
                 emptyText="Add members to a space to see their workload."
