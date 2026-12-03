@@ -23,7 +23,7 @@ function ProgressRow({ row }) {
     <li className="team-progress">
       <div className="team-progress-head">
         <Link to={`/team/spaces/${row.space_id}`}><strong>{row.list}</strong><span className="team-meta">{row.space}</span></Link>
-        <span>{row.done} of {row.total}</span>
+        <span className="team-progress-count"><strong>{percent}%</strong> {row.done}/{row.total}</span>
       </div>
       <div className="team-bar-track" role="progressbar" aria-label={`${row.list} progress`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
       {(row.blocked > 0 || row.overdue > 0) && (
@@ -140,7 +140,7 @@ export function TeamDashboardPage() {
                 </Card>
               )}
               <Card title="Progress by list">
-                {data.progress.length === 0 ? <p className="team-meta">Lists with tasks appear here.</p> : <ul className="team-rows team-progress-list">{data.progress.map((row) => <ProgressRow key={row.list_id} row={row} />)}</ul>}
+                {data.progress.length === 0 ? <p className="team-meta">Lists with tasks appear here.</p> : <ul className="team-progress-list">{data.progress.map((row) => <ProgressRow key={row.list_id} row={row} />)}</ul>}
               </Card>
             </aside>
           </div>

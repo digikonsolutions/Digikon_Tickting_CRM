@@ -131,26 +131,26 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
       <form className="ui-form" onSubmit={save} noValidate>
         <fieldset className="team-fields" disabled={closed}>
           <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />
-          <FieldRow>
+          <div className="team-form-grid3">
             <StatusSelect label="Status" steps={setup?.statuses} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'} />
             <Select label="Priority" value={draft.priority} onChange={set('priority')}>
               {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
             <Input label="Due date" type="date" min={draft.start_date || undefined} value={draft.due_date} onChange={set('due_date')} />
-          </FieldRow>
+          </div>
           {baseOf(draft.status) === 'blocked' && <Input label="Blocked by" required maxLength={500} disabled={!canStatus} value={draft.blocked_reason} onChange={set('blocked_reason')} />}
           <fieldset className="team-members">
             <legend>Assigned to</legend>
             {others.length > 0 && <p className="team-meta">Also: {others.map((person) => person.name).join(', ')}</p>}
-            {choosable.map((person) => (
-              <label key={person.id} className="team-member-row">
+            <div className="team-assignees">{choosable.map((person) => (
+              <label key={person.id} className="team-assignee">
                 <input type="checkbox" checked={draft.assignee_ids.includes(person.id)} disabled={!person.is_active && !draft.assignee_ids.includes(person.id)} onChange={(event) => toggleAssignee(person.id, event.target.checked)} />
                 {person.id === userId ? `${person.name} (me)` : person.name}
               </label>
-            ))}
+            ))}</div>
             {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This department has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
           </fieldset>
-          <Textarea label="Description" rows={4} maxLength={10000} value={draft.description} onChange={set('description')} />
+          <Textarea label="Description" rows={3} maxLength={10000} value={draft.description} onChange={set('description')} />
           <div className="team-actions">
             <Button type="button" variant="secondary" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>
             {!showDetails && <span className="team-meta">{detailsSummary}</span>}
@@ -195,11 +195,14 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
             <Button type="button" size="sm" loading={busy} onClick={() => save(null, true)}>Finish anyway</Button>
           </Alert>
         )}
-        {!closed && <div className="team-actions"><Button type="submit" loading={busy} disabled={!isDirty || !draft.title.trim()}>Save changes</Button></div>}
+        {!closed && <div className="team-actions team-save-bar"><Button type="submit" loading={busy} disabled={!isDirty || !draft.title.trim()}>Save changes</Button></div>}
       </form>
 
-      <p className="team-meta">Progress: {task.progress}% · Created by {task.created_by ?? 'someone who has left'}</p>
-      {isAdmin && <p><Link className="team-link" to={taskRecordsLink(task.id)}>Snapshots and activity</Link> <span className="team-meta">Only administrators see these.</span></p>}
+      <div className="team-panel-meta">
+        <div className="team-bar-track" role="progressbar" aria-label="Task progress" aria-valuenow={task.progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${task.progress}%` }} /></div>
+        <span className="team-meta">{task.progress}% · Created by {task.created_by ?? 'someone who has left'}</span>
+        {isAdmin && <Link className="team-link" to={taskRecordsLink(task.id)} title="Only administrators see these.">Snapshots and activity</Link>}
+      </div>
 
       <Tabs tabs={tabs} activeTab={tab} onChange={setTab} label="Task sections" />
 
@@ -250,7 +253,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
       {!closed && !task.parent && task.permissions.set_repeat && <MoveTask task={task} spaceId={space.id} onMoved={() => { onChanged(); onClose() }} />}
 
       {!closed && task.permissions.delete && (
-        <div className="team-actions">
+        <div className="team-actions team-panel-foot">
           {isDeleting ? (
             <>
               <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? {task.repeat_every && 'It will not repeat any more. '}A team lead can bring it back from Deleted tasks within 30 days.</span>
