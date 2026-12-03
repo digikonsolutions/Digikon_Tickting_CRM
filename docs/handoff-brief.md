@@ -14,7 +14,7 @@ Each plan is one month and its hours are for the whole month, not per week. When
 ### 2. More services than GoHighLevel
 The app started with GoHighLevel (GHL) projects only. Agencies must also be able to order other services: web development, Meta ads, Google ads and others. Our team members can be given these tickets. (Built.)
 
-### 3. A separate module for our internal team (Stages A to E built)
+### 3. A separate module for our internal team (Stages A to F built)
 Something like ClickUp, for our own team's work:
 
 - Assign tasks, track them and see progress.
@@ -36,21 +36,27 @@ Built, tested and committed locally (not pushed or deployed):
 | 13fea71 | New service lines (web, Meta ads, Google ads) and an admin screen for employee support permissions |
 | 0d1b53c | Tickets without a project: assign, timer, plan hours, service filter |
 | 1db34d6 | Web and ads tickets ask their own questions; GHL wording only on GHL work in project ticket forms |
+| 305a390 | Team tasks Stage F: timeline, waiting links, own statuses and fields, rules, templates |
+| 7b9579a | Repeating tickets ask the web and ads questions |
+| 364d364 | Browsing and snapshots are recorded while a ticket without a project is timed |
+| 06c57e8 | Ads extras: ad accounts by invitation, monthly results and spend, monthly tasks |
+| 6b0a597 | Administrator second sign-in step, error notes, scheduler health address, database backups |
 
-Last full test run (at 1db34d6): backend 1395 passed, frontend 333 passed, build succeeded.
+The table leaves out earlier commits; `git log` has them all.
 
-The full plan for the internal module is in `docs/team-tasks-plan.md`. The earlier service plan is in `docs/service-lines-plan.md`.
+Last full test run (at 6b0a597): backend 1462, frontend 351 passed, build succeeded.
 
-Stages A (spaces, team lead role, tasks, assigning, notifications), B (timer and manual time on tasks, dashboards, person view) C (snapshots and browser activity linked to the timed task, seen by the admin only, new monitoring notice version), D (board view, comments with mentions, files, checklists, tags) and E (calendar view, recurring tasks, daily due and overdue summary, task export; the last two scheduled jobs need the server scheduler) of `docs/team-tasks-plan.md` are built. Last full test run (at Stage E): backend 1444, frontend 345 passed. Only Stage F is left, and only if wanted (timeline, dependencies, custom statuses and fields, automations, templates). I have not asked for it.
+The full plan for the internal module is in `docs/team-tasks-plan.md`; the service plan, including the ads extras, is in `docs/service-lines-plan.md`. Going live is described in `docs/go-live-steps.md`. A prompt for testing with real email and accounts is in `docs/real-email-testing-prompt.md`.
+
+Stages A to F of the team tasks plan are built.
 
 ## Still open
 
-- The Team tasks dashboard was checked in a browser with stand-in data only, not with a real account.
-- Snapshots and browser records on team tasks have only been tested with made-up data, not with the real extension.
-- Ads extras are not built: monthly recurring ad tasks, monthly results report per client, ad spend tracking, ad account access by invitation.
-- Repeating tickets do not ask the new web and ads questions.
-- The extension does not record browsing for tickets without a project.
-- Before going live, run the new database migrations.
+- Nothing from Stage C onwards has been tried with a real account, real email or the real browser extension.
+- Not built: team leads per service line (Phase 3 of the service plan, not needed while one administrator assigns) and several employees on one project (Phase 5, the largest and riskiest).
+- Ad figures are typed in by hand; nothing is read from Meta or Google.
+- Before going live: change the exposed secrets, run the new database migrations, switch on scheduler, worker, error notes and backups.
+- Not done: a load and security check, a practised restore, the pilot sign-off.
 
 ## Choices made as defaults (I can change them)
 
