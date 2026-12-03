@@ -28,13 +28,22 @@ class TeamDueSummary
         }
 
         $memberships = DB::table('team_space_members')->get(['team_space_id', 'user_id', 'is_lead']);
+        // Nobody leads these spaces, so the admin hears about them instead of the work going quiet.
+        $leaderless = $tasks->map(fn (TeamTask $task): int => $task->list->team_space_id)->unique()
+            ->reject(fn (int $spaceId): bool => $memberships->where('team_space_id', $spaceId)->where('is_lead', true)->isNotEmpty())->values()->all();
+
         $ids = $tasks->flatMap(fn (TeamTask $task) => $task->assignees->pluck('id'))->concat($memberships->where('is_lead', true)->pluck('user_id'))->unique();
-        $people = User::query()->whereIn('id', $ids)->where('is_active', true)->whereIn('role', ['admin', 'employee'])->orderBy('id')->get();
+        $people = User::query()->where('is_active', true)->whereIn('role', ['admin', 'employee'])
+            ->where(fn ($q) => $q->whereIn('id', $ids)->when($leaderless !== [], fn ($q) => $q->orWhere('role', 'admin')))
+            ->orderBy('id')->get();
 
         $out = [];
         foreach ($people as $person) {
             $mineSpaces = $memberships->where('user_id', $person->id);
             $led = $mineSpaces->where('is_lead', true)->pluck('team_space_id')->all();
+            if ($person->role->value === 'admin') {
+                $led = array_values(array_unique([...$led, ...$leaderless]));
+            }
             // An employee hears nothing about a space they are no longer in.
             $open = $person->role->value === 'admin' ? null : $mineSpaces->pluck('team_space_id')->all();
 
@@ -50,7 +59,8 @@ class TeamDueSummary
                 $parts[] = 'Your tasks: '.$this->counts($mine, $date).'.';
             }
             if ($team->isNotEmpty()) {
-                $parts[] = 'In the teams you lead: '.$this->counts($team, $date).'.';
+                $nobody = $team->filter(fn (TeamTask $task): bool => $task->assignees->isEmpty())->count();
+                $parts[] = 'In the teams you lead: '.$this->counts($team, $date).($nobody > 0 ? " ({$nobody} with nobody assigned)" : '').'.';
             }
             $parts[] = $this->names($mine->isNotEmpty() ? $mine : $team);
             $out[] = ['user' => $person, 'body' => implode(' ', $parts)];

@@ -163,8 +163,27 @@ class TeamPlanningTest extends TestCase
             return $text;
         };
         $this->assertSame('Your tasks: 1 due today, 1 overdue. "Late one", "Today one".', $body($this->member));
-        $this->assertSame('In the teams you lead: 2 due today, 1 overdue. "Late one", "Today one", "Nobody yet".', $body($this->lead));
+        $this->assertSame('In the teams you lead: 2 due today, 1 overdue (1 with nobody assigned). "Late one", "Today one", "Nobody yet".', $body($this->lead));
         Notification::assertNotSentTo([$outsider, $this->admin], DailyReminder::class);
+    }
+
+    public function test_when_nobody_leads_a_space_the_admin_hears_about_its_late_tasks(): void
+    {
+        $space = $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'No lead', 'members' => [['user_id' => $this->member->id]]])->assertCreated()->json('space.id');
+        $list = $this->actingAs($this->admin)->postJson("/api/team/spaces/{$space}/lists", ['name' => 'Loose ends'])->assertCreated()->json('list.id');
+        $this->actingAs($this->admin)->postJson("/api/team/lists/{$list}/tasks", ['title' => 'Orphan', 'due_date' => '2027-02-26'])->assertCreated();
+        Notification::fake();
+
+        $this->artisan('team:daily-summary')->expectsOutput('Sent: 1');
+
+        $text = '';
+        Notification::assertSentTo($this->admin, DailyReminder::class, function (DailyReminder $notice) use (&$text): bool {
+            $text = $notice->toArray($this->admin)['body'];
+
+            return true;
+        });
+        $this->assertSame('In the teams you lead: 1 overdue (1 with nobody assigned). "Orphan".', $text);
+        Notification::assertNotSentTo([$this->lead, $this->member], DailyReminder::class);
     }
 
     public function test_the_summary_is_not_repeated_on_a_second_run(): void
