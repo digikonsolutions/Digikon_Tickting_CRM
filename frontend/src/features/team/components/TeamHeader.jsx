@@ -9,7 +9,7 @@ let remembered = false
 const SECTIONS = [
   { to: '/team', label: 'Overview', end: true },
   { to: '/team/my-work', label: 'My work' },
-  { to: '/team/spaces', label: 'Spaces' },
+  { to: '/team/spaces', label: 'Departments' },
   { to: '/team/hours', label: 'Hours' },
   { to: '/team/people', label: 'People', leads: true },
 ]

@@ -222,7 +222,7 @@ class TeamSpaceController extends Controller
         if ($handOverTo !== null) {
             $handTo = $this->eligible()->find($handOverTo);
             if ($handTo === null || ! array_key_exists($handOverTo, collect($members)->mapWithKeys(fn (array $row): array => [(int) $row['user_id'] => true])->all())) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['hand_over_to' => 'Hand the tasks to an active person who stays in this space.']);
+                throw \Illuminate\Validation\ValidationException::withMessages(['hand_over_to' => 'Hand the tasks to an active person who stays in this department.']);
             }
         }
         $current = $space->members()->pluck('users.id')->all();

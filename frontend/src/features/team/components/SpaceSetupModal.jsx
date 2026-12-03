@@ -42,7 +42,7 @@ export function SpaceSetupModal({ space, setup, onClose, onChanged }) {
   const needsValue = rule.action !== 'tell_leads'
 
   return (
-    <Modal open onClose={onClose} title="Set up this space">
+    <Modal open onClose={onClose} title="Set up this department">
       <div className="team-setup">
         <ApiErrorMessage error={failure} />
 

@@ -29,7 +29,7 @@ describe('WorkPanel', () => {
     show({ tied_agency: null, assignments: [], team_spaces: [] })
 
     expect(screen.getByText('Not assigned to an agency')).toBeInTheDocument()
-    expect(screen.getByText('Not in any team space')).toBeInTheDocument()
+    expect(screen.getByText('Not in any department')).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 

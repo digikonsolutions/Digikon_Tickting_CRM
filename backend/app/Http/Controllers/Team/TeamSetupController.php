@@ -89,7 +89,7 @@ class TeamSetupController extends Controller
         ]);
         $value = trim((string) ($data['action_value'] ?? ''));
         $problem = match ($data['action']) {
-            'assign' => $space->members()->where('users.is_active', true)->where('users.id', (int) $value)->exists() ? null : 'Choose a member of this space.',
+            'assign' => $space->members()->where('users.is_active', true)->where('users.id', (int) $value)->exists() ? null : 'Choose a member of this department.',
             'priority' => isset(TeamTask::PRIORITIES[$value]) ? null : 'Choose a priority.',
             'tag' => mb_strlen($value) <= 30 ? null : 'A tag has at most 30 characters.',
             default => null,
@@ -151,7 +151,7 @@ class TeamSetupController extends Controller
         // Only a task of the same space, in a list that is in use, can be waited for.
         $other = TeamTask::query()->whereHas('list', fn ($q) => $q->where('team_space_id', $task->list->team_space_id)->whereNull('archived_at'))->find($data['task_id']);
         if ($other === null) {
-            throw ValidationException::withMessages(['task_id' => 'Choose a task of this space.']);
+            throw ValidationException::withMessages(['task_id' => 'Choose a task of this department.']);
         }
         $this->extras->addWait($request->user(), $task, $other);
 
@@ -178,7 +178,7 @@ class TeamSetupController extends Controller
     private function requireLead(Request $request, TeamSpace $space): void
     {
         $standing = $this->access->enterSpace($request->user(), $space);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can set up a space.');
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can set up a department.');
         abort_if($space->archived_at !== null, 422, 'This is archived. Restore it before changing it.');
     }
 
@@ -193,7 +193,7 @@ class TeamSetupController extends Controller
     /** @param class-string<\Illuminate\Database\Eloquent\Model> $model */
     private function room(string $model, TeamSpace $space): void
     {
-        abort_if($model::query()->where('team_space_id', $space->id)->count() >= self::MAX, 422, 'A space can have at most '.self::MAX.' of these.');
+        abort_if($model::query()->where('team_space_id', $space->id)->count() >= self::MAX, 422, 'A department can have at most '.self::MAX.' of these.');
     }
 
     private function setup(Request $request, TeamSpace $space, int $code = 200): JsonResponse

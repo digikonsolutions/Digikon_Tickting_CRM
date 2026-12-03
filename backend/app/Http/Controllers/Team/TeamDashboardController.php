@@ -36,7 +36,7 @@ class TeamDashboardController extends Controller
 
         return CsvExport::response(
             "team-hours-{$from->toDateString()}-{$to->toDateString()}.csv",
-            ['Date', 'Employee', 'Space', 'List', 'Task', 'Hours', 'Task estimate (hours)', 'Note'],
+            ['Date', 'Employee', 'Department', 'List', 'Task', 'Hours', 'Task estimate (hours)', 'Note'],
             array_slice($rows, 0, CsvExport::MAX_ROWS),
             count($rows) > CsvExport::MAX_ROWS,
         );

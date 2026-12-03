@@ -67,7 +67,7 @@ export function TeamDashboardPage() {
           )}
 
           {data.spaces_without_lead?.length > 0 && (
-            <Alert variant="warning" title="Spaces without a team lead">
+            <Alert variant="warning" title="Departments without a team lead">
               {data.spaces_without_lead.map((space) => space.name).join(', ')}: nobody plans or approves work there yet. <Link to="/team/spaces">Choose a lead under Manage.</Link>
             </Alert>
           )}

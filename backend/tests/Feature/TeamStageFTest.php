@@ -108,7 +108,7 @@ class TeamStageFTest extends TestCase
         $this->actingAs($this->member)->postJson($url, ['task_id' => $build->id])->assertStatus(422);
         $this->actingAs($this->member)->postJson($url, ['task_id' => $design->id])->assertCreated()
             ->assertJsonPath('task.waiting_on', 1)->assertJsonPath('task.waits_for.0.title', 'Design');
-        // No circles, and nothing from another space.
+        // No circles, and nothing from another department.
         $this->actingAs($this->lead)->postJson("/api/team/tasks/{$design->id}/waits", ['task_id' => $build->id])->assertStatus(422);
         $other = $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Other'])->json('space.id');
         $list = $this->actingAs($this->admin)->postJson("/api/team/spaces/{$other}/lists", ['name' => 'L'])->json('list.id');

@@ -148,7 +148,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
                 {person.id === userId ? `${person.name} (me)` : person.name}
               </label>
             ))}
-            {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This space has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
+            {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This department has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
           </fieldset>
           <Textarea label="Description" rows={4} maxLength={10000} value={draft.description} onChange={set('description')} />
           <div className="team-actions">

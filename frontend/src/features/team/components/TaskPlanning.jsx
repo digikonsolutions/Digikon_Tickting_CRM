@@ -17,12 +17,12 @@ export function MoveTask({ task, spaceId, onMoved }) {
   const options = (spaces.data?.spaces ?? []).filter((space) => space.id !== spaceId && !space.archived && ['admin', 'lead'].includes(space.standing))
   const lists = (chosen.data?.lists ?? []).filter((list) => !list.archived)
 
-  if (!open) return <p><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>Move to another space</Button></p>
+  if (!open) return <p><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>Move to another department</Button></p>
 
   return (
     <form className="team-inline" onSubmit={(event) => { event.preventDefault(); run(async () => { await authService.moveTeamTask(task.id, Number(listId)); showToast('Task moved.') }) }}>
-      <Select label="Move to space" value={target} onChange={(event) => { setTarget(event.target.value); setListId('') }}>
-        <option value="">{spaces.isLoading ? 'Loading…' : options.length ? 'Choose a space' : 'No other space that you lead'}</option>
+      <Select label="Move to department" value={target} onChange={(event) => { setTarget(event.target.value); setListId('') }}>
+        <option value="">{spaces.isLoading ? 'Loading…' : options.length ? 'Choose a department' : 'No other department that you lead'}</option>
         {options.map((space) => <option key={space.id} value={space.id}>{space.name}</option>)}
       </Select>
       {target && (

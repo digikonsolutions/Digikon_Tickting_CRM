@@ -20,7 +20,7 @@ export function TeamPeoplePage() {
           <p className="team-meta team-note">Open tasks per person, counted as in the overview: subtasks are not counted on their own. An estimate shared by several people is split between them.</p>
           <Table
             emptyTitle="No members yet"
-            emptyText="Add members to a space to see their workload."
+            emptyText="Add members to a department to see their workload."
             rows={data.workload.map((row) => ({ ...row, id: row.user.id }))}
             columns={[
               { key: 'user', label: 'Employee', render: (who) => <span className="team-person-cell"><Avatar name={who.name} size="sm" /><Link to={`/team/people/${who.id}`}>{who.name}</Link></span> },

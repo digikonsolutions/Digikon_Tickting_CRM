@@ -25,7 +25,7 @@ class TeamExtras
         if (! empty($data['team_status_id'])) {
             $step = TeamStatus::query()->where('team_space_id', $spaceId)->find($data['team_status_id']);
             if ($step === null) {
-                throw ValidationException::withMessages(['team_status_id' => 'Choose a step of this space.']);
+                throw ValidationException::withMessages(['team_status_id' => 'Choose a step of this department.']);
             }
             $data['team_status_id'] = $step->id;
             $data['status'] = $step->base;
@@ -58,7 +58,7 @@ class TeamExtras
         foreach ($values as $id => $value) {
             $field = $fields->get((int) $id);
             if ($field === null) {
-                throw ValidationException::withMessages(['fields' => 'Choose a field of this space.']);
+                throw ValidationException::withMessages(['fields' => 'Choose a field of this department.']);
             }
             $value = $this->clean($field, $value);
             $before = $task->fieldValues()->where('team_field_id', $field->id)->value('value');

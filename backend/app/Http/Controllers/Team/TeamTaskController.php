@@ -57,7 +57,7 @@ class TeamTaskController extends Controller
         return response()->json(['task' => $this->presenter->detail($request->user(), $task, $standing)]);
     }
 
-    /** Moves a task to a list of another space; the lead of both spaces, or the admin, decides. */
+    /** Moves a task to a list of another department; the lead of both spaces, or the admin, decides. */
     public function move(Request $request, TeamTask $task): JsonResponse
     {
         $standing = $this->access->enterTask($request->user(), $task);

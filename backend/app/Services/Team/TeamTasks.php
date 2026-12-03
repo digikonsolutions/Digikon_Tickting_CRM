@@ -83,7 +83,7 @@ class TeamTasks
             abort_if($task->parent_id !== null, 422, 'A subtask stays with its task.');
             $target = TeamList::find($data['team_list_id']);
             if ($target === null || $target->team_space_id !== $task->list->team_space_id || $target->archived_at !== null) {
-                throw ValidationException::withMessages(['team_list_id' => 'Choose a list of this space.']);
+                throw ValidationException::withMessages(['team_list_id' => 'Choose a list of this department.']);
             }
         }
 
@@ -145,7 +145,7 @@ class TeamTasks
     }
 
     /**
-     * Moves a task, with its subtasks, to a list of another space. The history, comments, files and time go along;
+     * Moves a task, with its subtasks, to a list of another department. The history, comments, files and time go along;
      * what belongs to the old space does not: custom steps and fields are dropped, tags are matched by name, and
      * people who are not in the new space come off the task.
      */
@@ -155,9 +155,9 @@ class TeamTasks
         $from = $task->list->space;
         $to = $target->space;
         abort_if($task->parent_id !== null, 422, 'A subtask stays with its task.');
-        abort_if($to->id === $from->id, 422, 'The task is already in this space. Choose a list of another space.');
+        abort_if($to->id === $from->id, 422, 'The task is already in this department. Choose a list of another department.');
         abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can move a task.');
-        abort_unless($this->access->leads((string) $this->access->standing($actor, $to)), 403, 'You can move a task only to a space you lead.');
+        abort_unless($this->access->leads((string) $this->access->standing($actor, $to)), 403, 'You can move a task only to a department you lead.');
         abort_if($target->archived_at !== null || $to->archived_at !== null, 422, 'That list is archived.');
 
         $members = $to->members()->where('users.is_active', true)->pluck('users.id')->all();
@@ -176,7 +176,7 @@ class TeamTasks
                     $this->time->stopForTeamTasks([$item->id], 'unassigned', array_values(array_diff($before, $after)));
                 }
                 $item->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => [
-                    ['field' => 'Space', 'from' => $from->name, 'to' => $to->name],
+                    ['field' => 'Department', 'from' => $from->name, 'to' => $to->name],
                     ...($after !== $before ? [['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)]] : []),
                 ]]);
             }
@@ -184,7 +184,7 @@ class TeamTasks
         });
 
         $task->unsetRelations()->load('assignees', 'list.space');
-        $this->tell($actor, $task, $task->assignees, 'Your task moved to another space', "{$actor->name} moved \"{$task->title}\" from {$from->name} to {$to->name}.");
+        $this->tell($actor, $task, $task->assignees, 'Your task moved to another department', "{$actor->name} moved \"{$task->title}\" from {$from->name} to {$to->name}.");
 
         return $task;
     }
@@ -375,7 +375,7 @@ class TeamTasks
         }
         $allowed = $list->space->members()->where('users.is_active', true)->pluck('users.id')->all();
         if (array_diff($added, $allowed) !== []) {
-            throw ValidationException::withMessages(['assignee_ids' => 'Only members of this space can be assigned.']);
+            throw ValidationException::withMessages(['assignee_ids' => 'Only members of this department can be assigned.']);
         }
     }
 

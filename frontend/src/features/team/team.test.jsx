@@ -221,7 +221,7 @@ describe('the team dashboard', () => {
     expect(summary).toHaveTextContent('9')
     expect(screen.getByRole('link', { name: 'Stuck task' })).toHaveAttribute('href', '/team/spaces/3?task=12')
     expect(screen.getByText('Blocked by: Waiting for the logo')).toBeInTheDocument()
-    expect(screen.getByText('Spaces without a team lead')).toBeInTheDocument()
+    expect(screen.getByText('Departments without a team lead')).toBeInTheDocument()
   })
 
   it('lets a lead approve a task waiting for review, or send it back with a note', async () => {
@@ -285,7 +285,7 @@ describe('the team sections', () => {
     expect(await screen.findByText('Up next for you')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Fix the checkout page' })).toHaveAttribute('href', '/team/spaces/3?task=10')
     const nav = screen.getByRole('navigation', { name: 'Team sections' })
-    for (const name of ['Overview', 'My work', 'Spaces', 'Hours']) expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
+    for (const name of ['Overview', 'My work', 'Departments', 'Hours']) expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: 'People' })).not.toBeInTheDocument()
   })
 
@@ -425,7 +425,7 @@ describe('taking someone out of a space', () => {
     expect(screen.queryByLabelText(/Give the open tasks/)).not.toBeInTheDocument()
     await user.click(screen.getByLabelText('Mo Member'))
     await user.selectOptions(screen.getByLabelText(/Give the open tasks of Mo Member to/), '1')
-    await user.click(screen.getByRole('button', { name: 'Save space' }))
+    await user.click(screen.getByRole('button', { name: 'Save department' }))
 
     await waitFor(() => expect(api.updateTeamSpace).toHaveBeenCalledWith(3, expect.objectContaining({ members: [{ user_id: 1, is_lead: true }], hand_over_to: 1 })))
   })
@@ -509,12 +509,12 @@ describe('the space dialog', () => {
 
     await screen.findByLabelText('Ann')
     expect(screen.getByText(/0 members, 0 team leads/)).toBeInTheDocument()
-    expect(screen.queryByText(/Nobody leads this space yet/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nobody leads this department yet/)).not.toBeInTheDocument()
     await user.click(screen.getByLabelText('Ann'))
     expect(screen.getByText(/1 member, 0 team leads/)).toBeInTheDocument()
-    expect(screen.getByText(/Nobody leads this space yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Nobody leads this department yet/)).toBeInTheDocument()
     await user.click(screen.getByLabelText('Ann is team lead'))
-    expect(screen.queryByText(/Nobody leads this space yet/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nobody leads this department yet/)).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Find a person'), 'gu')
     expect(screen.getByLabelText('Gus')).toBeInTheDocument()
@@ -538,9 +538,9 @@ describe('moving a task to another space', () => {
     api.getTeamSpace.mockResolvedValue({ ...payload(), lists: [{ id: 9, name: 'Campaigns', archived: false }, { id: 10, name: 'Gone', archived: true }] })
     render(<MoveTask task={{ id: 10 }} spaceId={3} onMoved={moved} />)
 
-    await user.click(screen.getByRole('button', { name: 'Move to another space' }))
-    const space = await screen.findByLabelText('Move to space')
-    await waitFor(() => expect(within(space).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a space', 'Ads']))
+    await user.click(screen.getByRole('button', { name: 'Move to another department' }))
+    const space = await screen.findByLabelText('Move to department')
+    await waitFor(() => expect(within(space).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a department', 'Ads']))
     await user.selectOptions(space, '4')
     await user.selectOptions(await screen.findByLabelText('List'), '9')
     expect(screen.queryByRole('option', { name: 'Gone' })).not.toBeInTheDocument()

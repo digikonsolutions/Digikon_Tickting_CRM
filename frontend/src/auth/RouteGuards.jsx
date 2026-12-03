@@ -134,7 +134,7 @@ const SIDEBAR_ITEMS = Object.freeze({
 
 // Detail pages show "Parent / Page" in the header; the parent is a link back to the list.
 const BREADCRUMB_PARENTS = [
-  [/^\/team\/spaces\/\d+$/, { label: 'Spaces', to: '/team/spaces' }],
+  [/^\/team\/spaces\/\d+$/, { label: 'Departments', to: '/team/spaces' }],
   [/^\/team\/(spaces|my-work|hours|people)$/, { label: 'Team tasks', to: '/team' }],
   [/^\/team\/people\/\d+$/, { label: 'People', to: '/team/people' }],
   [/^\/agency\/projects\/\d+$/, { label: 'Projects', to: '/agency/projects' }],
@@ -226,7 +226,7 @@ export function AppLayout() {
       : /^\/(agency\/support|staff\/tickets)\/[A-Za-z]+-\d+$/.test(location.pathname)
       ? 'Ticket'
       : /^\/team\/spaces\/\d+$/.test(location.pathname)
-      ? 'Space'
+      ? 'Department'
       : /^\/team\/people\/\d+$/.test(location.pathname)
       ? 'Person'
       : location.pathname.startsWith('/admin/projects/') || location.pathname.startsWith('/agency/projects/') || location.pathname.startsWith('/my-work/projects/')
@@ -234,7 +234,7 @@ export function AppLayout() {
       : ({
       '/profile': 'My profile',
       '/team': 'Team tasks',
-      '/team/spaces': 'Spaces',
+      '/team/spaces': 'Departments',
       '/team/my-work': 'My work',
       '/team/hours': 'Hours',
       '/team/people': 'People',

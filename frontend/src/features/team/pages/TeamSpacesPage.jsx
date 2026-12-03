@@ -23,19 +23,19 @@ export function TeamSpacesPage() {
   return (
     <section className="team-page">
       <TeamHeader
-        title="Spaces"
+        title="Departments"
         subtitle="The team's own work. Agencies and their clients never see it."
         action={canManage && (
           <div className="team-actions">
             <Button type="button" variant="secondary" onClick={() => setKindsOpen(true)}>Kinds of work</Button>
-            <Button type="button" onClick={() => setEditing(null)}>New space</Button>
+            <Button type="button" onClick={() => setEditing(null)}>New department</Button>
           </div>
         )}
       />
       <ApiErrorMessage error={error} />
       {isLoading && !data && <Skeleton />}
       {data && spaces.length === 0 && (
-        <EmptyState title="No spaces yet">{canManage ? 'Create a space and add its members.' : 'You are not in a space yet. The administrator can add you.'}</EmptyState>
+        <EmptyState title="No departments yet">{canManage ? 'Create a department and add its members.' : 'You are not in a department yet. The administrator can add you.'}</EmptyState>
       )}
       <div className="team-spaces">
         {spaces.map((space) => {
@@ -68,7 +68,7 @@ export function TeamSpacesPage() {
         })}
       </div>
       {editing !== undefined && (
-        <SpaceModal space={editing} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); showToast('Space saved.'); reload() }} />
+        <SpaceModal space={editing} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); showToast('Department saved.'); reload() }} />
       )}
       {isKindsOpen && <KindsModal kinds={kinds ?? data?.kinds ?? []} onClose={() => { setKindsOpen(false); setKinds(null); reload() }} onChanged={setKinds} />}
     </section>

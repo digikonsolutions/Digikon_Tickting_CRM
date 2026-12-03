@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '../../../components/ui'
 
-/** Where a person works, in one place: their agency, and the internal team spaces they are in. Each is managed on its own side. */
+/** Where a person works, in one place: their agency, and the internal departments they are in. Each is managed on its own side. */
 export function WorkPanel({ work, employeeId }) {
   if (!work) return null
   const agency = work.assignments.length > 0
@@ -18,7 +18,7 @@ export function WorkPanel({ work, employeeId }) {
         <div>
           <dt>Internal team</dt>
           <dd>
-            {work.team_spaces.length === 0 ? 'Not in any team space' : (
+            {work.team_spaces.length === 0 ? 'Not in any department' : (
               <>
                 <ul>
                   {work.team_spaces.map((space) => (

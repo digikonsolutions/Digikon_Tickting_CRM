@@ -55,7 +55,7 @@ function Space({ id }) {
     return (
       <section className="team-page">
         {isLoading && <Skeleton />}
-        {error && <EmptyState title={error.status === 404 ? 'Space not found' : 'This space could not be loaded'}>{error.message}</EmptyState>}
+        {error && <EmptyState title={error.status === 404 ? 'Department not found' : 'This department could not be loaded'}>{error.message}</EmptyState>}
       </section>
     )
   }
@@ -319,7 +319,7 @@ function Space({ id }) {
 
       {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}
       {listEditing !== undefined && <ListModal list={listEditing} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
-      {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Space saved.'); reload() }} />}
+      {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Department saved.'); reload() }} />}
       {isCreating && addTo && (
         <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} kinds={kinds}
           onClose={() => setCreating(false)}

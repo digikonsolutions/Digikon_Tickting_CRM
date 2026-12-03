@@ -30,7 +30,7 @@ export function TeamMyWorkPage() {
           <QuickAdd lists={data.quick_lists} userId={user.id} onAdded={reload} />
           {data.me || hasMyTasks
             ? <MyTasks groups={data.my_tasks} onChanged={reload} />
-            : <EmptyState title="No tasks of your own">This account is not a member of a team space, so nothing is assigned to it. Open a space to see its tasks.</EmptyState>}
+            : <EmptyState title="No tasks of your own">This account is not a member of a department, so nothing is assigned to it. Open a department to see its tasks.</EmptyState>}
         </>
       )}
     </section>
