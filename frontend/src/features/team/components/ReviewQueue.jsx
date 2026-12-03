@@ -9,6 +9,7 @@ import { taskLink } from '../teamTasks'
 export function ReviewQueue({ tasks, onChanged }) {
   const { showToast } = useToast()
   const [sending, setSending] = useState(null)
+  const [finishing, setFinishing] = useState(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
@@ -21,6 +22,7 @@ export function ReviewQueue({ tasks, onChanged }) {
       await action()
       showToast(done)
       setSending(null)
+      setFinishing(null)
       setNote('')
       onChanged()
     } catch (reason) {
@@ -31,6 +33,8 @@ export function ReviewQueue({ tasks, onChanged }) {
   }
 
   const approve = (task) => run(() => authService.updateTeamTask(task.id, { status: 'done' }), `“${task.title}” approved.`)
+  // Like everywhere else, finishing a task with open subtasks needs a second look first.
+  const askApprove = (task) => (openCount(task) > 0 ? setFinishing(task) : approve(task))
   const sendBack = (task) => run(async () => {
     await authService.updateTeamTask(task.id, { status: 'in_progress' })
     await authService.addTeamComment(task.id, `Sent back for changes: ${note.trim()}`)
@@ -38,7 +42,7 @@ export function ReviewQueue({ tasks, onChanged }) {
 
   return (
     <Card title={`Waiting for my review (${tasks.length})`}>
-      <ApiErrorMessage error={sending ? null : failure} />
+      <ApiErrorMessage error={sending || finishing ? null : failure} />
       <ul className="team-rows">
         {tasks.map((task) => (
           <li key={task.id}>
@@ -50,12 +54,22 @@ export function ReviewQueue({ tasks, onChanged }) {
             <div className="team-actions">
               <PriorityBadge priority={task.priority} />
               {task.due_date && <DueText dueDate={task.due_date} status={task.status} />}
-              <Button type="button" size="sm" disabled={busy} aria-label={`Approve ${task.title}`} onClick={() => approve(task)}>Approve</Button>
+              <Button type="button" size="sm" disabled={busy} aria-label={`Approve ${task.title}`} onClick={() => askApprove(task)}>Approve</Button>
               <Button type="button" size="sm" variant="secondary" disabled={busy} aria-label={`Send back ${task.title}`} onClick={() => { setFailure(null); setSending(task) }}>Send back</Button>
             </div>
           </li>
         ))}
       </ul>
+      {finishing && (
+        <Modal open onClose={() => setFinishing(null)} title="Subtasks are still open">
+          <p>“{finishing.title}” still has {openCount(finishing)} open {openCount(finishing) === 1 ? 'subtask' : 'subtasks'}. Approving it finishes the task anyway.</p>
+          <ApiErrorMessage error={failure} />
+          <div className="team-actions">
+            <Button type="button" loading={busy} onClick={() => approve(finishing)}>Approve anyway</Button>
+            <Button type="button" variant="ghost" onClick={() => setFinishing(null)}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
       {sending && (
         <Modal open onClose={() => { setSending(null); setNote('') }} title="Send it back">
           <form className="ui-form" onSubmit={(event) => { event.preventDefault(); sendBack(sending) }} noValidate>

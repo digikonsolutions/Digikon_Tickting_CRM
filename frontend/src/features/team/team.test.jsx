@@ -226,11 +226,29 @@ describe('the team dashboard', () => {
     await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(20, { status: 'done' }))
 
     await user.click(screen.getByRole('button', { name: 'Send back Banner' }))
+    // (A task with open subtasks asks first: see the next test.)
     expect(screen.getByRole('button', { name: 'Send back' })).toBeDisabled()
     await user.type(screen.getByLabelText(/What should change/), 'Make it bigger')
     await user.click(screen.getByRole('button', { name: 'Send back' }))
     await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(21, { status: 'in_progress' }))
     expect(api.addTeamComment).toHaveBeenCalledWith(21, 'Sent back for changes: Make it bigger')
+    api.getTeamDashboard.mockImplementation(async () => dashboard())
+  })
+
+  it('asks before approving a task that still has open subtasks', async () => {
+    const user = userEvent.setup()
+    api.updateTeamTask.mockClear()
+    const task = row({ id: 30, title: 'Checkout', status: 'in_review', subtasks_total: 2, subtasks_done: 1, space: { id: 3, name: 'Web', steps: [] }, list_name: 'Company website' })
+    api.getTeamDashboard.mockResolvedValue(dashboard({
+      sees_team: true, summary: { open: 1, blocked: 0, overdue: 0, due_today: 0, timing_now: 0 }, attention: { blocked: [], overdue: [] }, spaces_without_lead: [],
+      review: [task], my_tasks: { overdue: [], today: [], week: [], later: [], none: [] },
+    }))
+    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    await user.click(await screen.findByRole('button', { name: 'Approve Checkout' }))
+    expect(api.updateTeamTask).not.toHaveBeenCalled()
+    expect(screen.getByText(/still has 1 open subtask/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Approve anyway' }))
+    await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(30, { status: 'done' }))
     api.getTeamDashboard.mockImplementation(async () => dashboard())
   })
 
