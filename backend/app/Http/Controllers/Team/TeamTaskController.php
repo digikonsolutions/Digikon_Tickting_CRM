@@ -53,6 +53,21 @@ class TeamTaskController extends Controller
         return response()->json(['task' => $this->presenter->detail($request->user(), $task, $standing)]);
     }
 
+    /** Moves a task to a list of another space; the lead of both spaces, or the admin, decides. */
+    public function move(Request $request, TeamTask $task): JsonResponse
+    {
+        $standing = $this->access->enterTask($request->user(), $task);
+        $this->access->requireOpen($task->list);
+        $data = $request->validate(['team_list_id' => ['required', 'integer', Rule::exists('team_lists', 'id')]]);
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can move a task.');
+        $target = TeamList::query()->with('space')->findOrFail($data['team_list_id']);
+        // A space the person cannot open does not exist for them.
+        $this->access->enterList($request->user(), $target);
+        $task = $this->tasks->moveToSpace($request->user(), $task, $standing, $target);
+
+        return response()->json(['task' => $this->presenter->detail($request->user(), $task, $this->access->enterTask($request->user(), $task))]);
+    }
+
     public function destroy(Request $request, TeamTask $task): JsonResponse
     {
         $standing = $this->access->enterTask($request->user(), $task);

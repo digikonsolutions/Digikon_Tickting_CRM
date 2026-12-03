@@ -7,7 +7,7 @@ import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton,
 import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { StatusSelect } from './StatusSelect'
-import { SaveTemplate, TaskWaits } from './TaskPlanning'
+import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
 import { baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
 
@@ -247,6 +247,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
       </section>}
 
       {!closed && !task.parent && space.permissions.setup && <SaveTemplate task={task} onChanged={onChanged} />}
+      {!closed && !task.parent && task.permissions.set_repeat && <MoveTask task={task} spaceId={space.id} onMoved={() => { onChanged(); onClose() }} />}
 
       {!closed && task.permissions.delete && (
         <div className="team-actions">

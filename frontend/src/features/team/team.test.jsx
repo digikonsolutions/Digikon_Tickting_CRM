@@ -1,4 +1,4 @@
-﻿import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,6 +26,8 @@ const api = {
   getTeamSpace: vi.fn(async () => payload()),
   getTeamPeople: vi.fn(async () => ({ people: [{ id: 1, name: 'Lena Lead' }, { id: 2, name: 'Mo Member' }, { id: 4, name: 'Mia Mate' }] })),
   updateTeamSpace: vi.fn(async () => ({})),
+  getTeamSpaces: vi.fn(async () => ({ spaces: [] })),
+  moveTeamTask: vi.fn(async () => ({})),
   getTeamTask: vi.fn(async () => ({ task: { ...row(), description: null, list: { id: 5, name: 'Company website', archived: false }, parent: null, created_by: 'Lena Lead', history: [], time_entries: [], checklist: [{ id: 7, title: 'Test on a phone', done: false }], files: [], comments: [], mentionable: ['Lena Lead'] } })),
   updateTeamChecklistItem: vi.fn(async () => ({})),
   addTeamComment: vi.fn(async () => ({})),
@@ -51,6 +53,7 @@ const { TeamSpacePage } = await import('./pages/TeamSpacePage')
 const { TeamDashboardPage } = await import('./pages/TeamDashboardPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { SpaceModal } = await import('./components/SpaceModal')
+const { MoveTask } = await import('./components/TaskPlanning')
 
 const show = (path = '/team/spaces/3') => render(
   <MemoryRouter initialEntries={[path]}><Routes><Route path="/team/spaces/:id" element={<TeamSpacePage />} /></Routes></MemoryRouter>,
@@ -106,14 +109,14 @@ describe('a team space', () => {
       ...payload(),
       tasks: [
         row({ title: 'My own task', assignees: [{ id: 2, name: 'Mo Member' }] }),
-        row({ id: 11, title: 'Someone elseâ€™s', assignees: [{ id: 1, name: 'Lena Lead' }] }),
+        row({ id: 11, title: 'Someone else’s', assignees: [{ id: 1, name: 'Lena Lead' }] }),
         row({ id: 12, title: 'Stuck', status: 'blocked', blocked_reason: 'Waiting for the logo' }),
       ],
     })
     show()
     await user.click(await screen.findByRole('button', { name: 'Mine' }))
     expect(screen.getByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByText('Someone elseâ€™s')).not.toBeInTheDocument()
+    expect(screen.queryByText('Someone else’s')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Mine' }))
     await user.click(screen.getByRole('button', { name: 'Blocked' }))
     expect(screen.getByText('Stuck')).toBeInTheDocument()
@@ -185,7 +188,7 @@ describe('the team dashboard', () => {
     expect(screen.queryByLabelText('Team summary')).not.toBeInTheDocument()
   })
 
-  it('offers the spaceâ€™s own steps and keeps the step when a task is moved to one', async () => {
+  it('offers the space’s own steps and keeps the step when a task is moved to one', async () => {
     const user = userEvent.setup()
     const steps = [{ id: 7, name: 'Waiting for client', base: 'in_progress' }]
     api.getTeamDashboard.mockResolvedValueOnce(dashboard({
@@ -267,7 +270,7 @@ describe('the team dashboard', () => {
   })
 })
 
-describe('a personâ€™s page', () => {
+describe('a person’s page', () => {
   const open = () => render(<MemoryRouter initialEntries={['/team/people/4']}><Routes><Route path="/team/people/:id" element={<TeamPersonPage />} /></Routes></MemoryRouter>)
 
   it('offers snapshots and activity to the admin only', async () => {
@@ -377,8 +380,7 @@ describe('taking someone out of a space', () => {
   it('offers to hand their open tasks to someone who stays, and sends the choice', async () => {
     const user = userEvent.setup()
     const space = { ...payload().space, members: [{ id: 1, name: 'Lena Lead', is_lead: true }, { id: 2, name: 'Mo Member', is_lead: false }] }
-    const saved = vi.fn()
-    render(<SpaceModal space={space} onClose={() => {}} onSaved={saved} />)
+    render(<SpaceModal space={space} onClose={() => {}} onSaved={() => {}} />)
 
     await screen.findByLabelText('Mo Member')
     expect(screen.queryByLabelText(/Give the open tasks/)).not.toBeInTheDocument()
@@ -387,5 +389,33 @@ describe('taking someone out of a space', () => {
     await user.click(screen.getByRole('button', { name: 'Save space' }))
 
     await waitFor(() => expect(api.updateTeamSpace).toHaveBeenCalledWith(3, expect.objectContaining({ members: [{ user_id: 1, is_lead: true }], hand_over_to: 1 })))
+  })
+})
+
+describe('moving a task to another space', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('offers only the other spaces the person leads, then a list, and moves the task', async () => {
+    const user = userEvent.setup()
+    const moved = vi.fn()
+    api.getTeamSpaces.mockResolvedValue({ spaces: [
+      { id: 3, name: 'Web', standing: 'lead', archived: false },
+      { id: 4, name: 'Ads', standing: 'lead', archived: false },
+      { id: 6, name: 'Company', standing: 'member', archived: false },
+      { id: 7, name: 'Old', standing: 'admin', archived: true },
+    ] })
+    api.getTeamSpace.mockResolvedValue({ ...payload(), lists: [{ id: 9, name: 'Campaigns', archived: false }, { id: 10, name: 'Gone', archived: true }] })
+    render(<MoveTask task={{ id: 10 }} spaceId={3} onMoved={moved} />)
+
+    await user.click(screen.getByRole('button', { name: 'Move to another space' }))
+    const space = await screen.findByLabelText('Move to space')
+    await waitFor(() => expect(within(space).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a space', 'Ads']))
+    await user.selectOptions(space, '4')
+    await user.selectOptions(await screen.findByLabelText('List'), '9')
+    expect(screen.queryByRole('option', { name: 'Gone' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Move task' }))
+
+    await waitFor(() => expect(api.moveTeamTask).toHaveBeenCalledWith(10, 9))
+    await waitFor(() => expect(moved).toHaveBeenCalled())
   })
 })

@@ -144,6 +144,51 @@ class TeamTasks
         return $task;
     }
 
+    /**
+     * Moves a task, with its subtasks, to a list of another space. The history, comments, files and time go along;
+     * what belongs to the old space does not: custom steps and fields are dropped, tags are matched by name, and
+     * people who are not in the new space come off the task.
+     */
+    public function moveToSpace(User $actor, TeamTask $task, string $standing, TeamList $target): TeamTask
+    {
+        $task->loadMissing('assignees', 'list.space', 'subtasks.assignees', 'tags');
+        $from = $task->list->space;
+        $to = $target->space;
+        abort_if($task->parent_id !== null, 422, 'A subtask stays with its task.');
+        abort_if($to->id === $from->id, 422, 'The task is already in this space. Choose a list of another space.');
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can move a task.');
+        abort_unless($this->access->leads((string) $this->access->standing($actor, $to)), 403, 'You can move a task only to a space you lead.');
+        abort_if($target->archived_at !== null || $to->archived_at !== null, 422, 'That list is archived.');
+
+        $members = $to->members()->where('users.is_active', true)->pluck('users.id')->all();
+        $dropped = collect();
+        DB::transaction(function () use ($actor, $task, $from, $to, $target, $members, $dropped): void {
+            foreach ([$task, ...$task->subtasks->all()] as $item) {
+                $names = $item->tags()->pluck('name')->all();
+                $before = $item->assignees->pluck('id')->all();
+                $after = array_values(array_intersect($before, $members));
+                $item->forceFill(['team_list_id' => $target->id, 'team_status_id' => null])->save();
+                $item->fieldValues()->delete();
+                $this->setTags($item, $to->id, $names);
+                if ($after !== $before) {
+                    $item->assignees()->sync($after);
+                    $dropped->push(...array_diff($before, $after));
+                    $this->time->stopForTeamTasks([$item->id], 'unassigned', array_values(array_diff($before, $after)));
+                }
+                $item->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => [
+                    ['field' => 'Space', 'from' => $from->name, 'to' => $to->name],
+                    ...($after !== $before ? [['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)]] : []),
+                ]]);
+            }
+            $this->dropUnusedTags($from->id);
+        });
+
+        $task->unsetRelations()->load('assignees', 'list.space');
+        $this->tell($actor, $task, $task->assignees, 'Your task moved to another space', "{$actor->name} moved \"{$task->title}\" from {$from->name} to {$to->name}.");
+
+        return $task;
+    }
+
     /** The people on a task hear when a lead or the admin decides on it: approved, or sent back (the reason is in a comment). */
     private function tellReviewed(User $actor, TeamTask $task, string $oldStatus, string $standing): void
     {

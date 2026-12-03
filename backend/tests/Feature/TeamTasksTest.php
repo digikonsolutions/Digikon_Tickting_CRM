@@ -281,6 +281,39 @@ class TeamTasksTest extends TestCase
         Notification::assertSentTo($this->mate, TeamTaskNotice::class);
     }
 
+    public function test_a_task_moves_to_another_space_only_by_someone_who_leads_both(): void
+    {
+        $other = $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Other space', 'members' => [['user_id' => $this->lead->id, 'is_lead' => true], ['user_id' => $this->mate->id]]])->assertCreated()->json('space.id');
+        $otherList = $this->actingAs($this->lead)->postJson("/api/team/spaces/{$other}/lists", ['name' => 'Moved here'])->assertCreated()->json('list.id');
+        $ledByMate = $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Not ours', 'members' => [['user_id' => $this->lead->id], ['user_id' => $this->mate->id, 'is_lead' => true]]])->assertCreated()->json('space.id');
+        $notOurs = $this->actingAs($this->mate)->postJson("/api/team/spaces/{$ledByMate}/lists", ['name' => 'Their list'])->assertCreated()->json('list.id');
+        $hidden = $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Hidden', 'members' => [['user_id' => $this->mate->id, 'is_lead' => true]]])->assertCreated()->json('space.id');
+        $hiddenList = $this->actingAs($this->mate)->postJson("/api/team/spaces/{$hidden}/lists", ['name' => 'Secret'])->assertCreated()->json('list.id');
+
+        $task = $this->task($this->lead, ['assignee_ids' => [$this->member->id, $this->mate->id], 'tags' => ['urgent']]);
+        $sub = $this->actingAs($this->lead)->postJson("/api/team/lists/{$this->list->id}/tasks", ['title' => 'Part one', 'parent_id' => $task->id])->assertCreated()->json('task.id');
+        $move = fn (User $by, int $list) => $this->actingAs($by)->postJson("/api/team/tasks/{$task->id}/move", ['team_list_id' => $list]);
+
+        $move($this->member, $otherList)->assertForbidden();
+        $move($this->lead, $notOurs)->assertForbidden();
+        $move($this->lead, $hiddenList)->assertNotFound();
+        $move($this->lead, $this->list->id)->assertUnprocessable();
+        $this->assertSame($this->list->id, $task->fresh()->team_list_id);
+
+        Notification::fake();
+        $move($this->lead, $otherList)->assertOk()->assertJsonPath('task.list.id', $otherList);
+
+        $this->assertSame($otherList, $task->fresh()->team_list_id);
+        $this->assertSame($otherList, TeamTask::findOrFail($sub)->team_list_id, 'subtasks go along');
+        $this->assertSame([$this->mate->id], $task->assignees()->pluck('users.id')->all(), 'someone who is not in the new space comes off');
+        $this->assertSame(['urgent'], $task->tags()->pluck('name')->all());
+        $this->assertSame($other, $task->tags()->first()->team_space_id);
+        $this->assertSame(0, \App\Models\TeamTag::where('team_space_id', $this->space->id)->count(), 'the old space keeps no unused tag');
+        $this->assertSame(['Space', 'Assignees'], array_column($task->events()->first()->changes, 'field'));
+        Notification::assertSentTo($this->mate, TeamTaskNotice::class);
+        $this->actingAs($this->member)->getJson("/api/team/tasks/{$task->id}")->assertNotFound();
+    }
+
     public function test_archiving_hides_without_erasing(): void
     {
         $task = $this->task($this->lead);

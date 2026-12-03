@@ -1654,6 +1654,9 @@ export const authService = {
   async updateTeamTask(id, changes) {
     return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
   },
+  async moveTeamTask(id, listId) {
+    return request(`/team/tasks/${encodeURIComponent(id)}/move`, { method: 'POST', body: JSON.stringify({ team_list_id: listId }) })
+  },
   async deleteTeamTask(id) {
     return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
