@@ -240,6 +240,36 @@ class TeamTasks
     }
 
     /**
+     * A deactivated person cannot do the work, so their open tasks lose them as an assignee (the history says so), and
+     * the team lead of each space, or the admin when it has none, hears how many tasks now need someone. Finished
+     * tasks keep their people. The person stays a member of the space, so the record of who was there is kept.
+     */
+    public function releaseDeactivated(User $actor, User $person): void
+    {
+        $tasks = TeamTask::query()->where('status', '!=', 'done')
+            ->whereHas('assignees', fn ($q) => $q->where('users.id', $person->id))
+            ->with('assignees', 'list.space.members')->get();
+
+        foreach ($tasks as $task) {
+            $before = $task->assignees->pluck('id')->all();
+            $after = array_values(array_diff($before, [$person->id]));
+            $task->assignees()->sync($after);
+            $task->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => [['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)]]]);
+        }
+        $this->time->stopForTeamTasks($tasks->pluck('id'), 'unassigned', [$person->id]);
+
+        foreach ($tasks->groupBy(fn (TeamTask $task): int => $task->list->team_space_id) as $inSpace) {
+            $space = $inSpace->first()->list->space;
+            $leads = $space->members->filter(fn (User $member): bool => (bool) $member->pivot->is_lead && $member->is_active);
+            $who = $leads->isNotEmpty() ? $leads : User::query()->where('role', Role::Admin->value)->where('is_active', true)->get();
+            $count = $inSpace->count();
+            $this->tell($actor, $inSpace->first(), $who, 'Tasks need someone new', $count === 1
+                ? "{$person->name} was deactivated. \"{$inSpace->first()->title}\" in {$space->name} has nobody assigned now."
+                : "{$person->name} was deactivated. {$count} open tasks in {$space->name} have nobody assigned now, among them \"{$inSpace->first()->title}\".");
+        }
+    }
+
+    /**
      * Gives the task exactly these tags, making new ones as needed and dropping those nothing carries any more.
      *
      * @param  list<string|null>  $names

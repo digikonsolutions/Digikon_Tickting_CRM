@@ -186,6 +186,18 @@ class TeamPlanningTest extends TestCase
         Notification::assertNotSentTo([$this->lead, $this->member], DailyReminder::class);
     }
 
+    public function test_a_deactivated_lead_counts_as_no_lead_so_the_admin_hears(): void
+    {
+        $this->task(['title' => 'Late one', 'due_date' => '2027-02-26']);
+        $this->lead->forceFill(['is_active' => false])->save();
+        Notification::fake();
+
+        $this->artisan('team:daily-summary')->expectsOutput('Sent: 1');
+
+        Notification::assertSentTo($this->admin, DailyReminder::class);
+        Notification::assertNotSentTo($this->lead, DailyReminder::class);
+    }
+
     public function test_the_summary_is_not_repeated_on_a_second_run(): void
     {
         $this->task(['assignee_ids' => [$this->member->id], 'due_date' => '2027-03-01']);

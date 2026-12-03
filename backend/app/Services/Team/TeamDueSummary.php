@@ -29,8 +29,9 @@ class TeamDueSummary
 
         $memberships = DB::table('team_space_members')->get(['team_space_id', 'user_id', 'is_lead']);
         // Nobody leads these spaces, so the admin hears about them instead of the work going quiet.
+        $activeLeads = User::query()->where('is_active', true)->whereIn('id', $memberships->where('is_lead', true)->pluck('user_id'))->pluck('id');
         $leaderless = $tasks->map(fn (TeamTask $task): int => $task->list->team_space_id)->unique()
-            ->reject(fn (int $spaceId): bool => $memberships->where('team_space_id', $spaceId)->where('is_lead', true)->isNotEmpty())->values()->all();
+            ->reject(fn (int $spaceId): bool => $memberships->where('team_space_id', $spaceId)->where('is_lead', true)->whereIn('user_id', $activeLeads)->isNotEmpty())->values()->all();
 
         $ids = $tasks->flatMap(fn (TeamTask $task) => $task->assignees->pluck('id'))->concat($memberships->where('is_lead', true)->pluck('user_id'))->unique();
         $people = User::query()->where('is_active', true)->whereIn('role', ['admin', 'employee'])

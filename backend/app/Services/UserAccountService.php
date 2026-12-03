@@ -214,6 +214,7 @@ class UserAccountService
                         ->get();
 
                     app(TimeTracker::class)->stopForUser($user, 'employee_deactivated');
+                    app(\App\Services\Team\TeamTasks::class)->releaseDeactivated(auth()->user() ?? $user, $user);
         foreach ($remainingTickets as $remainingTicket) {
                         $remainingTicket->update(['status' => 'cancelled', 'updated_at' => now()]);
                         $this->recorder->record($remainingTicket, 'cancelled', ['cause' => 'employee_deactivated'], null);

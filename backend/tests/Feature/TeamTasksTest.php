@@ -332,6 +332,23 @@ class TeamTasksTest extends TestCase
         Notification::assertSentTo($this->mate, TeamTaskNotice::class);
     }
 
+    public function test_deactivating_someone_frees_their_open_team_tasks_and_tells_the_lead(): void
+    {
+        $open = $this->task($this->lead, ['assignee_ids' => [$this->member->id, $this->mate->id]]);
+        $finished = $this->task($this->lead, ['title' => 'Old one', 'assignee_ids' => [$this->member->id]]);
+        $this->patchTask($this->lead, $finished, ['status' => 'done'])->assertOk();
+        Notification::fake();
+
+        $this->actingAs($this->admin)->patchJson("/api/admin/users/{$this->member->id}", ['is_active' => false])->assertOk();
+
+        $this->assertSame([$this->mate->id], $open->assignees()->pluck('users.id')->all(), 'the others on the task stay');
+        $this->assertSame([$this->member->id], $finished->assignees()->pluck('users.id')->all(), 'a finished task keeps its people');
+        $this->assertSame('Mia Mate', $open->events()->latest('id')->first()->changes[0]['to']);
+        $this->assertTrue($this->space->members()->whereKey($this->member->id)->exists(), 'still a member, so the record of who was there stays');
+        Notification::assertSentTo($this->lead, TeamTaskNotice::class);
+        Notification::assertNotSentTo($this->admin, TeamTaskNotice::class);
+    }
+
     public function test_a_task_moves_to_another_space_only_by_someone_who_leads_both(): void
     {
         $other = $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Other space', 'members' => [['user_id' => $this->lead->id, 'is_lead' => true], ['user_id' => $this->mate->id]]])->assertCreated()->json('space.id');
