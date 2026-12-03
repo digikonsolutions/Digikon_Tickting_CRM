@@ -214,3 +214,27 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .team-panel-foot { padding-top: .75rem; border-top: 1px solid var(--color-border-soft); }
 .team-panel .ui-tabs { margin-top: .25rem; }
 .team-subtasks li { padding: .45rem 0; }
+/* The list view: one header, then rows on a grid, so every status block lines up. */
+.team-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
+.team-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; padding: .6rem .75rem; }
+.team-toolbar > .ui-field { flex: 1 1 9rem; max-width: 14rem; }
+.team-toolbar .team-more { margin-left: auto; }
+.team-tasklist { overflow: hidden; border: 1px solid var(--color-border); border-radius: .9rem; background: var(--color-card); }
+.team-tasklist-head, .team-taskrow { display: grid; align-items: center; gap: .75rem; padding: 0 1rem; }
+.team-tasklist-head { padding-top: .6rem; padding-bottom: .6rem; background: var(--color-page); border-bottom: 1px solid var(--color-border-soft); color: var(--color-muted); font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.team-status-group h3 { margin: 0; padding: .55rem 1rem; background: var(--color-card); border-bottom: 1px solid var(--color-border-soft); }
+.team-status-group + .team-status-group h3 { border-top: 1px solid var(--color-border-soft); }
+.team-taskrow { padding-top: .6rem; padding-bottom: .6rem; border-bottom: 1px solid var(--color-border-soft); }
+.team-taskrow:last-child { border-bottom: 0; }
+.team-taskrow:hover { background: var(--brand-soft, rgba(0,0,0,.02)); }
+.team-taskcell { min-width: 0; font-size: var(--text-sm); }
+.team-taskcell .team-title { font-size: var(--text-base); }
+.team-taskcell .ui-select, .team-taskcell select { min-height: 2rem; padding-top: .2rem; padding-bottom: .2rem; font-size: var(--text-sm); }
+.team-assigned { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
+.team-assigned > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-groups { gap: 0; }
+@media (max-width: 860px) {
+  .team-tasklist-head { display: none; }
+  .team-taskrow { grid-template-columns: minmax(0, 1fr) !important; gap: .35rem; padding: .8rem 1rem; }
+  .team-taskcell + .team-taskcell::before { content: attr(data-label); display: inline-block; min-width: 6.5rem; color: var(--color-muted); font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+}

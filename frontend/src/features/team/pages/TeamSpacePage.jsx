@@ -4,7 +4,7 @@ import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Badge, Button, DropdownMenu, DueText, EmptyState, Input, PriorityBadge, Select, Skeleton, useToast } from '../../../components/ui'
+import { Avatar, Badge, Button, DropdownMenu, DueText, EmptyState, Input, PriorityBadge, Select, Skeleton, useToast } from '../../../components/ui'
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
 import { NewTaskModal } from '../components/NewTaskModal'
@@ -146,7 +146,7 @@ function Space({ id }) {
 
   const columns = [
     {
-      key: 'title', label: 'Task', render: (_value, task) => (
+      key: 'title', label: 'Task', width: 'minmax(15rem, 3fr)', render: (_value, task) => (
         <div>
           <button type="button" className="team-link team-title" onClick={() => openTask(task.id)}>{task.title}</button>
           {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
@@ -164,11 +164,18 @@ function Space({ id }) {
         </div>
       ),
     },
-    { key: 'assignees', label: 'Assigned to', render: (people) => (people.length ? people.map((person) => person.name).join(', ') : <span className="team-meta">Nobody</span>) },
-    { key: 'priority', label: 'Priority', render: (priority) => <PriorityBadge priority={priority} /> },
-    { key: 'due_date', label: 'Due', render: (due, task) => (due ? <DueText dueDate={due} status={task.status} /> : <span className="team-meta">No date</span>) },
     {
-      key: 'logged_minutes', label: 'Time', render: (minutes, task) => (
+      key: 'assignees', label: 'Assigned to', width: 'minmax(8rem, 1.2fr)', render: (people) => (people.length ? (
+        <span className="team-assigned" title={people.map((person) => person.name).join(', ')}>
+          <span className="team-avatars">{people.slice(0, 3).map((person) => <Avatar key={person.id} name={person.name} size="sm" />)}</span>
+          <span>{people.length === 1 ? people[0].name : `${people[0].name.split(' ')[0]} +${people.length - 1}`}</span>
+        </span>
+      ) : <span className="team-meta">Nobody</span>),
+    },
+    { key: 'priority', label: 'Priority', width: '6rem', render: (priority) => <PriorityBadge priority={priority} /> },
+    { key: 'due_date', label: 'Due', width: 'minmax(7rem, .9fr)', render: (due, task) => (due ? <DueText dueDate={due} status={task.status} /> : <span className="team-meta">No date</span>) },
+    {
+      key: 'logged_minutes', label: 'Time', width: 'minmax(7rem, .9fr)', render: (minutes, task) => (
         <div className="team-actions">
           <span className="team-meta">{minutes ? formatMinutes(minutes) : '—'}{task.estimate_hours ? ` / ${task.estimate_hours} h` : ''}</span>
           {!space.archived && <TaskTimerButton task={task} />}
@@ -176,7 +183,7 @@ function Space({ id }) {
       ),
     },
     {
-      key: 'status', label: 'Status', render: (status, task) => (
+      key: 'status', label: 'Status', width: '10rem', render: (status, task) => (
         task.permissions.change_status && !space.archived ? (
           <StatusSelect steps={setup.statuses} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)} />
         ) : <Badge status={status}>{task.step?.name ?? statusLabel(status)}</Badge>
@@ -197,20 +204,24 @@ function Space({ id }) {
           </div>
         )}
       />
+      <div className="team-controls">
       <div className="team-actions team-segment" role="group" aria-label="View">
         {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
         ))}
       </div>
 
-      {lists.length > 0 && <>
+      {lists.length > 0 && (
       <div className="team-actions" role="group" aria-label="Quick filters">
         {(view === 'list' || view === 'board') && quickFilters.map(([key, label, changes]) => (
           <Button key={key} type="button" size="sm" variant={isQuick(changes) ? 'primary' : 'secondary'} aria-pressed={isQuick(changes)} onClick={() => setFilters(isQuick(changes) ? { ...filters, ...resetOf(changes) } : { ...filters, ...changes })}>{label}</Button>
         ))}
         {isFiltered && <Button type="button" variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>}
       </div>
+      )}
+      </div>
 
+      {lists.length > 0 && <>
       <div className="team-filters team-toolbar">
         <Select label="List" value={filters.list} onChange={set('list')}>
           <option value="all">All lists</option>
@@ -256,9 +267,7 @@ function Space({ id }) {
             )}
           </>
         )}
-      </div>
-      <div className="team-actions">
-        <Button type="button" variant="ghost" size="sm" aria-expanded={showMore} onClick={() => setMoreFilters(!moreFilters)}>
+        <Button type="button" variant="ghost" size="sm" className="team-more" aria-expanded={showMore} onClick={() => setMoreFilters(!moreFilters)}>
           {showMore ? 'Fewer filters' : `More filters${hiddenSet > 0 ? ` (${hiddenSet} set)` : ''}`}
         </Button>
       </div>
