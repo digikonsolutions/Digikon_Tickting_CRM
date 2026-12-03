@@ -153,6 +153,24 @@ class SharedTeamTicketTest extends TestCase
         $this->as($this->ads)->postJson("/api/tickets/{$ticket->id}/time/start")->assertNotFound();
     }
 
+    public function test_browsing_is_recorded_while_a_ticket_without_a_project_is_timed(): void
+    {
+        $ticket = $this->inProgress();
+        $work = app(\App\Services\WorkContext::class);
+        $this->assertNull($work->current($this->ads));
+
+        $this->postJson("/api/tickets/{$ticket->id}/time/start")->assertCreated();
+        $this->assertSame([$ticket->id, null, $ticket->ref], [$work->current($this->ads)['ticket_id'], $work->current($this->ads)['work_item_id'], $work->current($this->ads)['ticket_key']]);
+
+        $this->at('2026-11-16 11:00');
+        $this->postJson('/api/time/stop')->assertOk();
+        $this->assertNull($work->current($this->ads));
+        $now = \Carbon\CarbonImmutable::now();
+        $periods = $work->periods($this->ads, $now->subDay(), $now);
+        $this->assertSame($ticket->id, $work->at($periods, $now->subMinutes(30))['ticket_id']);
+        $this->assertNull($work->at($periods, $now->addMinute()));
+    }
+
     public function test_team_time_empties_the_plan_which_stops_the_timer_and_further_time(): void
     {
         $ticket = $this->inProgress('google_ads');

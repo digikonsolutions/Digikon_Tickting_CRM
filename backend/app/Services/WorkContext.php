@@ -39,6 +39,13 @@ class WorkContext
     /** The ticket or ticket-less project in progress right now, leaving team tasks aside. @return array<string, mixed>|null */
     public function ticketOrProject(User $employee): ?array
     {
+        // A ticket without a project is worked by timing it.
+        $timed = TimeEntry::query()->where('user_id', $employee->id)->whereNotNull('ticket_id')->whereNull('work_item_id')
+            ->where('source', 'timer')->whereNull('ended_at')->with('ticket')->latest('id')->first();
+        if ($timed?->ticket !== null) {
+            return ['ticket_id' => $timed->ticket_id, 'ticket_key' => $timed->ticket->ref ?? $timed->ticket->key, 'title' => $timed->ticket->title, 'work_item_id' => null, 'project_title' => 'Ticket without a project', 'team_task_id' => null];
+        }
+
         $ticket = Ticket::query()->with(['agency', 'workItem'])
             ->where('status', 'in_progress')
             ->whereHas('workItem', fn ($query) => $query->where('employee_id', $employee->id)->whereIn('status', ['scheduled', 'in_progress']))
@@ -114,13 +121,21 @@ class WorkContext
                 $periods->push(['start' => CarbonImmutable::parse($entry->started_at), 'end' => $end ? CarbonImmutable::parse($end) : null, 'ticket_id' => null, 'work_item_id' => null, 'team_task_id' => $entry->team_task_id]);
             });
 
+        // Timers on tickets without a project, which have no project employee to read a status history for.
+        TimeEntry::withTrashed()->where('user_id', $employee->id)->whereNotNull('ticket_id')->whereNull('work_item_id')->whereNotNull('started_at')
+            ->get(['id', 'ticket_id', 'started_at', 'ended_at', 'deleted_at'])
+            ->each(function (TimeEntry $entry) use ($periods): void {
+                $end = $entry->ended_at ?? $entry->deleted_at;
+                $periods->push(['start' => CarbonImmutable::parse($entry->started_at), 'end' => $end ? CarbonImmutable::parse($end) : null, 'ticket_id' => $entry->ticket_id, 'work_item_id' => null, 'timed' => true]);
+            });
+
         return $periods
             ->filter(fn (array $period): bool => $period['start']->lessThanOrEqualTo($to) && ($period['end'] === null || $period['end']->greaterThanOrEqualTo($from)))
             ->values();
     }
 
     /**
-     * The work a moment belongs to (a team task timer first, then the most recently started ticket), or null outside working time.
+     * The work a moment belongs to (a team task timer first, then a timed ticket without a project, then the most recently started ticket), or null outside working time.
      *
      * @param  Collection<int, array{start: CarbonImmutable, end: CarbonImmutable|null, ticket_id: int|null, work_item_id: int}>  $periods
      * @return array{ticket_id: int|null, work_item_id: int|null, team_task_id: int|null}|null
@@ -129,7 +144,7 @@ class WorkContext
     {
         $match = $periods
             ->filter(fn (array $period): bool => $period['start']->lessThanOrEqualTo($moment) && ($period['end'] === null || $period['end']->greaterThan($moment)))
-            ->sortByDesc(fn (array $period): string => (isset($period['team_task_id']) ? '2' : ($period['ticket_id'] !== null ? '1' : '0')).$period['start']->format('Y-m-d H:i:s.u'))
+            ->sortByDesc(fn (array $period): string => (isset($period['team_task_id']) ? '3' : (isset($period['timed']) ? '2' : ($period['ticket_id'] !== null ? '1' : '0'))).$period['start']->format('Y-m-d H:i:s.u'))
             ->first();
 
         return $match === null ? null : ['ticket_id' => $match['ticket_id'], 'work_item_id' => $match['work_item_id'], 'team_task_id' => $match['team_task_id'] ?? null];
