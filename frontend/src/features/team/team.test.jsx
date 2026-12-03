@@ -56,6 +56,7 @@ const { TeamDashboardPage } = await import('./pages/TeamDashboardPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { SpaceModal } = await import('./components/SpaceModal')
 const { MoveTask } = await import('./components/TaskPlanning')
+const { NewTaskModal } = await import('./components/NewTaskModal')
 const { TrashModal } = await import('./components/TrashModal')
 
 const show = (path = '/team/spaces/3') => render(
@@ -422,6 +423,68 @@ describe('the trash of a space', () => {
     show()
     await user.click(await screen.findByRole('button', { name: 'More actions' }))
     expect(await screen.findByRole('menuitem', { name: 'Deleted tasks' })).toBeInTheDocument()
+  })
+})
+
+describe('adding a task with its details', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const lists = [{ id: 5, name: 'Company website' }, { id: 6, name: 'Shop' }]
+  const people = [{ id: 1, name: 'Lena Lead' }, { id: 2, name: 'Mo Member' }]
+
+  it('sends the title, the list, the person, the priority and the dates, and tells the page', async () => {
+    const user = userEvent.setup()
+    const created = vi.fn()
+    api.createTeamTask.mockResolvedValue({ task: { id: 99 } })
+    render(<NewTaskModal lists={lists} defaultListId={5} people={people} userId={1} canAssignOthers kinds={[]} onClose={() => {}} onCreated={created} />)
+
+    expect(screen.getByRole('button', { name: 'Create task' })).toBeDisabled()
+    await user.type(screen.getByLabelText(/Title/), 'Redo the footer')
+    await user.selectOptions(screen.getByLabelText('List'), '6')
+    await user.selectOptions(screen.getByLabelText('Assign to'), '2')
+    await user.selectOptions(screen.getByLabelText('Priority'), 'high')
+    await user.type(screen.getByLabelText('Due date'), '2026-12-20')
+    await user.type(screen.getByLabelText('Description'), 'Match the new logo')
+    await user.click(screen.getByRole('button', { name: 'Create task' }))
+
+    await waitFor(() => expect(api.createTeamTask).toHaveBeenCalledWith(6, { title: 'Redo the footer', priority: 'high', assignee_ids: [2], due_date: '2026-12-20', description: 'Match the new logo' }))
+    await waitFor(() => expect(created).toHaveBeenCalledWith({ id: 99 }, 'Redo the footer'))
+  })
+
+  it('lets a member give the task only to themselves, and refuses a due date before the start', async () => {
+    const user = userEvent.setup()
+    render(<NewTaskModal lists={lists} defaultListId={5} people={people} userId={2} canAssignOthers={false} onClose={() => {}} onCreated={() => {}} />)
+
+    const options = within(screen.getByLabelText('Assign to')).getAllByRole('option').map((option) => option.textContent)
+    expect(options).toEqual(['Mo Member (me)'])
+    await user.type(screen.getByLabelText(/Title/), 'Mine')
+    await user.type(screen.getByLabelText('Start date'), '2026-12-20')
+    await user.type(screen.getByLabelText('Due date'), '2026-12-10')
+    expect(screen.getByText('The due date is before the start date.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create task' })).toBeDisabled()
+  })
+})
+
+describe('the space dialog', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('counts members and leads, warns when nobody leads, and finds a person', async () => {
+    const user = userEvent.setup()
+    api.getTeamPeople.mockResolvedValue({ people: ['Ann', 'Ben', 'Cy', 'Di', 'Ed', 'Flo', 'Gus'].map((name, index) => ({ id: index + 10, name })) })
+    render(<SpaceModal onClose={() => {}} onSaved={() => {}} />)
+
+    await screen.findByLabelText('Ann')
+    expect(screen.getByText(/0 members, 0 team leads/)).toBeInTheDocument()
+    expect(screen.queryByText(/Nobody leads this space yet/)).not.toBeInTheDocument()
+    await user.click(screen.getByLabelText('Ann'))
+    expect(screen.getByText(/1 member, 0 team leads/)).toBeInTheDocument()
+    expect(screen.getByText(/Nobody leads this space yet/)).toBeInTheDocument()
+    await user.click(screen.getByLabelText('Ann is team lead'))
+    expect(screen.queryByText(/Nobody leads this space yet/)).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Find a person'), 'gu')
+    expect(screen.getByLabelText('Gus')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Ben')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Ann'), 'a chosen person stays visible while searching').toBeInTheDocument()
   })
 })
 

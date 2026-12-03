@@ -7,6 +7,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Badge, Button, DropdownMenu, DueText, EmptyState, Input, PageHeader, PriorityBadge, Select, Skeleton, Table, useToast } from '../../../components/ui'
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
+import { NewTaskModal } from '../components/NewTaskModal'
 import { SpaceModal } from '../components/SpaceModal'
 import { TrashModal } from '../components/TrashModal'
 import { SpaceSetupModal } from '../components/SpaceSetupModal'
@@ -45,6 +46,7 @@ function Space({ id }) {
   const [isManaging, setManaging] = useState(false)
   const [isSettingUp, setSettingUp] = useState(false)
   const [isTrashing, setTrashing] = useState(false)
+  const [isCreating, setCreating] = useState(false)
   const [template, setTemplate] = useState('')
   const [moreFilters, setMoreFilters] = useState(false)
   useTimerChanged(reload)
@@ -101,7 +103,11 @@ function Space({ id }) {
 
   async function addTask(event) {
     event.preventDefault()
-    if (await run(() => authService.createTeamTask(addTo.id, { title: title.trim() }))) setTitle('')
+    const name = title.trim()
+    if (await run(() => authService.createTeamTask(addTo.id, { title: name }))) {
+      setTitle('')
+      showToast(`“${name}” added to ${addTo.name}.`)
+    }
   }
 
   const apply = (task, changes) => run(async () => {
@@ -183,6 +189,7 @@ function Space({ id }) {
         subtitle={space.description ?? undefined}
         action={(
           <div className="team-actions">
+            {addTo && !space.archived && <Button type="button" onClick={() => setCreating(true)}>New task</Button>}
             {space.permissions.create_list && <Button type="button" variant="secondary" onClick={() => setListEditing(null)}>New list</Button>}
             {moreActions.length > 0 && <DropdownMenu label="More actions" items={moreActions} />}
           </div>
@@ -313,6 +320,11 @@ function Space({ id }) {
       {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}
       {listEditing !== undefined && <ListModal list={listEditing} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
       {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Space saved.'); reload() }} />}
+      {isCreating && addTo && (
+        <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} kinds={kinds}
+          onClose={() => setCreating(false)}
+          onCreated={(task, name) => { setCreating(false); showToast(`“${name}” added.`); reload(); openTask(task.id) }} />
+      )}
       {isTrashing && <TrashModal space={space} onClose={() => setTrashing(false)} onRestored={reload} />}
       {isSettingUp && <SpaceSetupModal space={space} setup={setup} onClose={() => setSettingUp(false)} onChanged={reload} />}
       {openTaskId && <TaskPanel taskId={openTaskId} space={space} lists={lists} kinds={kinds} tags={tags} setup={setup} tasks={tasks} userId={user.id} onOpen={openTask} onClose={() => openTask(null)} onChanged={reload} />}

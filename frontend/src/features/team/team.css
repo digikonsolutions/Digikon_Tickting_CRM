@@ -126,3 +126,6 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
   .team-add { flex-wrap: wrap; }
   .team-add > .ui-field:first-child { flex-basis: 100%; }
 }
+
+.team-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 520px) { .team-form-grid { grid-template-columns: 1fr; } }

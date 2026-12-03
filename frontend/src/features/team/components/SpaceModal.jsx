@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Button, Input, Modal, Select, Skeleton } from '../../../components/ui'
+import { Alert, Button, Input, Modal, Select, Skeleton, Textarea } from '../../../components/ui'
 
 /** The admin creates or changes a space: its name, who is in it and who leads it. */
 export function SpaceModal({ space, onClose, onSaved }) {
@@ -17,6 +17,12 @@ export function SpaceModal({ space, onClose, onSaved }) {
   // Current members stay in the list even when they can no longer be newly added, so saving does not drop them unseen.
   const offered = people.data?.people ?? []
   const everyone = [...offered, ...(space?.members ?? []).filter((person) => !offered.some((other) => other.id === person.id))]
+
+  const [search, setSearch] = useState('')
+  const memberCount = Object.keys(members).length
+  const leadCount = Object.values(members).filter(Boolean).length
+  // Searching never hides someone who is already chosen.
+  const listed = everyone.filter((person) => person.id in members || person.name.toLowerCase().includes(search.trim().toLowerCase()))
 
   // People being taken out of a space: the admin can hand their open tasks to someone who stays.
   const [handOver, setHandOver] = useState('')
@@ -54,10 +60,13 @@ export function SpaceModal({ space, onClose, onSaved }) {
     <Modal open onClose={onClose} title={space ? `Manage ${space.name}` : 'New space'}>
       <form className="ui-form" onSubmit={save} noValidate>
         <Input label="Name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
-        <Input label="What it is for" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} />
+        <Textarea label="What it is for" rows={2} maxLength={500} placeholder="The team or area of work this space holds" value={description} onChange={(event) => setDescription(event.target.value)} />
         <fieldset className="team-members">
           <legend>Members and team leads</legend>
-          {people.isLoading && !people.data ? <Skeleton /> : everyone.map((person) => (
+          <p className="team-meta">{memberCount} {memberCount === 1 ? 'member' : 'members'}, {leadCount} {leadCount === 1 ? 'team lead' : 'team leads'}. A team lead plans the work, assigns it to others and approves it.</p>
+          {everyone.length > 6 && <Input aria-label="Find a person" placeholder="Find a person" value={search} onChange={(event) => setSearch(event.target.value)} />}
+          {memberCount > 0 && leadCount === 0 && <Alert variant="warning">Nobody leads this space yet. Choose at least one team lead, or only you can plan and approve work in it.</Alert>}
+          {people.isLoading && !people.data ? <Skeleton /> : listed.length === 0 ? <p className="team-meta">Nobody matches “{search}”.</p> : listed.map((person) => (
             <div key={person.id} className="team-member-row">
               <label><input type="checkbox" checked={person.id in members} onChange={(event) => toggle(person.id, event.target.checked)} /> {person.name}</label>
               {person.id in members && (
