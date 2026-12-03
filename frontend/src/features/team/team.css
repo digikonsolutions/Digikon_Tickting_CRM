@@ -43,6 +43,29 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .team-period { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-bottom: .75rem; }
 .team-time-form { margin: .75rem 0; }
 
+.team-tags { display: flex; flex-wrap: wrap; gap: .25rem; }
+.team-tags > span { padding: .05rem .45rem; border: 1px solid var(--color-border-soft); border-radius: 999px; color: var(--color-muted); font-size: var(--text-sm); }
+
+/* Five columns side by side; on a narrow screen the board scrolls sideways and the page does not. */
+.team-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11.5rem, 1fr); gap: .75rem; overflow-x: auto; padding-bottom: .5rem; }
+.team-column { min-width: 0; padding: .6rem; border: 1px solid var(--color-border-soft); border-radius: .75rem; }
+.team-column.is-over { border-color: var(--color-heading); }
+.team-column h3 { display: flex; justify-content: space-between; margin: 0 0 .5rem; font-size: var(--text-sm); }
+.team-column ul { display: flex; flex-direction: column; gap: .5rem; min-height: 3rem; margin: 0; padding: 0; list-style: none; }
+.team-card { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; padding: .6rem; border: 1px solid var(--color-border-soft); border-radius: .6rem; background: var(--color-surface, #fff); overflow-wrap: anywhere; }
+.team-card[draggable="true"] { cursor: grab; }
+.team-card .ui-field { width: 100%; }
+
+.team-subtasks a { text-decoration: underline; overflow-wrap: anywhere; }
+.team-check { display: flex; flex: 1; align-items: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
+.team-check .is-done { color: var(--color-muted); text-decoration: line-through; }
+.team-upload { display: block; font-size: var(--text-sm); }
+.team-upload input { display: block; max-width: 100%; margin-top: .25rem; }
+.team-comments { margin: 0 0 .75rem; padding: 0; list-style: none; }
+.team-comments li { padding: .5rem 0; border-bottom: 1px solid var(--color-border-soft); }
+.team-comments li > div { display: flex; align-items: baseline; gap: .5rem; }
+.team-comments p { margin: .25rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 @media (max-width: 640px) {
   .team-add { flex-wrap: wrap; }
   .team-add > .ui-field:first-child { flex-basis: 100%; }

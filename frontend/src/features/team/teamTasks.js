@@ -20,7 +20,7 @@ export const isOverdue = (task) => Boolean(task.due_date) && task.status !== 'do
 
 export const openSubtasks = (task) => task.subtasks_total - task.subtasks_done
 
-export const NO_FILTERS = Object.freeze({ list: 'all', status: 'open', assignee: 'all', priority: 'all', kind: 'all', due: 'all' })
+export const NO_FILTERS = Object.freeze({ list: 'all', status: 'open', assignee: 'all', priority: 'all', kind: 'all', tag: 'all', due: 'all' })
 
 function dueMatches(task, due) {
   if (due === 'all') return true
@@ -41,11 +41,20 @@ export function filterTasks(tasks, filters, userId) {
     if (!['all', 'none', 'me'].includes(filters.assignee) && !holders(task).includes(Number(filters.assignee))) return false
     if (filters.priority !== 'all' && task.priority !== filters.priority) return false
     if (filters.kind !== 'all' && String(task.kind?.id ?? '') !== filters.kind) return false
+    if (filters.tag !== 'all' && !task.tags?.includes(filters.tag)) return false
     return dueMatches(task, filters.due)
   })
 }
 
 const text = (value) => (value === null || value === undefined ? '' : String(value))
+
+const words = (value) => value.split(',').map((word) => word.trim()).filter(Boolean)
+
+export function formatSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
 
 export function toDraft(task) {
   return {
@@ -59,6 +68,7 @@ export function toDraft(task) {
     start_date: text(task.start_date),
     due_date: text(task.due_date),
     estimate_hours: text(task.estimate_hours),
+    tags: (task.tags ?? []).join(', '),
     assignee_ids: task.assignees.map((person) => person.id).sort((a, b) => a - b),
   }
 }
@@ -69,6 +79,7 @@ export function draftChanges(before, after) {
   for (const [key, value] of Object.entries(after)) {
     if (JSON.stringify(value) === JSON.stringify(before[key])) continue
     if (key === 'assignee_ids' || key === 'title' || key === 'status' || key === 'priority') changes[key] = value
+    else if (key === 'tags') changes[key] = words(value)
     else if (key === 'team_kind_id' || key === 'team_list_id') changes[key] = value === '' ? null : Number(value)
     else if (key === 'estimate_hours') changes[key] = value === '' ? null : Number(value)
     else changes[key] = value === '' ? null : value

@@ -3,6 +3,9 @@
 namespace App\Services\Team;
 
 use App\Enums\Role;
+use App\Models\Attachment;
+use App\Models\TeamChecklistItem;
+use App\Models\TeamComment;
 use App\Models\TeamList;
 use App\Models\TeamSpace;
 use App\Models\TeamTask;
@@ -15,7 +18,7 @@ use App\Services\TimeTracker;
 class TeamPresenter
 {
     /** What a task row needs loaded. */
-    public const ROW = ['assignees', 'kind', 'timeEntries', 'subtasks.assignees', 'subtasks.kind', 'subtasks.timeEntries', 'subtasks.subtasks'];
+    public const ROW = ['assignees', 'kind', 'tags', 'checklist', 'timeEntries', 'subtasks.assignees', 'subtasks.kind', 'subtasks.tags', 'subtasks.checklist', 'subtasks.timeEntries', 'subtasks.subtasks'];
 
     public function __construct(private TeamAccess $access, private TimeTracker $time) {}
 
@@ -71,6 +74,9 @@ class TeamPresenter
             'subtasks_done' => $task->subtasks->where('status', 'done')->count(),
             'assignees' => $task->assignees->map(fn (User $person): array => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl()])->values()->all(),
             'created_by_id' => $task->created_by_id,
+            'tags' => $task->tags->pluck('name')->values()->all(),
+            'checklist_total' => $task->checklist->count(),
+            'checklist_done' => $task->checklist->where('is_done', true)->count(),
             'logged_minutes' => (int) $seen->sum('minutes'),
             'running' => $running,
             'permissions' => [
@@ -85,7 +91,8 @@ class TeamPresenter
     /** The task panel: the row plus description, subtasks and history. @return array<string, mixed> */
     public function detail(User $viewer, TeamTask $task, string $standing): array
     {
-        $task->load([...self::ROW, 'creator', 'parent', 'list.space', 'events.user', 'timeEntries.user']);
+        $task->load([...self::ROW, 'creator', 'parent', 'list.space', 'events.user', 'timeEntries.user', 'comments.author', 'files']);
+        $work = app(TeamCollaboration::class);
         $entries = $this->access->leads($standing) ? $task->timeEntries : $task->timeEntries->where('user_id', $viewer->id);
 
         return [
@@ -99,6 +106,16 @@ class TeamPresenter
             'subtasks' => $task->subtasks->map(fn (TeamTask $sub): array => $this->task($viewer, $sub, $standing))->all(),
             'time_entries' => $entries->whereNotNull('minutes')->sortByDesc(fn (TimeEntry $e): string => $e->entry_date->toDateString().str_pad((string) $e->id, 12, '0', STR_PAD_LEFT))
                 ->map(fn (TimeEntry $e): array => $this->time->payload($e, $viewer))->values()->all(),
+            'checklist' => $task->checklist->map(fn (TeamChecklistItem $item): array => ['id' => $item->id, 'title' => $item->title, 'done' => $item->is_done])->all(),
+            'comments' => $task->comments->map(fn (TeamComment $comment): array => [
+                'id' => $comment->id, 'body' => $comment->body, 'author' => $comment->author?->name, 'at' => $comment->created_at?->toIso8601String(),
+                'can_delete' => $work->canRemoveComment($viewer, $comment, $standing),
+            ])->all(),
+            'files' => $task->files->map(fn (Attachment $file): array => [
+                'id' => $file->id, 'name' => $file->original_name, 'size_bytes' => $file->size, 'uploaded_by' => $file->uploader_name,
+                'at' => $file->created_at?->toIso8601String(), 'can_delete' => $work->canRemoveFile($viewer, $file, $standing),
+            ])->all(),
+            'mentionable' => $work->mentionable($task->list->space)->reject(fn (User $person): bool => $person->id === $viewer->id)->pluck('name')->values()->all(),
             'history' => $task->events->map(fn (TeamTaskEvent $event): array => [
                 'id' => $event->id, 'action' => $event->action, 'changes' => $event->changes ?? [],
                 'actor' => $event->user?->name, 'at' => $event->created_at?->toIso8601String(),

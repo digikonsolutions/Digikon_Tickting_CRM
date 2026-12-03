@@ -137,7 +137,7 @@ class NotificationPreferences
         ],
         'team_task' => [
             'label' => 'Team tasks',
-            'description' => 'A team task is assigned to you, blocked, or ready for review.',
+            'description' => 'A team task is assigned to you, blocked or ready for review, or someone mentions you on one.',
             'email_default' => false,
             'locked' => false,
             // Internal work: people outside the team never see that this setting exists.

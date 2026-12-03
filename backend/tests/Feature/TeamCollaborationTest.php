@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Role;
+use App\Models\Attachment;
+use App\Models\TeamTag;
+use App\Models\TeamTask;
+use App\Models\User;
+use App\Notifications\TeamTaskNotice;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\BuildsAgencyFixtures;
+use Tests\TestCase;
+
+/** Team tasks, Stage D: tags, checklists, comments with mentions, and files. */
+class TeamCollaborationTest extends TestCase
+{
+    use BuildsAgencyFixtures, RefreshDatabase;
+
+    private User $admin;
+
+    private User $lead;
+
+    private User $member;
+
+    private User $mate;
+
+    private int $spaceId;
+
+    private int $listId;
+
+    private TeamTask $task;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Notification::fake();
+        Storage::fake('local');
+        config(['attachments.disk' => 'local']);
+        $this->admin = User::factory()->create(['name' => 'Ada Admin', 'role' => Role::Admin]);
+        $this->lead = $this->makeEmployee('Lena Lead');
+        $this->member = $this->makeEmployee('Mo');
+        $this->mate = $this->makeEmployee('Mo Khan');
+        $this->spaceId = $this->actingAs($this->admin)->postJson('/api/team/spaces', [
+            'name' => 'QA space',
+            'members' => [['user_id' => $this->lead->id, 'is_lead' => true], ['user_id' => $this->member->id], ['user_id' => $this->mate->id]],
+        ])->json('space.id');
+        $this->listId = $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/lists", ['name' => 'Website'])->json('list.id');
+        $this->task = $this->task();
+    }
+
+    private function task(array $data = []): TeamTask
+    {
+        $id = $this->actingAs($this->lead)->postJson("/api/team/lists/{$this->listId}/tasks", ['title' => 'Fix checkout', ...$data])->assertCreated()->json('task.id');
+
+        return TeamTask::findOrFail($id);
+    }
+
+    private function say(User $who, string $body)
+    {
+        return $this->actingAs($who)->postJson("/api/team/tasks/{$this->task->id}/comments", ['body' => $body]);
+    }
+
+    private function upload(User $who, ?UploadedFile $file = null)
+    {
+        $file ??= UploadedFile::fake()->createWithContent('notes.txt', 'plain notes');
+
+        return $this->actingAs($who)->post("/api/team/tasks/{$this->task->id}/files", ['files' => [$file]], ['Accept' => 'application/json']);
+    }
+
+    public function test_tags_are_shared_in_a_space_and_go_when_unused(): void
+    {
+        $this->actingAs($this->member)->patchJson("/api/team/tasks/{$this->task->id}", ['tags' => ['Urgent fix', ' urgent  FIX ', 'Shop']])->assertOk()
+            ->assertJsonPath('task.tags', ['Shop', 'Urgent fix'])->assertJsonPath('task.history.0.changes.0.field', 'Tags');
+        $second = $this->task(['title' => 'Second', 'tags' => ['shop']]);
+        $this->assertSame(2, TeamTag::count());
+        $this->actingAs($this->member)->getJson("/api/team/spaces/{$this->spaceId}")->assertJsonPath('tags', ['Shop', 'Urgent fix']);
+        $this->actingAs($this->member)->patchJson("/api/team/tasks/{$this->task->id}", ['tags' => []])->assertOk();
+        $this->assertSame(['Shop'], TeamTag::pluck('name')->all());
+        $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$second->id}")->assertOk();
+        $this->assertSame(0, TeamTag::count());
+        $this->actingAs($this->member)->patchJson("/api/team/tasks/{$this->task->id}", ['tags' => [str_repeat('a', 31)]])->assertUnprocessable();
+    }
+
+    public function test_a_checklist_is_ticked_off_and_remembered(): void
+    {
+        $id = $this->actingAs($this->member)->postJson("/api/team/tasks/{$this->task->id}/checklist", ['title' => 'Test on a phone'])->assertCreated()->json('task.checklist.0.id');
+        $this->actingAs($this->mate)->patchJson("/api/team/checklist/{$id}", ['done' => true])->assertOk()
+            ->assertJsonPath('task.checklist_done', 1)->assertJsonPath('task.history.0.action', 'checklist_done');
+        // A checklist is a reminder list; progress still follows subtasks and status.
+        $this->actingAs($this->member)->getJson("/api/team/tasks/{$this->task->id}")->assertJsonPath('task.progress', 0);
+        $this->actingAs($this->member)->deleteJson("/api/team/checklist/{$id}")->assertOk()->assertJsonPath('task.checklist_total', 0);
+    }
+
+    public function test_a_mention_tells_exactly_the_person_named(): void
+    {
+        $this->say($this->member, 'Can @Mo Khan look at this?')->assertCreated()->assertJsonPath('task.comments.0.author', 'Mo');
+        Notification::assertSentTo($this->mate, TeamTaskNotice::class);
+        Notification::assertNotSentTo($this->lead, TeamTaskNotice::class);
+
+        Notification::fake();
+        $this->say($this->mate, 'Thanks @mo, and @Ada Admin. Not @Mohammed.')->assertCreated();
+        Notification::assertSentTo([$this->member, $this->admin], TeamTaskNotice::class);
+        Notification::assertNotSentTo($this->mate, TeamTaskNotice::class);
+
+        Notification::fake();
+        $outsider = $this->makeEmployee('Otto');
+        $this->say($this->member, '@Otto @Mo nobody hears of this')->assertCreated();
+        Notification::assertNotSentTo([$outsider, $this->member], TeamTaskNotice::class);
+    }
+
+    public function test_comments_are_removed_by_their_author_or_a_lead(): void
+    {
+        $id = $this->say($this->member, 'Mine')->json('task.comments.0.id');
+        $this->actingAs($this->mate)->deleteJson("/api/team/comments/{$id}")->assertForbidden();
+        $this->actingAs($this->lead)->deleteJson("/api/team/comments/{$id}")->assertOk()->assertJsonCount(0, 'task.comments');
+    }
+
+    public function test_files_are_checked_stored_privately_and_removed_by_their_owner_or_a_lead(): void
+    {
+        $this->upload($this->member, UploadedFile::fake()->createWithContent('run.php', '<?php echo 1;'))->assertUnprocessable();
+        $id = $this->upload($this->member)->assertCreated()->assertJsonPath('task.files.0.name', 'notes.txt')->json('task.files.0.id');
+        $row = Attachment::findOrFail($id);
+        Storage::disk('local')->assertExists($row->path);
+        $this->actingAs($this->mate)->get("/api/team/files/{$id}")->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->actingAs($this->mate)->deleteJson("/api/team/files/{$id}")->assertForbidden();
+        $this->actingAs($this->member)->deleteJson("/api/team/files/{$id}")->assertOk()->assertJsonCount(0, 'task.files');
+        $this->actingAs($this->member)->getJson("/api/team/files/{$id}")->assertNotFound();
+    }
+
+    public function test_deleting_a_task_removes_the_files_of_its_subtasks_too(): void
+    {
+        $parent = $this->task;
+        $this->task = $this->task(['title' => 'Step', 'parent_id' => $parent->id]);
+        $id = $this->upload($this->lead)->json('task.files.0.id');
+        $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$parent->id}")->assertOk();
+        $this->assertSoftDeleted('attachments', ['id' => $id]);
+    }
+
+    public function test_outsiders_and_agencies_find_nothing(): void
+    {
+        $item = $this->actingAs($this->member)->postJson("/api/team/tasks/{$this->task->id}/checklist", ['title' => 'x'])->json('task.checklist.0.id');
+        $comment = $this->say($this->member, 'x')->json('task.comments.0.id');
+        $file = $this->upload($this->member)->json('task.files.0.id');
+        $agency = $this->makeAgency('Acme');
+        foreach ([$this->makeEmployee('Otto'), $this->makeOwner($agency)] as $stranger) {
+            $this->say($stranger, 'hi')->assertNotFound();
+            $this->upload($stranger)->assertNotFound();
+            $this->actingAs($stranger)->patchJson("/api/team/checklist/{$item}", ['done' => true])->assertNotFound();
+            $this->actingAs($stranger)->deleteJson("/api/team/comments/{$comment}")->assertNotFound();
+            $this->actingAs($stranger)->getJson("/api/team/files/{$file}")->assertNotFound();
+            $this->actingAs($stranger)->deleteJson("/api/team/files/{$file}")->assertNotFound();
+        }
+    }
+
+    public function test_nothing_is_added_to_an_archived_list(): void
+    {
+        $this->actingAs($this->admin)->patchJson("/api/team/lists/{$this->listId}", ['archived' => true])->assertOk();
+        $this->say($this->admin, 'late')->assertUnprocessable();
+        $this->upload($this->admin)->assertUnprocessable();
+        $this->actingAs($this->admin)->postJson("/api/team/tasks/{$this->task->id}/checklist", ['title' => 'x'])->assertUnprocessable();
+    }
+}

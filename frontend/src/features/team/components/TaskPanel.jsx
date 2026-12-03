@@ -5,11 +5,12 @@ import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
+import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { TaskTime } from './TaskTime'
 import { draftChanges, openSubtasks, PRIORITIES, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
-export function TaskPanel({ taskId, space, lists, kinds, userId, onOpen, onClose, onChanged }) {
+export function TaskPanel({ taskId, space, lists, kinds, tags, userId, onOpen, onClose, onChanged }) {
   const { data, error, reload } = useAsync(useCallback(() => authService.getTeamTask(taskId), [taskId]))
   const task = data?.task?.id === taskId ? data.task : null
   useTimerChanged(() => { reload(); onChanged() })
@@ -19,14 +20,14 @@ export function TaskPanel({ taskId, space, lists, kinds, userId, onOpen, onClose
       <ApiErrorMessage error={error} />
       {!task && !error && <Skeleton />}
       {task && (
-        <TaskDetail key={task.id} task={task} space={space} lists={lists} kinds={kinds} userId={userId} onOpen={onOpen} onClose={onClose}
+        <TaskDetail key={task.id} task={task} space={space} lists={lists} kinds={kinds} tags={tags} userId={userId} onOpen={onOpen} onClose={onClose}
           onChanged={() => { reload(); onChanged() }} />
       )}
     </Drawer>
   )
 }
 
-function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChanged }) {
+function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onClose, onChanged }) {
   const isAdmin = space.standing === 'admin'
   const { showToast } = useToast()
   const [saved, setSaved] = useState(() => toDraft(task))
@@ -129,6 +130,7 @@ function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChan
             </Select>
             <Input label="Estimate (hours)" type="number" min="0" step="0.25" value={draft.estimate_hours} onChange={set('estimate_hours')} />
           </FieldRow>
+          <Input label="Tags" maxLength={300} value={draft.tags} onChange={set('tags')} helperText={tags.length > 0 ? `Separate with commas. In use here: ${tags.join(', ')}` : 'Separate with commas, for example: shop, urgent fix'} />
           {!task.parent && lists.length > 1 && (
             <Select label="List" value={draft.team_list_id} onChange={set('team_list_id')}>
               {lists.filter((list) => !list.archived || list.id === task.list_id).map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
@@ -155,6 +157,8 @@ function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChan
         {!closed && <div className="team-actions"><Button type="submit" loading={busy} disabled={!isDirty || !draft.title.trim()}>Save changes</Button></div>}
       </form>
 
+      <TaskChecklist task={task} closed={closed} onChanged={onChanged} />
+
       <TaskTime task={task} isAdmin={isAdmin} closed={closed} onChanged={onChanged} />
       {isAdmin && <p><Link className="team-link" to={taskRecordsLink(task.id)}>Snapshots and activity</Link> <span className="team-meta">Only administrators see these.</span></p>}
 
@@ -180,6 +184,10 @@ function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChan
           )}
         </section>
       )}
+
+      <TaskFiles task={task} closed={closed} onChanged={onChanged} />
+
+      <TaskComments task={task} closed={closed} onChanged={onChanged} />
 
       <section>
         <h3>History</h3>
@@ -214,5 +222,12 @@ function describe(event) {
   if (event.action === 'created') return 'created the task'
   if (event.action === 'subtask_added') return `added the subtask “${event.changes[0]?.to}”`
   if (event.action === 'subtask_deleted') return `deleted the subtask “${event.changes[0]?.from}”`
+  const item = event.changes[0]?.to ?? event.changes[0]?.from
+  if (event.action === 'checklist_added') return `added “${item}” to the checklist`
+  if (event.action === 'checklist_done') return `ticked “${item}”`
+  if (event.action === 'checklist_reopened') return `unticked “${item}”`
+  if (event.action === 'checklist_removed') return `removed “${item}” from the checklist`
+  if (event.action === 'file_added') return `added the file “${item}”`
+  if (event.action === 'file_removed') return `removed the file “${item}”`
   return 'made changes'
 }

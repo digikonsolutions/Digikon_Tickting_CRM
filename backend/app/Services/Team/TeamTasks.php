@@ -5,6 +5,7 @@ namespace App\Services\Team;
 use App\Enums\Role;
 use App\Models\TeamKind;
 use App\Models\TeamList;
+use App\Models\TeamTag;
 use App\Models\TeamTask;
 use App\Models\User;
 use App\Notifications\TeamTaskNotice;
@@ -42,6 +43,7 @@ class TeamTasks
                 'created_by_id' => $actor->id,
             ]);
             $task->assignees()->sync($ids);
+            $this->setTags($task, $list->team_space_id, $data['tags'] ?? []);
             $task->events()->create(['user_id' => $actor->id, 'action' => 'created']);
             $parent?->events()->create(['user_id' => $actor->id, 'action' => 'subtask_added', 'changes' => [['field' => 'Subtask', 'to' => $task->title]]]);
 
@@ -91,6 +93,12 @@ class TeamTasks
                 $changes[] = ['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)];
                 $task->assignees()->sync($after);
             }
+            if (array_key_exists('tags', $data)) {
+                $tags = $this->setTags($task, $task->list->team_space_id, $data['tags']);
+                if ($tags !== null) {
+                    $changes[] = ['field' => 'Tags', ...$tags];
+                }
+            }
             if ($changes !== []) {
                 $task->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => $changes]);
             }
@@ -131,6 +139,42 @@ class TeamTasks
             $task->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => [['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)]]]);
         }
         $this->time->stopForTeamTasks($tasks->pluck('id'), 'unassigned', $userIds);
+    }
+
+    /**
+     * Gives the task exactly these tags, making new ones as needed and dropping those nothing carries any more.
+     *
+     * @param  list<string|null>  $names
+     * @return array{from: string|null, to: string|null}|null null: nothing changed
+     */
+    private function setTags(TeamTask $task, int $spaceId, array $names): ?array
+    {
+        $before = $task->tags()->pluck('name', 'team_tags.id');
+        $chosen = [];
+        foreach ($names as $name) {
+            $name = trim((string) preg_replace('/\s+/u', ' ', (string) $name));
+            if ($name === '') {
+                continue;
+            }
+            // The same word in other capitals is the same tag.
+            $tag = TeamTag::query()->where('team_space_id', $spaceId)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->first()
+                ?? TeamTag::create(['team_space_id' => $spaceId, 'name' => $name]);
+            $chosen[$tag->id] = $tag->name;
+        }
+        if ($before->keys()->sort()->values()->all() === collect(array_keys($chosen))->sort()->values()->all()) {
+            return null;
+        }
+        $task->tags()->sync(array_keys($chosen));
+        $this->dropUnusedTags($spaceId);
+        $words = fn (array $names): ?string => $names === [] ? null : collect($names)->sort()->implode(', ');
+
+        return ['from' => $words($before->values()->all()), 'to' => $words(array_values($chosen))];
+    }
+
+    public function dropUnusedTags(int $spaceId): void
+    {
+        TeamTag::query()->where('team_space_id', $spaceId)
+            ->whereNotIn('id', DB::table('team_task_tags')->select('team_tag_id'))->delete();
     }
 
     /** Rules that need the task as it will be: dates in order, and a reason exactly while blocked. @param array<string, mixed> $data @return array<string, mixed> */
@@ -247,7 +291,7 @@ class TeamTasks
     }
 
     /** Nobody hears about their own action, or about a space they can no longer open. @param Collection<int, User> $people */
-    private function tell(User $actor, TeamTask $task, Collection $people, string $title, string $body): void
+    public function tell(User $actor, TeamTask $task, Collection $people, string $title, string $body): void
     {
         $space = $task->list->space;
         $people = $people->filter(fn (User $person): bool => $person->id !== $actor->id

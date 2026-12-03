@@ -1673,6 +1673,32 @@ export const authService = {
   async logTeamTime(taskId, { entryDate, minutes, note }) {
     return request(`/team/tasks/${encodeURIComponent(taskId)}/time`, { method: 'POST', body: JSON.stringify({ entry_date: entryDate, minutes, note: note || null }) })
   },
+  async addTeamChecklistItem(taskId, title) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/checklist`, { method: 'POST', body: JSON.stringify({ title }) })
+  },
+  async updateTeamChecklistItem(id, changes) {
+    return request(`/team/checklist/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async deleteTeamChecklistItem(id) {
+    return request(`/team/checklist/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async addTeamComment(taskId, body) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/comments`, { method: 'POST', body: JSON.stringify({ body }) })
+  },
+  async deleteTeamComment(id) {
+    return request(`/team/comments/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async uploadTeamFiles(taskId, files) {
+    const form = new FormData()
+    files.forEach((file) => form.append('files[]', file, file.name))
+    return uploadForm(`/team/tasks/${encodeURIComponent(taskId)}/files`, form)
+  },
+  async deleteTeamFile(id) {
+    return request(`/team/files/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  teamFileUrl(id) {
+    return `${API_URL}/team/files/${encodeURIComponent(id)}`
+  },
   async createTeamKind(name) {
     return request('/team/kinds', { method: 'POST', body: JSON.stringify({ name }) })
   },

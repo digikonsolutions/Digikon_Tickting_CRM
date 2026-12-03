@@ -62,8 +62,11 @@ class TeamTaskController extends Controller
         abort_unless($this->access->canDelete($request->user(), $task, $standing), 403, 'You can delete only tasks you created.');
 
         DB::transaction(function () use ($request, $task): void {
+            // Subtasks go with their task; files have no database link, so they are removed here.
+            $task->files->concat($task->subtasks->flatMap->files)->each->delete();
             $task->parent?->events()->create(['user_id' => $request->user()->id, 'action' => 'subtask_deleted', 'changes' => [['field' => 'Subtask', 'from' => $task->title]]]);
             $task->delete();
+            $this->tasks->dropUnusedTags($task->list->team_space_id);
         });
 
         return response()->json(['deleted' => true]);
@@ -106,6 +109,8 @@ class TeamTaskController extends Controller
             'blocked_reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'assignee_ids' => ['sometimes', 'array', 'max:50'],
             'assignee_ids.*' => ['integer'],
+            'tags' => ['sometimes', 'array', 'max:10'],
+            'tags.*' => ['nullable', 'string', 'max:30'],
         ];
     }
 }

@@ -8,7 +8,7 @@ const me = { id: 2, name: 'Mo Member', role: 'employee' }
 const row = (extra) => ({
   id: 10, list_id: 5, parent_id: null, title: 'Fix the checkout page', status: 'todo', priority: 'normal', kind: null,
   start_date: null, due_date: null, estimate_hours: null, blocked_reason: null, progress: 0, subtasks_total: 0, subtasks_done: 0,
-  assignees: [], created_by_id: 1, logged_minutes: 0, running: false, permissions: { change_status: true, delete: false, log_time: false, start_timer: false }, subtasks: [], ...extra,
+  assignees: [], created_by_id: 1, tags: [], checklist_total: 0, checklist_done: 0, logged_minutes: 0, running: false, permissions: { change_status: true, delete: false, log_time: false, start_timer: false }, subtasks: [], ...extra,
 })
 const payload = () => ({
   space: {
@@ -23,7 +23,9 @@ const payload = () => ({
 const api = {
   teamHoursCsvUrl: () => '#',
   getTeamSpace: vi.fn(async () => payload()),
-  getTeamTask: vi.fn(async () => ({ task: { ...row(), description: null, list: { id: 5, name: 'Company website', archived: false }, parent: null, created_by: 'Lena Lead', history: [], time_entries: [] } })),
+  getTeamTask: vi.fn(async () => ({ task: { ...row(), description: null, list: { id: 5, name: 'Company website', archived: false }, parent: null, created_by: 'Lena Lead', history: [], time_entries: [], checklist: [{ id: 7, title: 'Test on a phone', done: false }], files: [], comments: [], mentionable: ['Lena Lead'] } })),
+  updateTeamChecklistItem: vi.fn(async () => ({})),
+  addTeamComment: vi.fn(async () => ({})),
   createTeamTask: vi.fn(async () => ({})),
   updateTeamTask: vi.fn(async () => ({})),
   getTeamDashboard: vi.fn(async () => dashboard()),
@@ -81,6 +83,31 @@ describe('a team space', () => {
   })
 })
 
+describe('working together', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows the board by status and moves a card with its status box', async () => {
+    const user = userEvent.setup()
+    show('/team/spaces/3?view=board')
+    expect(await screen.findByRole('region', { name: 'To do' })).toHaveTextContent('Fix the checkout page')
+    expect(screen.getByRole('region', { name: 'Done' })).not.toHaveTextContent('Fix the checkout page')
+    expect(screen.queryByLabelText('Status of Not mine to move')).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Status of Fix the checkout page'), 'in_review')
+    expect(api.updateTeamTask).toHaveBeenCalledWith(10, { status: 'in_review' })
+  })
+
+  it('ticks a checklist item and mentions someone in a comment', async () => {
+    const user = userEvent.setup()
+    show('/team/spaces/3?task=10')
+    await user.click(await screen.findByRole('checkbox', { name: 'Test on a phone' }))
+    expect(api.updateTeamChecklistItem).toHaveBeenCalledWith(7, { done: true })
+    await user.type(screen.getByLabelText('New comment'), 'Please check')
+    await user.selectOptions(screen.getByLabelText('Mention someone'), 'Lena Lead')
+    await user.click(screen.getByRole('button', { name: 'Comment' }))
+    expect(api.addTeamComment).toHaveBeenCalledWith(10, 'Please check @Lena Lead')
+  })
+})
+
 describe('the team dashboard', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -122,6 +149,6 @@ describe('team task helpers', () => {
 
   it('sends only what changed', () => {
     const before = toDraft(row({ due_date: '2027-01-02' }))
-    expect(draftChanges(before, { ...before, due_date: '', estimate_hours: '2.5' })).toEqual({ due_date: null, estimate_hours: 2.5 })
+    expect(draftChanges(before, { ...before, due_date: '', estimate_hours: '2.5', tags: 'shop, , urgent fix ' })).toEqual({ due_date: null, estimate_hours: 2.5, tags: ['shop', 'urgent fix'] })
   })
 })

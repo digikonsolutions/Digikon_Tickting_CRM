@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TeamKind;
 use App\Models\TeamList;
 use App\Models\TeamSpace;
+use App\Models\TeamTag;
 use App\Models\TeamTask;
 use App\Models\User;
 use App\Services\Team\TeamAccess;
@@ -116,6 +117,7 @@ class TeamSpaceController extends Controller
                 'subtasks' => $task->subtasks->map(fn (TeamTask $sub): array => $this->presenter->task($user, $sub, $standing))->all(),
             ])->all(),
             'kinds' => $this->kinds(),
+            'tags' => TeamTag::query()->where('team_space_id', $space->id)->orderBy('name')->pluck('name')->all(),
         ]);
     }
 

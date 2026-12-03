@@ -10,6 +10,8 @@ import { ListModal } from '../components/ListModal'
 import { SpaceModal } from '../components/SpaceModal'
 import { StatusModal } from '../components/StatusModal'
 import { TaskPanel } from '../components/TaskPanel'
+import { TaskTags } from '../components/TaskTags'
+import { TeamBoard } from '../components/TeamBoard'
 import { TaskTimerButton } from '../components/TaskTimerButton'
 import { filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, statusLabel, STATUSES } from '../teamTasks'
 import '../team.css'
@@ -25,6 +27,7 @@ function Space({ id }) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'board' ? 'board' : 'list'
   const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id), [id]))
   const [filters, setFilters] = useState(NO_FILTERS)
   const [title, setTitle] = useState('')
@@ -46,14 +49,16 @@ function Space({ id }) {
     )
   }
 
-  const { space, lists, tasks, kinds } = data
+  const { space, lists, tasks, kinds, tags = [] } = data
   const openLists = lists.filter((list) => !list.archived)
   const chosen = lists.find((list) => String(list.id) === filters.list) ?? null
   const addTo = chosen ? (chosen.archived ? null : chosen) : openLists.find((list) => String(list.id) === target) ?? openLists[0] ?? null
-  const shown = filterTasks(tasks, filters, user.id)
+  // The board's columns are the statuses, so it shows them all.
+  const shown = filterTasks(tasks, view === 'board' ? { ...filters, status: 'all' } : filters, user.id)
   const openTaskId = Number(params.get('task')) || null
   const set = (key) => (event) => setFilters({ ...filters, [key]: event.target.value })
-  const openTask = (taskId) => setParams(taskId ? { task: String(taskId) } : {}, { replace: true })
+  const address = (nextView, taskId) => setParams({ ...(nextView === 'board' ? { view: 'board' } : {}), ...(taskId ? { task: String(taskId) } : {}) }, { replace: true })
+  const openTask = (taskId) => address(view, taskId)
 
   async function run(action) {
     setBusy(true)
@@ -103,8 +108,9 @@ function Space({ id }) {
         <div>
           <button type="button" className="team-link team-title" onClick={() => openTask(task.id)}>{task.title}</button>
           <span className="team-meta">
-            {[!chosen && lists.find((list) => list.id === task.list_id)?.name, task.kind?.name, task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`].filter(Boolean).join(' · ')}
+            {[!chosen && lists.find((list) => list.id === task.list_id)?.name, task.kind?.name, task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`, task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`].filter(Boolean).join(' · ')}
           </span>
+          <TaskTags tags={task.tags} />
           {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
         </div>
       ),
@@ -145,16 +151,24 @@ function Space({ id }) {
       />
       <p className="team-meta">{space.members.length === 0 ? 'No members yet.' : space.members.map((person) => (person.is_lead ? `${person.name} (team lead)` : person.name)).join(', ')}</p>
 
+      <div className="team-actions" role="group" aria-label="View">
+        {[['list', 'List'], ['board', 'Board']].map(([key, label]) => (
+          <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
+        ))}
+      </div>
+
       <div className="team-filters">
         <Select label="List" value={filters.list} onChange={set('list')}>
           <option value="all">All lists</option>
           {lists.map((list) => <option key={list.id} value={list.id}>{list.name}{list.archived ? ' (archived)' : ''}</option>)}
         </Select>
-        <Select label="Status" value={filters.status} onChange={set('status')}>
-          <option value="open">Not done</option>
-          <option value="all">All</option>
-          {STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </Select>
+        {view === 'list' && (
+          <Select label="Status" value={filters.status} onChange={set('status')}>
+            <option value="open">Not done</option>
+            <option value="all">All</option>
+            {STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </Select>
+        )}
         <Select label="Assigned" value={filters.assignee} onChange={set('assignee')}>
           <option value="all">Anyone</option>
           <option value="me">Me</option>
@@ -169,6 +183,12 @@ function Space({ id }) {
           <option value="all">Any</option>
           {kinds.map((kind) => <option key={kind.id} value={kind.id}>{kind.name}</option>)}
         </Select>
+        {tags.length > 0 && (
+          <Select label="Tag" value={filters.tag} onChange={set('tag')}>
+            <option value="all">Any</option>
+            {tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
+          </Select>
+        )}
         <Select label="Due date" value={filters.due} onChange={set('due')}>
           <option value="all">Any</option>
           <option value="overdue">Overdue</option>
@@ -207,6 +227,8 @@ function Space({ id }) {
         <EmptyState title="No lists yet">{space.permissions.create_list ? 'Create a list, then add tasks to it.' : 'A team lead creates the lists tasks are added to.'}</EmptyState>
       ) : chosen?.archived ? (
         <EmptyState title="This list is archived">Restore it to see its tasks.</EmptyState>
+      ) : view === 'board' ? (
+        <TeamBoard tasks={shown} archived={space.archived} busy={busy} onOpen={openTask} onMove={changeStatus} />
       ) : (
         <Table columns={columns} rows={shown} emptyTitle="No tasks here" emptyText={tasks.length ? 'Nothing matches these filters.' : 'Add the first task above.'} />
       )}
@@ -214,7 +236,7 @@ function Space({ id }) {
       {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={(changes) => apply(pending.task, changes)} />}
       {listEditing !== undefined && <ListModal list={listEditing} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
       {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Space saved.'); reload() }} />}
-      {openTaskId && <TaskPanel taskId={openTaskId} space={space} lists={lists} kinds={kinds} userId={user.id} onOpen={openTask} onClose={() => openTask(null)} onChanged={reload} />}
+      {openTaskId && <TaskPanel taskId={openTaskId} space={space} lists={lists} kinds={kinds} tags={tags} userId={user.id} onOpen={openTask} onClose={() => openTask(null)} onChanged={reload} />}
     </section>
   )
 }

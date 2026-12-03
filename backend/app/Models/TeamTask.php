@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /** One piece of internal work, or (with a parent) one smaller step of it. */
 class TeamTask extends Model
@@ -62,6 +63,26 @@ class TeamTask extends Model
     public function timeEntries(): HasMany
     {
         return $this->hasMany(TimeEntry::class);
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(TeamTag::class, 'team_task_tags')->orderBy('name');
+    }
+
+    public function checklist(): HasMany
+    {
+        return $this->hasMany(TeamChecklistItem::class)->orderBy('id');
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(TeamComment::class)->orderBy('id');
+    }
+
+    public function files(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable')->orderBy('id');
     }
 
     public function events(): HasMany
