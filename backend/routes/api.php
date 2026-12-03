@@ -48,6 +48,14 @@ use App\Http\Controllers\Team\TeamSpaceController;
 use App\Http\Controllers\Team\TeamTaskController;
 use Illuminate\Support\Facades\Route;
 
+// For an uptime monitor: fails when the scheduled jobs have not run for ten minutes.
+Route::get('/health/scheduler', function () {
+    $last = \Illuminate\Support\Facades\Cache::get('scheduler:last_run');
+    $ok = $last !== null && \Illuminate\Support\Carbon::parse($last)->gt(now()->subMinutes(10));
+
+    return response()->json(['ok' => $ok], $ok ? 200 : 503);
+})->middleware('throttle:60,1');
+
 Route::middleware('web')->prefix('auth')->group(function () {
     Route::get('/csrf-cookie', fn () => response()->noContent());
     Route::post('/login', [SessionController::class, 'login'])->middleware('throttle:auth-login');
@@ -59,6 +67,14 @@ Route::middleware('web')->prefix('auth')->group(function () {
     Route::post('/profile/photo', [SessionController::class, 'uploadProfilePhoto'])->middleware(['auth', 'throttle:attachments']);
     Route::delete('/profile/photo', [SessionController::class, 'deleteProfilePhoto'])->middleware('auth');
     Route::put('/password', [SessionController::class, 'changePassword'])->middleware(['auth', 'throttle:password-change']);
+
+    // The administrator's optional second sign-in step.
+    Route::middleware(['auth', 'role:admin'])->group(function () {
+        Route::get('/two-factor', [\App\Http\Controllers\TwoFactorController::class, 'show']);
+        Route::post('/two-factor', [\App\Http\Controllers\TwoFactorController::class, 'start'])->middleware('throttle:password-change');
+        Route::post('/two-factor/confirm', [\App\Http\Controllers\TwoFactorController::class, 'confirm'])->middleware('throttle:password-change');
+        Route::delete('/two-factor', [\App\Http\Controllers\TwoFactorController::class, 'destroy'])->middleware('throttle:password-change');
+    });
 
     Route::post('/users', [AdminUserController::class, 'createUser'])
         ->middleware(['auth', 'role:admin', 'throttle:auth-admin-signup']);

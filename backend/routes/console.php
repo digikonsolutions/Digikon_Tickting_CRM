@@ -8,7 +8,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// A mark every minute, so the attendance board can warn when scheduled jobs are not running.
+// A mark every minute, so the attendance board and /api/health/scheduler can tell when scheduled jobs are not running.
 Schedule::call(fn () => Illuminate\Support\Facades\Cache::forever('scheduler:last_run', now()->toIso8601String()))->everyMinute()->name('scheduler-heartbeat');
 
 // Weekly attendance warnings to administrators, Monday morning in the team's timezone.
@@ -35,6 +35,9 @@ Schedule::command('assignments:expire-temporary')->everyFiveMinutes();
 
 // Work starting today and deadlines (3 days, 1 day, today, overdue) reach employees as notifications, once each.
 Schedule::command('app:send-work-reminders')->everyThirtyMinutes()->withoutOverlapping()->timezone(config('app.timezone'));
+
+// The daily database copy, when it is switched on.
+Schedule::command('backup:database')->dailyAt('02:00')->timezone(config('support.timezone'))->when(fn (): bool => (bool) config('operations.backup.enabled'))->withoutOverlapping();
 
 // Support module: SLA clocks, unassigned escalation, waiting-for-agency reminders and auto-close. Needs `php artisan schedule:work` (or a cron entry).
 Schedule::command('tickets:sla-sweep')->everyMinute()->withoutOverlapping();

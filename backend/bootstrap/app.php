@@ -33,6 +33,10 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request, Throwable $exception): bool => $request->is('api/*') || $request->expectsJson()
         );
 
+        $exceptions->report(function (Throwable $exception): void {
+            app(\App\Services\ErrorAlerts::class)->send($exception);
+        });
+
         $exceptions->render(function (ValidationException $exception, Request $request) {
             if (! $request->is('api/*')) {
                 return null;

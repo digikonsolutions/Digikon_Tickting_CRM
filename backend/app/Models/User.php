@@ -41,6 +41,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery',
     ];
 
     /**
@@ -55,6 +57,9 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => Role::class,
             'staff_capabilities' => 'array',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery' => 'encrypted:array',
+            'two_factor_enabled_at' => 'datetime',
             'is_active' => 'boolean',
         ];
     }

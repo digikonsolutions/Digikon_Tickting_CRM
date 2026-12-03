@@ -226,12 +226,12 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { branding: { slug, display_name: 'Portal', tagline: null, logo_url: null, favicon_url: null, primary_color: null, support_email: null } }
     return request(`/public/agencies/${encodeURIComponent(slug)}/branding`)
   },
-  async signIn({ email, password, agencySlug }) {
+  async signIn({ email, password, agencySlug, code }) {
     if (AUTH_MODE === 'mock') {
       if (!password) throw new Error('Enter your password to continue.')
       return { user: mockUser(email) }
     }
-    return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, ...(agencySlug ? { agency_slug: agencySlug } : {}) }) })
+    return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, ...(agencySlug ? { agency_slug: agencySlug } : {}), ...(code ? { code } : {}) }) })
   },
   async requestPasswordReset(email) {
     if (AUTH_MODE === 'mock') return { message: 'If an account exists, we sent password reset instructions.' }
@@ -1761,6 +1761,18 @@ export const authService = {
   },
   async makeAdMonthlyTasks(accountId, listId) {
     return request(`/staff/ads/accounts/${encodeURIComponent(accountId)}/monthly-tasks`, { method: 'POST', body: JSON.stringify({ list_id: listId }) })
+  },
+  async getTwoFactor() {
+    return request('/auth/two-factor')
+  },
+  async startTwoFactor(password) {
+    return request('/auth/two-factor', { method: 'POST', body: JSON.stringify({ password }) })
+  },
+  async confirmTwoFactor(code) {
+    return request('/auth/two-factor/confirm', { method: 'POST', body: JSON.stringify({ code }) })
+  },
+  async stopTwoFactor(password, code) {
+    return request('/auth/two-factor', { method: 'DELETE', body: JSON.stringify({ password, code }) })
   },
   async createTeamKind(name) {
     return request('/team/kinds', { method: 'POST', body: JSON.stringify({ name }) })

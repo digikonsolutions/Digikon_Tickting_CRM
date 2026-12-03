@@ -27,9 +27,21 @@ class SessionController extends Controller
             'email' => ['required', 'string', 'email', 'max:254'],
             'password' => ['required', 'string', 'max:128'],
             'agency_slug' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'code' => ['sometimes', 'nullable', 'string', 'max:20'],
         ]);
+        $code = (string) ($credentials['code'] ?? '');
+        unset($credentials['code']);
         $slug = isset($credentials['agency_slug']) ? strtolower($credentials['agency_slug']) : null;
         unset($credentials['agency_slug']);
+
+        // The second step is asked for only after the password is right, so it tells a stranger nothing.
+        $provider = Auth::guard('web')->getProvider();
+        $found = $provider->retrieveByCredentials($credentials);
+        if ($found instanceof User && $found->two_factor_enabled_at !== null && $found->is_active && $provider->validateCredentials($found, $credentials)) {
+            if ($code === '' || ! app(\App\Services\TwoFactor::class)->accept($found, $code)) {
+                return response()->json(['message' => $code === '' ? 'Enter the code from your authenticator app.' : 'That code is not right.', 'two_factor_required' => true], 422);
+            }
+        }
 
         if (! Auth::guard('web')->attempt($credentials)) {
             return response()->json(['message' => 'The provided credentials are incorrect.'], 422);
