@@ -80,8 +80,10 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->member)->getJson("/api/team/spaces/{$this->spaceId}")->assertJsonPath('tags', ['Shop', 'Urgent fix']);
         $this->actingAs($this->member)->patchJson("/api/team/tasks/{$this->task->id}", ['tags' => []])->assertOk();
         $this->assertSame(['Shop'], TeamTag::pluck('name')->all());
+        // A deleted task keeps its tag for a restore, but the space no longer offers it.
         $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$second->id}")->assertOk();
-        $this->assertSame(0, TeamTag::count());
+        $this->assertSame([], $this->actingAs($this->member)->getJson("/api/team/spaces/{$this->spaceId}")->json('tags'));
+        $this->actingAs($this->lead)->postJson("/api/team/trash/{$second->id}/restore")->assertOk()->assertJsonPath('task.tags', ['Shop']);
         $this->actingAs($this->member)->patchJson("/api/team/tasks/{$this->task->id}", ['tags' => [str_repeat('a', 31)]])->assertUnprocessable();
     }
 
@@ -131,12 +133,20 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->member)->getJson("/api/team/files/{$id}")->assertNotFound();
     }
 
-    public function test_deleting_a_task_removes_the_files_of_its_subtasks_too(): void
+    public function test_the_files_of_a_deleted_task_and_its_subtasks_wait_in_the_trash_and_go_when_it_is_emptied(): void
     {
         $parent = $this->task;
         $this->task = $this->task(['title' => 'Step', 'parent_id' => $parent->id]);
         $id = $this->upload($this->lead)->json('task.files.0.id');
         $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$parent->id}")->assertOk();
+        $this->assertNotSoftDeleted('attachments', ['id' => $id]);
+
+        $this->actingAs($this->lead)->postJson("/api/team/trash/{$parent->id}/restore")->assertOk();
+        $this->actingAs($this->lead)->get("/api/team/files/{$id}")->assertOk();
+
+        $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$parent->id}")->assertOk();
+        TeamTask::onlyTrashed()->update(['deleted_at' => now()->subDays(31)]);
+        $this->artisan('team:purge-trash')->expectsOutput('Removed: 1');
         $this->assertSoftDeleted('attachments', ['id' => $id]);
     }
 

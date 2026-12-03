@@ -46,6 +46,9 @@ Schedule::command('tickets:run-recurring')->dailyAt('06:00')->timezone(config('s
 // The morning reminder to agency owners and clients with tickets to look at (in the app only, no AI).
 Schedule::command('summary:daily')->dailyAt(config('daily_summary.time'))->days(array_map(fn (int $day): int => $day % 7, config('support.hours.days')))->timezone(config('support.timezone'))->withoutOverlapping();
 
+// Deleted team tasks wait in a trash for 30 days, then they are removed for good.
+Schedule::command('team:purge-trash')->dailyAt('03:30')->withoutOverlapping();
+
 // Team tasks: the next recurring task, and one morning notice of what is due today or overdue (in the app only).
 Schedule::command('team:run-repeats')->dailyAt('06:00')->timezone(config('support.timezone'))->withoutOverlapping();
 Schedule::command('team:daily-summary')->dailyAt(config('daily_summary.time'))->days(array_map(fn (int $day): int => $day % 7, config('support.hours.days')))->timezone(config('support.timezone'))->withoutOverlapping();

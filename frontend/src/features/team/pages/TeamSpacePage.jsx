@@ -8,6 +8,7 @@ import { Badge, Button, DropdownMenu, DueText, EmptyState, Input, PageHeader, Pr
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
 import { SpaceModal } from '../components/SpaceModal'
+import { TrashModal } from '../components/TrashModal'
 import { SpaceSetupModal } from '../components/SpaceSetupModal'
 import { StatusSelect } from '../components/StatusSelect'
 import { StatusModal } from '../components/StatusModal'
@@ -43,6 +44,7 @@ function Space({ id }) {
   const [listEditing, setListEditing] = useState(undefined)
   const [isManaging, setManaging] = useState(false)
   const [isSettingUp, setSettingUp] = useState(false)
+  const [isTrashing, setTrashing] = useState(false)
   const [template, setTemplate] = useState('')
   const [moreFilters, setMoreFilters] = useState(false)
   useTimerChanged(reload)
@@ -68,6 +70,7 @@ function Space({ id }) {
   const moreActions = [
     space.permissions.export && { label: 'Export tasks (CSV)', href: authService.teamTasksCsvUrl(space.id) },
     space.permissions.setup && { label: 'Set up', onClick: () => setSettingUp(true) },
+    space.permissions.trash && { label: 'Deleted tasks', onClick: () => setTrashing(true) },
     space.permissions.manage && { label: 'Members', onClick: () => setManaging(true) },
   ].filter(Boolean)
   // Quick filters only change filters that the current view uses.
@@ -310,6 +313,7 @@ function Space({ id }) {
       {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}
       {listEditing !== undefined && <ListModal list={listEditing} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
       {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Space saved.'); reload() }} />}
+      {isTrashing && <TrashModal space={space} onClose={() => setTrashing(false)} onRestored={reload} />}
       {isSettingUp && <SpaceSetupModal space={space} setup={setup} onClose={() => setSettingUp(false)} onChanged={reload} />}
       {openTaskId && <TaskPanel taskId={openTaskId} space={space} lists={lists} kinds={kinds} tags={tags} setup={setup} tasks={tasks} userId={user.id} onOpen={openTask} onClose={() => openTask(null)} onChanged={reload} />}
     </section>

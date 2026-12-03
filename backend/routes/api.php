@@ -322,7 +322,9 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::post('/lists/{list}/tasks', [TeamTaskController::class, 'store'])->whereNumber('list');
     Route::get('/tasks/{task}', [TeamTaskController::class, 'show'])->whereNumber('task');
     Route::patch('/tasks/{task}', [TeamTaskController::class, 'update'])->whereNumber('task');
-    Route::post('/tasks/{task}/move', [TeamTaskController::class, 'move'])->whereNumber('task');
+    Route::get('/spaces/{space}/trash', [TeamTaskController::class, 'trash'])->whereNumber('space');
+    Route::post('/trash/{id}/restore', [TeamTaskController::class, 'restore'])->whereNumber('id');
+    Route::post('/tasks/{task}/move',[TeamTaskController::class, 'move'])->whereNumber('task');
     Route::delete('/tasks/{task}', [TeamTaskController::class, 'destroy'])->whereNumber('task');
     Route::post('/tasks/{task}/checklist', [TeamCollaborationController::class, 'addItem'])->whereNumber('task');
     Route::patch('/checklist/{item}', [TeamCollaborationController::class, 'updateItem'])->whereNumber('item');

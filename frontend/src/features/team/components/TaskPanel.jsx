@@ -272,6 +272,7 @@ function describe(event) {
   if (event.action === 'next_made') return `made the next one, due ${event.changes[0]?.to}`
   if (event.action === 'repeated') return `made this task from the repeating one due ${event.changes[0]?.to}`
   if (event.action === 'subtask_added') return `added the subtask “${event.changes[0]?.to}”`
+  if (event.action === 'restored') return 'brought the task back from the trash'
   if (event.action === 'subtask_deleted') return `deleted the subtask “${event.changes[0]?.from}”`
   const item = event.changes[0]?.to ?? event.changes[0]?.from
   if (event.action === 'checklist_added') return `added “${item}” to the checklist`

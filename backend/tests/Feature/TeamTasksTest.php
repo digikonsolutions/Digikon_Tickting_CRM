@@ -168,10 +168,61 @@ class TeamTasksTest extends TestCase
         $this->task($this->mate, ['title' => 'Step', 'parent_id' => $mine->id]);
         $this->actingAs($this->member)->deleteJson("/api/team/tasks/{$mine->id}")->assertForbidden();
         $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$mine->id}")->assertOk();
-        $this->assertDatabaseMissing('team_tasks', ['title' => 'Step']);
+        $this->assertSoftDeleted('team_tasks', ['title' => 'Step']);
 
         $alone = $this->task($this->member);
         $this->actingAs($this->member)->deleteJson("/api/team/tasks/{$alone->id}")->assertOk();
+    }
+
+    public function test_a_deleted_task_waits_in_a_trash_where_a_lead_can_bring_it_back(): void
+    {
+        $task = $this->task($this->lead, ['assignee_ids' => [$this->mate->id]]);
+        $step = $this->task($this->mate, ['title' => 'Step', 'parent_id' => $task->id]);
+        $single = $this->actingAs($this->lead)->postJson("/api/team/lists/{$this->list->id}/tasks", ['title' => 'Own step', 'parent_id' => $task->id])->assertCreated()->json('task.id');
+        $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$single}")->assertOk();
+        $this->travel(5)->minutes();
+        $this->actingAs($this->member)->deleteJson("/api/team/tasks/{$task->id}")->assertForbidden();
+        $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$task->id}")->assertOk();
+        $trash = "/api/team/spaces/{$this->space->id}/trash";
+
+        // Gone from every view, and from the counts.
+        $this->actingAs($this->lead)->getJson("/api/team/tasks/{$task->id}")->assertNotFound();
+        $this->assertSame([], $this->actingAs($this->lead)->getJson("/api/team/spaces/{$this->space->id}")->json('tasks'));
+        $this->assertSame(0, $this->actingAs($this->admin)->getJson('/api/team')->json('spaces.2.open_tasks'));
+
+        // Only a lead or the admin sees and uses the trash; a stranger finds nothing.
+        $this->actingAs($this->member)->getJson($trash)->assertForbidden();
+        $this->actingAs($this->member)->postJson("/api/team/trash/{$task->id}/restore")->assertForbidden();
+        $this->actingAs($this->outsider)->getJson($trash)->assertNotFound();
+        $titles = $this->actingAs($this->lead)->getJson($trash)->assertOk()->assertJsonPath('keep_days', 30)->json('tasks.*.title');
+        $this->assertSame(['Fix the checkout page'], $titles, 'a subtask that went with its task comes back with it, not on its own');
+
+        // A subtask cannot come back before its task.
+        $this->actingAs($this->lead)->postJson("/api/team/trash/{$single}/restore")->assertUnprocessable();
+        $this->actingAs($this->lead)->postJson("/api/team/trash/{$task->id}/restore")->assertOk()->assertJsonPath('task.title', 'Fix the checkout page');
+
+        $this->assertNull($task->fresh()->deleted_at);
+        $this->assertNull($step->fresh()->deleted_at, 'the subtask that was deleted with it');
+        $this->assertSoftDeleted('team_tasks', ['id' => $single]);
+        $this->assertSame('restored', $task->events()->first()->action);
+        $this->actingAs($this->lead)->postJson("/api/team/trash/{$single}/restore")->assertOk();
+        $this->assertNull(TeamTask::findOrFail($single)->deleted_at);
+        $this->actingAs($this->lead)->postJson("/api/team/trash/{$task->id}/restore")->assertNotFound();
+    }
+
+    public function test_the_trash_is_emptied_after_thirty_days_and_not_before(): void
+    {
+        $old = $this->task($this->lead, ['title' => 'Old']);
+        $recent = $this->task($this->lead, ['title' => 'Recent']);
+        $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$old->id}")->assertOk();
+        $this->actingAs($this->lead)->deleteJson("/api/team/tasks/{$recent->id}")->assertOk();
+        TeamTask::onlyTrashed()->whereKey($old->id)->update(['deleted_at' => now()->subDays(31)]);
+
+        $this->artisan('team:purge-trash --dry-run')->expectsOutput('Would remove: 1');
+        $this->artisan('team:purge-trash')->expectsOutput('Removed: 1');
+
+        $this->assertDatabaseMissing('team_tasks', ['id' => $old->id]);
+        $this->assertSoftDeleted('team_tasks', ['id' => $recent->id]);
     }
 
     public function test_the_task_rules(): void

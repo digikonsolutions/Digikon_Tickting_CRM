@@ -47,6 +47,7 @@ class TeamPresenter
                 'create_list' => $this->access->leads($standing) && $space->archived_at === null,
                 'assign_others' => $this->access->leads($standing),
                 'export' => $this->access->leads($standing),
+                'trash' => $this->access->leads($standing),
                 'setup' => $this->access->leads($standing) && $space->archived_at === null,
             ],
         ];

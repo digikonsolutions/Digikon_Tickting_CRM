@@ -1654,6 +1654,12 @@ export const authService = {
   async updateTeamTask(id, changes) {
     return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
   },
+  async getTeamTrash(spaceId) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/trash`)
+  },
+  async restoreTeamTask(id) {
+    return request(`/team/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' })
+  },
   async moveTeamTask(id, listId) {
     return request(`/team/tasks/${encodeURIComponent(id)}/move`, { method: 'POST', body: JSON.stringify({ team_list_id: listId }) })
   },

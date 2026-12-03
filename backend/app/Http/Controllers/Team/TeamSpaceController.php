@@ -32,7 +32,7 @@ class TeamSpaceController extends Controller
         $spaces = $this->access->visibleSpaces($user)->with('members')->get();
         $open = TeamTask::query()
             ->join('team_lists', 'team_lists.id', '=', 'team_tasks.team_list_id')
-            ->whereNull('team_lists.archived_at')->whereNull('team_tasks.parent_id')->where('team_tasks.status', '!=', 'done')
+            ->whereNull('team_lists.archived_at')->whereNull('team_tasks.deleted_at')->whereNull('team_tasks.parent_id')->where('team_tasks.status', '!=', 'done')
             ->groupBy('team_lists.team_space_id')
             ->pluck(DB::raw('count(*)'), 'team_lists.team_space_id');
 
@@ -128,7 +128,10 @@ class TeamSpaceController extends Controller
             ])->all(),
             'kinds' => $this->kinds(),
             'setup' => $this->presenter->setup($space),
-            'tags' => TeamTag::query()->where('team_space_id', $space->id)->orderBy('name')->pluck('name')->all(),
+            // Tags that only a deleted task carries stay for its restore, but are not offered.
+            'tags' => TeamTag::query()->where('team_space_id', $space->id)
+                ->whereIn('id', DB::table('team_task_tags')->join('team_tasks', 'team_tasks.id', '=', 'team_task_tags.team_task_id')->whereNull('team_tasks.deleted_at')->select('team_task_tags.team_tag_id'))
+                ->orderBy('name')->pluck('name')->all(),
         ]);
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Team;
 
 use App\Http\Controllers\Controller;
 use App\Models\TeamList;
+use App\Models\TeamSpace;
 use App\Models\TeamTask;
 use App\Services\Team\TeamAccess;
 use App\Services\Team\TeamPresenter;
@@ -16,6 +17,9 @@ use Illuminate\Validation\Rule;
 
 class TeamTaskController extends Controller
 {
+    /** How long a deleted task waits in the trash before it is gone for good. */
+    public const KEEP_DAYS = 30;
+
     public function __construct(private TeamAccess $access, private TeamTasks $tasks, private TeamPresenter $presenter) {}
 
     public function store(Request $request, TeamList $list): JsonResponse
@@ -77,14 +81,51 @@ class TeamTaskController extends Controller
         abort_unless($this->access->canDelete($request->user(), $task, $standing), 403, 'You can delete only tasks you created.');
 
         DB::transaction(function () use ($request, $task): void {
-            // Subtasks go with their task; files have no database link, so they are removed here.
-            $task->files->concat($task->subtasks->flatMap->files)->each->delete();
+            // The task and its subtasks go to the trash together, with their files, until a lead restores them or the trash is emptied.
             $task->parent?->events()->create(['user_id' => $request->user()->id, 'action' => 'subtask_deleted', 'changes' => [['field' => 'Subtask', 'from' => $task->title]]]);
-            $task->delete();
+            TeamTask::query()->whereIn('id', [$task->id, ...$task->subtasks->pluck('id')->all()])
+                ->update(['deleted_at' => now(), 'deleted_by_id' => $request->user()->id]);
             $this->tasks->dropUnusedTags($task->list->team_space_id);
         });
 
         return response()->json(['deleted' => true]);
+    }
+
+    /** What was deleted from a space and can still come back. Only for the team lead and the admin. */
+    public function trash(Request $request, TeamSpace $space): JsonResponse
+    {
+        $standing = $this->access->enterSpace($request->user(), $space);
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can see the trash.');
+        // A task, or a subtask deleted on its own; a subtask deleted with its task comes back with the task.
+        $tasks = TeamTask::onlyTrashed()->whereHas('list', fn ($q) => $q->where('team_space_id', $space->id))
+            ->where(fn ($q) => $q->whereNull('parent_id')->orWhereIn('parent_id', TeamTask::query()->select('id')))
+            ->with('list', 'deletedBy', 'parent')->orderByDesc('deleted_at')->get();
+
+        return response()->json(['tasks' => $tasks->map(fn (TeamTask $task): array => [
+            'id' => $task->id, 'title' => $task->title, 'list' => $task->list->name, 'list_archived' => $task->list->archived_at !== null,
+            'parent' => $task->parent?->title,
+            'deleted_by' => $task->deletedBy?->name, 'deleted_at' => $task->deleted_at->toIso8601String(),
+            'subtasks' => TeamTask::onlyTrashed()->where('parent_id', $task->id)->count(),
+        ])->all(), 'keep_days' => self::KEEP_DAYS]);
+    }
+
+    public function restore(Request $request, int $id): JsonResponse
+    {
+        $task = TeamTask::onlyTrashed()->with('list.space')->findOrFail($id);
+        $standing = $this->access->enterTask($request->user(), $task);
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can restore a task.');
+        $this->access->requireOpen($task->list);
+        abort_if($task->parent_id !== null && TeamTask::query()->whereKey($task->parent_id)->doesntExist(), 422, 'Restore the task this belongs to first.');
+
+        DB::transaction(function () use ($request, $task): void {
+            // Only the subtasks that went with it; one deleted earlier on its own stays deleted.
+            TeamTask::onlyTrashed()->where('parent_id', $task->id)->where('deleted_at', $task->deleted_at)->restore();
+            $task->restore();
+            $task->forceFill(['deleted_by_id' => null])->saveQuietly();
+            $task->events()->create(['user_id' => $request->user()->id, 'action' => 'restored', 'changes' => []]);
+        });
+
+        return response()->json(['task' => $this->presenter->detail($request->user(), $task->refresh(), $standing)]);
     }
 
     public function startTimer(Request $request, TeamTask $task, TimeTracker $time): JsonResponse

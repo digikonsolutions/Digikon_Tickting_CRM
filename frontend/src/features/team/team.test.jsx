@@ -27,6 +27,8 @@ const api = {
   getTeamPeople: vi.fn(async () => ({ people: [{ id: 1, name: 'Lena Lead' }, { id: 2, name: 'Mo Member' }, { id: 4, name: 'Mia Mate' }] })),
   updateTeamSpace: vi.fn(async () => ({})),
   getTeamSpaces: vi.fn(async () => ({ spaces: [] })),
+  getTeamTrash: vi.fn(async () => ({ tasks: [], keep_days: 30 })),
+  restoreTeamTask: vi.fn(async () => ({})),
   moveTeamTask: vi.fn(async () => ({})),
   getTeamTask: vi.fn(async () => ({ task: { ...row(), description: null, list: { id: 5, name: 'Company website', archived: false }, parent: null, created_by: 'Lena Lead', history: [], time_entries: [], checklist: [{ id: 7, title: 'Test on a phone', done: false }], files: [], comments: [], mentionable: ['Lena Lead'] } })),
   updateTeamChecklistItem: vi.fn(async () => ({})),
@@ -54,6 +56,7 @@ const { TeamDashboardPage } = await import('./pages/TeamDashboardPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { SpaceModal } = await import('./components/SpaceModal')
 const { MoveTask } = await import('./components/TaskPlanning')
+const { TrashModal } = await import('./components/TrashModal')
 
 const show = (path = '/team/spaces/3') => render(
   <MemoryRouter initialEntries={[path]}><Routes><Route path="/team/spaces/:id" element={<TeamSpacePage />} /></Routes></MemoryRouter>,
@@ -389,6 +392,36 @@ describe('taking someone out of a space', () => {
     await user.click(screen.getByRole('button', { name: 'Save space' }))
 
     await waitFor(() => expect(api.updateTeamSpace).toHaveBeenCalledWith(3, expect.objectContaining({ members: [{ user_id: 1, is_lead: true }], hand_over_to: 1 })))
+  })
+})
+
+describe('the trash of a space', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('lists what was deleted and brings a task back, but not into an archived list', async () => {
+    const user = userEvent.setup()
+    const restored = vi.fn()
+    api.getTeamTrash.mockResolvedValue({ keep_days: 30, tasks: [
+      { id: 10, title: 'Fix the checkout page', list: 'Company website', list_archived: false, parent: null, subtasks: 1, deleted_by: 'Lena Lead', deleted_at: '2026-12-01T10:00:00Z' },
+      { id: 11, title: 'Old banner', list: 'Archived list', list_archived: true, parent: null, subtasks: 0, deleted_by: null, deleted_at: '2026-12-01T10:00:00Z' },
+    ] })
+    render(<TrashModal space={payload().space} onClose={() => {}} onRestored={restored} />)
+
+    expect(await screen.findByText(/stay here for 30 days/)).toBeInTheDocument()
+    expect(screen.getByText(/1 subtask/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restore Old banner' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Restore Fix the checkout page' }))
+
+    await waitFor(() => expect(api.restoreTeamTask).toHaveBeenCalledWith(10))
+    await waitFor(() => expect(restored).toHaveBeenCalled())
+  })
+
+  it('shows the Deleted tasks entry only where the space allows it', async () => {
+    const user = userEvent.setup()
+    api.getTeamSpace.mockResolvedValue({ ...payload(), space: { ...payload().space, permissions: { ...payload().space.permissions, trash: true, export: true } } })
+    show()
+    await user.click(await screen.findByRole('button', { name: 'More actions' }))
+    expect(await screen.findByRole('menuitem', { name: 'Deleted tasks' })).toBeInTheDocument()
   })
 })
 
