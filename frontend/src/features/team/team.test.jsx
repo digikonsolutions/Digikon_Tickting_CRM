@@ -77,6 +77,46 @@ describe('a team space', () => {
     await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(10, { status: 'blocked', blocked_reason: 'Waiting for the logo' }))
   })
 
+  it('keeps the rarely used filters out of the way until asked, and clears them in one click', async () => {
+    const user = userEvent.setup()
+    show()
+    await screen.findByLabelText('New task')
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Priority')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'More filters' }))
+    expect(screen.getByLabelText('Priority')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Priority'), 'urgent')
+    // A filter that is set stays in view, and the button says so.
+    await user.click(screen.getByRole('button', { name: 'Fewer filters' }))
+    expect(screen.getByLabelText('Priority')).toBeInTheDocument()
+    expect(screen.queryByText('Fix the checkout page')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(await screen.findByText('Fix the checkout page')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Priority')).not.toBeInTheDocument()
+  })
+
+  it('has quick filters for my tasks and blocked ones', async () => {
+    const user = userEvent.setup()
+    api.getTeamSpace.mockResolvedValueOnce({
+      ...payload(),
+      tasks: [
+        row({ title: 'My own task', assignees: [{ id: 2, name: 'Mo Member' }] }),
+        row({ id: 11, title: 'Someone else’s', assignees: [{ id: 1, name: 'Lena Lead' }] }),
+        row({ id: 12, title: 'Stuck', status: 'blocked', blocked_reason: 'Waiting for the logo' }),
+      ],
+    })
+    show()
+    await user.click(await screen.findByRole('button', { name: 'Mine' }))
+    expect(screen.getByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('Someone else’s')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mine' }))
+    await user.click(screen.getByRole('button', { name: 'Blocked' }))
+    expect(screen.getByText('Stuck')).toBeInTheDocument()
+    expect(screen.queryByText('My own task')).not.toBeInTheDocument()
+  })
+
   it('opens the task named in the address and lets a member assign only themselves', async () => {
     show('/team/spaces/3?task=10')
     expect(await screen.findByRole('checkbox', { name: 'Mo Member (me)' })).toBeInTheDocument()
@@ -227,7 +267,9 @@ describe('planning', () => {
     api.getTeamTask.mockResolvedValue({ task: { ...detail.task, due_date: '2027-03-05', repeat_every: null, permissions: { change_status: true, set_repeat: true } } })
     api.updateTeamTask.mockResolvedValueOnce({ task: { ...detail.task, due_date: '2027-03-05', repeat_every: 'weekly' } })
     show('/team/spaces/3?task=10')
-    expect(await screen.findByRole('link', { name: 'Export tasks (CSV)' })).toHaveAttribute('href', '/export/3')
+    await user.click(await screen.findByRole('button', { name: 'More actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Export tasks (CSV)' })).toHaveAttribute('href', '/export/3')
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
     await user.selectOptions(await screen.findByLabelText('Repeats'), 'weekly')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(10, { repeat_every: 'weekly' }))

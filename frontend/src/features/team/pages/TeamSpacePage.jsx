@@ -4,7 +4,7 @@ import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Badge, Button, DueText, EmptyState, Input, PageHeader, PriorityBadge, Select, Skeleton, Table, useToast } from '../../../components/ui'
+import { Badge, Button, DropdownMenu, DueText, EmptyState, Input, PageHeader, PriorityBadge, Select, Skeleton, Table, useToast } from '../../../components/ui'
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
 import { SpaceModal } from '../components/SpaceModal'
@@ -44,6 +44,7 @@ function Space({ id }) {
   const [isManaging, setManaging] = useState(false)
   const [isSettingUp, setSettingUp] = useState(false)
   const [template, setTemplate] = useState('')
+  const [moreFilters, setMoreFilters] = useState(false)
   useTimerChanged(reload)
 
   if (!data) {
@@ -63,6 +64,20 @@ function Space({ id }) {
   const shown = filterTasks(tasks, view === 'list' ? filters : { ...filters, status: 'all', ...(view === 'board' ? {} : { due: 'all' }) }, user.id)
   const openTaskId = Number(params.get('task')) || null
   const set = (key) => (event) => setFilters({ ...filters, [key]: event.target.value })
+  // The rarely used actions sit in one menu; "New list" stays in view.
+  const moreActions = [
+    space.permissions.export && { label: 'Export tasks (CSV)', href: authService.teamTasksCsvUrl(space.id) },
+    space.permissions.setup && { label: 'Set up', onClick: () => setSettingUp(true) },
+    space.permissions.manage && { label: 'Members', onClick: () => setManaging(true) },
+  ].filter(Boolean)
+  // Quick filters only change filters that the current view uses.
+  const quickFilters = [['mine', 'Mine', { assignee: 'me' }], ['overdue', 'Overdue', { due: 'overdue' }], ...(view === 'list' ? [['blocked', 'Blocked', { status: 'blocked' }]] : []), ['week', 'Due this week', { due: 'week' }]]
+  const isQuick = (changes) => Object.entries(changes).every(([key, value]) => filters[key] === value)
+  const resetOf = (changes) => Object.fromEntries(Object.keys(changes).map((key) => [key, NO_FILTERS[key]]))
+  const isFiltered = Object.keys(NO_FILTERS).some((key) => filters[key] !== NO_FILTERS[key])
+  // A filter that is set is never tucked away.
+  const hiddenSet = ['priority', 'kind', 'tag', 'due'].filter((key) => filters[key] !== NO_FILTERS[key]).length
+  const showMore = moreFilters || hiddenSet > 0
   const address = (nextView, taskId) => setParams({ ...(nextView !== 'list' ? { view: nextView } : {}), ...(taskId ? { task: String(taskId) } : {}) }, { replace: true })
   const openTask = (taskId) => address(view, taskId)
 
@@ -123,12 +138,18 @@ function Space({ id }) {
       key: 'title', label: 'Task', render: (_value, task) => (
         <div>
           <button type="button" className="team-link team-title" onClick={() => openTask(task.id)}>{task.title}</button>
-          <span className="team-meta">
-            {[!chosen && lists.find((list) => list.id === task.list_id)?.name, task.kind?.name, task.repeat_every && repeatLabel(task.repeat_every), task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`, task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`].filter(Boolean).join(' · ')}
+          {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
+          <span className="team-chips">
+            {[
+              !chosen && lists.find((list) => list.id === task.list_id)?.name,
+              task.kind?.name,
+              task.repeat_every && repeatLabel(task.repeat_every),
+              task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`,
+              task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`,
+              task.waiting_on > 0 && `Waits for ${task.waiting_on} ${task.waiting_on === 1 ? 'task' : 'tasks'}`,
+            ].filter(Boolean).map((chip) => <span key={chip}>{chip}</span>)}
           </span>
           <TaskTags tags={task.tags} />
-          {task.waiting_on > 0 && <span className="team-meta">Waits for {task.waiting_on} {task.waiting_on === 1 ? 'task' : 'tasks'}</span>}
-          {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
         </div>
       ),
     },
@@ -159,19 +180,28 @@ function Space({ id }) {
         subtitle={space.description ?? undefined}
         action={(
           <div className="team-actions">
-            {space.permissions.export && <a className="team-link" href={authService.teamTasksCsvUrl(space.id)}>Export tasks (CSV)</a>}
-            {space.permissions.setup && <Button type="button" variant="secondary" onClick={() => setSettingUp(true)}>Set up</Button>}
             {space.permissions.create_list && <Button type="button" variant="secondary" onClick={() => setListEditing(null)}>New list</Button>}
-            {space.permissions.manage && <Button type="button" variant="secondary" onClick={() => setManaging(true)}>Members</Button>}
+            {moreActions.length > 0 && <DropdownMenu label="More actions" items={moreActions} />}
           </div>
         )}
       />
-      <p className="team-meta">{space.members.length === 0 ? 'No members yet.' : space.members.map((person) => (person.is_lead ? `${person.name} (team lead)` : person.name)).join(', ')}</p>
+      <p className="team-meta team-people">
+        {space.members.length === 0 ? 'No members yet.' : space.members.map((person) => (
+          <span key={person.id}>{person.name}{person.is_lead && <> <Badge variant="info">Team lead</Badge></>}</span>
+        ))}
+      </p>
 
       <div className="team-actions" role="group" aria-label="View">
         {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
         ))}
+      </div>
+
+      <div className="team-actions" role="group" aria-label="Quick filters">
+        {(view === 'list' || view === 'board') && quickFilters.map(([key, label, changes]) => (
+          <Button key={key} type="button" size="sm" variant={isQuick(changes) ? 'primary' : 'secondary'} aria-pressed={isQuick(changes)} onClick={() => setFilters(isQuick(changes) ? { ...filters, ...resetOf(changes) } : { ...filters, ...changes })}>{label}</Button>
+        ))}
+        {isFiltered && <Button type="button" variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>}
       </div>
 
       <div className="team-filters">
@@ -192,29 +222,38 @@ function Space({ id }) {
           <option value="none">Nobody</option>
           {space.members.filter((person) => person.id !== user.id).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
         </Select>
-        <Select label="Priority" value={filters.priority} onChange={set('priority')}>
-          <option value="all">Any</option>
-          {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </Select>
-        <Select label="Kind of work" value={filters.kind} onChange={set('kind')}>
-          <option value="all">Any</option>
-          {kinds.map((kind) => <option key={kind.id} value={kind.id}>{kind.name}</option>)}
-        </Select>
-        {tags.length > 0 && (
-          <Select label="Tag" value={filters.tag} onChange={set('tag')}>
-            <option value="all">Any</option>
-            {tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
-          </Select>
+        {showMore && (
+          <>
+            <Select label="Priority" value={filters.priority} onChange={set('priority')}>
+              <option value="all">Any</option>
+              {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </Select>
+            <Select label="Kind of work" value={filters.kind} onChange={set('kind')}>
+              <option value="all">Any</option>
+              {kinds.map((kind) => <option key={kind.id} value={kind.id}>{kind.name}</option>)}
+            </Select>
+            {tags.length > 0 && (
+              <Select label="Tag" value={filters.tag} onChange={set('tag')}>
+                <option value="all">Any</option>
+                {tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
+              </Select>
+            )}
+            {(view === 'list' || view === 'board') && (
+              <Select label="Due date" value={filters.due} onChange={set('due')}>
+                <option value="all">Any</option>
+                <option value="overdue">Overdue</option>
+                <option value="today">Today</option>
+                <option value="week">Next 7 days</option>
+                <option value="none">No date</option>
+              </Select>
+            )}
+          </>
         )}
-        {(view === 'list' || view === 'board') && (
-          <Select label="Due date" value={filters.due} onChange={set('due')}>
-            <option value="all">Any</option>
-            <option value="overdue">Overdue</option>
-            <option value="today">Today</option>
-            <option value="week">Next 7 days</option>
-            <option value="none">No date</option>
-          </Select>
-        )}
+      </div>
+      <div className="team-actions">
+        <Button type="button" variant="ghost" size="sm" aria-expanded={showMore} onClick={() => setMoreFilters(!moreFilters)}>
+          {showMore ? 'Fewer filters' : `More filters${hiddenSet > 0 ? ` (${hiddenSet} set)` : ''}`}
+        </Button>
       </div>
 
       {chosen && (
