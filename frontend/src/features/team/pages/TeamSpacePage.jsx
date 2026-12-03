@@ -4,10 +4,12 @@ import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Badge, Button, DropdownMenu, DueText, EmptyState, Input, PageHeader, PriorityBadge, Select, Skeleton, Table, useToast } from '../../../components/ui'
+import { Badge, Button, DropdownMenu, DueText, EmptyState, Input, PriorityBadge, Select, Skeleton, useToast } from '../../../components/ui'
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
 import { NewTaskModal } from '../components/NewTaskModal'
+import { DepartmentHero } from '../components/DepartmentHero'
+import { GroupedTasks } from '../components/GroupedTasks'
 import { SpaceModal } from '../components/SpaceModal'
 import { TrashModal } from '../components/TrashModal'
 import { SpaceSetupModal } from '../components/SpaceSetupModal'
@@ -184,10 +186,10 @@ function Space({ id }) {
 
   return (
     <section className="team-page">
-      <PageHeader
-        title={space.name}
-        subtitle={space.description ?? undefined}
-        action={(
+      <DepartmentHero
+        space={space}
+        tasks={tasks}
+        actions={(
           <div className="team-actions">
             {addTo && !space.archived && <Button type="button" onClick={() => setCreating(true)}>New task</Button>}
             {space.permissions.create_list && <Button type="button" variant="secondary" onClick={() => setListEditing(null)}>New list</Button>}
@@ -195,13 +197,7 @@ function Space({ id }) {
           </div>
         )}
       />
-      <p className="team-meta team-people">
-        {space.members.length === 0 ? 'No members yet.' : space.members.map((person) => (
-          <span key={person.id}>{person.name}{person.is_lead && <> <Badge variant="info">Team lead</Badge></>}</span>
-        ))}
-      </p>
-
-      <div className="team-actions" role="group" aria-label="View">
+      <div className="team-actions team-segment" role="group" aria-label="View">
         {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
         ))}
@@ -215,7 +211,7 @@ function Space({ id }) {
         {isFiltered && <Button type="button" variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>}
       </div>
 
-      <div className="team-filters">
+      <div className="team-filters team-toolbar">
         <Select label="List" value={filters.list} onChange={set('list')}>
           <option value="all">All lists</option>
           {lists.map((list) => <option key={list.id} value={list.id}>{list.name}{list.archived ? ' (archived)' : ''}</option>)}
@@ -314,7 +310,7 @@ function Space({ id }) {
       ) : view === 'board' ? (
         <TeamBoard tasks={shown} steps={setup.statuses} archived={space.archived} busy={busy} onOpen={openTask} onMove={changeStatus} />
       ) : (
-        <Table columns={columns} rows={shown} emptyTitle="No tasks here" emptyText={tasks.length ? 'Nothing matches these filters.' : 'Add the first task above.'} />
+        <GroupedTasks tasks={shown} columns={columns} emptyText={tasks.length ? 'Nothing matches these filters.' : 'Add the first task above.'} />
       )}
 
       {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}

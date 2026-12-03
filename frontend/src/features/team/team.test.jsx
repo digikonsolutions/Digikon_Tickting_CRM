@@ -309,6 +309,28 @@ describe('the team sections', () => {
   })
 })
 
+describe('a department’s page', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('counts tasks by status in a strip and groups the list by status, each group able to fold away', async () => {
+    const user = userEvent.setup()
+    api.getTeamSpace.mockResolvedValueOnce({
+      ...payload(),
+      tasks: [row({ title: 'Plan it' }), row({ id: 11, title: 'Build it', status: 'in_progress' }), row({ id: 12, title: 'Stuck', status: 'blocked', blocked_reason: 'Waiting' })],
+    })
+    show()
+    const strip = await screen.findByLabelText('Tasks by status')
+    expect(strip).toHaveTextContent('Open3')
+    expect(strip).toHaveTextContent('Blocked1')
+    expect(screen.getByRole('button', { name: 'To do, 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'In progress, 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Done,/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'To do, 1' }))
+    expect(screen.queryByText('Plan it')).not.toBeInTheDocument()
+    expect(screen.getByText('Build it')).toBeInTheDocument()
+  })
+})
+
 describe('a person’s page', () => {
   const open = () => render(<MemoryRouter initialEntries={['/team/people/4']}><Routes><Route path="/team/people/:id" element={<TeamPersonPage />} /></Routes></MemoryRouter>)
 
