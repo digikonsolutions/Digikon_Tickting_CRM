@@ -3,12 +3,15 @@ import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
+import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
+import { TaskTime } from './TaskTime'
 import { draftChanges, openSubtasks, PRIORITIES, STATUSES, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
 export function TaskPanel({ taskId, space, lists, kinds, userId, onOpen, onClose, onChanged }) {
   const { data, error, reload } = useAsync(useCallback(() => authService.getTeamTask(taskId), [taskId]))
   const task = data?.task?.id === taskId ? data.task : null
+  useTimerChanged(() => { reload(); onChanged() })
 
   return (
     <Drawer open onClose={onClose} title={task?.parent ? 'Subtask' : 'Task'} width="lg">
@@ -23,6 +26,7 @@ export function TaskPanel({ taskId, space, lists, kinds, userId, onOpen, onClose
 }
 
 function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChanged }) {
+  const isAdmin = space.standing === 'admin'
   const { showToast } = useToast()
   const [saved, setSaved] = useState(() => toDraft(task))
   const [draft, setDraft] = useState(saved)
@@ -63,6 +67,8 @@ function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChan
       setDraft(next)
       setWarning(false)
       showToast('Task saved.')
+      // Finishing a task, or taking someone off it, stops timers on the server.
+      if ('status' in changes || 'assignee_ids' in changes) announceTimerChanged()
       onChanged()
     })
   }
@@ -147,6 +153,8 @@ function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChan
         )}
         {!closed && <div className="team-actions"><Button type="submit" loading={busy} disabled={!isDirty || !draft.title.trim()}>Save changes</Button></div>}
       </form>
+
+      <TaskTime task={task} isAdmin={isAdmin} closed={closed} onChanged={onChanged} />
 
       <p className="team-meta">Progress: {task.progress}% · Created by {task.created_by ?? 'someone who has left'}</p>
 

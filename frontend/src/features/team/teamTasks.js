@@ -2,6 +2,8 @@ export const STATUSES = [['todo', 'To do'], ['in_progress', 'In progress'], ['in
 export const PRIORITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']]
 export const STANDINGS = { admin: 'Admin', lead: 'Team lead', member: 'Member' }
 
+export const taskLink = (spaceId, taskId) => `/team/spaces/${spaceId}?task=${taskId}`
+
 export const statusLabel = (key) => STATUSES.find(([value]) => value === key)?.[1] ?? key
 
 /** Today as YYYY-MM-DD in the viewer's own time, so a due date turns overdue at their midnight. */

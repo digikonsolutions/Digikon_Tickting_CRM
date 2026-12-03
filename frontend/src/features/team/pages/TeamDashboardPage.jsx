@@ -1,0 +1,121 @@
+import { useCallback, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { authService } from '../../../auth/authService'
+import { useAuth } from '../../../auth/useAuth'
+import { useAsync } from '../../../hooks/useAsync'
+import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
+import { Card, KpiCard, PageHeader, RelativeTime, Skeleton, Table } from '../../../components/ui'
+import { formatMinutes, useTimerChanged } from '../../time/timeEvents'
+import { MyTasks, QuickAdd } from '../components/MyTasks'
+import { PeriodPicker } from '../components/PeriodPicker'
+import { taskLink, today } from '../teamTasks'
+import '../team.css'
+
+/** The Team tasks home: my work first; for a team lead or the admin, then the team's. */
+export function TeamDashboardPage() {
+  const { user } = useAuth()
+  const [range, setRange] = useState(() => ({ period: 'week', date: today() }))
+  const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamDashboard(range), [range]))
+  useTimerChanged(reload)
+
+  const person = (who) => (data?.sees_team ? <Link to={`/team/people/${who.id}`}>{who.name}</Link> : who.name)
+
+  return (
+    <section className="team-page">
+      <PageHeader
+        title="Team tasks"
+        subtitle="The team's own work. Agencies and their clients never see it."
+        action={<Link className="ui-button ui-button-secondary ui-button-md" to="/team/spaces">Spaces</Link>}
+      />
+      <ApiErrorMessage error={error} />
+      {isLoading && !data && <Skeleton />}
+      {data && (
+        <>
+          {data.me && (
+            <div className="team-cards">
+              <KpiCard title="Logged today" value={formatMinutes(data.me.today_minutes)} subtext={`${formatMinutes(data.me.today_team_minutes)} on team tasks`} icon="clock" />
+              <KpiCard title="Logged this week" value={formatMinutes(data.me.week_minutes)} subtext={`${formatMinutes(data.me.week_team_minutes)} on team tasks`} icon="calendar" />
+            </div>
+          )}
+
+          <QuickAdd lists={data.quick_lists} userId={user.id} onAdded={reload} />
+          <MyTasks groups={data.my_tasks} onChanged={reload} />
+
+          {data.sees_team && (
+            <Card title="Working now">
+              <Table
+                emptyTitle="Nobody is timing a team task"
+                emptyText="Running timers on your team's tasks appear here."
+                rows={data.working_now.map((row) => ({ ...row, id: row.user.id }))}
+                columns={[
+                  { key: 'user', label: 'Employee', render: person },
+                  { key: 'task', label: 'Task', render: (task, row) => <Link to={taskLink(row.space.id, task.id)}>{task.title}</Link> },
+                  { key: 'space', label: 'Space', render: (space) => space.name },
+                  { key: 'started_at', label: 'Started', render: (value) => <RelativeTime date={value} /> },
+                ]}
+              />
+            </Card>
+          )}
+
+          <Card title="Progress by list">
+            <Table
+              emptyTitle="No tasks yet"
+              emptyText="Lists with tasks appear here."
+              rows={data.progress.map((row) => ({ ...row, id: row.list_id }))}
+              columns={[
+                { key: 'list', label: 'List', render: (list, row) => <Link to={`/team/spaces/${row.space_id}`}>{row.space}: {list}</Link> },
+                { key: 'done', label: 'Done', render: (done, row) => `${done} of ${row.total}` },
+                { key: 'open', label: 'Open' },
+                { key: 'blocked', label: 'Blocked', render: (value) => (value ? <span className="team-blocked">{value}</span> : 0) },
+                { key: 'overdue', label: 'Overdue', render: (value) => (value ? <span className="team-blocked">{value}</span> : 0) },
+              ]}
+            />
+          </Card>
+
+          <Card title={data.sees_team ? 'Hours on team tasks' : 'My hours on team tasks'}>
+            <PeriodPicker period={range.period} date={range.date} shown={data.hours} onChange={setRange} />
+            <p><strong>{formatMinutes(data.hours.total_minutes)}</strong> logged{data.can_export && <> · <a href={authService.teamHoursCsvUrl(range)}>Download as CSV</a></>}</p>
+            {data.sees_team && (
+              <Table
+                emptyTitle="No hours in this period"
+                emptyText="Choose another day, week or month."
+                rows={data.hours.people.map((row) => ({ ...row, id: row.user.id }))}
+                columns={[
+                  { key: 'user', label: 'Employee', render: person },
+                  { key: 'minutes', label: 'Logged', render: formatMinutes },
+                ]}
+              />
+            )}
+            <Table
+              emptyTitle="No hours in this period"
+              emptyText="Time logged on tasks appears here."
+              rows={data.hours.lists.map((row) => ({ ...row, id: row.list_id }))}
+              columns={[
+                { key: 'list', label: 'List', render: (list, row) => `${row.space}: ${list}` },
+                { key: 'minutes', label: 'In this period', render: formatMinutes },
+                { key: 'total_minutes', label: 'All time', render: formatMinutes },
+                { key: 'estimate_hours', label: 'Estimated', render: (value) => (value ? `${value} h` : '—') },
+              ]}
+            />
+          </Card>
+
+          {data.sees_team && (
+            <Card title="Workload">
+              <p className="team-meta">Open tasks per person. An estimate shared by several people is split between them.</p>
+              <Table
+                emptyTitle="No members yet"
+                emptyText="Add members to a space to see their workload."
+                rows={data.workload.map((row) => ({ ...row, id: row.user.id }))}
+                columns={[
+                  { key: 'user', label: 'Employee', render: person },
+                  { key: 'open_tasks', label: 'Open tasks' },
+                  { key: 'estimated_hours', label: 'Estimated hours', render: (value, row) => `${value} h${row.unestimated ? ` (${row.unestimated} without an estimate)` : ''}` },
+                ]}
+              />
+            </Card>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

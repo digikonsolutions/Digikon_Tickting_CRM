@@ -1657,6 +1657,22 @@ export const authService = {
   async deleteTeamTask(id) {
     return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
+  async getTeamDashboard({ period, date } = {}) {
+    if (AUTH_MODE === 'mock') return { me: null, sees_team: false, can_export: false, my_tasks: { overdue: [], today: [], week: [], later: [], none: [] }, quick_lists: [], working_now: [], progress: [], workload: [], hours: { key: 'week', from: '', to: '', total_minutes: 0, people: [], lists: [] } }
+    return request(`/team/dashboard?${historyQuery({ period, date })}`)
+  },
+  async getTeamPerson(id, { period, date } = {}) {
+    return request(`/team/people/${encodeURIComponent(id)}?${historyQuery({ period, date })}`)
+  },
+  teamHoursCsvUrl({ period, date } = {}) {
+    return `${API_URL}/team/hours/export?${historyQuery({ period, date })}`
+  },
+  async startTeamTimer(taskId) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/time/start`, { method: 'POST' })
+  },
+  async logTeamTime(taskId, { entryDate, minutes, note }) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/time`, { method: 'POST', body: JSON.stringify({ entry_date: entryDate, minutes, note: note || null }) })
+  },
   async createTeamKind(name) {
     return request('/team/kinds', { method: 'POST', body: JSON.stringify({ name }) })
   },

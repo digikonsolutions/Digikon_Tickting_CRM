@@ -131,7 +131,9 @@ const SIDEBAR_ITEMS = Object.freeze({
 
 // Detail pages show "Parent / Page" in the header; the parent is a link back to the list.
 const BREADCRUMB_PARENTS = [
-  [/^\/team\/spaces\/\d+$/, { label: 'Team tasks', to: '/team' }],
+  [/^\/team\/spaces\/\d+$/, { label: 'Spaces', to: '/team/spaces' }],
+  [/^\/team\/spaces$/, { label: 'Team tasks', to: '/team' }],
+  [/^\/team\/people\/\d+$/, { label: 'Team tasks', to: '/team' }],
   [/^\/agency\/projects\/\d+$/, { label: 'Projects', to: '/agency/projects' }],
   [/^\/agency\/support\/[A-Za-z]+-\d+$/, { label: 'Support', to: '/agency/support' }],
   [/^\/staff\/tickets\/[A-Za-z]+-\d+$/, { label: 'Support queue', to: '/staff/tickets' }],
@@ -221,11 +223,14 @@ export function AppLayout() {
       ? 'Ticket'
       : /^\/team\/spaces\/\d+$/.test(location.pathname)
       ? 'Space'
+      : /^\/team\/people\/\d+$/.test(location.pathname)
+      ? 'Person'
       : location.pathname.startsWith('/admin/projects/') || location.pathname.startsWith('/agency/projects/') || location.pathname.startsWith('/my-work/projects/')
       ? 'Project details'
       : ({
       '/profile': 'My profile',
       '/team': 'Team tasks',
+      '/team/spaces': 'Spaces',
       '/notifications': 'Notifications',
       '/settings/notifications': 'Notification settings',
       '/admin/users': 'Employees',

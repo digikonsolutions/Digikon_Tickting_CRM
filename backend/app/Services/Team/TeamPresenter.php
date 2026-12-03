@@ -2,16 +2,22 @@
 
 namespace App\Services\Team;
 
+use App\Enums\Role;
 use App\Models\TeamList;
 use App\Models\TeamSpace;
 use App\Models\TeamTask;
 use App\Models\TeamTaskEvent;
+use App\Models\TimeEntry;
 use App\Models\User;
+use App\Services\TimeTracker;
 
 /** What the team screens receive, including what the person asking may do. */
 class TeamPresenter
 {
-    public function __construct(private TeamAccess $access) {}
+    /** What a task row needs loaded. */
+    public const ROW = ['assignees', 'kind', 'timeEntries', 'subtasks.assignees', 'subtasks.kind', 'subtasks.timeEntries', 'subtasks.subtasks'];
+
+    public function __construct(private TeamAccess $access, private TimeTracker $time) {}
 
     /** @return array<string, mixed> */
     public function space(TeamSpace $space, string $standing): array
@@ -40,9 +46,14 @@ class TeamPresenter
         return ['id' => $list->id, 'name' => $list->name, 'archived' => $list->archived_at !== null];
     }
 
-    /** One task row. Needs assignees, kind and subtasks loaded. @return array<string, mixed> */
+    /** One task row. Needs self::ROW loaded. @return array<string, mixed> */
     public function task(User $viewer, TeamTask $task, string $standing): array
     {
+        // Only an employee on the task logs time. The lead and the admin see everyone's, others only their own.
+        $mine = $viewer->role === Role::Employee && $task->assignees->contains('id', $viewer->id);
+        $seen = $this->access->leads($standing) ? $task->timeEntries : $task->timeEntries->where('user_id', $viewer->id);
+        $running = $viewer->role === Role::Employee && $this->time->runningFor($viewer)?->team_task_id === $task->id;
+
         return [
             'id' => $task->id,
             'list_id' => $task->team_list_id,
@@ -60,7 +71,11 @@ class TeamPresenter
             'subtasks_done' => $task->subtasks->where('status', 'done')->count(),
             'assignees' => $task->assignees->map(fn (User $person): array => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl()])->values()->all(),
             'created_by_id' => $task->created_by_id,
+            'logged_minutes' => (int) $seen->sum('minutes'),
+            'running' => $running,
             'permissions' => [
+                'log_time' => $mine,
+                'start_timer' => $mine && $task->status !== 'done',
                 'change_status' => $this->access->canChangeStatus($viewer, $task, $standing),
                 'delete' => $this->access->canDelete($viewer, $task, $standing),
             ],
@@ -70,7 +85,8 @@ class TeamPresenter
     /** The task panel: the row plus description, subtasks and history. @return array<string, mixed> */
     public function detail(User $viewer, TeamTask $task, string $standing): array
     {
-        $task->load(['assignees', 'kind', 'creator', 'parent', 'list.space', 'subtasks.assignees', 'subtasks.kind', 'subtasks.subtasks', 'events.user']);
+        $task->load([...self::ROW, 'creator', 'parent', 'list.space', 'events.user', 'timeEntries.user']);
+        $entries = $this->access->leads($standing) ? $task->timeEntries : $task->timeEntries->where('user_id', $viewer->id);
 
         return [
             ...$this->task($viewer, $task, $standing),
@@ -81,6 +97,8 @@ class TeamPresenter
             'created_by' => $task->creator?->name,
             'created_at' => $task->created_at?->toIso8601String(),
             'subtasks' => $task->subtasks->map(fn (TeamTask $sub): array => $this->task($viewer, $sub, $standing))->all(),
+            'time_entries' => $entries->whereNotNull('minutes')->sortByDesc(fn (TimeEntry $e): string => $e->entry_date->toDateString().str_pad((string) $e->id, 12, '0', STR_PAD_LEFT))
+                ->map(fn (TimeEntry $e): array => $this->time->payload($e, $viewer))->values()->all(),
             'history' => $task->events->map(fn (TeamTaskEvent $event): array => [
                 'id' => $event->id, 'action' => $event->action, 'changes' => $event->changes ?? [],
                 'actor' => $event->user?->name, 'at' => $event->created_at?->toIso8601String(),

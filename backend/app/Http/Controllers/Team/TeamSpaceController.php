@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Team\TeamAccess;
 use App\Services\Team\TeamPresenter;
 use App\Services\Team\TeamTasks;
+use App\Services\TimeTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -84,6 +85,9 @@ class TeamSpaceController extends Controller
                 $space->archived_at = $data['archived'] ? ($space->archived_at ?? now()) : null;
             }
             $space->save();
+            if ($space->archived_at !== null) {
+                app(TimeTracker::class)->stopForTeamTasks($space->tasks()->pluck('team_tasks.id'), 'task_archived');
+            }
             if (array_key_exists('members', $data)) {
                 $this->setMembers($request->user(), $space, $data['members'] ?? []);
             }
@@ -101,7 +105,7 @@ class TeamSpaceController extends Controller
         $tasks = TeamTask::query()
             ->whereIn('team_list_id', $lists->whereNull('archived_at')->pluck('id'))
             ->whereNull('parent_id')
-            ->with(['assignees', 'kind', 'subtasks.assignees', 'subtasks.kind', 'subtasks.subtasks'])
+            ->with(TeamPresenter::ROW)
             ->orderByDesc('id')->get();
 
         return response()->json([
@@ -139,6 +143,9 @@ class TeamSpaceController extends Controller
             $list->archived_at = $data['archived'] ? ($list->archived_at ?? now()) : null;
         }
         $list->fill(collect($data)->only('name')->all())->save();
+        if ($list->archived_at !== null) {
+            app(TimeTracker::class)->stopForTeamTasks($list->tasks()->pluck('id'), 'task_archived');
+        }
 
         return response()->json(['list' => $this->presenter->list($list)]);
     }

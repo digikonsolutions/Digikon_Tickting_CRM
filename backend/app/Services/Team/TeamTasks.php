@@ -8,6 +8,7 @@ use App\Models\TeamList;
 use App\Models\TeamTask;
 use App\Models\User;
 use App\Notifications\TeamTaskNotice;
+use App\Services\TimeTracker;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -23,7 +24,7 @@ class TeamTasks
         'blocked_reason' => 'Blocked reason', 'team_list_id' => 'List',
     ];
 
-    public function __construct(private TeamAccess $access) {}
+    public function __construct(private TeamAccess $access, private TimeTracker $time) {}
 
     /** @param array<string, mixed> $data validated task fields, optionally with assignee_ids */
     public function create(User $actor, TeamList $list, string $standing, array $data, ?TeamTask $parent = null): TeamTask
@@ -93,6 +94,14 @@ class TeamTasks
             if ($changes !== []) {
                 $task->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => $changes]);
             }
+            // A finished task stops every timer on it; someone taken off it stops theirs.
+            if (isset($data['status']) && $task->status === 'done') {
+                $this->time->stopForTeamTasks([$task->id], 'task_done');
+            }
+            $off = array_values(array_diff($before, $after));
+            if ($off !== []) {
+                $this->time->stopForTeamTasks([$task->id], 'unassigned', $off);
+            }
         });
 
         $task->load('assignees', 'list.space');
@@ -121,6 +130,7 @@ class TeamTasks
             $task->assignees()->sync($after);
             $task->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => [['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)]]]);
         }
+        $this->time->stopForTeamTasks($tasks->pluck('id'), 'unassigned', $userIds);
     }
 
     /** Rules that need the task as it will be: dates in order, and a reason exactly while blocked. @param array<string, mixed> $data @return array<string, mixed> */

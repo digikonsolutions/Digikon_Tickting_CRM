@@ -5,10 +5,12 @@ import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Badge, Button, DueText, EmptyState, Input, PageHeader, PriorityBadge, Select, Skeleton, Table, useToast } from '../../../components/ui'
+import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
 import { SpaceModal } from '../components/SpaceModal'
 import { StatusModal } from '../components/StatusModal'
 import { TaskPanel } from '../components/TaskPanel'
+import { TaskTimerButton } from '../components/TaskTimerButton'
 import { filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, statusLabel, STATUSES } from '../teamTasks'
 import '../team.css'
 
@@ -33,6 +35,7 @@ function Space({ id }) {
   // undefined: closed; null: a new list; a list: renaming it.
   const [listEditing, setListEditing] = useState(undefined)
   const [isManaging, setManaging] = useState(false)
+  useTimerChanged(reload)
 
   if (!data) {
     return (
@@ -75,6 +78,7 @@ function Space({ id }) {
   const apply = (task, changes) => run(async () => {
     await authService.updateTeamTask(task.id, changes)
     setPending(null)
+    if (changes.status === 'done') announceTimerChanged()
     showToast(`Moved to ${statusLabel(changes.status)}.`)
   })
 
@@ -108,6 +112,14 @@ function Space({ id }) {
     { key: 'assignees', label: 'Assigned to', render: (people) => (people.length ? people.map((person) => person.name).join(', ') : <span className="team-meta">Nobody</span>) },
     { key: 'priority', label: 'Priority', render: (priority) => <PriorityBadge priority={priority} /> },
     { key: 'due_date', label: 'Due', render: (due, task) => (due ? <DueText dueDate={due} status={task.status} /> : <span className="team-meta">No date</span>) },
+    {
+      key: 'logged_minutes', label: 'Time', render: (minutes, task) => (
+        <div className="team-actions">
+          <span className="team-meta">{minutes ? formatMinutes(minutes) : '—'}{task.estimate_hours ? ` / ${task.estimate_hours} h` : ''}</span>
+          {!space.archived && <TaskTimerButton task={task} />}
+        </div>
+      ),
+    },
     {
       key: 'status', label: 'Status', render: (status, task) => (
         task.permissions.change_status && !space.archived ? (

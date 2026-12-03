@@ -57,8 +57,8 @@ export function SignOutGuard({ onSignOut, onClose }) {
     <Modal open onClose={() => !working && onClose()} title={open.checkedIn ? 'You are still checked in' : 'A timer is still running'} footer={null}>
       <div className="att-form">
         {open.checkedIn
-          ? <p>Signing out does not check you out. A day without a check-out counts <strong>no working hours</strong> until it is corrected.{open.running && ' Checking out also stops your ticket timer.'}</p>
-          : <p>Signing out does not stop your ticket timer. It keeps counting until you stop it.</p>}
+          ? <p>Signing out does not check you out. A day without a check-out counts <strong>no working hours</strong> until it is corrected.{open.running && ' Checking out also stops your running timer.'}</p>
+          : <p>Signing out does not stop your running timer. It keeps counting until you stop it.</p>}
         {error && <p className="ui-field-error" role="alert">{error}</p>}
         <div className="att-form-actions">
           <Button type="button" variant="ghost" onClick={onClose} disabled={working}>Cancel</Button>

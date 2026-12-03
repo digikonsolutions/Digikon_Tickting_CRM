@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Models\TeamTask;
 use App\Models\Ticket;
 use App\Models\TicketAllocation;
 use App\Models\TimeEntry;
@@ -143,7 +144,7 @@ class TimeController extends Controller
         $weekEnd = $weekStart->addDays(max($workingDays) - 1);
 
         $logged = TimeEntry::query()
-            ->where('user_id', $user->id)->whereNotNull('minutes')
+            ->where('user_id', $user->id)->whereNotNull('minutes')->whereNotNull('ticket_id')
             ->whereDate('entry_date', '>=', $weekStart->toDateString())->whereDate('entry_date', '<=', $weekEnd->toDateString())
             ->selectRaw('ticket_id, entry_date, SUM(minutes) AS minutes')
             ->groupBy('ticket_id', 'entry_date')->get();
@@ -157,17 +158,24 @@ class TimeController extends Controller
             ->groupBy('ticket_allocations.ticket_id', 'ticket_allocations.work_date')->get();
 
         $projectLogged = TimeEntry::query()
-            ->where('user_id', $user->id)->whereNotNull('minutes')->whereNull('ticket_id')
+            ->where('user_id', $user->id)->whereNotNull('minutes')->whereNull('ticket_id')->whereNotNull('work_item_id')
             ->whereDate('entry_date', '>=', $weekStart->toDateString())->whereDate('entry_date', '<=', $weekEnd->toDateString())
             ->selectRaw('work_item_id, entry_date, SUM(minutes) AS minutes')
             ->groupBy('work_item_id', 'entry_date')->get();
+
+        $teamLogged = TimeEntry::query()
+            ->where('user_id', $user->id)->whereNotNull('minutes')->whereNotNull('team_task_id')
+            ->whereDate('entry_date', '>=', $weekStart->toDateString())->whereDate('entry_date', '<=', $weekEnd->toDateString())
+            ->selectRaw('team_task_id, entry_date, SUM(minutes) AS minutes')
+            ->groupBy('team_task_id', 'entry_date')->get();
+        $allLogged = $logged->concat($projectLogged)->concat($teamLogged);
 
         $days = [];
         foreach ($workingDays as $isoDay) {
             $date = $weekStart->addDays($isoDay - 1)->toDateString();
             $days[] = [
                 'date' => $date,
-                'logged_hours' => TimeTracker::hours($logged->filter(fn ($row) => substr((string) $row->entry_date, 0, 10) === $date)->sum('minutes') + $projectLogged->filter(fn ($row) => substr((string) $row->entry_date, 0, 10) === $date)->sum('minutes')),
+                'logged_hours' => TimeTracker::hours($allLogged->filter(fn ($row) => substr((string) $row->entry_date, 0, 10) === $date)->sum('minutes')),
                 'scheduled_hours' => round((float) $scheduled->filter(fn ($row) => substr((string) $row->work_date, 0, 10) === $date)->sum('hours'), 2),
             ];
         }
@@ -190,6 +198,12 @@ class TimeController extends Controller
                 'title' => $project->title,
                 'logged_hours' => TimeTracker::hours($projectLogged->where('work_item_id', $project->id)->sum('minutes')),
             ])->values(),
+            'team_tasks' => TeamTask::query()->with('list')->whereIn('id', $teamLogged->pluck('team_task_id')->unique())->get()->map(fn (TeamTask $task): array => [
+                'task_id' => $task->id,
+                'space_id' => $task->list->team_space_id,
+                'title' => $task->title,
+                'logged_hours' => TimeTracker::hours($teamLogged->where('team_task_id', $task->id)->sum('minutes')),
+            ])->values(),
             'totals' => [
                 'logged_hours' => round(collect($days)->sum('logged_hours'), 2),
                 'scheduled_hours' => round(collect($days)->sum('scheduled_hours'), 2),
@@ -210,7 +224,10 @@ class TimeController extends Controller
     {
         $entry->loadMissing('user');
         $payload = $this->time->payload($entry, $viewer);
-        if ($ticket) {
+        if ($entry->team_task_id !== null) {
+            $task = $entry->teamTask()->with('list')->first();
+            $payload['team_task'] = $task ? ['id' => $task->id, 'title' => $task->title, 'space_id' => $task->list->team_space_id] : null;
+        } elseif ($ticket) {
             $payload['ticket'] = ['id' => $ticket->id, 'title' => $ticket->title] + $this->ticketLink($ticket);
         } elseif ($entry->ticket_id === null) {
             $project = $entry->workItem()->first();

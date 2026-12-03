@@ -55,10 +55,10 @@ export function TimesheetTab({ refreshKey = 0, onLoaded }) {
             <h3 className="timesheet-heading">Scheduled</h3>
             <DayStrip schedule={asSchedule('scheduled_hours')} emptyText="Nothing scheduled this week." />
 
-            {(data.tickets.length > 0 || (data.projects ?? []).length > 0) && (
+            {(data.tickets.length > 0 || (data.projects ?? []).length > 0 || (data.team_tasks ?? []).length > 0) && (
               <table className="timesheet-table">
-                <caption className="sr-only">Hours per ticket and project this week</caption>
-                <thead><tr><th scope="col">Ticket or project</th><th scope="col">Logged</th><th scope="col">Scheduled</th></tr></thead>
+                <caption className="sr-only">Hours per ticket, project and team task this week</caption>
+                <thead><tr><th scope="col">Ticket, project or task</th><th scope="col">Logged</th><th scope="col">Scheduled</th></tr></thead>
                 <tbody>
                   {data.tickets.map((ticket) => (
                     <tr key={ticket.ticket_id}>
@@ -71,6 +71,13 @@ export function TimesheetTab({ refreshKey = 0, onLoaded }) {
                     <tr key={`project-${project.project_id}`}>
                       <th scope="row">{project.title} <small className="ui-muted">(project)</small></th>
                       <td>{formatHours(project.logged_hours)}</td>
+                      <td>—</td>
+                    </tr>
+                  ))}
+                  {(data.team_tasks ?? []).map((task) => (
+                    <tr key={`task-${task.task_id}`}>
+                      <th scope="row"><Link to={`/team/spaces/${task.space_id}?task=${task.task_id}`}>{task.title}</Link> <small className="ui-muted">(team task)</small></th>
+                      <td>{formatHours(task.logged_hours)}</td>
                       <td>—</td>
                     </tr>
                   ))}

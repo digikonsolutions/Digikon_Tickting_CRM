@@ -8,6 +8,7 @@ use App\Models\TeamTask;
 use App\Services\Team\TeamAccess;
 use App\Services\Team\TeamPresenter;
 use App\Services\Team\TeamTasks;
+use App\Services\TimeTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +57,8 @@ class TeamTaskController extends Controller
     {
         $standing = $this->access->enterTask($request->user(), $task);
         $this->access->requireOpen($task->list);
-        $task->load('subtasks');
+        $task->load('subtasks.timeEntries', 'timeEntries');
+        abort_if($this->access->hasTime($task), 422, 'Time has been logged on this task, so it cannot be deleted.');
         abort_unless($this->access->canDelete($request->user(), $task, $standing), 403, 'You can delete only tasks you created.');
 
         DB::transaction(function () use ($request, $task): void {
@@ -65,6 +67,29 @@ class TeamTaskController extends Controller
         });
 
         return response()->json(['deleted' => true]);
+    }
+
+    public function startTimer(Request $request, TeamTask $task, TimeTracker $time): JsonResponse
+    {
+        $standing = $this->access->enterTask($request->user(), $task);
+        $this->access->requireOpen($task->list);
+        $result = $time->startForTeamTask($request->user(), $task);
+
+        return response()->json(['stopped' => $result['stopped'] !== null, 'task' => $this->presenter->detail($request->user(), $task, $standing)], 201);
+    }
+
+    public function logTime(Request $request, TeamTask $task, TimeTracker $time): JsonResponse
+    {
+        $standing = $this->access->enterTask($request->user(), $task);
+        $this->access->requireOpen($task->list);
+        $data = $request->validate([
+            'entry_date' => ['required', 'date_format:Y-m-d'],
+            'minutes' => ['required', 'integer'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+        $time->logManualForTeamTask($request->user(), $task, $data['entry_date'], (int) $data['minutes'], $data['note'] ?? null);
+
+        return response()->json(['task' => $this->presenter->detail($request->user(), $task, $standing)], 201);
     }
 
     /** @return array<string, mixed> */

@@ -11,7 +11,7 @@ class TimeEntry extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'ticket_id', 'work_item_id', 'user_id', 'entry_date', 'minutes', 'started_at', 'ended_at',
+        'ticket_id', 'work_item_id', 'team_task_id', 'user_id', 'entry_date', 'minutes', 'started_at', 'ended_at',
         'note', 'source', 'auto_stopped', 'stop_reason', 'modified_reason',
     ];
 
@@ -57,6 +57,11 @@ class TimeEntry extends Model
     public function ticket(): BelongsTo
     {
         return $this->belongsTo(Ticket::class);
+    }
+
+    public function teamTask(): BelongsTo
+    {
+        return $this->belongsTo(TeamTask::class);
     }
 
     public function user(): BelongsTo

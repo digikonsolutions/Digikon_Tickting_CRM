@@ -22,7 +22,7 @@ export function TeamSpacesPage() {
   return (
     <section className="team-page">
       <PageHeader
-        title="Team tasks"
+        title="Spaces"
         subtitle="The team's own work. Agencies and their clients never see it."
         action={canManage && (
           <div className="team-actions">

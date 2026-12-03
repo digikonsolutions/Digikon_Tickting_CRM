@@ -55,7 +55,7 @@ import { MyDataPage, MyDocumentsPage, TeamPage } from '../features/self-service/
 import { AdminPresencePage, NoticesPage } from '../features/self-service/NoticesPage'
 import { AgencyRecurringPage, AgencySupportHelpPage, AgencySupportDetailPage, AgencySupportListPage, AgencySupportNewPage, StaffQueuePage, StaffReportsPage, StaffSettingsPage, StaffTicketPage, StaffWorkloadPage } from '../features/support'
 import { AdminReportsPage, AgencyReportsPage } from '../features/reports'
-import { TeamSpacePage, TeamSpacesPage } from '../features/team'
+import { TeamDashboardPage, TeamPersonPage, TeamSpacePage, TeamSpacesPage } from '../features/team'
 import {
   ForgotPasswordPage,
   LoginPage,
@@ -102,7 +102,9 @@ export function AppRoutes() {
           <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN, ROLES.EMPLOYEE]} />}>
             <Route path="/staff/tickets" element={<StaffQueuePage />} />
             <Route path="/staff/tickets/:ref" element={<StaffTicketPage />} />
-            <Route path="/team" element={<TeamSpacesPage />} />
+            <Route path="/team" element={<TeamDashboardPage />} />
+            <Route path="/team/spaces" element={<TeamSpacesPage />} />
+            <Route path="/team/people/:id" element={<TeamPersonPage />} />
             <Route path="/team/spaces/:id" element={<TeamSpacePage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN]} />}>

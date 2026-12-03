@@ -59,6 +59,11 @@ class TeamTask extends Model
         return $this->belongsToMany(User::class, 'team_task_assignees')->withTimestamps()->orderBy('name');
     }
 
+    public function timeEntries(): HasMany
+    {
+        return $this->hasMany(TimeEntry::class);
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(TeamTaskEvent::class)->orderByDesc('id');

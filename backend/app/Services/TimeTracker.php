@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\Role;
+use App\Models\TeamTask;
 use App\Models\Ticket;
 use App\Models\TimeEntry;
 use App\Models\User;
@@ -139,13 +140,82 @@ class TimeTracker
 
     public function stopForUser(User $user, string $reason): void
     {
-        foreach (TimeEntry::query()->where('user_id', $user->id)->whereNull('ticket_id')->where('source', 'timer')->whereNull('ended_at')->pluck('work_item_id') as $projectId) {
-            $this->stopForProject((int) $projectId, $reason);
+        foreach (TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->get() as $entry) {
+            $this->finish($entry, $reason, null);
         }
-        $this->stopForTickets(
-            TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->pluck('ticket_id'),
-            $reason
-        );
+        $this->forgetRunning($user->id);
+    }
+
+    /* ---- time on a team task (internal work: never an agency's plan hours) ------------------- */
+
+    /** Only an employee assigned to the task logs time on it. Space membership is checked before this. */
+    private function assertTaskTime(User $user, TeamTask $task): void
+    {
+        abort_unless($user->role === Role::Employee && $task->assignees()->where('users.id', $user->id)->exists(), 403, 'Only the people assigned to this task can log time on it.');
+    }
+
+    /** @return array{started: TimeEntry, stopped: TimeEntry|null} */
+    public function startForTeamTask(User $user, TeamTask $task): array
+    {
+        $this->assertTaskTime($user, $task);
+        if ($task->status === 'done') {
+            throw ValidationException::withMessages(['task' => 'Reopen the task before running a timer on it.']);
+        }
+        app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'task');
+
+        return DB::transaction(function () use ($user, $task): array {
+            $running = TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->lockForUpdate()->first();
+            if ($running && $running->team_task_id === $task->id) {
+                throw ValidationException::withMessages(['task' => 'A timer is already running on this task.']);
+            }
+            $stopped = $running ? $this->finish($running, 'switched', $user) : null;
+
+            $now = $this->now();
+            $started = TimeEntry::create([
+                'team_task_id' => $task->id,
+                'user_id' => $user->id,
+                'entry_date' => $now->toDateString(),
+                'started_at' => $now,
+                'source' => 'timer',
+            ]);
+            $this->forgetRunning($user->id);
+
+            return ['started' => $started, 'stopped' => $stopped];
+        });
+    }
+
+    public function logManualForTeamTask(User $user, TeamTask $task, string $date, int $minutes, ?string $note): TimeEntry
+    {
+        $this->assertTaskTime($user, $task);
+        $this->assertEntryRules($user, $date, $minutes, null);
+        app(\App\Services\Attendance\WorkGate::class)->assertAttended($user, $date, 'entry_date');
+
+        return TimeEntry::create([
+            'team_task_id' => $task->id,
+            'user_id' => $user->id,
+            'entry_date' => $date,
+            'minutes' => $minutes,
+            'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
+            'source' => 'manual',
+        ]);
+    }
+
+    /** Stops timers on team tasks (finished, put away, or the person came off them). @param iterable<int> $taskIds @param list<int>|null $userIds */
+    public function stopForTeamTasks(iterable $taskIds, string $reason, ?array $userIds = null): int
+    {
+        $entries = TimeEntry::query()
+            ->whereIn('team_task_id', collect($taskIds)->all())
+            ->when($userIds !== null, fn ($q) => $q->whereIn('user_id', $userIds))
+            ->where('source', 'timer')
+            ->whereNull('ended_at')
+            ->get();
+
+        foreach ($entries as $entry) {
+            $this->finish($entry, $reason, null);
+            $this->forgetRunning($entry->user_id);
+        }
+
+        return $entries->count();
     }
 
     /** Closes timers that ran past the cap at exactly the cap and flags them. */
@@ -437,6 +507,7 @@ class TimeTracker
             'id' => $entry->id,
             'ticket_id' => $entry->ticket_id,
             'project_id' => $entry->work_item_id,
+            'team_task_id' => $entry->team_task_id,
             'user' => ['id' => $entry->user_id, 'name' => $entry->relationLoaded('user') ? $entry->user?->name : null],
             'entry_date' => $entry->entry_date->toDateString(),
             'minutes' => $entry->minutes,

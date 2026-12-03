@@ -8,7 +8,7 @@ const me = { id: 2, name: 'Mo Member', role: 'employee' }
 const row = (extra) => ({
   id: 10, list_id: 5, parent_id: null, title: 'Fix the checkout page', status: 'todo', priority: 'normal', kind: null,
   start_date: null, due_date: null, estimate_hours: null, blocked_reason: null, progress: 0, subtasks_total: 0, subtasks_done: 0,
-  assignees: [], created_by_id: 1, permissions: { change_status: true, delete: false }, subtasks: [], ...extra,
+  assignees: [], created_by_id: 1, logged_minutes: 0, running: false, permissions: { change_status: true, delete: false, log_time: false, start_timer: false }, subtasks: [], ...extra,
 })
 const payload = () => ({
   space: {
@@ -17,20 +17,31 @@ const payload = () => ({
     permissions: { manage: false, create_list: false, assign_others: false },
   },
   lists: [{ id: 5, name: 'Company website', archived: false }],
-  tasks: [row(), row({ id: 11, title: 'Not mine to move', permissions: { change_status: false, delete: false } })],
+  tasks: [row(), row({ id: 11, title: 'Not mine to move', permissions: { change_status: false, delete: false, log_time: false, start_timer: false } })],
   kinds: [],
 })
 const api = {
+  teamHoursCsvUrl: () => '#',
   getTeamSpace: vi.fn(async () => payload()),
-  getTeamTask: vi.fn(async () => ({ task: { ...row(), description: null, list: { id: 5, name: 'Company website', archived: false }, parent: null, created_by: 'Lena Lead', history: [] } })),
+  getTeamTask: vi.fn(async () => ({ task: { ...row(), description: null, list: { id: 5, name: 'Company website', archived: false }, parent: null, created_by: 'Lena Lead', history: [], time_entries: [] } })),
   createTeamTask: vi.fn(async () => ({})),
   updateTeamTask: vi.fn(async () => ({})),
+  getTeamDashboard: vi.fn(async () => dashboard()),
+  startTeamTimer: vi.fn(async () => ({ stopped: false })),
+  logTeamTime: vi.fn(async () => ({})),
 }
+const dashboard = (extra = {}) => ({
+  me: { today_minutes: 90, today_team_minutes: 60, week_minutes: 600, week_team_minutes: 120 }, sees_team: false, can_export: false,
+  my_tasks: { overdue: [], today: [row({ space: { id: 3, name: 'Web' }, list_name: 'Company website', permissions: { change_status: true, delete: false, log_time: true, start_timer: true } })], week: [], later: [], none: [] },
+  quick_lists: [{ id: 5, name: 'Company website', space: 'Web', assigns_me: true }], working_now: [], progress: [], workload: [],
+  hours: { key: 'week', from: '2026-11-30', to: '2026-12-06', total_minutes: 120, people: [], lists: [] }, ...extra,
+})
 vi.mock('../../auth/authService', () => ({ authService: api, getErrorMessage: (error) => error.message }))
 vi.mock('../../auth/useAuth', () => ({ useAuth: () => ({ user: me }) }))
 vi.mock('../../components/ui', async (original) => ({ ...(await original()), useToast: () => ({ showToast: () => {} }) }))
 
 const { TeamSpacePage } = await import('./pages/TeamSpacePage')
+const { TeamDashboardPage } = await import('./pages/TeamDashboardPage')
 
 const show = (path = '/team/spaces/3') => render(
   <MemoryRouter initialEntries={[path]}><Routes><Route path="/team/spaces/:id" element={<TeamSpacePage />} /></Routes></MemoryRouter>,
@@ -64,6 +75,22 @@ describe('a team space', () => {
     show('/team/spaces/3?task=10')
     expect(await screen.findByRole('checkbox', { name: 'Mo Member (me)' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Lena Lead' })).not.toBeInTheDocument()
+  })
+})
+
+describe('the team dashboard', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('lets a member quick add for themselves and start a timer in one click, without the team parts', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    await user.type(await screen.findByLabelText('New task'), 'Write the brief')
+    await user.click(screen.getByRole('button', { name: 'Add task' }))
+    expect(api.createTeamTask).toHaveBeenCalledWith(5, { title: 'Write the brief', assignee_ids: [2] })
+    await user.click(await screen.findByRole('button', { name: 'Start timer on Fix the checkout page' }))
+    expect(api.startTeamTimer).toHaveBeenCalledWith(10)
+    expect(screen.queryByText('Workload')).not.toBeInTheDocument()
+    expect(screen.queryByText('Working now')).not.toBeInTheDocument()
   })
 })
 

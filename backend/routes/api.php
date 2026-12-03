@@ -41,6 +41,7 @@ use App\Http\Controllers\AgencyRushRequestController;
 use App\Http\Controllers\HoursRequestController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\WorkItemController;
+use App\Http\Controllers\Team\TeamDashboardController;
 use App\Http\Controllers\Team\TeamSpaceController;
 use App\Http\Controllers\Team\TeamTaskController;
 use Illuminate\Support\Facades\Route;
@@ -274,6 +275,11 @@ Route::post('/support/scan-text', [SupportTicketController::class, 'scanText'])-
 Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/', [TeamSpaceController::class, 'index']);
     Route::get('/people', [TeamSpaceController::class, 'people']);
+    Route::get('/dashboard', [TeamDashboardController::class, 'show']);
+    Route::get('/hours/export', [TeamDashboardController::class, 'export']);
+    Route::get('/people/{person}', [TeamDashboardController::class, 'person'])->whereNumber('person');
+    Route::post('/tasks/{task}/time/start', [TeamTaskController::class, 'startTimer'])->whereNumber('task');
+    Route::post('/tasks/{task}/time', [TeamTaskController::class, 'logTime'])->whereNumber('task');
     Route::post('/spaces', [TeamSpaceController::class, 'store']);
     Route::get('/spaces/{space}', [TeamSpaceController::class, 'show'])->whereNumber('space');
     Route::patch('/spaces/{space}', [TeamSpaceController::class, 'update'])->whereNumber('space');

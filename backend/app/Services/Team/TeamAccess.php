@@ -87,10 +87,30 @@ class TeamAccess
             || $task->assignees->contains('id', $user->id);
     }
 
-    /** A member removes only what they made themselves, including every subtask that would go with it. */
+    /** Whether time is logged (or running) on the task or on a subtask that would go with it. */
+    public function hasTime(TeamTask $task): bool
+    {
+        return $task->timeEntries->isNotEmpty() || $task->subtasks->contains(fn (TeamTask $sub): bool => $sub->timeEntries->isNotEmpty());
+    }
+
+    /** Nothing with time on it is deleted. A member removes only what they made themselves, including every subtask that would go with it. */
     public function canDelete(User $user, TeamTask $task, string $standing): bool
     {
+        if ($this->hasTime($task)) {
+            return false;
+        }
+
         return $this->leads($standing)
             || ($task->created_by_id === $user->id && $task->subtasks->every(fn (TeamTask $sub): bool => $sub->created_by_id === $user->id));
+    }
+
+    /** @return list<int> the spaces whose people and hours this person oversees */
+    public function ledSpaceIds(User $user): array
+    {
+        if ($this->isAdmin($user)) {
+            return TeamSpace::query()->pluck('id')->all();
+        }
+
+        return $this->visibleSpaces($user)->whereIn('id', DB::table('team_space_members')->where('user_id', $user->id)->where('is_lead', true)->select('team_space_id'))->pluck('id')->all();
     }
 }
