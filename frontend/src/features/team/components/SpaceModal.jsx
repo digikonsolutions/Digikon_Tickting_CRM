@@ -20,7 +20,8 @@ export function SpaceModal({ space, onClose, onSaved }) {
 
   const [search, setSearch] = useState('')
   const memberCount = Object.keys(members).length
-  const leadCount = Object.values(members).filter(Boolean).length
+  // A deactivated lead no longer leads anything, so they are not counted.
+  const leadCount = Object.entries(members).filter(([id, lead]) => lead && everyone.find((person) => person.id === Number(id))?.is_active !== false).length
   // Searching never hides someone who is already chosen.
   const listed = everyone.filter((person) => person.id in members || person.name.toLowerCase().includes(search.trim().toLowerCase()))
 
@@ -68,8 +69,8 @@ export function SpaceModal({ space, onClose, onSaved }) {
           {memberCount > 0 && leadCount === 0 && <Alert variant="warning">Nobody leads this space yet. Choose at least one team lead, or only you can plan and approve work in it.</Alert>}
           {people.isLoading && !people.data ? <Skeleton /> : listed.length === 0 ? <p className="team-meta">Nobody matches “{search}”.</p> : listed.map((person) => (
             <div key={person.id} className="team-member-row">
-              <label><input type="checkbox" checked={person.id in members} onChange={(event) => toggle(person.id, event.target.checked)} /> {person.name}</label>
-              {person.id in members && (
+              <label><input type="checkbox" checked={person.id in members} onChange={(event) => toggle(person.id, event.target.checked)} /> {person.name}{person.is_active === false && <span className="team-meta"> (deactivated)</span>}</label>
+              {person.id in members && person.is_active !== false && (
                 <label className="team-lead-box"><input type="checkbox" aria-label={`${person.name} is team lead`} checked={members[person.id]} onChange={(event) => setMembers({ ...members, [person.id]: event.target.checked })} /> Team lead</label>
               )}
             </div>

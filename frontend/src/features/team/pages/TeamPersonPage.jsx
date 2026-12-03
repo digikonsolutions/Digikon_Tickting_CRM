@@ -36,7 +36,7 @@ export function TeamPersonPage() {
           emptyText="Nothing is assigned to this person right now."
           rows={shown.tasks}
           columns={[
-            { key: 'title', label: 'Task', render: (title, task) => <Link to={taskLink(task.space.id, task.id)}>{title}</Link> },
+            { key: 'title', label: 'Task', render: (title, task) => <><Link to={taskLink(task.space.id, task.id)}>{title}</Link>{task.parent_id && <span className="team-meta"> (subtask)</span>}</> },
             { key: 'space', label: 'List', render: (space, task) => `${space.name}: ${task.list_name}` },
             { key: 'status', label: 'Status', render: statusLabel },
             { key: 'due_date', label: 'Due', render: (due, task) => (due ? <DueText dueDate={due} status={task.status} /> : 'No date') },
