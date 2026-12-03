@@ -25,7 +25,7 @@ export async function signInExpectingSuccess(page, email, password) {
   await signIn(page, email, password)
   // Employees must accept the work activity notice before the app opens (once per policy version).
   const shell = page.locator('.sidebar-user-details')
-  const notice = page.getByRole('button', { name: 'I understand and accept' })
+  const notice = page.getByRole('main', { name: 'Work activity notice' }).getByRole('button', { name: 'Continue' })
   await expect(shell.or(notice)).toBeVisible()
   if (await notice.isVisible()) await notice.click()
   await expect(shell).toBeVisible()

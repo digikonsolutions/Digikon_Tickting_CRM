@@ -286,7 +286,9 @@ export function AgencyEmployeesPage() {
                         <h3 className="tm-name">{assignment.employee.name}</h3>
                       </div>
                       <div className="ae-team-capacity">
-                        <CapacityBar used={usedNum} budget={capacity.weekly_hours} />
+                        {assignment.plan_month
+                          ? <CapacityBar used={assignment.plan_month.used} budget={assignment.plan_month.budget} showRemaining={false} label="plan month" />
+                          : <CapacityBar used={usedNum} budget={capacity.weekly_hours} />}
                       </div>
                       <div className="ae-day-bars" aria-label={`Hours used Monday through Saturday, ${assignment.employee.name}`}>
                         {(usage?.days ?? []).map((day, index) => {

@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Validation\Rule;
 
 /**
- * Reads config/service_catalog.php: the GHL services, their fields, and the validation rules built from them.
+ * Reads config/service_catalog.php: the services, their lines and fields, and the validation rules built from them.
  * The same definition is sent to the app (GET /api/agency/service-catalog), so form and server never disagree.
  */
 class ServiceCatalog
@@ -79,10 +79,28 @@ class ServiceCatalog
         return ['notes', ...array_column(self::fields($type, $scope), 'key')];
     }
 
-    /** @return array{group: string, description: string, hours: array{0: int, 1: int}|null} */
+    /** @return array{line: string, group: string, description: string, hours: array{0: int, 1: int}|null} */
     public static function meta(string $type): array
     {
-        return config("service_catalog.services_meta.{$type}") ?? ['group' => 'other', 'description' => '', 'hours' => null];
+        return (config("service_catalog.services_meta.{$type}") ?? []) + ['line' => 'ghl', 'group' => 'other', 'description' => '', 'hours' => null];
+    }
+
+    /**
+     * Whether work asking for these services is GoHighLevel work, and so is offered the GHL brief. Work that names no
+     * service is GHL, as everything was before there were other lines; one GHL service among others is enough.
+     *
+     * @param  iterable<mixed>  $keys  service keys; empty ones are ignored
+     */
+    public static function isGhlWork(iterable $keys): bool
+    {
+        $named = [];
+        foreach ($keys as $key) {
+            if (is_string($key) && $key !== '') {
+                $named[] = $key;
+            }
+        }
+
+        return $named === [] || array_filter($named, fn (string $key): bool => self::meta($key)['line'] === 'ghl') !== [];
     }
 
     /**
@@ -125,19 +143,45 @@ class ServiceCatalog
         return $rules;
     }
 
+    /**
+     * The short questions a support ticket asks for a service the shared team does: its catalog types (the line of
+     * the same name) with their ticket-sized fields. Empty for every other support service.
+     *
+     * @return list<array{key: string, label: string, fields: list<array<string, mixed>>}>
+     */
+    public static function supportQuestions(?string $service): array
+    {
+        if ($service === null || ! in_array($service, (array) config('support.team_services'), true)) {
+            return [];
+        }
+        $types = [];
+        foreach (self::types() as $key => $type) {
+            if (self::meta($key)['line'] === $service) {
+                $types[] = ['key' => $key, 'label' => $type['label'], 'fields' => self::fields($key, 'ticket')];
+            }
+        }
+
+        return $types;
+    }
+
     /** What the app needs to draw the forms. @return array<string, mixed> */
     public static function payload(): array
     {
         $types = [];
         foreach (self::types() as $key => $type) {
             $meta = self::meta($key);
-            $types[] = ['key' => $key, 'label' => $type['label'], 'fields' => $type['fields'], 'group' => $meta['group'], 'description' => $meta['description'], 'hours' => $meta['hours']];
+            $types[] = ['key' => $key, 'label' => $type['label'], 'fields' => $type['fields'], 'line' => $meta['line'], 'group' => $meta['group'], 'description' => $meta['description'], 'hours' => $meta['hours']];
         }
         $groups = [];
         foreach (config('service_catalog.groups', []) as $key => $label) {
             $groups[] = ['key' => $key, 'label' => $label];
         }
 
-        return ['types' => $types, 'groups' => $groups, 'packages' => config('service_catalog.packages', []), 'employee_request' => config('service_catalog.employee_request')];
+        $lines = [];
+        foreach (config('service_catalog.lines', []) as $key => $label) {
+            $lines[] = ['key' => $key, 'label' => $label];
+        }
+
+        return ['lines' => $lines, 'types' => $types, 'groups' => $groups, 'packages' => config('service_catalog.packages', []), 'employee_request' => config('service_catalog.employee_request')];
     }
 }

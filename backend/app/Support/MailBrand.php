@@ -8,7 +8,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 
 /**
  * The brand an email is sent under. Agency users get their own agency's name, logo and colour, a sender name, a
- * reply-to and the portal address; everyone else gets the ClientHub platform brand (null here, the templates fall back).
+ * reply-to and the portal address; everyone else gets the Digikon platform brand (null here, the templates fall back).
  *
  * EXTENSION POINT (not implemented): per-agency verified sender domains. When an agency verifies a domain, return its
  * address as `from_address` below and use it in apply(); until then every brand sends from the platform address, with
@@ -19,10 +19,10 @@ class MailBrand
     /** @return array{name: string, logo_url: string|null, color: string|null, url: string, slug: string, from_name: string, reply_to: string|null}|null */
     public static function for(object $notifiable): ?array
     {
-        if (! $notifiable instanceof User || ! $notifiable->role->isAgencyRole()) {
+        if (! $notifiable instanceof User) {
             return null;
         }
-        $agency = $notifiable->agency;
+        $agency = $notifiable->brandAgency();
         if ($agency === null) {
             return null;
         }

@@ -29,7 +29,7 @@ export function NotificationSettingsPage() {
 
   return (
     <section className="page notification-settings">
-      <PageHeader eyebrow="Account" title="Notification settings" subtitle="Choose how you want to hear about your tickets." />
+      <PageHeader eyebrow="Account" title="Notification settings" subtitle="Choose which updates reach you in the app and by email." />
       {(error || saveError) && <Alert variant="error">{(saveError ?? error).message}</Alert>}
       <Card>
         {isLoading && !data

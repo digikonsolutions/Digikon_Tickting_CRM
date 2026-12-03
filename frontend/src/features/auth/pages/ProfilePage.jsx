@@ -4,6 +4,7 @@ import { useAuth } from '../../../auth/useAuth'
 import { ROLE_LABELS } from '../../../auth/roles'
 import { authService } from '../../../auth/authService'
 import { ApiErrorMessage } from '../components/ApiErrorMessage'
+import { TwoFactorCard } from '../components/TwoFactorCard'
 import { Alert, Avatar, Badge, Button, Card, FormActions, FormSection, Input, PageHeader, useToast } from '../../../components/ui'
 import { normalizeName, PASSWORD_HINT } from '../../../lib/password'
 
@@ -46,7 +47,7 @@ function NameCard({ user, updateUser }) {
   }
 
   return (
-    <Card className="ui-form-card" title="Profile details" description="Your role and agency can only be changed by your agency owner or support.">
+    <Card className="ui-form-card" title="Profile details" description={user?.role === 'employee' ? 'Your role is managed by your administrator. To change other personal details, send a request.' : 'Your role and agency can only be changed by your agency owner or support.'}>
       <form className="ui-form" onSubmit={saveProfile} aria-label="Profile details" noValidate>
         <FormSection title="You">
           <Input
@@ -290,6 +291,7 @@ export function ProfilePage() {
       <PhotoCard user={user} updateUser={updateUser} />
       <NameCard user={user} updateUser={updateUser} />
       <PasswordCard />
+      {user?.role === 'admin' && <TwoFactorCard />}
       <Card title="Notifications" description="Choose which updates reach you in the app and by email.">
         <Link className="ui-button ui-button-secondary ui-button-sm" to="/settings/notifications">Notification settings</Link>
       </Card>

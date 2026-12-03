@@ -103,7 +103,8 @@ class PlanCatalogueTest extends TestCase
 
         $response = $this->create(['contract' => ['plan_id' => $plan->id]])->assertCreated()
             ->assertJsonPath('contract.plan_name', 'Agency AI Automation Partner')->assertJsonPath('contract.price', 1499)
-            ->assertJsonPath('contract.seats_allowed', 2)->assertJsonPath('contract.hours_included', null);
+            ->assertJsonPath('contract.seats_allowed', 2)->assertJsonPath('contract.hours_included', null)
+            ->assertJsonPath('contract.payment_url', 'https://whop.com/checkout/plan_bQmBCjDJJgT7P');
 
         $this->assertCount(9, $response->json('contract.features'));
         $contract = AgencyContract::firstOrFail();

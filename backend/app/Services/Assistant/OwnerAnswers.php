@@ -3,6 +3,9 @@
 namespace App\Services\Assistant;
 
 use App\Models\User;
+use App\Services\AgencyContracts;
+use App\Services\AgencyInsights;
+use App\Services\EmployeeSeats;
 use App\Services\Reports\EmployeeUtilizationReport;
 use App\Services\Reports\OverviewReport;
 use App\Services\Reports\ProjectReport;
@@ -12,9 +15,15 @@ use Illuminate\Support\Facades\DB;
 /** Agency owner questions: limited to the owner's own agency. */
 class OwnerAnswers extends AnswerSet
 {
+    use AgencyTicketAnswers;
+
     public function questions(User $user): array
     {
         return [
+            ['key' => 'owner_today', 'label' => 'What needs me today?', 'description' => 'What waits on you and what to keep an eye on.', 'category' => 'Today'],
+            ['key' => 'owner_overdue_tickets', 'label' => 'Which tickets are overdue?', 'description' => 'Unfinished project tickets past their due date.', 'category' => 'Tickets'],
+            ['key' => 'owner_blocked_tickets', 'label' => 'Which tickets are blocked?', 'description' => 'Project tickets marked as blocked.', 'category' => 'Tickets'],
+            ['key' => 'owner_contract', 'label' => 'How many contract hours are left?', 'description' => 'Your plan, end date, hours this month and employee seats.', 'category' => 'My agency'],
             ['key' => 'owner_agency_overview', 'label' => 'How is my agency doing?', 'description' => 'Open and overdue projects, completion rate and employees held (last 30 days).', 'category' => 'My agency'],
             [
                 'key' => 'owner_employee_capacity',
@@ -33,6 +42,8 @@ class OwnerAnswers extends AnswerSet
             ['key' => 'owner_overdue_projects', 'label' => 'Which of our projects are overdue or at risk?', 'description' => 'Open projects past due, or due within two days with open tickets.', 'category' => 'Projects'],
             ['key' => 'owner_waiting_on_client', 'label' => 'Which tickets are waiting on a client?', 'description' => 'Tickets paused until a client answers, longest wait first.', 'category' => 'Tickets'],
             ['key' => 'owner_client_workload', 'label' => 'How much work does each client have?', 'description' => 'Open projects and scheduled hours this month, per client.', 'category' => 'Clients'],
+            ['key' => 'owner_client_messages', 'label' => 'Which client messages are waiting?', 'description' => 'Messages your clients sent while you were away, urgent ones first.', 'category' => 'Clients'],
+            ['key' => 'owner_at_risk', 'label' => 'Which projects may miss their date?', 'description' => 'Projects due soon that need more hours than are scheduled.', 'category' => 'Projects'],
         ];
     }
 
@@ -59,8 +70,38 @@ class OwnerAnswers extends AnswerSet
             'owner_overdue_projects' => $this->overdue($scope),
             'owner_waiting_on_client' => $this->waiting($user),
             'owner_client_workload' => $this->clients($user),
+            'owner_today' => $this->todayAnswer($user),
+            'owner_overdue_tickets' => $this->sectionAnswer($user, 'overdue', 'Overdue tickets', 'No ticket is past its due date.'),
+            'owner_blocked_tickets' => $this->sectionAnswer($user, 'blocked', 'Blocked tickets', 'No ticket is blocked.'),
+            'owner_contract' => $this->contract($user),
+            'owner_client_messages' => $this->sectionAnswer($user, 'desk', 'Client messages waiting', 'No client message is waiting for you.'),
+            'owner_at_risk' => $this->sectionAnswer($user, 'at_risk', 'Projects that may miss their date', 'Every project due soon has enough time scheduled.'),
             default => null,
         };
+    }
+
+    /** The same figures as the contract card on the dashboard. */
+    private function contract(User $user): array
+    {
+        $contract = app(AgencyContracts::class)->forAgency($user->agency_id);
+        if ($contract === null) {
+            return ['title' => 'Your contract', 'blocks' => [], 'empty_message' => 'No contract is recorded for your agency.'];
+        }
+        $included = AgencyContracts::limits($contract)['hours'];
+        $used = (float) app(AgencyInsights::class)->usage($user->agency_id)['month_hours'];
+        $days = AgencyContracts::daysRemaining($contract);
+        $seats = app(EmployeeSeats::class)->summary($user->agency_id);
+
+        return [
+            'title' => 'Your contract',
+            'blocks' => [$this->stats($contract['plan_name'] ?? 'Contract', [
+                ['label' => 'Status', 'value' => ucfirst((string) $contract['status'])],
+                ['label' => 'Ends', 'value' => $this->date($contract['ends_on']) ?? '—', 'hint' => $days === null ? null : ($days >= 0 ? "{$days} days left" : 'Already ended'), 'tone' => $days !== null && $days <= 30 ? 'warning' : null],
+                ['label' => 'Hours used this month', 'value' => $this->hours($used)],
+                ['label' => 'Hours left this month', 'value' => $included === null ? 'No limit set' : $this->hours(max(0.0, $included - $used))],
+                ['label' => 'Employee seats', 'value' => $seats['seats'] === null ? (string) $seats['used'] : "{$seats['used']} of {$seats['seats']}"],
+            ])],
+        ];
     }
 
     private function overview(ReportScope $scope, User $user): array

@@ -38,7 +38,8 @@ class SupportConversation
         }
         // An agency reply.
         if ($ticket->status === 'waiting_agency') {
-            $this->move($ticket, $author, 'in_progress', ['reason' => 'The agency replied.']);
+            // Without an owner there is nobody to resume the work, so it returns to triage.
+            $this->move($ticket, $author, $ticket->assigned_to_id === null ? 'triage' : 'in_progress', ['reason' => 'The agency replied.']);
         } elseif ($ticket->status === 'resolved' && app(SupportWorkflow::class)->insideReopenWindow($ticket)) {
             $this->move($ticket, $author, 'triage', ['reason' => 'The agency replied after the ticket was resolved.', 'reopened' => true], true);
         }

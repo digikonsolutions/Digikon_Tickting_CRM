@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AgencyContract;
+use App\Models\Plan;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -60,6 +61,8 @@ class AgencyContracts
     public static function present(AgencyContract $contract, bool $hasDocument = false): array
     {
         $limitsApply = in_array($contract->status, ['trial', 'active', 'paused'], true);
+        // A plan that ended because its hours ran out still shows what those hours were.
+        $usedUp = $contract->hours_exhausted_at !== null;
         $start = $contract->start_date?->toDateString();
         $end = $contract->end_date?->toDateString();
 
@@ -80,9 +83,12 @@ class AgencyContracts
             'discount' => $contract->discount_percent !== null ? rtrim(rtrim((string) $contract->discount_percent, '0'), '.').'%' : null,
             'overage_rate' => $contract->overage_rate !== null ? (float) $contract->overage_rate : null,
             'notice_period_days' => $contract->notice_period_days,
+            // Where the agency pays to renew: the checkout link of the plan the contract was made from.
+            'payment_url' => $contract->plan_name ? Plan::query()->where('name', $contract->plan_name)->value('payment_url') : null,
             'document_available' => $hasDocument,
             'seats_allowed' => $limitsApply ? $contract->employees : null,
-            'hours_included' => $limitsApply && $contract->hours_per_month !== null ? (float) $contract->hours_per_month : null,
+            'hours_included' => ($limitsApply || $usedUp) && $contract->hours_per_month !== null ? (float) $contract->hours_per_month : null,
+            'hours_used_up' => $usedUp,
             'open_projects_allowed' => $limitsApply ? $contract->max_open_projects : null,
             'client_accounts_allowed' => $limitsApply ? $contract->max_client_accounts : null,
         ];

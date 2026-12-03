@@ -1,0 +1,329 @@
+import { useCallback, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { authService } from '../../../auth/authService'
+import { useAuth } from '../../../auth/useAuth'
+import { useAsync } from '../../../hooks/useAsync'
+import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
+import { Badge, Button, DropdownMenu, DueText, EmptyState, Input, PriorityBadge, Select, Skeleton, useToast } from '../../../components/ui'
+import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
+import { ListModal } from '../components/ListModal'
+import { NewTaskModal } from '../components/NewTaskModal'
+import { DepartmentHero } from '../components/DepartmentHero'
+import { GroupedTasks } from '../components/GroupedTasks'
+import { SpaceModal } from '../components/SpaceModal'
+import { TrashModal } from '../components/TrashModal'
+import { SpaceSetupModal } from '../components/SpaceSetupModal'
+import { StatusSelect } from '../components/StatusSelect'
+import { StatusModal } from '../components/StatusModal'
+import { TaskPanel } from '../components/TaskPanel'
+import { TaskTags } from '../components/TaskTags'
+import { TeamBoard } from '../components/TeamBoard'
+import { TeamCalendar } from '../components/TeamCalendar'
+import { TeamTimeline } from '../components/TeamTimeline'
+import { TaskTimerButton } from '../components/TaskTimerButton'
+import { baseOf, filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, repeatLabel, statusChange, statusLabel, STATUSES, statusValue } from '../teamTasks'
+import '../team.css'
+
+/** One space: its tasks as a list, with filters, adding in place and the task panel. */
+export function TeamSpacePage() {
+  const { id } = useParams()
+  // Another space starts afresh: filters and the open task belong to the one they were chosen in.
+  return <Space key={id} id={id} />
+}
+
+function Space({ id }) {
+  const { user } = useAuth()
+  const { showToast } = useToast()
+  const [params, setParams] = useSearchParams()
+  const view = ['board', 'calendar', 'timeline'].includes(params.get('view')) ? params.get('view') : 'list'
+  const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id), [id]))
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const [title, setTitle] = useState('')
+  const [target, setTarget] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState(null)
+  const [pending, setPending] = useState(null)
+  // undefined: closed; null: a new list; a list: renaming it.
+  const [listEditing, setListEditing] = useState(undefined)
+  const [isManaging, setManaging] = useState(false)
+  const [isSettingUp, setSettingUp] = useState(false)
+  const [isTrashing, setTrashing] = useState(false)
+  const [isCreating, setCreating] = useState(false)
+  const [template, setTemplate] = useState('')
+  const [moreFilters, setMoreFilters] = useState(false)
+  useTimerChanged(reload)
+
+  if (!data) {
+    return (
+      <section className="team-page">
+        {isLoading && <Skeleton />}
+        {error && <EmptyState title={error.status === 404 ? 'Department not found' : 'This department could not be loaded'}>{error.message}</EmptyState>}
+      </section>
+    )
+  }
+
+  const { space, lists, tasks, kinds, tags = [], setup = { statuses: [], fields: [], templates: [], automations: [] } } = data
+  const openLists = lists.filter((list) => !list.archived)
+  const chosen = lists.find((list) => String(list.id) === filters.list) ?? null
+  const addTo = chosen ? (chosen.archived ? null : chosen) : openLists.find((list) => String(list.id) === target) ?? openLists[0] ?? null
+  // The board's columns are the statuses, and the calendar is arranged by date, so those filters are for the list.
+  const shown = filterTasks(tasks, view === 'list' ? filters : { ...filters, status: 'all', ...(view === 'board' ? {} : { due: 'all' }) }, user.id)
+  const openTaskId = Number(params.get('task')) || null
+  const set = (key) => (event) => setFilters({ ...filters, [key]: event.target.value })
+  // The rarely used actions sit in one menu; "New list" stays in view.
+  const moreActions = [
+    space.permissions.export && { label: 'Export tasks (CSV)', href: authService.teamTasksCsvUrl(space.id) },
+    space.permissions.setup && { label: 'Set up', onClick: () => setSettingUp(true) },
+    space.permissions.trash && { label: 'Deleted tasks', onClick: () => setTrashing(true) },
+    space.permissions.manage && { label: 'Members', onClick: () => setManaging(true) },
+  ].filter(Boolean)
+  // Quick filters only change filters that the current view uses.
+  const quickFilters = [['mine', 'Mine', { assignee: 'me' }], ['overdue', 'Overdue', { due: 'overdue' }], ...(view === 'list' ? [['blocked', 'Blocked', { status: 'blocked' }]] : []), ['week', 'Due this week', { due: 'week' }]]
+  const isQuick = (changes) => Object.entries(changes).every(([key, value]) => filters[key] === value)
+  const resetOf = (changes) => Object.fromEntries(Object.keys(changes).map((key) => [key, NO_FILTERS[key]]))
+  const isFiltered = Object.keys(NO_FILTERS).some((key) => filters[key] !== NO_FILTERS[key])
+  // A filter that is set is never tucked away.
+  const hiddenSet = ['priority', 'kind', 'tag', 'due'].filter((key) => filters[key] !== NO_FILTERS[key]).length
+  const showMore = moreFilters || hiddenSet > 0
+  const address = (nextView, taskId) => setParams({ ...(nextView !== 'list' ? { view: nextView } : {}), ...(taskId ? { task: String(taskId) } : {}) }, { replace: true })
+  const openTask = (taskId) => address(view, taskId)
+
+  async function run(action) {
+    setBusy(true)
+    setFailure(null)
+    try {
+      await action()
+      reload()
+      return true
+    } catch (reason) {
+      setFailure(reason)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function addTask(event) {
+    event.preventDefault()
+    const name = title.trim()
+    if (await run(() => authService.createTeamTask(addTo.id, { title: name }))) {
+      setTitle('')
+      showToast(`“${name}” added to ${addTo.name}.`)
+    }
+  }
+
+  const apply = (task, changes) => run(async () => {
+    await authService.updateTeamTask(task.id, changes)
+    setPending(null)
+    const moved = changes.status ?? setup.statuses.find((step) => step.id === changes.team_status_id)?.base
+    if (moved === 'done') announceTimerChanged()
+    showToast(`Moved to ${setup.statuses.find((step) => step.id === changes.team_status_id)?.name ?? statusLabel(moved)}.`)
+  })
+
+  // The value is a status, or one of the space's own steps inside it.
+  function changeStatus(task, value) {
+    const status = baseOf(value)
+    if (status === 'blocked' || (status === 'done' && openSubtasks(task) > 0)) setPending({ task, status, value })
+    else apply(task, statusChange(value))
+  }
+
+  const fromTemplate = () => run(async () => {
+    const { task } = await authService.useTeamTemplate(addTo.id, { template_id: Number(template), title: title.trim() || null })
+    setTitle('')
+    setTemplate('')
+    openTask(task.id)
+  })
+
+  async function saveList(name) {
+    if (listEditing) await authService.updateTeamList(listEditing.id, { name })
+    else {
+      const { list } = await authService.createTeamList(space.id, name)
+      setFilters({ ...filters, list: String(list.id) })
+    }
+    setListEditing(undefined)
+    reload()
+  }
+
+  const columns = [
+    {
+      key: 'title', label: 'Task', render: (_value, task) => (
+        <div>
+          <button type="button" className="team-link team-title" onClick={() => openTask(task.id)}>{task.title}</button>
+          {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
+          <span className="team-chips">
+            {[
+              !chosen && lists.find((list) => list.id === task.list_id)?.name,
+              task.kind?.name,
+              task.repeat_every && repeatLabel(task.repeat_every),
+              task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`,
+              task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`,
+              task.waiting_on > 0 && `Waits for ${task.waiting_on} ${task.waiting_on === 1 ? 'task' : 'tasks'}`,
+            ].filter(Boolean).map((chip) => <span key={chip}>{chip}</span>)}
+          </span>
+          <TaskTags tags={task.tags} />
+        </div>
+      ),
+    },
+    { key: 'assignees', label: 'Assigned to', render: (people) => (people.length ? people.map((person) => person.name).join(', ') : <span className="team-meta">Nobody</span>) },
+    { key: 'priority', label: 'Priority', render: (priority) => <PriorityBadge priority={priority} /> },
+    { key: 'due_date', label: 'Due', render: (due, task) => (due ? <DueText dueDate={due} status={task.status} /> : <span className="team-meta">No date</span>) },
+    {
+      key: 'logged_minutes', label: 'Time', render: (minutes, task) => (
+        <div className="team-actions">
+          <span className="team-meta">{minutes ? formatMinutes(minutes) : '—'}{task.estimate_hours ? ` / ${task.estimate_hours} h` : ''}</span>
+          {!space.archived && <TaskTimerButton task={task} />}
+        </div>
+      ),
+    },
+    {
+      key: 'status', label: 'Status', render: (status, task) => (
+        task.permissions.change_status && !space.archived ? (
+          <StatusSelect steps={setup.statuses} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)} />
+        ) : <Badge status={status}>{task.step?.name ?? statusLabel(status)}</Badge>
+      ),
+    },
+  ]
+
+  return (
+    <section className="team-page">
+      <DepartmentHero
+        space={space}
+        tasks={tasks}
+        actions={(
+          <div className="team-actions">
+            {addTo && !space.archived && <Button type="button" onClick={() => setCreating(true)}>New task</Button>}
+            {space.permissions.create_list && <Button type="button" variant="secondary" onClick={() => setListEditing(null)}>New list</Button>}
+            {moreActions.length > 0 && <DropdownMenu label="More actions" items={moreActions} />}
+          </div>
+        )}
+      />
+      <div className="team-actions team-segment" role="group" aria-label="View">
+        {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([key, label]) => (
+          <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
+        ))}
+      </div>
+
+      {lists.length > 0 && <>
+      <div className="team-actions" role="group" aria-label="Quick filters">
+        {(view === 'list' || view === 'board') && quickFilters.map(([key, label, changes]) => (
+          <Button key={key} type="button" size="sm" variant={isQuick(changes) ? 'primary' : 'secondary'} aria-pressed={isQuick(changes)} onClick={() => setFilters(isQuick(changes) ? { ...filters, ...resetOf(changes) } : { ...filters, ...changes })}>{label}</Button>
+        ))}
+        {isFiltered && <Button type="button" variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>}
+      </div>
+
+      <div className="team-filters team-toolbar">
+        <Select label="List" value={filters.list} onChange={set('list')}>
+          <option value="all">All lists</option>
+          {lists.map((list) => <option key={list.id} value={list.id}>{list.name}{list.archived ? ' (archived)' : ''}</option>)}
+        </Select>
+        {view === 'list' && (
+          <Select label="Status" value={filters.status} onChange={set('status')}>
+            <option value="open">Not done</option>
+            <option value="all">All</option>
+            {STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </Select>
+        )}
+        <Select label="Assigned" value={filters.assignee} onChange={set('assignee')}>
+          <option value="all">Anyone</option>
+          <option value="me">Me</option>
+          <option value="none">Nobody</option>
+          {space.members.filter((person) => person.id !== user.id).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+        </Select>
+        {showMore && (
+          <>
+            <Select label="Priority" value={filters.priority} onChange={set('priority')}>
+              <option value="all">Any</option>
+              {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </Select>
+            <Select label="Kind of work" value={filters.kind} onChange={set('kind')}>
+              <option value="all">Any</option>
+              {kinds.map((kind) => <option key={kind.id} value={kind.id}>{kind.name}</option>)}
+            </Select>
+            {tags.length > 0 && (
+              <Select label="Tag" value={filters.tag} onChange={set('tag')}>
+                <option value="all">Any</option>
+                {tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
+              </Select>
+            )}
+            {(view === 'list' || view === 'board') && (
+              <Select label="Due date" value={filters.due} onChange={set('due')}>
+                <option value="all">Any</option>
+                <option value="overdue">Overdue</option>
+                <option value="today">Today</option>
+                <option value="week">Next 7 days</option>
+                <option value="none">No date</option>
+              </Select>
+            )}
+          </>
+        )}
+      </div>
+      <div className="team-actions">
+        <Button type="button" variant="ghost" size="sm" aria-expanded={showMore} onClick={() => setMoreFilters(!moreFilters)}>
+          {showMore ? 'Fewer filters' : `More filters${hiddenSet > 0 ? ` (${hiddenSet} set)` : ''}`}
+        </Button>
+      </div>
+      </>}
+
+      {chosen && (
+        <div className="team-actions">
+          {space.permissions.create_list && !chosen.archived && <Button type="button" variant="ghost" size="sm" onClick={() => setListEditing(chosen)}>Rename list</Button>}
+          {space.permissions.manage && (
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => run(() => authService.updateTeamList(chosen.id, { archived: !chosen.archived }))}>
+              {chosen.archived ? 'Restore list' : 'Archive list'}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {addTo && !space.archived && (
+        <form className="team-inline team-add" onSubmit={addTask}>
+          <Input aria-label="New task" placeholder="Add a task" maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
+          {!chosen && openLists.length > 1 && (
+            <Select aria-label="Add to list" value={String(addTo.id)} onChange={(event) => setTarget(event.target.value)}>
+              {openLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+            </Select>
+          )}
+          <Button type="submit" loading={busy} disabled={!title.trim()}>Add task</Button>
+        </form>
+      )}
+
+      {addTo && !space.archived && setup.templates.length > 0 && (
+        <div className="team-inline">
+          <Select aria-label="Template" value={template} onChange={(event) => setTemplate(event.target.value)}>
+            <option value="">Start from a template</option>
+            {setup.templates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </Select>
+          <Button type="button" variant="secondary" disabled={busy || !template} onClick={fromTemplate}>Create</Button>
+        </div>
+      )}
+
+      <ApiErrorMessage error={failure ?? error} />
+
+      {openLists.length === 0 && !chosen ? (
+        <EmptyState title="No lists yet">{space.permissions.create_list ? 'Create a list, then add tasks to it.' : 'A team lead creates the lists tasks are added to.'}</EmptyState>
+      ) : chosen?.archived ? (
+        <EmptyState title="This list is archived">Restore it to see its tasks.</EmptyState>
+      ) : view === 'calendar' ? (
+        <TeamCalendar tasks={shown} onOpen={openTask} />
+      ) : view === 'timeline' ? (
+        <TeamTimeline tasks={shown} onOpen={openTask} />
+      ) : view === 'board' ? (
+        <TeamBoard tasks={shown} steps={setup.statuses} archived={space.archived} busy={busy} onOpen={openTask} onMove={changeStatus} />
+      ) : (
+        <GroupedTasks tasks={shown} columns={columns} emptyText={tasks.length ? 'Nothing matches these filters.' : 'Add the first task above.'} />
+      )}
+
+      {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}
+      {listEditing !== undefined && <ListModal list={listEditing} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
+      {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Department saved.'); reload() }} />}
+      {isCreating && addTo && (
+        <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} kinds={kinds}
+          onClose={() => setCreating(false)}
+          onCreated={(task, name) => { setCreating(false); showToast(`“${name}” added.`); reload(); openTask(task.id) }} />
+      )}
+      {isTrashing && <TrashModal space={space} onClose={() => setTrashing(false)} onRestored={reload} />}
+      {isSettingUp && <SpaceSetupModal space={space} setup={setup} onClose={() => setSettingUp(false)} onChanged={reload} />}
+      {openTaskId && <TaskPanel taskId={openTaskId} space={space} lists={lists} kinds={kinds} tags={tags} setup={setup} tasks={tasks} userId={user.id} onOpen={openTask} onClose={() => openTask(null)} onChanged={reload} />}
+    </section>
+  )
+}

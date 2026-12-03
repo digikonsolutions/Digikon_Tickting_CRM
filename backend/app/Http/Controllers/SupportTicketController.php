@@ -38,6 +38,7 @@ class SupportTicketController extends Controller
         return response()->json([
             'types' => $types,
             'services' => collect(config('support.services'))->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values(),
+            'service_questions' => (object) collect(config('support.team_services'))->mapWithKeys(fn (string $key): array => [$key => \App\Support\ServiceCatalog::supportQuestions($key)])->all(),
             'priorities' => collect(config('support.priorities'))->map(fn (array $p, string $key): array => ['key' => $key] + $p)->values(),
             'end_clients' => EndClient::query()->where('agency_id', $agencyId)->orderBy('name')->get(['id', 'name']),
             'projects' => WorkItem::query()->where('agency_id', $agencyId)->whereIn('status', ['scheduled', 'in_progress'])->orderBy('title')->get(['id', 'title', 'client_id']),
@@ -54,6 +55,14 @@ class SupportTicketController extends Controller
         $priority = SupportTicketService::suggestPriority($data['type'], $data['impact'] ?? []);
 
         return response()->json(['priority' => $priority, 'label' => config("support.priorities.{$priority}.label")]);
+    }
+
+    /** Open support tickets of this agency that may already say the same, so the same problem is not sent twice. Creates nothing. */
+    public function similar(Request $request, \App\Services\SimilarTickets $similar): JsonResponse
+    {
+        $data = $request->validate(['title' => ['required', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:10000']]);
+
+        return response()->json(['similar' => $similar->findSupport($request->user(), $data['title'], $data['description'] ?? null)]);
     }
 
     /** Text typed so far is scanned as the person writes, so the warning appears before they submit. */

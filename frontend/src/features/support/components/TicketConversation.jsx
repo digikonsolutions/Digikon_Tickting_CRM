@@ -7,7 +7,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 // The conversation of one ticket and its composer. Staff get a Public reply / Internal note switch that always starts on
 // Public for each ticket (the component is keyed by ticket id, so the mode never carries over). Internal items look
 // unmistakably different: amber stripes and a lock, so a screenshot cannot be misread.
-export function TicketConversation({ ticket, audience, recipient, onPosted, onAttach, closed = false, internalOnly = false }) {
+export function TicketConversation({ ticket, audience, recipient, onPosted, onAttach, closed = false, internalOnly = false, reopens = false }) {
   const { showToast } = useToast()
   const isStaff = audience === 'staff'
   const [mode, setMode] = useState('public')
@@ -106,7 +106,7 @@ export function TicketConversation({ ticket, audience, recipient, onPosted, onAt
               </div>
             )}
             <p className="sup-note-label">
-              {internal ? <><Icon name="lock" size={15} /> Staff only. The agency cannot see this.</> : isStaff ? <>Visible to the agency{recipient ? `. Sends to ${recipient}.` : '.'}</> : 'Your reply goes to the support team.'}
+              {internal ? <><Icon name="lock" size={15} /> Staff only. The agency cannot see this.</> : isStaff ? <>Visible to the agency{recipient ? `. Sends to ${recipient}.` : '.'}</> : reopens ? 'Sending a reply reopens this ticket.' : 'Your reply goes to the support team.'}
             </p>
             {isStaff && canned.length > 0 && (
               <Select label="Saved reply" value="" onChange={(event) => { const found = canned.find((item) => String(item.id) === event.target.value); if (found) setBody((current) => (current ? `${current}\n\n${found.body}` : found.body)) }}>

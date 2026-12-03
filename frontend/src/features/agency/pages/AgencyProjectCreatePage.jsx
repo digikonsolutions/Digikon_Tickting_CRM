@@ -8,7 +8,7 @@ import { FilePicker, uploadErrorMessage } from '../../briefs'
 import { BRIEF_SECTIONS } from '../../workorder/briefSchema'
 import { FieldInput } from '../../workorder/FieldInput'
 import { compact } from '../../workorder/objectPath'
-import { cleanDetails, missingRequired } from '../../services/serviceCatalog'
+import { cleanDetails, isGhlWork, missingRequired } from '../../services/serviceCatalog'
 import { ServicePanel } from '../components/projectCreate/ServicePanel'
 import { ServicePicker } from '../components/projectCreate/ServicePicker'
 import '../components/projectCreate/projectCreate.css'
@@ -29,6 +29,7 @@ export function AgencyProjectCreatePage() {
   const [selected, setSelected] = useState([]) // service keys, in the order they were added
   const [answers, setAnswers] = useState({}) // key -> { details, estimated_hours }
   const [ghl, setGhl] = useState({})
+  const [line, setLine] = useState('ghl')
   const [totalHours, setTotalHours] = useState('')
   const [files, setFiles] = useState([])
   const [fileNotice, setFileNotice] = useState(null)
@@ -43,6 +44,9 @@ export function AgencyProjectCreatePage() {
   const addPackage = (pkg) => setSelected((current) => [...new Set([...current, ...pkg.services])])
   const setAnswer = (key) => (next) => setAnswers((current) => ({ ...current, [key]: next }))
   const errors = error?.errors ?? {}
+  const lines = catalog?.lines ?? []
+  // The chosen services decide whether the GoHighLevel account is asked about; before any is chosen, the line does.
+  const ghlWork = selected.length ? isGhlWork(catalog, selected) : line === 'ghl'
   const fieldError = (name) => errors[name]?.[0]
 
   const guessed = selected.reduce((sum, key) => sum + (Number(answers[key]?.estimated_hours) || 0), 0)
@@ -51,7 +55,7 @@ export function AgencyProjectCreatePage() {
     const type = typeOf(key)
     return type ? missingRequired(type, answers[key]?.details ?? {}, 'project').map((label) => `${type.label}: ${label}`) : []
   }), [selected, answers, typeOf])
-  const suggestedTitle = selected.length ? `${typeOf(selected[0])?.label ?? 'GoHighLevel'}${selected.length > 1 ? ` and ${selected.length - 1} more` : ''}` : ''
+  const suggestedTitle = selected.length ? `${typeOf(selected[0])?.label ?? 'Project'}${selected.length > 1 ? ` and ${selected.length - 1} more` : ''}` : ''
 
   let blocked = null
   if (!assignmentsState.isLoading && assignments.length === 0) blocked = 'You need an employee on your agency first.'
@@ -69,7 +73,7 @@ export function AgencyProjectCreatePage() {
       const value = answers[key] ?? {}
       return { key, details: cleanDetails(typeOf(key), value.details ?? {}, 'project'), ...(value.estimated_hours ? { estimated_hours: Number(value.estimated_hours) } : {}) }
     })
-    const brief = compact({ ghl, scope: { launch_date: basics.launch_date, deadline_flexibility: basics.deadline_flexibility, goal: basics.description.trim() } })
+    const brief = compact({ ghl: ghlWork ? ghl : {}, scope: { launch_date: basics.launch_date, deadline_flexibility: basics.deadline_flexibility, goal: basics.description.trim() } })
     const body = {
       title: basics.title.trim() || suggestedTitle, description: basics.description.trim(), assignment_id: Number(assignmentId), brief_priority: basics.priority,
       services, ...(hours > 0 ? { estimated_hours: hours } : {}), ...(Object.keys(brief).length ? { ghl_brief: brief } : {}),
@@ -91,7 +95,7 @@ export function AgencyProjectCreatePage() {
 
   return (
     <section className="page">
-      <PageHeader eyebrow={<Link to="/agency/projects">Projects</Link>} title="New project" subtitle="Tell us what you need built in GoHighLevel. Choose the services, answer a few questions for each, and we plan the rest." />
+      <PageHeader eyebrow={<Link to="/agency/projects">Projects</Link>} title="New project" subtitle="Tell us what you need done. Choose the services, answer a few questions for each, and we plan the rest." />
       {!catalog ? <Skeleton variant="card" /> : (
         <form className="pc-layout" onSubmit={submit} noValidate>
           <div className="pc-main ui-form">
@@ -115,7 +119,12 @@ export function AgencyProjectCreatePage() {
             </FormSection>
 
             <FormSection title="2. Which services do you need?" description="Pick everything you want in this project. You can combine as many as you like.">
-              <ServicePicker catalog={catalog} selected={selected} onToggle={toggle} onPackage={addPackage} />
+              {lines.length > 1 && (
+                <Select id="pc-line" label="Kind of work" value={line} onChange={(event) => setLine(event.target.value)} helperText="Shows the services of that kind. What you already chose stays in your request.">
+                  {lines.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                </Select>
+              )}
+              <ServicePicker catalog={catalog} line={lines.length > 1 ? line : undefined} selected={selected} onToggle={toggle} onPackage={addPackage} />
               {fieldError('services') && <p className="ui-field-error" role="alert">{fieldError('services')}</p>}
             </FormSection>
 
@@ -128,16 +137,16 @@ export function AgencyProjectCreatePage() {
               </FormSection>
             )}
 
-            <FormSection title="4. Your GoHighLevel account" description="Optional now, but it saves us a round of questions. Never type a password or API key.">
+            {ghlWork && <FormSection title={`${selected.length > 0 ? 4 : 3}. Your GoHighLevel account`} description="Optional now, but it saves us a round of questions. Never type a password or API key.">
               <div className="pc-ghl">
                 {GHL_FIELDS.map((path) => {
                   const field = ghlSection.fields.find((item) => item.path === path)
                   return <FieldInput key={path} field={field} value={ghl[path]} onChange={(next) => setGhl({ ...ghl, [path]: next })} errors={errors} errorPrefix="ghl_brief.ghl" idPrefix="pc-ghl" />
                 })}
               </div>
-            </FormSection>
+            </FormSection>}
 
-            <FormSection title="5. Files and links" description="Logos, brand guides, examples, exports. Anything that helps.">
+            <FormSection title={`${3 + (selected.length > 0 ? 1 : 0) + (ghlWork ? 1 : 0)}. Files and links`} description="Logos, brand guides, examples, exports. Anything that helps.">
               <FilePicker files={files} onChange={setFiles} notice={fileNotice} onNotice={setFileNotice} disabled={saving} />
             </FormSection>
 

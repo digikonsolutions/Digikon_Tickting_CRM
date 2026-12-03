@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import digikonMark from '../assets/digikon-mark.svg'
 import { useBranding } from './useBranding'
 
 /**
@@ -12,7 +13,7 @@ export function BrandMark({ collapsed = false }) {
   const [failedUrl, setFailedUrl] = useState(null)
   const url = wanted && wanted !== failedUrl ? wanted : null
 
-  const name = displayName || 'ClientHub'
+  const name = displayName || 'Digikon Solutions'
 
   if (url) {
     return (
@@ -25,9 +26,12 @@ export function BrandMark({ collapsed = false }) {
     )
   }
 
+  // No agency brand: the Digikon Solutions mark. An agency without a logo gets the first letter of its name.
   return (
     <>
-      <span className="brand-mark" aria-hidden="true">{displayName ? displayName.trim().charAt(0).toUpperCase() : 'C'}</span>
+      {displayName
+        ? <span className="brand-mark" aria-hidden="true">{displayName.trim().charAt(0).toUpperCase()}</span>
+        : <img className="brand-mark-img" src={digikonMark} alt="" width="38" height="27" />}
       <span className="sidebar-brand-name">{name}</span>
     </>
   )

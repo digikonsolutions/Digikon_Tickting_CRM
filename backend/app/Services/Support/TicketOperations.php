@@ -4,6 +4,7 @@ namespace App\Services\Support;
 
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\PlanHours;
 use App\Services\TicketEventRecorder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +62,14 @@ class TicketOperations
         return DB::transaction(fn (): Ticket => $this->apply($ticket, $actor, $ticket->scope_proposal));
     }
 
+    /** Time on a shared-team ticket can fill the plan's hours, which ends the plan once the change is saved. */
+    private function checkPlan(Ticket $ticket): void
+    {
+        if ($ticket->work_item_id === null && PlanHours::countsTicket($ticket)) {
+            DB::afterCommit(fn () => app(PlanHours::class)->check((int) $ticket->agency_id));
+        }
+    }
+
     /** @param  array<string, mixed>  $p */
     private function apply(Ticket $ticket, User $actor, array $p): Ticket
     {
@@ -69,6 +78,7 @@ class TicketOperations
             'scope_approved_by' => $actor->id, 'scope_approved_at' => now(), 'scope_proposal' => null,
         ])->save();
         $this->recorder->record($ticket, 'scope_approved', ['scope_classification' => $p['scope_classification'], 'billing_status' => $p['billing_status'] ?? null, 'reason' => $p['reason'] ?? null], $actor, 'internal');
+        $this->checkPlan($ticket);
 
         return $ticket;
     }
@@ -77,23 +87,38 @@ class TicketOperations
     public function logTime(Ticket $ticket, User $actor, array $data): void
     {
         abort_unless(StaffCapability::has($actor, 'builder', 'qa', 'triage', 'delivery_manager') || $ticket->assigned_to_id === $actor->id, 403);
+        app(\App\Services\Attendance\WorkGate::class)->assertAttended($actor, $data['entry_date'] ?? now()->toDateString(), 'entry_date');
+        if ($ticket->work_item_id === null && PlanHours::countsTicket($ticket)) {
+            app(PlanHours::class)->assertCanLog((int) $ticket->agency_id, $data['entry_date'] ?? now()->toDateString(), (int) $data['minutes'], 'minutes');
+        }
         DB::table('ticket_time_entries')->insert([
             'ticket_id' => $ticket->id, 'user_id' => $actor->id, 'entry_date' => $data['entry_date'] ?? now()->toDateString(), 'minutes' => $data['minutes'],
             'activity' => $data['activity'] ?? 'work', 'billable' => (bool) ($data['billable'] ?? false), 'note' => $data['note'] ?? null, 'created_at' => now(), 'updated_at' => now(),
         ]);
+        $this->checkPlan($ticket);
     }
 
-    /** @return array{entries: list<array<string, mixed>>, actual_minutes: int, billable_minutes: int, estimate_hours: float|null} */
+    /**
+     * Time written by hand in the console, plus finished timer time on a ticket without a project.
+     *
+     * @return array{entries: list<array<string, mixed>>, actual_minutes: int, billable_minutes: int, estimate_hours: float|null, uses_plan_hours: bool|null}
+     */
     public function time(Ticket $ticket): array
     {
         $rows = DB::table('ticket_time_entries')->join('users', 'users.id', '=', 'ticket_time_entries.user_id')->where('ticket_id', $ticket->id)->orderByDesc('entry_date')->orderByDesc('ticket_time_entries.id')
             ->get(['ticket_time_entries.id', 'entry_date', 'minutes', 'activity', 'billable', 'note', 'users.name as user']);
 
+        $entries = $rows->map(fn ($r): array => ['id' => $r->id, 'date' => substr((string) $r->entry_date, 0, 10), 'minutes' => (int) $r->minutes, 'activity' => $r->activity, 'billable' => (bool) $r->billable, 'note' => $r->note, 'user' => $r->user]);
+        $timed = $ticket->work_item_id !== null ? collect() : $ticket->timeEntries()->with('user')->whereNotNull('minutes')->get()
+            ->map(fn ($e): array => ['id' => 'timer-'.$e->id, 'date' => $e->entry_date->toDateString(), 'minutes' => $e->minutes, 'activity' => 'timer', 'billable' => false, 'note' => $e->note, 'user' => $e->user?->name]);
+
         return [
-            'entries' => $rows->map(fn ($r): array => ['id' => $r->id, 'date' => $r->entry_date, 'minutes' => (int) $r->minutes, 'activity' => $r->activity, 'billable' => (bool) $r->billable, 'note' => $r->note, 'user' => $r->user])->all(),
-            'actual_minutes' => (int) $rows->sum('minutes'),
+            'entries' => $entries->concat($timed)->sortByDesc('date')->values()->all(),
+            'actual_minutes' => (int) $rows->sum('minutes') + (int) $timed->sum('minutes'),
             'billable_minutes' => (int) $rows->where('billable', 1)->sum('minutes'),
             'estimate_hours' => $ticket->work_item_id === null && $ticket->estimated_hours !== null ? (float) $ticket->estimated_hours : null,
+            // Only a ticket without a project needs saying: null when the question does not arise.
+            'uses_plan_hours' => $ticket->work_item_id === null ? PlanHours::countsTicket($ticket) : null,
         ];
     }
 

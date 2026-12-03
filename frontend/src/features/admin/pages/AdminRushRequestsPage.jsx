@@ -57,6 +57,17 @@ function QuoteModal({ request, onClose, onDone }) {
     <Modal open onClose={() => !saving && onClose()} title={`Quote: ${request.title}`}>
       <form className="ui-form" onSubmit={submit} noValidate>
         <p className="queue-muted">{request.agency.name} · {RUSH_TYPE_LABELS[request.type]} · {request.estimated_hours} h by {formatDate(request.needed_by)}</p>
+        {request.quote_guide && (
+          <div className="queue-guide" role="note" aria-label="Pricing guide">
+            {request.quote_guide.enough ? (
+              <>
+                <p><strong>Past quotes of this kind: {request.quote_guide.per_hour.low} to {request.quote_guide.per_hour.high} an hour.</strong> For {request.estimated_hours} h that is about {request.quote_guide.for_request.low} to {request.quote_guide.for_request.high}.{request.quote_guide.accepted_share !== null ? ` ${request.quote_guide.accepted_share}% of such quotes were accepted.` : ''}</p>
+                <Button type="button" size="sm" variant="secondary" onClick={() => setAmount((request.quote_guide.for_request.middle_minor / 100).toFixed(2))}>Use the middle ({request.quote_guide.for_request.middle})</Button>
+              </>
+            ) : <p>{request.quote_guide.note}</p>}
+            <p className="queue-muted">A guide only. You set the price.</p>
+          </div>
+        )}
         <FieldRow columns={2}>
           <Input id="quote-amount" label="Price" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} error={fieldError} helperText="In the billing currency, for example 250.00." />
           <Input id="quote-hours" label="Valid for (hours)" type="number" min="1" max="720" value={hours} onChange={(event) => setHours(event.target.value)} />

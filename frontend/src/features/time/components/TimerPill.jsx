@@ -67,17 +67,21 @@ export function TimerPill() {
   }
 
   const seconds = entry ? (now + offset - new Date(entry.started_at).getTime()) / 1000 : 0
+  // What the timer runs on: a ticket, an internal team task, or a project without tickets.
+  const task = entry?.team_task
+  const name = entry?.ticket?.key ?? task?.title ?? entry?.project?.title
+  const to = entry?.ticket ? `${entry.ticket.support ? '/staff/tickets' : '/tickets'}/${entry.ticket.key}` : task ? `/team/spaces/${task.space_id}?task=${task.id}` : '/my-work'
 
   return (
     <div className="timer-pill-slot">
       {entry && (
         <div className="timer-pill" role="group" aria-label="Running timer">
-          <Link to={entry.ticket ? `/tickets/${entry.ticket.key}` : '/my-work'} className="timer-pill-link" title={entry.ticket?.title ?? entry.project?.title}>
+          <Link to={to} className="timer-pill-link" title={entry.ticket?.title ?? name}>
             <span className="timer-pill-dot" aria-hidden="true" />
-            <span className="timer-pill-key">{entry.ticket?.key ?? entry.project?.title}</span>
+            <span className="timer-pill-key">{name}</span>
             <time className="timer-pill-clock">{formatClock(seconds)}</time>
           </Link>
-          <button type="button" className="timer-pill-stop" onClick={stop} disabled={isStopping} aria-label={`Stop timer on ${entry.ticket?.key ?? entry.project?.title}`} title="Stop timer">
+          <button type="button" className="timer-pill-stop" onClick={stop} disabled={isStopping} aria-label={`Stop timer on ${name}`} title="Stop timer">
             <Icon name="stop" size={14} />
           </button>
         </div>

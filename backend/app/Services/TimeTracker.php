@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\Role;
+use App\Models\TeamTask;
 use App\Models\Ticket;
 use App\Models\TimeEntry;
 use App\Models\User;
@@ -67,11 +68,21 @@ class TimeTracker
     {
         $this->assertAssignedEmployee($user, $ticket);
         $workItem = $ticket->workItem;
-        if (! in_array($ticket->status, config('time.timer_statuses'), true) || ! in_array($workItem->status, ['scheduled', 'in_progress'], true)) {
+        if ($workItem === null) {
+            // A support ticket done by the team, outside any project.
+            if ($ticket->status !== 'in_progress') {
+                throw ValidationException::withMessages(['ticket' => 'Move the ticket to In progress before starting the timer.']);
+            }
+        } elseif (! in_array($ticket->status, config('time.timer_statuses'), true) || ! in_array($workItem->status, ['scheduled', 'in_progress'], true)) {
             throw ValidationException::withMessages([
                 'ticket' => 'A timer can only run while the ticket is in progress or has changes requested.',
             ]);
         }
+
+        if (PlanHours::countsTicket($ticket)) {
+            app(PlanHours::class)->assertOpen((int) $ticket->agency_id, 'ticket');
+        }
+        app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'ticket');
 
         return DB::transaction(function () use ($user, $ticket, $workItem): array {
             $running = TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->lockForUpdate()->first();
@@ -83,7 +94,7 @@ class TimeTracker
             $now = $this->now();
             $started = TimeEntry::create([
                 'ticket_id' => $ticket->id,
-                'work_item_id' => $workItem->id,
+                'work_item_id' => $workItem?->id,
                 'user_id' => $user->id,
                 'entry_date' => $now->toDateString(),
                 'started_at' => $now,
@@ -129,13 +140,82 @@ class TimeTracker
 
     public function stopForUser(User $user, string $reason): void
     {
-        foreach (TimeEntry::query()->where('user_id', $user->id)->whereNull('ticket_id')->where('source', 'timer')->whereNull('ended_at')->pluck('work_item_id') as $projectId) {
-            $this->stopForProject((int) $projectId, $reason);
+        foreach (TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->get() as $entry) {
+            $this->finish($entry, $reason, null);
         }
-        $this->stopForTickets(
-            TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->pluck('ticket_id'),
-            $reason
-        );
+        $this->forgetRunning($user->id);
+    }
+
+    /* ---- time on a team task (internal work: never an agency's plan hours) ------------------- */
+
+    /** Only an employee assigned to the task logs time on it. Space membership is checked before this. */
+    private function assertTaskTime(User $user, TeamTask $task): void
+    {
+        abort_unless($user->role === Role::Employee && $task->assignees()->where('users.id', $user->id)->exists(), 403, 'Only the people assigned to this task can log time on it.');
+    }
+
+    /** @return array{started: TimeEntry, stopped: TimeEntry|null} */
+    public function startForTeamTask(User $user, TeamTask $task): array
+    {
+        $this->assertTaskTime($user, $task);
+        if ($task->status === 'done') {
+            throw ValidationException::withMessages(['task' => 'Reopen the task before running a timer on it.']);
+        }
+        app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'task');
+
+        return DB::transaction(function () use ($user, $task): array {
+            $running = TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->lockForUpdate()->first();
+            if ($running && $running->team_task_id === $task->id) {
+                throw ValidationException::withMessages(['task' => 'A timer is already running on this task.']);
+            }
+            $stopped = $running ? $this->finish($running, 'switched', $user) : null;
+
+            $now = $this->now();
+            $started = TimeEntry::create([
+                'team_task_id' => $task->id,
+                'user_id' => $user->id,
+                'entry_date' => $now->toDateString(),
+                'started_at' => $now,
+                'source' => 'timer',
+            ]);
+            $this->forgetRunning($user->id);
+
+            return ['started' => $started, 'stopped' => $stopped];
+        });
+    }
+
+    public function logManualForTeamTask(User $user, TeamTask $task, string $date, int $minutes, ?string $note): TimeEntry
+    {
+        $this->assertTaskTime($user, $task);
+        $this->assertEntryRules($user, $date, $minutes, null);
+        app(\App\Services\Attendance\WorkGate::class)->assertAttended($user, $date, 'entry_date');
+
+        return TimeEntry::create([
+            'team_task_id' => $task->id,
+            'user_id' => $user->id,
+            'entry_date' => $date,
+            'minutes' => $minutes,
+            'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
+            'source' => 'manual',
+        ]);
+    }
+
+    /** Stops timers on team tasks (finished, put away, or the person came off them). @param iterable<int> $taskIds @param list<int>|null $userIds */
+    public function stopForTeamTasks(iterable $taskIds, string $reason, ?array $userIds = null): int
+    {
+        $entries = TimeEntry::query()
+            ->whereIn('team_task_id', collect($taskIds)->all())
+            ->when($userIds !== null, fn ($q) => $q->whereIn('user_id', $userIds))
+            ->where('source', 'timer')
+            ->whereNull('ended_at')
+            ->get();
+
+        foreach ($entries as $entry) {
+            $this->finish($entry, $reason, null);
+            $this->forgetRunning($entry->user_id);
+        }
+
+        return $entries->count();
     }
 
     /** Closes timers that ran past the cap at exactly the cap and flags them. */
@@ -193,6 +273,8 @@ class TimeTracker
     public function startForProject(User $user, WorkItem $project): array
     {
         $this->assertProjectTime($user, $project, true);
+        app(PlanHours::class)->assertOpen((int) $project->agency_id, 'project');
+        app(\App\Services\Attendance\WorkGate::class)->assertWorkingNow($user, 'project');
 
         return DB::transaction(function () use ($user, $project): array {
             $running = TimeEntry::query()->where('user_id', $user->id)->where('source', 'timer')->whereNull('ended_at')->lockForUpdate()->first();
@@ -220,6 +302,8 @@ class TimeTracker
     {
         $this->assertProjectTime($user, $project, false);
         $this->assertEntryRules($user, $date, $minutes, null);
+        app(\App\Services\Attendance\WorkGate::class)->assertAttended($user, $date, 'entry_date');
+        app(PlanHours::class)->assertCanLog((int) $project->agency_id, $date, $minutes, 'minutes');
 
         return TimeEntry::create([
             'ticket_id' => null,
@@ -257,7 +341,7 @@ class TimeTracker
             'entry_date' => $entry->entry_date->toDateString(),
             'source' => $entry->source,
             'stop_reason' => $entry->stop_reason,
-        ], $actor);
+        ], $actor, $ticket->usesLifecycle() ? 'internal' : 'public'); // agencies never see time on support tickets
     }
 
     /* ---- manual entries --------------------------------------------------------------------- */
@@ -269,6 +353,8 @@ class TimeTracker
             throw ValidationException::withMessages(['ticket' => 'Time cannot be logged on a cancelled ticket.']);
         }
         $this->assertEntryRules($user, $date, $minutes, null);
+        app(\App\Services\Attendance\WorkGate::class)->assertAttended($user, $date, 'entry_date');
+        app(PlanHours::class)->assertCanLog((int) $ticket->agency_id, $date, $minutes, 'minutes');
 
         return DB::transaction(function () use ($user, $ticket, $date, $minutes, $note): TimeEntry {
             $entry = TimeEntry::create([
@@ -296,15 +382,39 @@ class TimeTracker
         $date = $data['entry_date'] ?? $entry->entry_date->toDateString();
         $minutes = $data['minutes'] ?? $entry->minutes;
         $this->assertEntryRules($entry->user, $date, $minutes, $entry->id, $actor->role === Role::Admin);
+        // An administrator may correct records freely; an employee cannot add hours the plan does not have.
+        $counts = $entry->work_item_id !== null || ($entry->ticket !== null && PlanHours::countsTicket($entry->ticket));
+        if ($actor->role !== Role::Admin && $counts && $minutes > (int) $entry->minutes && ($agencyId = $entry->agencyId()) !== null) {
+            app(PlanHours::class)->assertCanLog($agencyId, $date, $minutes, 'minutes', (int) $entry->minutes);
+        }
 
+        $before = $this->snapshotEntry($entry);
         $entry->fill([
             'entry_date' => $date,
             'minutes' => $minutes,
             'note' => array_key_exists('note', $data) ? ($data['note'] !== null && trim($data['note']) !== '' ? trim($data['note']) : null) : $entry->note,
             'modified_reason' => $actor->role === Role::Admin ? $reason : $entry->modified_reason,
         ])->save();
+        $this->keepHistory($entry, $actor, 'updated', $before, $this->snapshotEntry($entry));
 
         return $entry;
+    }
+
+    /** @return array{entry_date: string, minutes: int|null, note: string|null} */
+    private function snapshotEntry(TimeEntry $entry): array
+    {
+        return ['entry_date' => $entry->entry_date->toDateString(), 'minutes' => $entry->minutes, 'note' => $entry->note];
+    }
+
+    private function keepHistory(TimeEntry $entry, User $actor, string $action, array $before, ?array $after): void
+    {
+        if ($before === $after) {
+            return;
+        }
+        DB::table('time_entry_changes')->insert([
+            'time_entry_id' => $entry->id, 'user_id' => $entry->user_id, 'changed_by' => $actor->id, 'action' => $action,
+            'entry_date' => $before['entry_date'], 'before' => json_encode($before), 'after' => $after === null ? null : json_encode($after), 'created_at' => now(),
+        ]);
     }
 
     public function delete(TimeEntry $entry, User $actor, ?string $reason): void
@@ -314,6 +424,7 @@ class TimeTracker
             if ($actor->role === Role::Admin) {
                 $entry->forceFill(['modified_reason' => $reason])->save();
             }
+            $this->keepHistory($entry, $actor, 'deleted', $this->snapshotEntry($entry), null);
             $entry->delete();
         });
     }
@@ -396,6 +507,7 @@ class TimeTracker
             'id' => $entry->id,
             'ticket_id' => $entry->ticket_id,
             'project_id' => $entry->work_item_id,
+            'team_task_id' => $entry->team_task_id,
             'user' => ['id' => $entry->user_id, 'name' => $entry->relationLoaded('user') ? $entry->user?->name : null],
             'entry_date' => $entry->entry_date->toDateString(),
             'minutes' => $entry->minutes,

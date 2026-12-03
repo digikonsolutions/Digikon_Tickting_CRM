@@ -3,8 +3,10 @@ import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { Alert, Button, EmptyState, FieldRow, FormActions, Icon, Input, Select, Skeleton, useToast } from '../../../components/ui'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
+import { formatDate } from '../../../lib/format'
 
 const text = (minutes) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+const ACTIVITIES = { work: 'Work', qa: 'QA', support: 'Support', timer: 'Timer' }
 
 // Time on a support ticket. Staff only: the agency never sees time or cost. The estimate is information only.
 export function TimeTab({ ticket, closed }) {
@@ -39,10 +41,11 @@ export function TimeTab({ ticket, closed }) {
     <div className="sup-time">
       <p className="sup-note-label"><Icon name="lock" size={15} /> Staff only. The agency cannot see time.</p>
       <p>Actual <strong>{text(time.actual_minutes)}</strong> ({text(time.billable_minutes)} billable){estimate ? <> of an estimated <strong>{text(estimate)}</strong></> : ' (no estimate set)'}</p>
+      {time.uses_plan_hours != null && <p className="ui-field-help">{time.uses_plan_hours ? 'Time on this ticket uses the agency’s monthly plan hours.' : 'Time on this ticket does not use plan hours.'}</p>}
       {estimate && <progress value={Math.min(time.actual_minutes, estimate)} max={estimate} aria-label="Actual time compared with the estimate" />}
       {time.entries.length === 0 ? <EmptyState title="No time logged yet">Log time as you work.</EmptyState> : (
-        <table className="sup-queue"><thead><tr><th scope="col">Date</th><th scope="col">Who</th><th scope="col">Activity</th><th scope="col">Time</th><th scope="col">Note</th></tr></thead>
-          <tbody>{time.entries.map((entry) => <tr key={entry.id}><td>{entry.date}</td><td>{entry.user}</td><td>{entry.activity}{entry.billable ? ', billable' : ''}</td><td>{text(entry.minutes)}</td><td>{entry.note}</td></tr>)}</tbody></table>
+        <div className="sup-table-scroll"><table className="sup-queue"><thead><tr><th scope="col">Date</th><th scope="col">Who</th><th scope="col">Activity</th><th scope="col">Time</th><th scope="col">Note</th></tr></thead>
+          <tbody>{time.entries.map((entry) => <tr key={entry.id}><td>{formatDate(entry.date)}</td><td>{entry.user}</td><td>{ACTIVITIES[entry.activity] ?? entry.activity}{entry.billable ? ', billable' : ''}</td><td>{text(entry.minutes)}</td><td>{entry.note}</td></tr>)}</tbody></table></div>
       )}
       {!closed && (
         <form className="ui-form" onSubmit={submit} noValidate aria-label="Log time">

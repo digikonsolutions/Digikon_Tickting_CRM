@@ -16,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const API = `${API_ORIGIN}/api`
 
 // Minimal cookie-aware client for the real API (session cookie + XSRF cookie).
-class Api {
+export class Api {
   jar = new Map()
 
   async call(method, path, body, attempt = 0) {

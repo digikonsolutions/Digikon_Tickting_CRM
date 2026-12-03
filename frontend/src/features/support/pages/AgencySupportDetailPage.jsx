@@ -7,6 +7,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Card, CopyButton, EmptyState, FormActions, LifecyclePriorityBadge, LifecycleStatusBadge, Modal, PageHeader, PlainText, RelativeTime, Skeleton, Tabs, Textarea, TypeBadge, useToast } from '../../../components/ui'
 import { formatDate } from '../../../lib/format'
 import { FilesTab } from '../../tickets/components/FilesTab'
+import { RequestCard } from '../components/RequestCard'
 import { TicketActivityTab } from '../components/TicketActivityTab'
 import { TicketConversation } from '../components/TicketConversation'
 import '../support.css'
@@ -121,15 +122,20 @@ export function AgencySupportDetailPage() {
     }
   }
   const closed = ['closed', 'rejected'].includes(ticket.status)
+  // The reopen dialog shows its own errors; anything else the server refuses is said on the page.
+  const refused = error?.errors && !reopening ? Object.values(error.errors).flat()[0] : null
 
   return (
-    <section className="page">
+    <section className="page sup-ticket">
       <PageHeader eyebrow={<Link to="/agency/support">Your tickets</Link>} title={ticket.title} subtitle={<span className="sup-detail-head"><span className="sup-ref">{ticket.ref}</span><CopyButton value={ticket.ref} label="Copy ID" /></span>} />
-      <div className="sup-detail-head" style={{ marginBottom: 'var(--space-3)' }}>
-        <LifecycleStatusBadge status={ticket.status} label={ticket.status_label} />
-        <LifecyclePriorityBadge priority={ticket.priority} label={ticket.priority_label} />
-        <TypeBadge label={ticket.type_label} />
-        {ticket.respond_by && <span>We aim to respond by {ticket.respond_by}</span>}
+      <div className="sup-summary">
+        <div className="sup-detail-head">
+          <LifecycleStatusBadge status={ticket.status} label={ticket.status_label} />
+          <LifecyclePriorityBadge priority={ticket.priority} label={ticket.priority_label} />
+          <TypeBadge label={ticket.type_label} />
+        </div>
+        {ticket.status_note && <p className="sup-note" role="status">{ticket.status_note}</p>}
+        {ticket.respond_by && <p className="sup-respond">We aim to respond by <strong>{ticket.respond_by}</strong></p>}
       </div>
 
       {ticket.waiting && (
@@ -149,19 +155,21 @@ export function AgencySupportDetailPage() {
         </div>
       )}
       <ApiErrorMessage error={error && !error.errors ? error : null} />
+      {refused && <Alert variant="error">{refused}</Alert>}
       {ticket.quote && <QuoteCard ticket={ticket} onAnswered={reload} />}
       {['resolved', 'closed'].includes(ticket.status) && !ticket.feedback_given && <FeedbackCard ticket={ticket} onSent={reload} />}
 
       <div className="sup-detail">
-        <div>
-          <Card title="Request">
-            <PlainText text={ticket.description} />
-            {ticket.expected_result && <><h3>Expected result</h3><PlainText text={ticket.expected_result} /></>}
-          </Card>
-          <Tabs tabs={TABS} activeTab={tab} onChange={setTab} label="Ticket sections" />
-          {tab === 'conversation' && <TicketConversation key={ticket.id} ticket={ticket} audience="agency" closed={closed} onAttach={() => setTab('files')} onPosted={reload} />}
-          {tab === 'files' && <FilesTab ticket={ticket} readOnly={closed} />}
-          {tab === 'activity' && <TicketActivityTab ticketId={ticket.id} role={user.role} />}
+        <div className="sup-main">
+          <RequestCard ticket={ticket} />
+          <div className="sup-tabs">
+            <Tabs tabs={TABS} activeTab={tab} onChange={setTab} label="Ticket sections" />
+            <div role="tabpanel" aria-label={TABS.find((item) => item.id === tab).label}>
+              {tab === 'conversation' && <TicketConversation key={ticket.id} ticket={ticket} audience="agency" closed={closed} reopens={ticket.status === 'resolved' && ticket.can_reopen} onAttach={() => setTab('files')} onPosted={reload} />}
+              {tab === 'files' && <FilesTab ticket={ticket} readOnly={closed} />}
+              {tab === 'activity' && <TicketActivityTab ticketId={ticket.id} role={user.role} />}
+            </div>
+          </div>
         </div>
         <aside className="sup-side" aria-label="Ticket details">
           <Card title="Details">

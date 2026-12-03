@@ -131,7 +131,9 @@ class BrowserHistoryWorkLinkTest extends TestCase
         $this->transition($this->ticket, 'start');
         $this->getJson('/api/browser-history/me')->assertJsonPath('active_work.ticket_id', $this->ticket->id)->assertJsonPath('recording', false);
 
-        $this->getJson('/api/browser-history/status')->assertOk(); // the extension checks in
+        $this->getJson('/api/browser-history/status')->assertOk(); // the address opened in a tab is not the extension
+        $this->getJson('/api/browser-history/me')->assertJsonPath('extension_connected', false);
+        $this->getJson('/api/browser-history/status', ['X-Digikon-Extension' => '1.3.0'])->assertOk(); // the extension checks in
         $this->getJson('/api/browser-history/me')->assertJsonPath('extension_connected', true)->assertJsonPath('recording', true)->assertJsonPath('retention_days', 365);
 
         $this->travel(4)->minutes();

@@ -204,6 +204,12 @@ class WorkItem extends Model
     }
 
     /** The detailed GoHighLevel brief; absent for projects created without one. */
+    /** GoHighLevel work (see ServiceCatalog::isGhlWork). Only GHL projects are offered the detailed GHL brief. */
+    public function isGhlWork(): bool
+    {
+        return \App\Support\ServiceCatalog::isGhlWork([$this->service_type, ...$this->services->pluck('service_key')->all()]);
+    }
+
     public function ghlBrief(): HasOne
     {
         return $this->hasOne(WorkItemBrief::class);

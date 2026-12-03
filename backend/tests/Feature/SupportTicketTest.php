@@ -26,6 +26,7 @@ class SupportTicketTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['support.employee_dispatch' => true]); // the capability model with dispatch switched on
         $this->buildFixture();
     }
 
@@ -188,7 +189,8 @@ class SupportTicketTest extends TestCase
         $this->actingAs($triage)->postJson("/api/tickets/{$ticket->id}/comments", ['body' => 'Looking into it'])->assertCreated();
         $this->assertNotNull($ticket->fresh()->first_response_at);
 
-        $ticket->forceFill(['status' => 'waiting_agency', 'waiting_kind' => 'agency', 'waiting_reason' => 'Need info', 'follow_up_date' => now()->addDay()])->save();
+        // Work resumes for its owner. (Without one it returns to triage: SupportRegressionTest.)
+        $ticket->forceFill(['status' => 'waiting_agency', 'assigned_to_id' => $triage->id, 'waiting_kind' => 'agency', 'waiting_reason' => 'Need info', 'follow_up_date' => now()->addDay()])->save();
         $this->actingAs($this->u['client'])->postJson("/api/tickets/{$ticket->id}/comments", ['body' => 'Here is the info'])->assertCreated();
         $fresh = $ticket->fresh();
         $this->assertSame('in_progress', $fresh->status);

@@ -64,6 +64,14 @@ async function send(path, options, isStateChanging) {
   })
 }
 
+// Text fields and files in one multipart body.
+function formWith(fields, files) {
+  const form = new FormData()
+  Object.entries(fields).filter(([, value]) => value !== '' && value !== undefined && value !== null).forEach(([key, value]) => form.append(key, String(value)))
+  files.forEach((file) => form.append('files[]', file, file.name))
+  return form
+}
+
 async function request(path, options = {}) {
   const method = options.method ?? 'GET'
   const isStateChanging = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
@@ -95,7 +103,8 @@ async function request(path, options = {}) {
               ? 'Too many attempts. Please wait a moment and try again.'
               : status >= 500
                 ? 'The server is temporarily unavailable. Please try again later.'
-                : payload?.message ?? SAFE_ERROR_MESSAGE
+                // A refusal because of attendance says why, wherever it happens.
+                : payload?.errors?.attendance?.[0] ?? payload?.message ?? SAFE_ERROR_MESSAGE
 
       throw new ApiError(message, {
         status,
@@ -217,12 +226,12 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { branding: { slug, display_name: 'Portal', tagline: null, logo_url: null, favicon_url: null, primary_color: null, support_email: null } }
     return request(`/public/agencies/${encodeURIComponent(slug)}/branding`)
   },
-  async signIn({ email, password, agencySlug }) {
+  async signIn({ email, password, agencySlug, code }) {
     if (AUTH_MODE === 'mock') {
       if (!password) throw new Error('Enter your password to continue.')
       return { user: mockUser(email) }
     }
-    return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, ...(agencySlug ? { agency_slug: agencySlug } : {}) }) })
+    return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, ...(agencySlug ? { agency_slug: agencySlug } : {}), ...(code ? { code } : {}) }) })
   },
   async requestPasswordReset(email) {
     if (AUTH_MODE === 'mock') return { message: 'If an account exists, we sent password reset instructions.' }
@@ -278,12 +287,13 @@ export const authService = {
     return request(`/admin/employees/${encodeURIComponent(id)}/photo`, { method: 'DELETE' })
   },
   // One document per request so each file shows its own progress and error.
-  async uploadEmployeeDocument(id, { file, type, expiresAt, onProgress, signal }) {
+  async uploadEmployeeDocument(id, { file, type, expiresAt, period, onProgress, signal }) {
     if (AUTH_MODE === 'mock') return { document: null, completeness: null }
     const form = new FormData()
     form.append('file', file, file.name)
     form.append('type', type)
     if (expiresAt) form.append('expires_at', expiresAt)
+    if (period) form.append('period', period)
     return uploadForm(`/admin/employees/${encodeURIComponent(id)}/documents`, form, { onProgress, signal })
   },
   async verifyEmployeeDocument(id, documentId, verified) {
@@ -296,6 +306,34 @@ export const authService = {
   },
   employeeDocumentUrl(id, documentId, { inline = false } = {}) {
     return `${API_URL}/admin/employees/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}${inline ? '?inline=1' : ''}`
+  },
+  async getEmployeeLetters(id) {
+    if (AUTH_MODE === 'mock') throw new ApiError('Letters need the real server.')
+    return request(`/admin/employees/${encodeURIComponent(id)}/letters`)
+  },
+  async saveEmployeeLetterDetails(id, details) {
+    if (AUTH_MODE === 'mock') throw new ApiError('Letters need the real server.')
+    return request(`/admin/employees/${encodeURIComponent(id)}/letters`, { method: 'PATCH', body: JSON.stringify(details) })
+  },
+  // The document comes back as a file, not JSON; a refusal (missing details, rate limit) is JSON.
+  async fetchEmployeeLetter(id, type, format, { inline = false } = {}) {
+    if (AUTH_MODE === 'mock') throw new ApiError('Letters need the real server.')
+    const path = `/admin/employees/${encodeURIComponent(id)}/letters/${type}/${format}${inline ? '?inline=1' : ''}`
+    let response
+    try {
+      response = await fetch(`${API_URL}${path}`, { credentials: 'include', headers: { Accept: 'application/json' } })
+    } catch {
+      throw new ApiError('Cannot connect to the server. Check your connection and try again.')
+    }
+    if (!response.ok) {
+      if (response.status === 401) notifyUnauthorized(path)
+      const body = await response.json().catch(() => null)
+      const message = response.status === 429
+        ? 'Too many documents in a short time. Please wait a minute and try again.'
+        : response.status >= 500 ? 'The document could not be made. Please try again later.' : body?.message ?? SAFE_ERROR_MESSAGE
+      throw new ApiError(message, { status: response.status })
+    }
+    return response.blob()
   },
   async getEmployeePublicProfile(id) {
     if (AUTH_MODE === 'mock') return { employee: null }
@@ -556,6 +594,386 @@ export const authService = {
   agencyContractDocumentUrl() {
     return `${API_URL}/agency/contract/document`
   },
+
+  // ---- Employee dashboard: requests, announcements, documents, team, own data, presence and notices. ----
+  // `scope` is 'employee' (my own) or 'admin' (everyone's).
+  async getMyHome() {
+    if (AUTH_MODE === 'mock') return { to_answer: { notices: 0, questions: 0, requests: 0, policies: 0 }, open_requests: [], announcements: [] }
+    return request('/my/home')
+  },
+  requestPath(scope, id) {
+    const base = scope === 'admin' ? '/admin/employee-requests' : '/my/requests'
+    return id ? `${base}/${encodeURIComponent(id)}` : base
+  },
+  async listEmployeeRequests(scope, filters = {}) {
+    const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value !== undefined)).toString()
+    return request(`${this.requestPath(scope)}${query ? `?${query}` : ''}`)
+  },
+  async getRequestOptions() {
+    return request('/my/requests/options')
+  },
+  async sendEmployeeRequest(data, files = []) {
+    return request('/my/requests', { method: 'POST', body: formWith(data, files) })
+  },
+  async getEmployeeRequest(scope, id) {
+    return request(this.requestPath(scope, id))
+  },
+  async replyEmployeeRequest(scope, id, body, files = []) {
+    return request(`${this.requestPath(scope, id)}/messages`, { method: 'POST', body: formWith({ body }, files) })
+  },
+  async cancelEmployeeRequest(id) {
+    return request(`${this.requestPath('employee', id)}/cancel`, { method: 'POST' })
+  },
+  async decideEmployeeRequest(id, status, note) {
+    return request(`${this.requestPath('admin', id)}/decision`, { method: 'POST', body: JSON.stringify({ status, note: note || null }) })
+  },
+  async assignEmployeeRequest(id, assigneeId) {
+    return request(`${this.requestPath('admin', id)}/assignee`, { method: 'PATCH', body: JSON.stringify({ assignee_id: assigneeId }) })
+  },
+  requestFileUrl(scope, id, fileId) {
+    return `${API_URL}${this.requestPath(scope, id)}/files/${encodeURIComponent(fileId)}`
+  },
+  async listAnnouncements(scope) {
+    return request(scope === 'admin' ? '/admin/announcements' : '/my/announcements')
+  },
+  async getAnnouncement(id) {
+    return request(`/admin/announcements/${encodeURIComponent(id)}`)
+  },
+  async publishAnnouncement(data) {
+    return request('/admin/announcements', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async archiveAnnouncement(id) {
+    return request(`/admin/announcements/${encodeURIComponent(id)}/archive`, { method: 'POST' })
+  },
+  async acknowledgeAnnouncement(id) {
+    return request(`/my/announcements/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' })
+  },
+  async listMyDocuments() {
+    return request('/my/documents')
+  },
+  myDocumentUrl(documentId) {
+    return `${API_URL}/my/documents/${encodeURIComponent(documentId)}/download`
+  },
+  async shareEmployeeDocument(id, documentId, shared) {
+    return request(`/admin/employees/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}/share`, { method: 'PATCH', body: JSON.stringify({ shared }) })
+  },
+  async getWorkStatus() {
+    return request('/my/status')
+  },
+  async setWorkStatus(data) {
+    return request('/my/status', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async clearWorkStatus() {
+    return request('/my/status', { method: 'DELETE' })
+  },
+  async getMyTeam() {
+    return request('/my/team')
+  },
+  async getMyData() {
+    return request('/my/data')
+  },
+  async getMyNotices() {
+    return request('/my/notices')
+  },
+  async explainPresence(id, explanation) {
+    return request(`/my/presence/${encodeURIComponent(id)}/explain`, { method: 'POST', body: JSON.stringify({ explanation }) })
+  },
+  async acknowledgeNotice(id) {
+    return request(`/my/notices/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' })
+  },
+  async replyNotice(scope, id, body) {
+    return request(`/${scope === 'admin' ? 'admin' : 'my'}/notices/${encodeURIComponent(id)}/replies`, { method: 'POST', body: JSON.stringify({ body }) })
+  },
+  // Without a status the server picks what matters in the current mode and says which it picked.
+  async listPresenceCases(status) {
+    return request(`/admin/presence/cases${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+  },
+  async decidePresenceCase(id, data) {
+    return request(`/admin/presence/cases/${encodeURIComponent(id)}/decision`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async listNotices() {
+    return request('/admin/notices')
+  },
+  async issueNotice(data) {
+    return request('/admin/notices', { method: 'POST', body: JSON.stringify(data) })
+  },
+
+  // ---- Attendance (employee self-service). The server clock is the only source of a punch time. ----
+  // Private reports. `scope` is 'employee' (reports I wrote) or 'admin' (reports sent to me).
+  privateReportPath(scope, id) {
+    const base = scope === 'admin' ? '/admin/private-reports' : '/my/private-reports'
+    return id ? `${base}/${encodeURIComponent(id)}` : base
+  },
+  async listPrivateReports(scope) {
+    return request(this.privateReportPath(scope))
+  },
+  async getPrivateReportOptions() {
+    return request('/my/private-reports/options')
+  },
+  async sendPrivateReport(data, files = []) {
+    const body = files.length ? formWith({ ...data, hide_name: data.hide_name ? 1 : 0 }, files) : JSON.stringify(data)
+    return request('/my/private-reports', { method: 'POST', body })
+  },
+  privateReportFileUrl(scope, id, fileId) {
+    return `${API_URL}${this.privateReportPath(scope, id)}/files/${encodeURIComponent(fileId)}`
+  },
+  async getPrivateReport(scope, id) {
+    return request(this.privateReportPath(scope, id))
+  },
+  async replyPrivateReport(scope, id, body, files = []) {
+    return request(`${this.privateReportPath(scope, id)}/messages`, { method: 'POST', body: files.length ? formWith({ body }, files) : JSON.stringify({ body }) })
+  },
+  async setPrivateReportStatus(id, status) {
+    return request(this.privateReportPath('admin', id), { method: 'PATCH', body: JSON.stringify({ status }) })
+  },
+  async getAttendanceToday() {
+    return request('/attendance/today')
+  },
+  // action: 'check-in' | 'check-out' | 'break/start' | 'break/end'. Repeating one is safe: the server answers with the current state.
+  // `extra` carries what the access rules asked for: { reason } outside the network, { day_note } at check-out.
+  async attendanceAction(action, extra = {}) {
+    return request(`/attendance/${action}`, { method: 'POST', body: JSON.stringify(extra) })
+  },
+  async getPunchChallenge(action) {
+    return request('/attendance/phone-challenge', { method: 'POST', body: JSON.stringify({ action }) })
+  },
+  async getMyPhones() {
+    return request('/attendance/phones')
+  },
+  async getPhoneSetupOptions(password) {
+    return request('/attendance/phones/options', { method: 'POST', body: JSON.stringify({ password }) })
+  },
+  async savePhone(data) {
+    return request('/attendance/phones', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async reportPhoneLost(id) {
+    return request(`/attendance/phones/${encodeURIComponent(id)}/lost`, { method: 'POST' })
+  },
+  async getComputerChallenge(action) {
+    return request('/attendance/computer-challenge', { method: 'POST', body: JSON.stringify({ action }) })
+  },
+  async getMyComputers() {
+    return request('/attendance/computers')
+  },
+  async getComputerSetupOptions(password) {
+    return request('/attendance/computers/options', { method: 'POST', body: JSON.stringify({ password }) })
+  },
+  async saveComputer(data) {
+    return request('/attendance/computers', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async removeComputer(id) {
+    return request(`/attendance/computers/${encodeURIComponent(id)}/lost`, { method: 'POST' })
+  },
+  async verifyComputer(data) {
+    return request('/attendance/computer/verify', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async listAccessPhones() {
+    return request('/admin/attendance/access/phones')
+  },
+  async approvePhone(id) {
+    return request(`/admin/attendance/access/phones/${encodeURIComponent(id)}/approve`, { method: 'POST' })
+  },
+  async revokePhone(id, reason) {
+    return request(`/admin/attendance/access/phones/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) })
+  },
+  async grantPhoneExemption(data) {
+    return request('/admin/attendance/access/exemptions', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async endPhoneExemption(id) {
+    return request(`/admin/attendance/access/exemptions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async listAttendanceDevices() {
+    return request('/attendance/devices')
+  },
+  async removeAttendanceDevice(id) {
+    return request(`/attendance/devices/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async getAttendanceDays({ from, to } = {}) {
+    const query = new URLSearchParams()
+    if (from) query.set('from', from)
+    if (to) query.set('to', to)
+    return request(`/attendance/days${query.size ? `?${query}` : ''}`)
+  },
+  async listAttendanceCorrections() {
+    return request('/attendance/corrections')
+  },
+  async requestAttendanceCorrection(data) {
+    return request('/attendance/corrections', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async cancelAttendanceCorrection(id) {
+    return request(`/attendance/corrections/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async getLeave(year) {
+    return request(`/attendance/leave${year ? `?year=${encodeURIComponent(year)}` : ''}`)
+  },
+  async requestLeave(data) {
+    return request('/attendance/leave', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async cancelLeave(id) {
+    return request(`/attendance/leave/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+
+  // ---- Attendance (administrators) ----
+  async getAdminAttendanceOverview(date) {
+    return request(`/admin/attendance/overview${date ? `?date=${encodeURIComponent(date)}` : ''}`)
+  },
+  async listAdminAttendanceEmployees() {
+    return request('/admin/attendance/employees')
+  },
+  async getAdminAttendanceMonth(employeeId, month) {
+    return request(`/admin/attendance/employees/${encodeURIComponent(employeeId)}${month ? `?month=${encodeURIComponent(month)}` : ''}`)
+  },
+  async listAdminAttendanceRecords(params = {}) {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') query.set(key, String(value)) })
+    return request(`/admin/attendance/records${query.size ? `?${query}` : ''}`)
+  },
+  async saveAdminAttendanceRecord(data) {
+    return request('/admin/attendance/records', { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async deleteAdminAttendanceRecord(data) {
+    return request('/admin/attendance/records', { method: 'DELETE', body: JSON.stringify(data) })
+  },
+  // Overtime and day-off work waiting for a decision.
+  async listAdminExtraHours(status) {
+    return request(`/admin/attendance/extra${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+  },
+  async reviewAdminExtraHours(id, decision, note) {
+    return request(`/admin/attendance/extra/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async listAdminAttendanceCorrections(status) {
+    return request(`/admin/attendance/corrections${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+  },
+  async reviewAdminAttendanceCorrection(id, decision, note, overwrite = false) {
+    return request(`/admin/attendance/corrections/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify(overwrite ? { note, overwrite: true } : { note }) })
+  },
+  async askToWorkOnLeave(leaveId, note) {
+    return request(`/attendance/leave/${encodeURIComponent(leaveId)}/work`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async decideLeaveWork(leaveId, decision, note) {
+    return request(`/admin/attendance/leave/${encodeURIComponent(leaveId)}/work/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async getMyPay() {
+    return request('/my/pay')
+  },
+  myInvoiceUrl(id) {
+    return `${API_URL}/my/pay/${encodeURIComponent(id)}/pdf`
+  },
+  async getMonthInvoices(month) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/invoices`)
+  },
+  async issueMonthInvoices(month, reviewed = []) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/invoices`, { method: 'POST', body: JSON.stringify({ reviewed }) })
+  },
+  adminInvoiceUrl(id) {
+    return `${API_URL}/admin/attendance/invoices/${encodeURIComponent(id)}/pdf`
+  },
+  async getAttendanceInsights() {
+    return request('/admin/attendance/insights')
+  },
+  async listAttendanceMonths() {
+    return request('/admin/attendance/months')
+  },
+  async closeAttendanceMonth(month) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/close`, { method: 'POST' })
+  },
+  async reopenAttendanceMonth(month, reason) {
+    return request(`/admin/attendance/months/${encodeURIComponent(month)}/reopen`, { method: 'POST', body: JSON.stringify({ reason }) })
+  },
+  attendanceMonthExportUrl(month, format) {
+    return `${API_URL}/admin/attendance/months/${encodeURIComponent(month)}/export/${format}`
+  },
+  async listAdminLeave(status) {
+    return request(`/admin/attendance/leave${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+  },
+  async reviewAdminLeave(id, decision, note) {
+    return request(`/admin/attendance/leave/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async cancelAdminLeave(id) {
+    return request(`/admin/attendance/leave/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async getAdminAllowances(year) {
+    return request(`/admin/attendance/allowances${year ? `?year=${encodeURIComponent(year)}` : ''}`)
+  },
+  async saveAdminAllowance(data) {
+    return request('/admin/attendance/allowances', { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async getAdminAttendanceSettings() {
+    return request('/admin/attendance/settings')
+  },
+  async saveAdminAttendanceSettings(data) {
+    return request('/admin/attendance/settings', { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async saveAdminHoliday(data) {
+    return request('/admin/attendance/holidays', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteAdminHoliday(id) {
+    return request(`/admin/attendance/holidays/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async saveAdminSchedule(employeeId, data) {
+    return request(`/admin/attendance/schedules/${encodeURIComponent(employeeId)}`, { method: 'PUT', body: JSON.stringify(data) })
+  },
+  // ---- Attendance access rules (administrators): policy groups, allowed networks, devices, review queue ----
+  async getAdminAccess() {
+    return request('/admin/attendance/access')
+  },
+  async setAdminAccessEnabled(enabled) {
+    return request('/admin/attendance/access/enabled', { method: 'PUT', body: JSON.stringify({ enabled }) })
+  },
+  async createAccessGroup(name) {
+    return request('/admin/attendance/access/groups', { method: 'POST', body: JSON.stringify({ name }) })
+  },
+  async updateAccessGroup(id, data) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async deleteAccessGroup(id) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async setAccessMembers(id, userIds) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(id)}/members`, { method: 'PUT', body: JSON.stringify({ user_ids: userIds }) })
+  },
+  async addAccessNetwork(groupId, data) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(groupId)}/networks`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  // `confirm` is only for the last network of a group that uses the network rule.
+  async deleteAccessNetwork(id, confirm = false) {
+    return request(`/admin/attendance/access/networks/${encodeURIComponent(id)}${confirm ? '?confirm=1' : ''}`, { method: 'DELETE' })
+  },
+  async getAccessPreview(groupId) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(groupId)}/preview`)
+  },
+  async testAccessIp(groupId, ip) {
+    return request(`/admin/attendance/access/groups/${encodeURIComponent(groupId)}/test`, { method: 'POST', body: JSON.stringify({ ip }) })
+  },
+  async listAccessReview(status = 'pending') {
+    return request(`/admin/attendance/access/review?status=${encodeURIComponent(status)}`)
+  },
+  async decideAccessReview(id, decision, note) {
+    return request(`/admin/attendance/access/review/${encodeURIComponent(id)}/${decision}`, { method: 'POST', body: JSON.stringify({ note }) })
+  },
+  async listAccessDevices({ pending } = {}) {
+    return request(`/admin/attendance/access/devices${pending ? '?pending=1' : ''}`)
+  },
+  async approveAccessDevice(id) {
+    return request(`/admin/attendance/access/devices/${encodeURIComponent(id)}/approve`, { method: 'POST', body: JSON.stringify({}) })
+  },
+  async revokeAccessDevice(id) {
+    return request(`/admin/attendance/access/devices/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async listAccessAudits() {
+    return request('/admin/attendance/access/audits')
+  },
+  async getAdminAttendanceReport({ from, to, userId } = {}) {
+    const query = new URLSearchParams({ from, to })
+    if (userId) query.set('user_id', String(userId))
+    return request(`/admin/attendance/report?${query}`)
+  },
+  // A link the browser can download (the session cookie goes with it).
+  adminAttendanceReportUrl({ from, to, userId, type = 'summary' }) {
+    const query = new URLSearchParams({ from, to, type, format: 'csv' })
+    if (userId) query.set('user_id', String(userId))
+    return `${API_URL}/admin/attendance/report?${query}`
+  },
   async uploadAgencyLogo(agencyId, file, { onProgress, signal } = {}) {
     if (AUTH_MODE === 'mock') return { logo_url: null }
     const form = new FormData()
@@ -621,7 +1039,7 @@ export const authService = {
   requestAttachmentUrl(id) {
     return `${API_URL}/agency/request-attachments/${encodeURIComponent(id)}/download`
   },
-  // Timeline review. `scope` is 'admin', 'employee' or 'agency' and picks the audience's own endpoints.
+  // Timeline review. `scope` is 'admin' or 'agency' and picks the audience's own endpoints; only admins schedule.
   async listTimelineReviews({ status, agency, search, page = 1, perPage = 25 } = {}) {
     if (AUTH_MODE === 'mock') return { reviews: [], pagination: { current_page: 1, last_page: 1, per_page: perPage, total: 0 }, summary: { pending: 0, overdue: 0 } }
     const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
@@ -634,12 +1052,8 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { pending: 0, overdue: 0 }
     return request('/admin/timeline-reviews/count')
   },
-  async listAwaitingTimelines() {
-    if (AUTH_MODE === 'mock') return { awaiting: [] }
-    return request('/work-items/awaiting-timeline')
-  },
   timelinePath(scope, id) {
-    const base = scope === 'admin' ? '/admin/projects' : scope === 'employee' ? '/work-items' : '/agency/projects'
+    const base = scope === 'admin' ? '/admin/projects' : '/agency/projects'
     return `${base}/${encodeURIComponent(id)}/timeline`
   },
   async getTimeline(scope, id) {
@@ -649,11 +1063,12 @@ export const authService = {
   async startTimelineReview(id) {
     return request(`${this.timelinePath('admin', id)}/start-review`, { method: 'POST' })
   },
-  async saveTimeline(scope, id, { days, dueDate, note }) {
-    return request(this.timelinePath(scope, id), { method: 'PATCH', body: JSON.stringify({ days, ...(dueDate ? { due_date: dueDate } : {}), ...(note ? { note } : {}) }) })
+  // `days` (the full list) and `tickets` ([{id, hours}], changed ones only) are saved together; either may be left out.
+  async saveTimeline(id, { days, dueDate, note, tickets }) {
+    return request(this.timelinePath('admin', id), { method: 'PATCH', body: JSON.stringify({ days, tickets, ...(dueDate ? { due_date: dueDate } : {}), ...(note ? { note } : {}) }) })
   },
-  async confirmTimeline(scope, id) {
-    return request(`${this.timelinePath(scope, id)}/confirm`, { method: 'POST' })
+  async confirmTimeline(id) {
+    return request(`${this.timelinePath('admin', id)}/confirm`, { method: 'POST' })
   },
   async requestTimelineChanges(id, message) {
     return request(`${this.timelinePath('admin', id)}/request-changes`, { method: 'POST', body: JSON.stringify({ message }) })
@@ -820,7 +1235,8 @@ export const authService = {
     return request(`/admin/browser-history/snapshots?${query.toString()}`)
   },
   workSnapshotUrl(id) {
-    return `/admin/browser-history/snapshots/${encodeURIComponent(id)}/image`
+    // Used directly as an <img> source, so it needs the API address; a bare path would ask the web app for it.
+    return `${API_URL}/admin/browser-history/snapshots/${encodeURIComponent(id)}/image`
   },
   async getBrowserHistoryEvents(filters = {}, { page = 1, perPage = 50 } = {}) {
     if (AUTH_MODE === 'mock') return { events: [], pagination: { current_page: 1, last_page: 1, per_page: perPage, total: 0 } }
@@ -911,6 +1327,17 @@ export const authService = {
     return request(`/agency/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) })
   },
   // The project's employee timeline (agency owners, own agency only).
+  // The agency owner's work history of their own employees: `section` is overview, browsing, snapshots or activity.
+  async getAgencyMonitoring(section, filters = {}) {
+    if (AUTH_MODE === 'mock') return { range: filters, snapshots_enabled: false, totals: { employees: 0, sharing: 0, active_seconds: 0, idle_seconds: 0, browsing_seconds: 0, pages: 0, snapshots: 0 }, employees: [], top_sites: [], latest_snapshots: [], visits: [], snapshots: [], events: [], pagination: { current_page: 1, last_page: 1, per_page: 50, total: 0 } }
+    const query = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => { if (value) query.set(key, String(value)) })
+    return request(`/agency/monitoring/${section}?${query}`)
+  },
+  agencySnapshotUrl(id) {
+    // Used directly as an <img> source, so it needs the API address.
+    return `${API_URL}/agency/monitoring/snapshots/${encodeURIComponent(id)}/image`
+  },
   async getProjectActivity(id, { eventType, page = 1 } = {}) {
     if (AUTH_MODE === 'mock') return { employee: { id: 0, name: '', photo_url: null }, project: { id, title: '' }, events: [], pagination: { current_page: 1, last_page: 1, per_page: 50, total: 0 } }
     const query = new URLSearchParams({ page: String(page) })
@@ -992,6 +1419,11 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { found: [] }
     return request('/support/scan-text', { method: 'POST', body: JSON.stringify({ text }) })
   },
+  // Open support tickets that may already say the same as the one being written. Creates nothing.
+  async findSimilarSupportTickets(body) {
+    if (AUTH_MODE === 'mock') return { similar: [] }
+    return request('/agency/support/similar', { method: 'POST', body: JSON.stringify(body) })
+  },
   async listSupportTickets(params = {}) {
     if (AUTH_MODE === 'mock') return { tickets: [], counts: {}, pagination: { current_page: 1, last_page: 1, total: 0 } }
     return request(`/agency/support/tickets?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null))}`)
@@ -1028,6 +1460,15 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { ticket: { ref } }
     return request(`/staff/tickets/${encodeURIComponent(ref)}/transition`, { method: 'POST', body: JSON.stringify(data) })
   },
+  async returnStaffTicket(ref, reason) {
+    if (AUTH_MODE === 'mock') return { message: '' }
+    return request(`/staff/tickets/${encodeURIComponent(ref)}/return`, { method: 'POST', body: JSON.stringify({ reason }) })
+  },
+  // Who on the staff suits a support ticket, by rules on the server. Assigns nothing.
+  async suggestAssignee(ref) {
+    if (AUTH_MODE === 'mock') return { suggestions: [], clear: false, message: 'Suggestions need the live server.', reviewer: null, reviewer_message: null, record: { decided: 0, accepted: 0 } }
+    return request(`/staff/tickets/${encodeURIComponent(ref)}/assignee-suggestion`, { method: 'POST' })
+  },
   async assignStaffTicket(ref, data) {
     if (AUTH_MODE === 'mock') return { ticket: { ref } }
     return request(`/staff/tickets/${encodeURIComponent(ref)}/assign`, { method: 'POST', body: JSON.stringify(data) })
@@ -1035,6 +1476,10 @@ export const authService = {
   async updateStaffTicket(ref, data) {
     if (AUTH_MODE === 'mock') return { ticket: { ref } }
     return request(`/staff/tickets/${encodeURIComponent(ref)}`, { method: 'PATCH', body: JSON.stringify(data) })
+  },
+  // The support copilot for our own staff: a summary or a draft reply. Sends nothing.
+  async askTicketCopilot(ref, mode) {
+    return request(`/staff/tickets/${encodeURIComponent(ref)}/copilot`, { method: 'POST', body: JSON.stringify({ mode }) })
   },
   async getStaffTicketTime(ref) {
     if (AUTH_MODE === 'mock') return { time: { entries: [], actual_minutes: 0, billable_minutes: 0, estimate_hours: null } }
@@ -1172,6 +1617,181 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { kpis: null }
     return request(`/staff/dashboard?${new URLSearchParams(Object.entries({ from, to }).filter(([, value]) => value))}`)
   },
+  async setStaffCapabilities(userId, capabilities) {
+    if (AUTH_MODE === 'mock') return { person: { id: userId, capabilities } }
+    return request(`/staff/people/${encodeURIComponent(userId)}/capabilities`, { method: 'PATCH', body: JSON.stringify({ capabilities }) })
+  },
+  // Team tasks: the internal team's own spaces, lists and tasks.
+  async getTeamSpaces() {
+    if (AUTH_MODE === 'mock') return { spaces: [], can_manage: false, kinds: [] }
+    return request('/team')
+  },
+  async getTeamPeople() {
+    if (AUTH_MODE === 'mock') return { people: [] }
+    return request('/team/people')
+  },
+  async createTeamSpace(space) {
+    return request('/team/spaces', { method: 'POST', body: JSON.stringify(space) })
+  },
+  async updateTeamSpace(id, changes) {
+    return request(`/team/spaces/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async getTeamSpace(id) {
+    return request(`/team/spaces/${encodeURIComponent(id)}`)
+  },
+  async createTeamList(spaceId, name) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`, { method: 'POST', body: JSON.stringify({ name }) })
+  },
+  async updateTeamList(id, changes) {
+    return request(`/team/lists/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async createTeamTask(listId, task) {
+    return request(`/team/lists/${encodeURIComponent(listId)}/tasks`, { method: 'POST', body: JSON.stringify(task) })
+  },
+  async getTeamTask(id) {
+    return request(`/team/tasks/${encodeURIComponent(id)}`)
+  },
+  async updateTeamTask(id, changes) {
+    return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async getTeamTrash(spaceId) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/trash`)
+  },
+  async restoreTeamTask(id) {
+    return request(`/team/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' })
+  },
+  async moveTeamTask(id, listId) {
+    return request(`/team/tasks/${encodeURIComponent(id)}/move`, { method: 'POST', body: JSON.stringify({ team_list_id: listId }) })
+  },
+  async deleteTeamTask(id) {
+    return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async getTeamDashboard({ period, date } = {}) {
+    if (AUTH_MODE === 'mock') return { me: null, sees_team: false, can_export: false, my_tasks: { overdue: [], today: [], week: [], later: [], none: [] }, quick_lists: [], working_now: [], progress: [], workload: [], hours: { key: 'week', from: '', to: '', total_minutes: 0, people: [], lists: [] } }
+    return request(`/team/dashboard?${historyQuery({ period, date })}`)
+  },
+  async getTeamPerson(id, { period, date } = {}) {
+    return request(`/team/people/${encodeURIComponent(id)}?${historyQuery({ period, date })}`)
+  },
+  teamHoursCsvUrl({ period, date } = {}) {
+    return `${API_URL}/team/hours/export?${historyQuery({ period, date })}`
+  },
+  async startTeamTimer(taskId) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/time/start`, { method: 'POST' })
+  },
+  async logTeamTime(taskId, { entryDate, minutes, note }) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/time`, { method: 'POST', body: JSON.stringify({ entry_date: entryDate, minutes, note: note || null }) })
+  },
+  async addTeamChecklistItem(taskId, title) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/checklist`, { method: 'POST', body: JSON.stringify({ title }) })
+  },
+  async updateTeamChecklistItem(id, changes) {
+    return request(`/team/checklist/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async deleteTeamChecklistItem(id) {
+    return request(`/team/checklist/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async addTeamComment(taskId, body) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/comments`, { method: 'POST', body: JSON.stringify({ body }) })
+  },
+  async deleteTeamComment(id) {
+    return request(`/team/comments/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async uploadTeamFiles(taskId, files) {
+    const form = new FormData()
+    files.forEach((file) => form.append('files[]', file, file.name))
+    return uploadForm(`/team/tasks/${encodeURIComponent(taskId)}/files`, form)
+  },
+  async deleteTeamFile(id) {
+    return request(`/team/files/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  teamFileUrl(id) {
+    return `${API_URL}/team/files/${encodeURIComponent(id)}`
+  },
+  teamTasksCsvUrl(spaceId) {
+    return `${API_URL}/team/spaces/${encodeURIComponent(spaceId)}/export`
+  },
+  async addTeamStatus(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/statuses`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteTeamStatus(id) {
+    return request(`/team/statuses/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async addTeamField(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/fields`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteTeamField(id) {
+    return request(`/team/fields/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async addTeamAutomation(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/automations`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteTeamAutomation(id) {
+    return request(`/team/automations/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async saveTeamTemplate(taskId, name) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/template`, { method: 'POST', body: JSON.stringify({ name }) })
+  },
+  async deleteTeamTemplate(id) {
+    return request(`/team/templates/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async useTeamTemplate(listId, data) {
+    return request(`/team/lists/${encodeURIComponent(listId)}/from-template`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async addTeamWait(taskId, otherId) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/waits`, { method: 'POST', body: JSON.stringify({ task_id: otherId }) })
+  },
+  async removeTeamWait(taskId, otherId) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/waits/${encodeURIComponent(otherId)}`, { method: 'DELETE' })
+  },
+  async getAgencyAds() {
+    return request('/agency/ads')
+  },
+  async createAgencyAdAccount(data) {
+    return request('/agency/ads/accounts', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async setAgencyAdAccess(id, status) {
+    return request(`/agency/ads/accounts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ access_status: status }) })
+  },
+  async getStaffAds() {
+    return request('/staff/ads')
+  },
+  async createStaffAdAccount(data) {
+    return request('/staff/ads/accounts', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async updateStaffAdAccount(id, data) {
+    return request(`/staff/ads/accounts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) })
+  },
+  async saveAdReport(accountId, month, data) {
+    return request(`/staff/ads/accounts/${encodeURIComponent(accountId)}/reports/${encodeURIComponent(month)}`, { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async publishAdReport(id) {
+    return request(`/staff/ads/reports/${encodeURIComponent(id)}/publish`, { method: 'POST' })
+  },
+  async makeAdMonthlyTasks(accountId, listId) {
+    return request(`/staff/ads/accounts/${encodeURIComponent(accountId)}/monthly-tasks`, { method: 'POST', body: JSON.stringify({ list_id: listId }) })
+  },
+  async getTwoFactor() {
+    return request('/auth/two-factor')
+  },
+  async startTwoFactor(password) {
+    return request('/auth/two-factor', { method: 'POST', body: JSON.stringify({ password }) })
+  },
+  async confirmTwoFactor(code) {
+    return request('/auth/two-factor/confirm', { method: 'POST', body: JSON.stringify({ code }) })
+  },
+  async stopTwoFactor(password, code) {
+    return request('/auth/two-factor', { method: 'DELETE', body: JSON.stringify({ password, code }) })
+  },
+  async createTeamKind(name) {
+    return request('/team/kinds', { method: 'POST', body: JSON.stringify({ name }) })
+  },
+  async updateTeamKind(id, name) {
+    return request(`/team/kinds/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+  },
+  async deleteTeamKind(id) {
+    return request(`/team/kinds/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
   async listStaffPeople() {
     if (AUTH_MODE === 'mock') return { people: [] }
     return request('/staff/people')
@@ -1186,9 +1806,59 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { templates: [] }
     return request('/agency/ticket-templates')
   },
+  // The tickets that need the agency today, by rules on the server (no AI).
+  async getDailySummary() {
+    if (AUTH_MODE === 'mock') return { total: 0, headline: 'All clear: nothing needs you right now.', sections: [] }
+    return request('/agency/daily-summary')
+  },
+  // "Write the update for my client": whether it is offered, and a draft from a project's real facts. Sends nothing.
+  async getProjectUpdateStatus() {
+    if (AUTH_MODE === 'mock') return { available: false }
+    return request('/agency/project-update')
+  },
+  async writeProjectUpdate(projectId) {
+    return request(`/agency/project-update/${projectId}`, { method: 'POST' })
+  },
+  // The owner's own switch for the AI helpers, and a plain list of what is sent when they are on.
+  async getAiSettings() {
+    if (AUTH_MODE === 'mock') return { available: false, enabled: false, sent: [], never: [] }
+    return request('/agency/ai-settings')
+  },
+  async saveAiSettings(enabled) {
+    return request('/agency/ai-settings', { method: 'PUT', body: JSON.stringify({ enabled }) })
+  },
+  // How the ticket helpers have done for the owner's agency (counts only).
+  async getHelperReport() {
+    if (AUTH_MODE === 'mock') return { days: 30, projects: { decided: 0, accepted: 0, rate: null }, drafts: { used: 0, unchanged: 0, changed: {} }, uses: [], has_data: false }
+    return request('/agency/helper-report')
+  },
+  // Which open project (and so which person) suits a ticket being written. Creates nothing.
+  async suggestTicketProject(data) {
+    if (AUTH_MODE === 'mock') return { suggestions: [], clear: false, message: 'Suggestions need the live server.', work_type: null, priority: 'normal' }
+    return request('/agency/ticket-suggestions', { method: 'POST', body: JSON.stringify(data) })
+  },
+  // The AI helper that drafts a ticket's text: whether it is offered here, and one draft. Neither creates a ticket.
+  async getTicketDraftStatus() {
+    if (AUTH_MODE === 'mock') return { available: false, test_mode: false }
+    return request('/agency/ticket-draft')
+  },
+  // "Paste an email, get the work": ticket drafts to look at from a client's email. Creates no ticket.
+  async ticketsFromEmail(email) {
+    if (AUTH_MODE === 'mock') return { tickets: [], message: 'The helper needs the live server.', reused: false }
+    return request('/agency/ticket-draft/email', { method: 'POST', body: JSON.stringify({ email }) })
+  },
+  async draftTicket(data) {
+    if (AUTH_MODE === 'mock') return { draft: null, message: 'The helper needs the live server.', test_mode: false }
+    return request('/agency/ticket-draft', { method: 'POST', body: JSON.stringify(data) })
+  },
   async duplicateTicket(projectId, ticketId, data = {}) {
     if (AUTH_MODE === 'mock') return { ticket: { id: Date.now() } }
     return request(`/agency/projects/${encodeURIComponent(projectId)}/tickets/${encodeURIComponent(ticketId)}/duplicate`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  // Give a ticket to another employee: moves it to that employee's project (workItemId).
+  async assignTicket(ticketId, workItemId) {
+    if (AUTH_MODE === 'mock') return { ticket: { id: ticketId, work_item_id: workItemId } }
+    return request(`/agency/tickets/${encodeURIComponent(ticketId)}/assign`, { method: 'POST', body: JSON.stringify({ work_item_id: workItemId }) })
   },
   async updateTicketDelivery(id, data) {
     if (AUTH_MODE === 'mock') return { work_order: { delivery: data } }
@@ -1303,6 +1973,15 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { summary: { count: 0 }, per_agency: [], feedback: [] }
     return request(`/admin/employees/${encodeURIComponent(employeeId)}/feedback`)
   },
+  async getCompanyFeedbackForm() {
+    return request('/admin/company-feedback/form')
+  },
+  async createCompanyFeedback(employeeId, data) {
+    return request(`/admin/employees/${encodeURIComponent(employeeId)}/feedback`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async updateCompanyFeedback(id, data) {
+    return request(`/admin/company-feedback/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) })
+  },
   async removeFeedback(id, reason) {
     if (AUTH_MODE === 'mock') return { feedback: { id } }
     return request(`/admin/feedback/${encodeURIComponent(id)}`, { method: 'DELETE', body: JSON.stringify({ reason }) })
@@ -1325,6 +2004,82 @@ export const authService = {
     return request('/work-items/mine')
   },
   // In-app assistant: the signed-in role's preset questions ({ categories }) and their answers from live data.
+  // The away desk (rules only, no AI): a client's own conversation, or the owner's inbox, settings and replies.
+  async getDesk() {
+    if (AUTH_MODE === 'mock') return { enabled: false, away: false, team: 'Your agency', retention_days: 90, starters: [], messages: [] }
+    return request('/agency/desk')
+  },
+  async sendDeskMessage(message) {
+    return request('/agency/desk/messages', { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  async getDeskInbox() {
+    if (AUTH_MODE === 'mock') return { settings: { enabled: false, away_now: false, email_urgent: false, work_days: [1, 2, 3, 4, 5], work_start: '09:00', work_end: '18:00', timezone: 'UTC', saved: false, away: false }, report: { waiting: 0, urgent: 0, messages_24h: 0, answered_24h: 0 }, threads: [] }
+    return request('/agency/desk/inbox')
+  },
+  async getDeskThread(id) {
+    return request(`/agency/desk/threads/${id}`)
+  },
+  async replyDeskThread(id, message) {
+    return request(`/agency/desk/threads/${id}/reply`, { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  // Employee performance reviews (administrators only; off unless switched on on the server).
+  async listPerformance(period) {
+    return request(`/admin/performance?period=${encodeURIComponent(period)}`)
+  },
+  async getPerformance(id, period) {
+    return request(`/admin/performance/${id}?period=${encodeURIComponent(period)}`)
+  },
+  async draftPerformanceReview(id, period) {
+    return request(`/admin/performance/${id}/draft?period=${encodeURIComponent(period)}`, { method: 'POST' })
+  },
+  async savePerformanceReview(id, period, body) {
+    return request(`/admin/performance/${id}/review?period=${encodeURIComponent(period)}`, { method: 'PUT', body: JSON.stringify(body) })
+  },
+  async publishPerformanceReview(id, period, rating) {
+    return request(`/admin/performance/${id}/publish?period=${encodeURIComponent(period)}`, { method: 'POST', body: JSON.stringify({ rating }) })
+  },
+  async decideBonus(id, period, decision, note = null) {
+    return request(`/admin/performance/${id}/bonus-decision?period=${encodeURIComponent(period)}`, { method: 'POST', body: JSON.stringify({ decision, note }) })
+  },
+  // How many AI uses a day an agency's plan includes; null means the general limit (administrators only).
+  async setAgencyAiLimit(agencyId, limit) {
+    return request(`/admin/agencies/${agencyId}/ai-limit`, { method: 'PATCH', body: JSON.stringify({ limit }) })
+  },
+  // The assistant's typed messages and their ratings (administrators only).
+  async getAssistantTurns(filter = 'all') {
+    return request(`/admin/assistant-turns?filter=${encodeURIComponent(filter)}`)
+  },
+  // Agencies that need a look, with the reasons (administrators only).
+  async getAgencyHealth() {
+    return request('/admin/agency-health')
+  },
+  // The on-call rota of our own team (administrators only).
+  async getOnCall() {
+    return request('/admin/on-call')
+  },
+  async addOnCallShift(body) {
+    return request('/admin/on-call/shifts', { method: 'POST', body: JSON.stringify(body) })
+  },
+  async removeOnCallShift(id) {
+    return request(`/admin/on-call/shifts/${id}`, { method: 'DELETE' })
+  },
+  // "Ask support about this": what the support form would start with, then the owner's checked version sent as a ticket.
+  async getDeskSupportDraft(id) {
+    return request(`/agency/desk/threads/${id}/support-draft`)
+  },
+  async askSupportAboutDeskThread(id, body) {
+    return request(`/agency/desk/threads/${id}/ask-support`, { method: 'POST', body: JSON.stringify(body) })
+  },
+  // A draft reply for the owner to read and change: one AI use per press, and nothing is sent to the client.
+  async suggestDeskReply(id) {
+    return request(`/agency/desk/threads/${id}/suggest-reply`, { method: 'POST' })
+  },
+  async finishDeskThread(id) {
+    return request(`/agency/desk/threads/${id}/done`, { method: 'POST' })
+  },
+  async saveDeskSettings(settings) {
+    return request('/agency/desk/settings', { method: 'PUT', body: JSON.stringify(settings) })
+  },
   async getAssistantQuestions() {
     if (AUTH_MODE === 'mock') return { categories: [] }
     return request('/assistant/questions')
@@ -1332,6 +2087,28 @@ export const authService = {
   async askAssistant(questionKey, params = {}) {
     if (AUTH_MODE === 'mock') return { question_key: questionKey, title: '', generated_at: new Date().toISOString(), blocks: [], empty_message: 'The assistant needs the API.' }
     return request('/assistant/ask', { method: 'POST', body: JSON.stringify({ question_key: questionKey, params }) })
+  },
+  async sendAssistantMessage(message) {
+    if (AUTH_MODE === 'mock') return { understood: true, answer: null, reply: 'The assistant needs the API.', suggestions: [] }
+    return request('/assistant/chat', { method: 'POST', body: JSON.stringify({ message }) })
+  },
+  async rateAssistantTurn(turn, rating) {
+    if (AUTH_MODE === 'mock') return { rating: rating === 'none' ? null : rating }
+    return request(`/assistant/turns/${turn}/feedback`, { method: 'POST', body: JSON.stringify({ rating }) })
+  },
+  async getAssistantAiStatus() {
+    if (AUTH_MODE === 'mock') return { available: false, test_mode: false, usage: null }
+    return request('/assistant/chat/ai')
+  },
+  // The AI conversation, only where the server says it is on: one AI use for a message the rules cannot answer exactly.
+  async talkToAssistant(body) {
+    if (AUTH_MODE === 'mock') return { understood: true, answer: null, answers: [], reply: 'The assistant needs the API.', suggestions: [], flow: null, notice: null }
+    return request('/assistant/talk', { method: 'POST', body: JSON.stringify(body) })
+  },
+  // One AI use: call it only when the person presses the button.
+  async askAssistantAi(message) {
+    if (AUTH_MODE === 'mock') return { understood: false, answer: null, reply: 'The assistant needs the API.', suggestions: [] }
+    return request('/assistant/chat/ai', { method: 'POST', body: JSON.stringify({ message }) })
   },
   // Reports: computed in SQL, scoped by authenticated user.
   async getReport(scope, type, params = {}) {

@@ -7,7 +7,7 @@ import { plannedRange } from '../queueFormat'
 import { DEFAULT_CAPACITY } from '../../../lib/constants'
 
 /** The employee's own queue, read-only: what is on now, what is next and when they are free. No prices, ever. */
-export function MyQueueSection({ queue: given }) {
+export function MyQueueSection({ queue: given, compact = false }) {
   const load = useCallback(() => (given ? Promise.resolve(given) : authService.getMyQueue()), [given])
   const { data, error, isLoading } = useAsync(load)
   const queue = given ?? data
@@ -18,7 +18,7 @@ export function MyQueueSection({ queue: given }) {
   const now = queue.now
   const capacity = queue.capacity ?? {}
   return (
-    <Card className="queue-card my-queue" title="My queue" description="The order your projects will be worked on. Your agency sets it.">
+    <Card className="queue-card my-queue" title="My queue" description={compact ? undefined : 'The order your projects will be worked on. Your agency sets it.'}>
       <section aria-label="Now working on">
         <h3 className="queue-section-title">Now</h3>
         {!now && <p className="queue-muted">Nothing in progress right now.</p>}
@@ -26,7 +26,9 @@ export function MyQueueSection({ queue: given }) {
           <div className="queue-now-body">
             <strong>{now.ticket_key ? `${now.ticket_key} · ` : ''}{now.title}</strong>
             <span className="queue-muted">{now.project_title} · started {now.started_at ? formatDateTime(now.started_at) : 'recently'}</span>
-            <CapacityBar used={now.hours_logged ?? 0} budget={now.hours_estimated || 1} label="logged" ariaLabel={`Progress on ${now.title}`} />
+            {now.hours_estimated > 0
+              ? <CapacityBar used={now.hours_logged ?? 0} budget={now.hours_estimated} label="logged" ariaLabel={`Progress on ${now.title}`} />
+              : <span className="queue-muted">{now.hours_logged ?? 0} h logged · no estimate</span>}
           </div>
         )}
         {now?.kind === 'scheduled' && <div className="queue-now-body"><strong>{now.title}</strong><span className="queue-muted">Scheduled for today · {now.hours_estimated} h</span></div>}
@@ -40,7 +42,7 @@ export function MyQueueSection({ queue: given }) {
                 <span className="queue-item-number" aria-hidden="true">{index + 1}</span>
                 <div className="queue-item-main">
                   <strong>{item.title}</strong>
-                  <span className="queue-muted">{item.estimated_hours} h · {plannedRange(item.planned_start, item.planned_end)} · due {formatDate(item.due_date)}</span>
+                  <span className="queue-muted">{item.planned_hours ?? item.estimated_hours} h · {plannedRange(item.planned_start, item.planned_end)} · due {formatDate(item.due_date)}</span>
                   {!item.fits && <Badge variant="warning">May finish after its due date</Badge>}
                 </div>
               </li>

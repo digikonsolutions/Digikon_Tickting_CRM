@@ -23,5 +23,6 @@ export function SlaIndicator({ clock, kind = 'response' }) {
     met: { icon: 'check', tone: 'done', text: `${name} met` },
   }[clock.state] ?? { icon: 'info', tone: 'ok', text: name }
 
-  return <span className={`sup-sla sup-sla-${view.tone}`} role="status"><Icon name={view.icon} size={14} /><span>{view.text}</span></span>
+  // Not a live region: a queue shows many of these, and a screen reader would announce every one.
+  return <span className={`sup-sla sup-sla-${view.tone}`}><Icon name={view.icon} size={14} /><span>{view.text}</span></span>
 }

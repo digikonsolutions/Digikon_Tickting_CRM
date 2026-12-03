@@ -20,7 +20,7 @@ class TicketQa
     /** The lists that suit a ticket: its service's list plus the regression list for bugs. @return list<string> */
     public static function listsFor(Ticket $ticket): array
     {
-        $byService = ['ghl' => ['ghl_crm', 'ghl_workflows'], 'ai' => ['ai_agent'], 'website_funnel' => ['website_funnel'], 'n8n_api' => ['integration']];
+        $byService = ['ghl' => ['ghl_crm', 'ghl_workflows'], 'ai' => ['ai_agent'], 'website_funnel' => ['website_funnel'], 'web' => ['website_funnel'], 'n8n_api' => ['integration']];
         $lists = $byService[$ticket->service] ?? [];
         if ($ticket->type === 'workflow_automation' && ! in_array('ghl_workflows', $lists, true)) {
             $lists[] = 'ghl_workflows';
@@ -48,6 +48,8 @@ class TicketQa
         abort_unless($ticket->status === 'qa', 422, 'This ticket is not waiting for QA.');
         abort_unless(StaffCapability::has($actor, 'qa'), 403, 'Only QA can record a QA result.');
         abort_if($ticket->reviewer_id !== null && $ticket->reviewer_id !== $actor->id && ! StaffCapability::has($actor, 'delivery_manager'), 403, 'This ticket is assigned to another reviewer.');
+        // On a critical ticket the builder checks their own work only when an admin named them reviewer with a reason.
+        abort_if($ticket->priority === 'urgent' && $ticket->assigned_to_id === $actor->id && $ticket->reviewer_id !== $actor->id, 403, 'On a critical ticket someone other than the builder records the QA result.');
         $items = $data['items'];
         $failed = collect($items)->contains(fn (array $i): bool => $i['result'] === 'fail');
         $note = trim((string) ($data['note'] ?? ''));

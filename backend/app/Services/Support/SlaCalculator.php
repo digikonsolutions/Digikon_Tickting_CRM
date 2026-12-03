@@ -18,9 +18,9 @@ class SlaCalculator
      */
     public function __construct(
         private string $timezone = 'Asia/Karachi',
-        private array $days = [1, 2, 3, 4, 5],
-        private string $start = '09:00',
-        private string $end = '18:00',
+        private array $days = [1, 2, 3, 4, 5, 6],
+        private string $start = '10:00',
+        private string $end = '17:00',
         private array $holidays = [],
     ) {}
 
@@ -28,9 +28,9 @@ class SlaCalculator
     {
         return new self(
             (string) config('support.timezone', 'Asia/Karachi'),
-            (array) config('support.hours.days', [1, 2, 3, 4, 5]),
-            (string) config('support.hours.start', '09:00'),
-            (string) config('support.hours.end', '18:00'),
+            (array) config('support.hours.days', [1, 2, 3, 4, 5, 6]),
+            (string) config('support.hours.start', '10:00'),
+            (string) config('support.hours.end', '17:00'),
             (array) config('support.holidays', []),
         );
     }

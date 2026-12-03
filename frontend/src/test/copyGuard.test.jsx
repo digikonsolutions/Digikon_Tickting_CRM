@@ -5,7 +5,7 @@ import { BrandingProvider } from '../branding/BrandingProvider'
 import { ToastProvider } from '../components/ui'
 
 // What an agency owner or client reads must never mention the platform, the admin side, other agencies or a shared pool.
-const FORBIDDEN = /clienthub|administrator|\badmin\b|shared|another agency|other agency|\bplatform\b|specialist/i
+const FORBIDDEN = /digikon|administrator|\badmin\b|shared|another agency|other agency|\bplatform\b|specialist/i
 
 const mocks = vi.hoisted(() => {
   const dashboard = {
@@ -56,6 +56,18 @@ const mocks = vi.hoisted(() => {
     listRushRequests: () => Promise.resolve({ rush_requests: rushFixture }),
     getRushRequest: () => Promise.resolve({ rush_request: { ...rushFixture[0], impact: { fits: true, requires_confirmation: true, new_project: { planned_start: '2026-12-08', planned_end: '2026-12-08', due_date: '2026-12-10', slips_by_days: 0 }, affected: [{ work_item_id: 12, title: 'Landing page', due_date: '2026-12-10', planned_end: '2026-12-11', slips_by_days: 1 }] } } }),
     getAgencyBranding: () => Promise.resolve({ branding: null }),
+    // One employee who has accepted the work notice and one who has not, so every label of the work history shows.
+    getAgencyMonitoring: () => Promise.resolve({
+      range: { from: '2026-11-20', to: '2026-11-26' }, snapshots_enabled: true,
+      totals: { employees: 2, sharing: 1, active_seconds: 3600, idle_seconds: 60, browsing_seconds: 600, pages: 3, snapshots: 1 },
+      employees: [
+        { id: 5, name: 'Sam Team', photo_url: null, shared_since: '2026-11-20T09:00:00Z', active_seconds: 3600, idle_seconds: 60, browsing_seconds: 600, pages: 3, snapshots: 1, last_activity_at: '2026-11-23T06:00:00Z' },
+        { id: 6, name: 'Pat Team', photo_url: null, shared_since: null, active_seconds: 0, idle_seconds: 0, browsing_seconds: 0, pages: 0, snapshots: 0, last_activity_at: null },
+      ],
+      top_sites: [{ domain: 'app.gohighlevel.com', visits: 3, seconds: 600 }],
+      latest_snapshots: [{ id: 1, captured_at: '2026-11-23T06:00:00Z', domain: 'app.gohighlevel.com', title: 'Workflows', employee: { id: 5, name: 'Sam Team' }, ticket: null }],
+    }),
+    agencySnapshotUrl: () => '#',
     agencyContractDocumentUrl: () => '#',
     requestAttachmentUrl: () => '#',
   }
@@ -81,6 +93,7 @@ async function visible(element) {
 const PAGES = [
   ['dashboard (owner)', async () => (await import('../features/dashboard/pages/roles/agency/AgencyDashboard')).AgencyDashboard, 'agency_owner'],
   ['dashboard (client)', async () => (await import('../features/dashboard/pages/roles/agency/AgencyDashboard')).AgencyDashboard, 'agency_client'],
+  ['work history (owner)', async () => (await import('../features/history/pages/AgencyWorkHistoryPage')).AgencyWorkHistoryPage, 'agency_owner'],
   ['employees (owner)', async () => (await import('../features/agency/pages/AgencyEmployeesPage')).AgencyEmployeesPage, 'agency_owner'],
   ['employees (client)', async () => (await import('../features/agency/pages/AgencyEmployeesPage')).AgencyEmployeesPage, 'agency_client'],
   ['directory', async () => (await import('../features/agency/pages/AgencyDirectoryPage')).AgencyDirectoryPage, 'agency_owner'],
@@ -138,7 +151,7 @@ describe('agency-facing copy', () => {
   })
 
   it('the pattern itself catches the words it is meant to catch', () => {
-    for (const bad of ['Welcome to ClientHub', 'Ask your Administrator', 'a Shared employee', 'another agency', 'the platform team', 'Specialists']) {
+    for (const bad of ['Welcome to Digikon', 'Ask your Administrator', 'a Shared employee', 'another agency', 'the platform team', 'Specialists']) {
       expect(bad).toMatch(FORBIDDEN)
     }
     for (const good of ['Request an employee', 'Northwind Support', 'Team member', 'Your account manager']) {

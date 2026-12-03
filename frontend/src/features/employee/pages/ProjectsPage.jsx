@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CapacityBar, Card, EmptyState, PageHeader, ProjectStatusBadge } from '../../../components/ui'
-import { formatDate, formatHours } from '../../../lib/format'
+import { formatDate, formatHoursOf } from '../../../lib/format'
 import { daysLeftLabel, OPEN_PROJECT, projectSummary } from '../workspace'
 import { useWorkspace } from '../useWorkspace'
 
@@ -18,9 +18,9 @@ function ProjectRow({ project }) {
       <dl className="ew-facts">
         <div><dt>Due</dt><dd>{formatDate(project.due_date)}{left && <span className={summary.daysLeft < 0 ? ' ew-late' : ''}> · {left}</span>}</dd></div>
         <div><dt>Tickets</dt><dd>{summary.ticketsTotal ? `${summary.ticketsDone} of ${summary.ticketsTotal} done` : 'No tickets'}</dd></div>
-        <div><dt>Hours</dt><dd>{formatHours(summary.hoursLogged)} logged of {formatHours(summary.hoursEstimated)}</dd></div>
+        <div><dt>Hours</dt><dd>{formatHoursOf(summary.hoursLogged, summary.hoursEstimated, { between: ' logged of ' })}</dd></div>
       </dl>
-      <CapacityBar used={summary.hoursLogged} budget={summary.hoursEstimated || 1} showRemaining={false} ariaLabel={`${project.title}: hours logged of estimated`} />
+      {summary.hoursEstimated > 0 && <CapacityBar used={summary.hoursLogged} budget={summary.hoursEstimated} showRemaining={false} ariaLabel={`${project.title}: hours logged of estimated`} />}
     </li>
   )
 }
@@ -33,7 +33,7 @@ export function ProjectsPage() {
 
   return (
     <section className="page ew-page">
-      <PageHeader eyebrow="Employee" title="Projects" subtitle="Projects assigned to you, with tickets, hours and time left." />
+      <PageHeader eyebrow="My work" title="Projects" subtitle="Projects assigned to you, with tickets, hours and time left." />
       {workspace.projects.length === 0 && <EmptyState title="No projects yet">Projects assigned to you will appear here.</EmptyState>}
       {open.length > 0 && (
         <section className="ew-section" aria-label="Open projects">

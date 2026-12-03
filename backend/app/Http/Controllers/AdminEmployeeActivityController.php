@@ -200,7 +200,9 @@ class AdminEmployeeActivityController extends Controller
         }
 
         // Hours logged through time tracking.
+        // Internal team time is the company's own: an agency never sees it, even from its dedicated employee.
         $logged = DB::table('time_entries')->where('user_id', $employee->id)->whereNull('deleted_at')->whereNotNull('minutes')
+            ->when($request->user()->role !== Role::Admin, fn ($q) => $q->whereNull('team_task_id'))
             ->whereDate('entry_date', '>=', $fromDate)->whereDate('entry_date', '<=', $toDate)
             ->selectRaw('entry_date AS day, SUM(minutes) AS minutes')->groupBy('entry_date')->pluck('minutes', 'day');
 

@@ -6,12 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Everything ClientHub knows about an employee beyond the login account. Most of it is admin-only;
+ * Everything Digikon knows about an employee beyond the login account. Most of it is admin-only;
  * the fields agency users may see are whitelisted in App\Http\Resources\PublicEmployeeProfileResource.
  */
 class EmployeeProfile extends Model
 {
-    public const DEPARTMENTS = ['ghl', 'web', 'software', 'design', 'qa', 'other'];
+    public const DEPARTMENTS = ['ghl', 'web', 'ads', 'software', 'design', 'qa', 'other'];
     public const AVAILABILITY = ['available', 'partial', 'unavailable'];
     public const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contract'];
     public const EMPLOYMENT_STATUSES = ['probation', 'active', 'notice', 'left'];

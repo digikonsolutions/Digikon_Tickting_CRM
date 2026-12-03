@@ -62,6 +62,9 @@ test('a managed address wins over a typed one', () => {
   assert.equal(effectiveApiBase({ apiBase: 'http://localhost:8000/api' }, { apiBase: 'https://api.example.com/api' }), 'https://api.example.com/api')
   assert.equal(effectiveApiBase({ apiBase: 'https://typed.example.com/api' }, {}), 'https://typed.example.com/api')
   assert.equal(effectiveApiBase({}, undefined), '')
+  // A production build carries the address: typed values are ignored, company policy still wins.
+  assert.equal(effectiveApiBase({ apiBase: 'https://typed.example.com/api' }, {}, 'https://built.example.com/api'), 'https://built.example.com/api')
+  assert.equal(effectiveApiBase({}, { apiBase: 'https://policy.example.com/api' }, 'https://built.example.com/api'), 'https://policy.example.com/api')
 })
 
 function fetchWith(status) {

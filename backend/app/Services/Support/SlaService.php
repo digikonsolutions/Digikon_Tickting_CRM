@@ -83,13 +83,25 @@ class SlaService
         ]);
     }
 
-    /** A new priority means new targets, counted from the moment the ticket was created. */
+    /**
+     * A new priority means new targets, counted from when the clock started. Time given back by earlier waits is kept, and
+     * a clock that is paused stays paused with the new time left.
+     */
     public function reprioritize(Ticket $ticket): void
     {
         $targets = $this->targets($ticket->priority);
         foreach ($this->running($ticket) as $clock) {
-            $started = CarbonImmutable::instance($clock->started_at);
-            $clock->update(['target_minutes' => $targets[$clock->kind], 'due_at' => $this->calendar->addBusinessMinutes($started, $targets[$clock->kind]), 'at_risk_at' => null, 'breached_at' => null, 'paused_at' => null, 'remaining_minutes' => null]);
+            $target = $targets[$clock->kind];
+            $changes = ['target_minutes' => $target, 'at_risk_at' => null, 'breached_at' => null];
+            if ($clock->paused_at !== null) {
+                $left = max(0, $target - (int) $clock->target_minutes + (int) $clock->remaining_minutes);
+                $changes += ['remaining_minutes' => $left, 'due_at' => $this->calendar->addBusinessMinutes($clock->paused_at, $left)];
+            } else {
+                $started = CarbonImmutable::instance($clock->started_at);
+                $givenBack = max(0, $this->calendar->businessMinutesBetween($started, $clock->due_at) - (int) $clock->target_minutes);
+                $changes['due_at'] = $this->calendar->addBusinessMinutes($started, $target + $givenBack);
+            }
+            $clock->update($changes);
         }
     }
 

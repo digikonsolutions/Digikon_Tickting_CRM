@@ -8,6 +8,7 @@ use App\Http\Resources\AdminEmployeeProfileResource;
 use App\Models\AuditLog;
 use App\Models\EmployeeDocument;
 use App\Models\User;
+use App\Notifications\DocumentNotice;
 use App\Services\EmployeeDocumentService;
 use App\Services\EmployeeProfileService;
 use Illuminate\Http\JsonResponse;
@@ -26,8 +27,11 @@ class EmployeeDocumentController extends Controller
         $employee = $this->employee($id);
         $file = $request->file('file');
 
-        if ($employee->employeeDocuments()->count() >= $this->documents->maxPerEmployee()) {
-            throw ValidationException::withMessages(['file' => "An employee can have at most {$this->documents->maxPerEmployee()} documents."]);
+        $payslip = $request->validated('type') === 'payslip';
+        // Payslips arrive every month, so they have their own, larger limit (ten years).
+        $limit = $payslip ? 120 : $this->documents->maxPerEmployee();
+        if ($employee->employeeDocuments()->where('type', $payslip ? '=' : '!=', 'payslip')->count() >= $limit) {
+            throw ValidationException::withMessages(['file' => "An employee can have at most {$limit} ".($payslip ? 'payslips.' : 'documents.')]);
         }
         if ($problem = $this->documents->problem($file)) {
             throw ValidationException::withMessages(['file' => $problem]);
@@ -35,6 +39,11 @@ class EmployeeDocumentController extends Controller
 
         $document = $this->documents->store($employee, $request->user(), $file, $request->validated('type'), $request->validated('expires_at'));
         AuditLog::record($request->user(), 'updated_profile', $employee, $request);
+        if ($payslip) {
+            // A payslip is for the employee: it is shared as soon as it is uploaded.
+            $document->forceFill(['period' => $request->validated('period')])->save();
+            $this->setShared($employee, $document, true);
+        }
 
         return response()->json([
             'document' => AdminEmployeeProfileResource::documentPayload($document),
@@ -75,6 +84,31 @@ class EmployeeDocumentController extends Controller
         AuditLog::record($request->user(), 'updated_profile', $employee, $request);
 
         return response()->json(['document' => AdminEmployeeProfileResource::documentPayload($doc->fresh('verifier'))]);
+    }
+
+    /** Shows a document to the employee on "Pay and documents", or hides it again. */
+    public function share(Request $request, int $id, int $document): JsonResponse
+    {
+        $employee = $this->employee($id);
+        $doc = $this->document($employee, $document);
+        $data = $request->validate(['shared' => ['required', 'boolean']]);
+        $this->setShared($employee, $doc, (bool) $data['shared']);
+        AuditLog::record($request->user(), 'updated_profile', $employee, $request);
+
+        return response()->json(['document' => AdminEmployeeProfileResource::documentPayload($doc->fresh('verifier'))]);
+    }
+
+    private function setShared(User $employee, EmployeeDocument $document, bool $shared): void
+    {
+        $wasShared = $document->shared_at !== null;
+        $document->forceFill(['shared_at' => $shared ? ($document->shared_at ?? now()) : null])->save();
+        if ($shared && ! $wasShared) {
+            rescue(fn () => $employee->notifyNow(new DocumentNotice([
+                'title' => $document->type === 'payslip' ? 'Your payslip is ready' : 'A document was shared with you',
+                'body' => $document->type === 'payslip' ? "Payslip for {$document->period}" : $document->original_name,
+                'url_path' => '/my-work/documents', 'action_text' => 'Open my documents',
+            ])));
+        }
     }
 
     public function destroy(Request $request, int $id, int $document): JsonResponse

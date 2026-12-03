@@ -47,23 +47,31 @@ export function AgencyFeedbackPanel({ employeeId, employeeName }) {
 // The administrator's view: everything, per agency, with the private notes and a way to remove feedback.
 export function AdminFeedbackPanel({ employeeId, employeeName }) {
   const { showToast } = useToast()
-  const load = useCallback(() => authService.getAdminEmployeeFeedback(employeeId), [employeeId])
+  const load = useCallback(() => Promise.all([authService.getAdminEmployeeFeedback(employeeId), authService.getCompanyFeedbackForm?.().catch(() => null)]).then(([list, form]) => ({ ...list, form })), [employeeId])
   const { data, error, isLoading, reload } = useAsync(load)
   const [removing, setRemoving] = useState(null)
+  const [drawer, setDrawer] = useState(null)
 
   if (error) return <Alert variant="error" title="Could not load feedback">{error.message}<div className="ui-retry"><Button type="button" size="sm" variant="secondary" onClick={reload}>Try again</Button></div></Alert>
   if (isLoading && !data) return <div role="status" aria-label="Loading feedback"><Skeleton variant="card" /></div>
-  if (data.feedback.length === 0) return <EmptyState title="No feedback yet">No agency has given feedback about {employeeName}.</EmptyState>
+  const give = <Button type="button" onClick={() => setDrawer({ editing: null })}>Give feedback</Button>
+  const form = drawer && <FeedbackFormDrawer key={drawer.editing?.id ?? 'new'} company open onClose={() => setDrawer(null)} form={data.form} employeeId={employeeId} employeeName={employeeName} editing={drawer.editing} onSaved={(_saved, wasEdit) => { setDrawer(null); showToast(wasEdit ? 'Feedback updated.' : 'Feedback saved.'); reload() }} />
+  if (data.feedback.length === 0) return <><EmptyState title="No feedback yet" action={give}>Neither the company nor an agency has given feedback about {employeeName}.</EmptyState>{form}</>
 
   return (
     <div className="fb-panel">
-      <FeedbackSummary summary={data.summary} title="All agencies" />
+      <div className="fb-panel-head">
+        <div><h2>Feedback about {employeeName}</h2><p className="fb-muted">Company feedback is seen by administrators, and by the employee when shared. Agencies never see it.</p></div>
+        {give}
+      </div>
+      <FeedbackSummary summary={data.summary} title="Company and agencies" />
       {data.per_agency.length > 1 && (
         <Card title="By agency">
           <ul className="fb-agencies">{data.per_agency.map((row) => <li key={row.agency_id}><span>{row.agency_name}</span><strong>{row.average.toFixed(1)}</strong><small className="fb-muted">{row.count} {row.count === 1 ? 'review' : 'reviews'}</small></li>)}</ul>
         </Card>
       )}
-      <FeedbackList items={data.feedback} showAgency onRemove={setRemoving} />
+      <FeedbackList items={data.feedback} showAgency onRemove={setRemoving} onEdit={(item) => setDrawer({ editing: item })} />
+      {form}
       {removing && <RemoveDialog item={removing} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); showToast('Feedback removed.'); reload() }} />}
     </div>
   )

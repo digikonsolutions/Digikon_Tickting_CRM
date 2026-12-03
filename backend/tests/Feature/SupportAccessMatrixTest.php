@@ -18,6 +18,7 @@ class SupportAccessMatrixTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['support.employee_dispatch' => true]); // the capability model with dispatch switched on
         $this->buildFixture();
     }
 

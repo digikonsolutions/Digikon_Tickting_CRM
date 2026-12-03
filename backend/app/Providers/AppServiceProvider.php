@@ -21,6 +21,60 @@ class AppServiceProvider extends ServiceProvider
         // Support hours come from config/support.php; AI help is an interface with a null implementation (nothing calls out).
         $this->app->bind(\App\Services\Support\SlaCalculator::class, fn () => \App\Services\Support\SlaCalculator::fromConfig());
         $this->app->bind(\App\Services\Support\TicketAssistant::class, \App\Services\Support\NullTicketAssistant::class);
+        // The ticket draft helper (config/ai.php). Anything unknown means no writer.
+        $this->app->bind(\App\Services\Ai\ClaudeTicketWriter::class, fn () => new \App\Services\Ai\ClaudeTicketWriter());
+        $this->app->bind(\App\Services\Ai\TicketWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeTicketWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeTicketWriter::class),
+            default => new \App\Services\Ai\NullTicketWriter(),
+        });
+        // The draft review of a scorecard, with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeReviewWriter::class, fn () => new \App\Services\Ai\ClaudeReviewWriter());
+        $this->app->bind(\App\Services\Ai\ReviewWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeReviewWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeReviewWriter::class),
+            default => new \App\Services\Ai\NullReviewWriter(),
+        });
+        // "Write the update for my client", with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeUpdateWriter::class, fn () => new \App\Services\Ai\ClaudeUpdateWriter());
+        $this->app->bind(\App\Services\Ai\UpdateWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeUpdateWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeUpdateWriter::class),
+            default => new \App\Services\Ai\NullUpdateWriter(),
+        });
+        // The support copilot for our own staff, with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeThreadAssistant::class, fn () => new \App\Services\Ai\ClaudeThreadAssistant());
+        $this->app->bind(\App\Services\Ai\ThreadAssistant::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeThreadAssistant::class),
+            'fake' => $app->make(\App\Services\Ai\FakeThreadAssistant::class),
+            default => new \App\Services\Ai\NullThreadAssistant(),
+        });
+        // "Paste an email, get the work", with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeEmailSplitter::class, fn () => new \App\Services\Ai\ClaudeEmailSplitter());
+        $this->app->bind(\App\Services\Ai\EmailSplitter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeEmailSplitter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeEmailSplitter::class),
+            default => new \App\Services\Ai\NullEmailSplitter(),
+        });
+        // The suggested reply on the away desk, with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeReplyWriter::class, fn () => new \App\Services\Ai\ClaudeReplyWriter());
+        $this->app->bind(\App\Services\Ai\ReplyWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeReplyWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeReplyWriter::class),
+            default => new \App\Services\Ai\NullReplyWriter(),
+        });
+        // Typed chat questions Claude is asked to place, with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeRequest::class, fn () => new \App\Services\Ai\ClaudeRequest());
+        $this->app->bind(\App\Services\Ai\QuestionMatcher::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeQuestionMatcher::class),
+            'fake' => $app->make(\App\Services\Ai\FakeQuestionMatcher::class),
+            default => new \App\Services\Ai\NullQuestionMatcher(),
+        });
+        $this->app->bind(\App\Services\Ai\ChatModel::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeChatModel::class),
+            'fake' => $app->make(\App\Services\Ai\FakeChatModel::class),
+            default => new \App\Services\Ai\NullChatModel(),
+        });
     }
 
     /**
@@ -29,6 +83,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \App\Services\Support\SupportSettings::apply();
+        // However a ticket gets its owner, the open assignee suggestion (if any) records who it was. Never in the way.
+        \App\Models\Ticket::updated(function (\App\Models\Ticket $ticket): void {
+            if ($ticket->wasChanged('assigned_to_id') && $ticket->assigned_to_id !== null) {
+                rescue(fn () => app(\App\Services\Support\AssigneeSuggestions::class)->decided($ticket));
+            }
+        });
+        // Read from config here: in bootstrap/app.php the .env file has not been loaded yet.
+        if ($proxies = config('attendance.trusted_proxies')) {
+            \Illuminate\Http\Middleware\TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', (string) $proxies)));
+        }
         RateLimiter::for('auth-login', function (Request $request) {
             $email = $request->input('email');
             $email = is_string($email) ? Str::lower($email) : '';
@@ -66,6 +130,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('work-snapshots', fn (Request $request) => Limit::perMinute(6)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('browser-history-sync', fn (Request $request) => Limit::perMinute(30)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        // Check-in, check-out and break actions: 30 a minute per signed-in user (a retry or a second device is fine, a flood is not).
+        RateLimiter::for('attendance', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        // Setting up a phone asks for the password, so guesses are held to a few a minute.
+        RateLimiter::for('attendance-phone', fn (Request $request) => Limit::perMinute(6)->by('phone|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('notifications', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         // "Request more hours / upgrade / renewal": a few a minute per signed-in user, so admins are never flooded.
@@ -73,6 +141,9 @@ class AppServiceProvider extends ServiceProvider
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         // Revealing a full CNIC: 10 a minute per signed-in admin (each call is also audited).
         RateLimiter::for('sensitive-reveal', fn (Request $request) => Limit::perMinute(10)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        // Making a letter exposes salary and the full CNIC (and costs CPU): 20 a minute per signed-in admin.
+        RateLimiter::for('letters', fn (Request $request) => Limit::perMinute(20)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         RateLimiter::for('auth-password-reset', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
 
@@ -85,8 +156,8 @@ class AppServiceProvider extends ServiceProvider
             ], '', '&', PHP_QUERY_RFC3986);
 
             // Agency users set and reset their password on their own portal; staff use the platform address.
-            if ($user instanceof \App\Models\User && $user->role->isAgencyRole() && $user->agency?->slug) {
-                return \App\Support\MailBrand::portalUrl($user->agency->slug, '/reset-password?'.$query);
+            if ($user instanceof \App\Models\User && ($brandAgency = $user->brandAgency())?->slug) {
+                return \App\Support\MailBrand::portalUrl($brandAgency->slug, '/reset-password?'.$query);
             }
 
             return rtrim(config('app.frontend_url'), '/').'/reset-password?'.$query;

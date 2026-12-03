@@ -41,7 +41,20 @@ use App\Http\Controllers\AgencyRushRequestController;
 use App\Http\Controllers\HoursRequestController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\WorkItemController;
+use App\Http\Controllers\Team\TeamCollaborationController;
+use App\Http\Controllers\Team\TeamDashboardController;
+use App\Http\Controllers\Team\TeamSetupController;
+use App\Http\Controllers\Team\TeamSpaceController;
+use App\Http\Controllers\Team\TeamTaskController;
 use Illuminate\Support\Facades\Route;
+
+// For an uptime monitor: fails when the scheduled jobs have not run for ten minutes.
+Route::get('/health/scheduler', function () {
+    $last = \Illuminate\Support\Facades\Cache::get('scheduler:last_run');
+    $ok = $last !== null && \Illuminate\Support\Carbon::parse($last)->gt(now()->subMinutes(10));
+
+    return response()->json(['ok' => $ok], $ok ? 200 : 503);
+})->middleware('throttle:60,1');
 
 Route::middleware('web')->prefix('auth')->group(function () {
     Route::get('/csrf-cookie', fn () => response()->noContent());
@@ -55,6 +68,14 @@ Route::middleware('web')->prefix('auth')->group(function () {
     Route::delete('/profile/photo', [SessionController::class, 'deleteProfilePhoto'])->middleware('auth');
     Route::put('/password', [SessionController::class, 'changePassword'])->middleware(['auth', 'throttle:password-change']);
 
+    // The administrator's optional second sign-in step.
+    Route::middleware(['auth', 'role:admin'])->group(function () {
+        Route::get('/two-factor', [\App\Http\Controllers\TwoFactorController::class, 'show']);
+        Route::post('/two-factor', [\App\Http\Controllers\TwoFactorController::class, 'start'])->middleware('throttle:password-change');
+        Route::post('/two-factor/confirm', [\App\Http\Controllers\TwoFactorController::class, 'confirm'])->middleware('throttle:password-change');
+        Route::delete('/two-factor', [\App\Http\Controllers\TwoFactorController::class, 'destroy'])->middleware('throttle:password-change');
+    });
+
     Route::post('/users', [AdminUserController::class, 'createUser'])
         ->middleware(['auth', 'role:admin', 'throttle:auth-admin-signup']);
 });
@@ -63,10 +84,53 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Owner and client dashboards, scoped to the caller's own agency. Requests notify every admin.
     Route::get('/dashboard', [AgencyDashboardController::class, 'show'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
+    // Tickets that need the agency today, by plain rules (no AI).
+    Route::get('/daily-summary', \App\Http\Controllers\DailySummaryController::class)
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
+    // "Write the update for my client": a draft for the owner to read and change. Owner only.
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active'])->prefix('project-update')->group(function () {
+        Route::get('/', [\App\Http\Controllers\ProjectUpdateController::class, 'status'])->middleware('throttle:insights');
+        Route::post('/{workItem}', [\App\Http\Controllers\ProjectUpdateController::class, 'draft'])->whereNumber('workItem')->middleware('throttle:work-order');
+    });
+    // The owner's own switch for the AI helpers, and what is sent when they are on.
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active', 'throttle:insights'])->prefix('ai-settings')->group(function () {
+        Route::get('/', [\App\Http\Controllers\AiSettingsController::class, 'show']);
+        Route::put('/', [\App\Http\Controllers\AiSettingsController::class, 'update'])->middleware('throttle:work-order');
+    });
+    // How the ticket helpers have done for this agency (counts only). Owner only.
+    Route::get('/helper-report', \App\Http\Controllers\HelperReportController::class)
+        ->middleware(['auth', 'role:agency_owner', 'agency.active', 'throttle:insights']);
+    // The away desk (rules only, no AI): a client's own conversation, and the owner's settings, inbox and replies.
+    Route::middleware(['auth', 'role:agency_client', 'agency.active'])->prefix('desk')->group(function () {
+        $c = \App\Http\Controllers\DeskClientController::class;
+        Route::get('/', [$c, 'show'])->middleware('throttle:insights');
+        Route::post('/messages', [$c, 'store'])->middleware('throttle:work-order');
+    });
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active'])->prefix('desk')->group(function () {
+        $c = \App\Http\Controllers\DeskOwnerController::class;
+        Route::get('/inbox', [$c, 'index'])->middleware('throttle:insights');
+        Route::get('/threads/{thread}', [$c, 'show'])->whereNumber('thread')->middleware('throttle:insights');
+        Route::post('/threads/{thread}/reply', [$c, 'reply'])->whereNumber('thread')->middleware('throttle:work-order');
+        Route::get('/threads/{thread}/support-draft', [$c, 'supportDraft'])->whereNumber('thread')->middleware('throttle:insights');
+        Route::post('/threads/{thread}/ask-support', [$c, 'askSupport'])->whereNumber('thread')->middleware('throttle:project-create');
+        Route::post('/threads/{thread}/suggest-reply', [$c, 'suggestReply'])->whereNumber('thread')->middleware('throttle:work-order');
+        Route::post('/threads/{thread}/done', [$c, 'done'])->whereNumber('thread')->middleware('throttle:work-order');
+        Route::put('/settings', [$c, 'settings'])->middleware('throttle:work-order');
+    });
     Route::get('/requests', [AgencyRequestController::class, 'index'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     Route::post('/requests', [AgencyRequestController::class, 'store'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:agency-requests']);
+    // Work history of the employees the agency holds: owner only, read only (App\Services\AgencyMonitoring decides what shows).
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active', 'throttle:insights'])->prefix('monitoring')->group(function () {
+        Route::get('/overview', [\App\Http\Controllers\AgencyMonitoringController::class, 'overview']);
+        Route::get('/browsing', [\App\Http\Controllers\AgencyMonitoringController::class, 'browsing']);
+        Route::get('/activity', [\App\Http\Controllers\AgencyMonitoringController::class, 'activity']);
+        Route::get('/snapshots', [\App\Http\Controllers\AgencyMonitoringController::class, 'snapshots']);
+    });
+    // Pictures load as images, many to a page, so they have no shared request limit.
+    Route::get('/monitoring/snapshots/{id}/image', [\App\Http\Controllers\AgencyMonitoringController::class, 'image'])
+        ->whereNumber('id')->middleware(['auth', 'role:agency_owner', 'agency.active']);
     // Employees' requests for more hours on a ticket: the owner and clients answer.
     Route::middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->prefix('hours-requests')->whereNumber('id')->group(function () {
         Route::get('/', [HoursRequestController::class, 'agencyIndex']);
@@ -147,7 +211,7 @@ Route::middleware('web')->prefix('agency')->group(function () {
     Route::post('/projects', [WorkItemController::class, 'store'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:project-create']);
     Route::patch('/projects/{workItem}', [WorkItemController::class, 'update'])
-        ->middleware(['auth', 'role:agency_owner', 'agency.active']);
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     Route::patch('/projects/{workItem}/cancel', [WorkItemController::class, 'cancel'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     // The project's employee timeline: the same activity data as the admin page, filtered to this project.
@@ -165,10 +229,14 @@ Route::middleware('web')->prefix('agency')->group(function () {
         ->middleware(['auth', 'role:agency_owner,agency_client']);
     Route::delete('/tickets/{ticket}', [TicketController::class, 'cancel'])
         ->middleware(['auth', 'role:agency_owner,agency_client']);
+    // Give a ticket to another employee of the agency (moves it to that employee's project).
+    Route::post('/tickets/{ticket}/assign', [TicketController::class, 'assign'])->whereNumber('ticket')
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
     // Support module (agency portal): submit, list, read, reply (through the shared comment route), confirm or reopen.
     Route::prefix('support')->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->group(function () {
         Route::get('/form', [SupportTicketController::class, 'form']);
         Route::post('/suggest-priority', [SupportTicketController::class, 'suggestPriority']);
+    Route::post('/similar', [SupportTicketController::class, 'similar'])->middleware('throttle:work-order');
         Route::get('/tickets', [SupportTicketController::class, 'index']);
         Route::post('/tickets', [SupportTicketController::class, 'store'])->middleware('throttle:project-create');
         Route::get('/tickets/{ref}', [SupportTicketController::class, 'show'])->where('ref', '[A-Za-z]+-[0-9]+');
@@ -189,6 +257,15 @@ Route::middleware('web')->prefix('agency')->group(function () {
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
     Route::get('/ticket-templates', [TicketDetailsController::class, 'templates'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
+    // Which open project and employee suit a ticket that is being written, by plain rules. Creates nothing.
+    Route::post('/ticket-suggestions', \App\Http\Controllers\TicketSuggestionController::class)
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
+    // The AI helper that drafts a ticket's text (off unless switched on; see config/ai.php). Creates no ticket.
+    Route::middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order'])->prefix('ticket-draft')->group(function () {
+        Route::get('/', [\App\Http\Controllers\TicketDraftController::class, 'status']);
+        Route::post('/', [\App\Http\Controllers\TicketDraftController::class, 'store']);
+        Route::post('/email', [\App\Http\Controllers\TicketDraftController::class, 'email']);
+    });
     // White-label branding: everyone in the agency reads it; only the owner changes it.
     Route::get('/branding', [AgencyBrandingController::class, 'show'])
         ->middleware(['auth', 'role:agency_owner,agency_client,agency_member', 'agency.active']);
@@ -212,11 +289,75 @@ Route::middleware('web')->prefix('agency')->group(function () {
 // Warns while someone types: text that looks like a password or an API key. Agency users and staff both use it.
 Route::post('/support/scan-text', [SupportTicketController::class, 'scanText'])->middleware(['web', 'auth', 'role:agency_owner,agency_client,employee,admin', 'throttle:work-order']);
 // Support module (staff console): the queue, one ticket, transitions, assignment and who is on the team.
+// Ad accounts (by invitation only) and their monthly results. The owner sees their own; the ads team sees all.
+Route::middleware(['web', 'auth', 'role:agency_owner', 'agency.active'])->prefix('agency/ads')->group(function () {
+    Route::get('/', [\App\Http\Controllers\AgencyAdsController::class, 'index']);
+    Route::post('/accounts', [\App\Http\Controllers\AgencyAdsController::class, 'store'])->middleware('throttle:work-order');
+    Route::patch('/accounts/{account}', [\App\Http\Controllers\AgencyAdsController::class, 'access'])->whereNumber('account');
+});
+Route::middleware(['web', 'auth', 'role:admin,employee'])->prefix('staff/ads')->group(function () {
+    Route::get('/', [\App\Http\Controllers\StaffAdsController::class, 'index']);
+    Route::post('/accounts', [\App\Http\Controllers\StaffAdsController::class, 'store']);
+    Route::patch('/accounts/{account}', [\App\Http\Controllers\StaffAdsController::class, 'update'])->whereNumber('account');
+    Route::put('/accounts/{account}/reports/{month}', [\App\Http\Controllers\StaffAdsController::class, 'saveReport'])->whereNumber('account')->where('month', '[0-9]{4}-(0[1-9]|1[0-2])');
+    Route::post('/reports/{report}/publish', [\App\Http\Controllers\StaffAdsController::class, 'publish'])->whereNumber('report');
+    Route::post('/accounts/{account}/monthly-tasks', [\App\Http\Controllers\StaffAdsController::class, 'monthlyTasks'])->whereNumber('account');
+});
+
+// Team tasks: the internal team's own work. Anyone else gets "not found"; membership is checked on every request.
+Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
+    Route::get('/', [TeamSpaceController::class, 'index']);
+    Route::get('/people', [TeamSpaceController::class, 'people']);
+    Route::get('/dashboard', [TeamDashboardController::class, 'show']);
+    Route::get('/hours/export', [TeamDashboardController::class, 'export']);
+    Route::get('/people/{person}', [TeamDashboardController::class, 'person'])->whereNumber('person');
+    Route::post('/tasks/{task}/time/start', [TeamTaskController::class, 'startTimer'])->whereNumber('task');
+    Route::post('/tasks/{task}/time', [TeamTaskController::class, 'logTime'])->whereNumber('task');
+    Route::post('/spaces', [TeamSpaceController::class, 'store']);
+    Route::get('/spaces/{space}', [TeamSpaceController::class, 'show'])->whereNumber('space');
+    Route::patch('/spaces/{space}', [TeamSpaceController::class, 'update'])->whereNumber('space');
+    Route::get('/spaces/{space}/export', [TeamSpaceController::class, 'export'])->whereNumber('space');
+    Route::post('/spaces/{space}/lists', [TeamSpaceController::class, 'storeList'])->whereNumber('space');
+    Route::patch('/lists/{list}', [TeamSpaceController::class, 'updateList'])->whereNumber('list');
+    Route::post('/lists/{list}/tasks', [TeamTaskController::class, 'store'])->whereNumber('list');
+    Route::get('/tasks/{task}', [TeamTaskController::class, 'show'])->whereNumber('task');
+    Route::patch('/tasks/{task}', [TeamTaskController::class, 'update'])->whereNumber('task');
+    Route::get('/spaces/{space}/trash', [TeamTaskController::class, 'trash'])->whereNumber('space');
+    Route::post('/trash/{id}/restore', [TeamTaskController::class, 'restore'])->whereNumber('id');
+    Route::post('/tasks/{task}/move',[TeamTaskController::class, 'move'])->whereNumber('task');
+    Route::delete('/tasks/{task}', [TeamTaskController::class, 'destroy'])->whereNumber('task');
+    Route::post('/tasks/{task}/checklist', [TeamCollaborationController::class, 'addItem'])->whereNumber('task');
+    Route::patch('/checklist/{item}', [TeamCollaborationController::class, 'updateItem'])->whereNumber('item');
+    Route::delete('/checklist/{item}', [TeamCollaborationController::class, 'deleteItem'])->whereNumber('item');
+    Route::post('/tasks/{task}/comments', [TeamCollaborationController::class, 'comment'])->whereNumber('task');
+    Route::delete('/comments/{comment}', [TeamCollaborationController::class, 'deleteComment'])->whereNumber('comment');
+    Route::post('/tasks/{task}/files', [TeamCollaborationController::class, 'upload'])->whereNumber('task');
+    Route::get('/files/{attachment}', [TeamCollaborationController::class, 'download'])->whereNumber('attachment');
+    Route::delete('/files/{attachment}', [TeamCollaborationController::class, 'deleteFile'])->whereNumber('attachment');
+    Route::post('/spaces/{space}/statuses', [TeamSetupController::class, 'addStatus'])->whereNumber('space');
+    Route::delete('/statuses/{status}', [TeamSetupController::class, 'deleteStatus'])->whereNumber('status');
+    Route::post('/spaces/{space}/fields', [TeamSetupController::class, 'addField'])->whereNumber('space');
+    Route::delete('/fields/{field}', [TeamSetupController::class, 'deleteField'])->whereNumber('field');
+    Route::post('/spaces/{space}/automations', [TeamSetupController::class, 'addAutomation'])->whereNumber('space');
+    Route::delete('/automations/{automation}', [TeamSetupController::class, 'deleteAutomation'])->whereNumber('automation');
+    Route::post('/tasks/{task}/template', [TeamSetupController::class, 'saveTemplate'])->whereNumber('task');
+    Route::delete('/templates/{template}', [TeamSetupController::class, 'deleteTemplate'])->whereNumber('template');
+    Route::post('/lists/{list}/from-template', [TeamSetupController::class, 'useTemplate'])->whereNumber('list');
+    Route::post('/tasks/{task}/waits', [TeamSetupController::class, 'addWait'])->whereNumber('task');
+    Route::delete('/tasks/{task}/waits/{other}', [TeamSetupController::class, 'removeWait'])->whereNumber(['task', 'other']);
+    Route::post('/kinds', [TeamSpaceController::class, 'storeKind']);
+    Route::patch('/kinds/{kind}', [TeamSpaceController::class, 'updateKind'])->whereNumber('kind');
+    Route::delete('/kinds/{kind}', [TeamSpaceController::class, 'destroyKind'])->whereNumber('kind');
+});
+
 Route::middleware(['web', 'auth', 'role:admin,employee'])->prefix('staff')->group(function () {
     Route::get('/tickets', [StaffTicketController::class, 'index']);
     Route::get('/tickets/{ref}', [StaffTicketController::class, 'show'])->where('ref', '[A-Za-z]+-[0-9]+');
+    Route::post('/tickets/{ref}/copilot', [StaffTicketController::class, 'copilot'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/transition', [StaffTicketController::class, 'transition'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/assign', [StaffTicketController::class, 'assign'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
+    Route::post('/tickets/{ref}/assignee-suggestion', [StaffTicketController::class, 'suggestAssignee'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
+    Route::post('/tickets/{ref}/return', [StaffTicketController::class, 'sendBack'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::patch('/tickets/{ref}', [StaffTicketController::class, 'update'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::post('/tickets/{ref}/convert', [StaffTicketController::class, 'convert'])->where('ref', '[A-Za-z]+-[0-9]+')->middleware('throttle:work-order');
     Route::get('/tickets/{ref}/assignments', [StaffTicketController::class, 'assignments'])->where('ref', '[A-Za-z]+-[0-9]+');
@@ -273,7 +414,7 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/browser-history'
 });
 
 // Reports: computed in SQL, scoped by the signed-in user. ?format=csv streams an export.
-// Timeline review: the admin queue and actions, the employee's own work, and the agency's read-only view and reply.
+// Timeline review: the admin queue and scheduling actions, and the agency's read-only view and reply. Nothing for employees.
 Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->whereNumber('workItem')->group(function () {
     Route::get('/timeline-reviews', [TimelineController::class, 'queue']);
     Route::get('/timeline-reviews/count', [TimelineController::class, 'count']);
@@ -288,12 +429,6 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->whereNumber('
     // Ticket hours: change one ticket's hours, or move hours between two tickets of a project (a reason is required).
     Route::patch('/tickets/{ticket}/hours', [\App\Http\Controllers\AdminTicketHoursController::class, 'update'])->whereNumber('ticket')->middleware('throttle:work-order');
     Route::post('/projects/{workItem}/hours/move', [\App\Http\Controllers\AdminTicketHoursController::class, 'move'])->middleware('throttle:work-order');
-});
-Route::middleware(['web', 'auth', 'role:employee'])->prefix('work-items')->whereNumber('workItem')->group(function () {
-    Route::get('/awaiting-timeline', [TimelineController::class, 'employeeAwaiting']);
-    Route::get('/{workItem}/timeline', [TimelineController::class, 'employeeShow']);
-    Route::patch('/{workItem}/timeline', [TimelineController::class, 'employeeUpdate']);
-    Route::post('/{workItem}/timeline/confirm', [TimelineController::class, 'employeeConfirm']);
 });
 Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active'])->prefix('agency/projects')->whereNumber('workItem')->group(function () {
     Route::get('/{workItem}/timeline', [TimelineController::class, 'agencyShow']);
@@ -339,6 +474,21 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
     Route::post('/admin/rush-requests/{id}/quote', [AdminRushRequestController::class, 'quote'])->whereNumber('id');
     Route::post('/admin/rush-requests/{id}/reject', [AdminRushRequestController::class, 'reject'])->whereNumber('id');
     Route::get('/admin/charges', [AdminRushRequestController::class, 'charges']);
+    // Employee performance reviews (off unless config/performance.php switches them on): scorecards, an AI draft, the human review, bonus advice.
+    Route::get('/admin/performance', [\App\Http\Controllers\AdminPerformanceController::class, 'index'])->middleware('throttle:insights');
+    Route::get('/admin/performance/{employee}', [\App\Http\Controllers\AdminPerformanceController::class, 'show'])->whereNumber('employee')->middleware('throttle:insights');
+    Route::post('/admin/performance/{employee}/draft', [\App\Http\Controllers\AdminPerformanceController::class, 'draft'])->whereNumber('employee')->middleware('throttle:work-order');
+    Route::put('/admin/performance/{employee}/review', [\App\Http\Controllers\AdminPerformanceController::class, 'review'])->whereNumber('employee')->middleware('throttle:work-order');
+    Route::post('/admin/performance/{employee}/publish', [\App\Http\Controllers\AdminPerformanceController::class, 'publish'])->whereNumber('employee')->middleware('throttle:work-order');
+    Route::post('/admin/performance/{employee}/bonus-decision', [\App\Http\Controllers\AdminPerformanceController::class, 'decide'])->whereNumber('employee')->middleware('throttle:work-order');
+    // How many AI uses a day an agency's plan includes (empty = the general limit).
+    Route::patch('/admin/agencies/{agency}/ai-limit', [\App\Http\Controllers\AdminAgencyController::class, 'updateAiLimit'])->whereNumber('agency')->middleware('throttle:work-order');
+    // Agencies that need a look, with the reasons (read only).
+    Route::get('/admin/agency-health', \App\Http\Controllers\AdminAgencyHealthController::class);
+    // The on-call rota of our own team (who is told first about a critical support ticket).
+    Route::get('/admin/on-call', [\App\Http\Controllers\AdminOnCallController::class, 'index']);
+    Route::post('/admin/on-call/shifts', [\App\Http\Controllers\AdminOnCallController::class, 'store'])->middleware('throttle:work-order');
+    Route::delete('/admin/on-call/shifts/{shift}', [\App\Http\Controllers\AdminOnCallController::class, 'destroy'])->whereNumber('shift')->middleware('throttle:work-order');
     Route::get('/admin/assignments', [EmployeeAssignmentController::class, 'adminIndex']);
     Route::delete('/admin/assignments/{assignment}', [EmployeeAssignmentController::class, 'adminDestroy']);
     Route::get('/admin/tickets', [TicketController::class, 'adminIndex']);
@@ -360,8 +510,16 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
         ->whereNumber(['id', 'document']);
     Route::patch('/admin/employees/{id}/documents/{document}/verify', [EmployeeDocumentController::class, 'verify'])
         ->whereNumber(['id', 'document']);
+    Route::patch('/admin/employees/{id}/documents/{document}/share', [EmployeeDocumentController::class, 'share'])
+        ->whereNumber(['id', 'document']);
     Route::delete('/admin/employees/{id}/documents/{document}', [EmployeeDocumentController::class, 'destroy'])
         ->whereNumber(['id', 'document']);
+    // Draft appointment letters and employment contracts (salary and full CNIC: audited, never cached).
+    Route::get('/admin/employees/{id}/letters', [\App\Http\Controllers\AdminEmployeeLetterController::class, 'show'])->whereNumber('id');
+    Route::patch('/admin/employees/{id}/letters', [\App\Http\Controllers\AdminEmployeeLetterController::class, 'update'])->whereNumber('id');
+    Route::get('/admin/employees/{id}/letters/{type}/{format}', [\App\Http\Controllers\AdminEmployeeLetterController::class, 'file'])
+        ->whereNumber('id')->whereIn('type', \App\Services\Letters\LetterTemplates::ALL)->whereIn('format', ['pdf', 'docx'])
+        ->middleware('throttle:letters');
 });
 
 Route::middleware('web')->group(function () {
@@ -470,8 +628,12 @@ Route::middleware(['web', 'auth', 'role:employee'])->prefix('my')->group(functio
     Route::post('/feedback/{id}/reply', [\App\Http\Controllers\EmployeeFeedbackController::class, 'reply'])->whereNumber('id')->middleware('throttle:work-order');
 });
 Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get('/assistant-turns', [\App\Http\Controllers\AdminAssistantTurnController::class, 'index']);
     Route::get('/feedback/summary', [\App\Http\Controllers\EmployeeFeedbackController::class, 'adminSummary']);
     Route::get('/employees/{id}/feedback', [\App\Http\Controllers\EmployeeFeedbackController::class, 'adminShow'])->whereNumber('id');
+    Route::get('/company-feedback/form', [\App\Http\Controllers\EmployeeFeedbackController::class, 'companyForm']);
+    Route::post('/employees/{id}/feedback', [\App\Http\Controllers\EmployeeFeedbackController::class, 'companyStore'])->whereNumber('id')->middleware('throttle:work-order');
+    Route::patch('/company-feedback/{id}', [\App\Http\Controllers\EmployeeFeedbackController::class, 'companyUpdate'])->whereNumber('id')->middleware('throttle:work-order');
     Route::delete('/feedback/{id}', [\App\Http\Controllers\EmployeeFeedbackController::class, 'remove'])->whereNumber('id')->middleware('throttle:work-order');
 });
 
@@ -479,4 +641,184 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->group(functio
 Route::middleware(['web', 'auth', 'throttle:insights'])->prefix('assistant')->group(function () {
     Route::get('/questions', [AssistantController::class, 'questions']);
     Route::post('/ask', [AssistantController::class, 'ask']);
+    // Typed questions (agency owners and clients). The first is answered by rules; only "chat/ai" can reach the AI.
+    Route::post('/chat', \App\Http\Controllers\ChatController::class);
+    Route::post('/turns/{turn}/feedback', \App\Http\Controllers\ChatFeedbackController::class);
+    Route::get('/chat/ai', [\App\Http\Controllers\ChatAiController::class, 'status']);
+    Route::post('/chat/ai', [\App\Http\Controllers\ChatAiController::class, 'ask'])->middleware('throttle:work-order');
+    // The AI conversation, where it is switched on.
+    Route::post('/talk', \App\Http\Controllers\TalkController::class)->middleware('throttle:work-order');
+});
+
+// Private reports: an employee writes to one administrator; only those two can reach it (see PrivateReportController).
+Route::middleware(['web', 'auth', 'role:employee'])->prefix('my/private-reports')->group(function () {
+    $c = \App\Http\Controllers\PrivateReportController::class;
+    Route::get('/options', [$c, 'options']);
+    Route::get('/', [$c, 'mine']);
+    Route::post('/', [$c, 'store'])->middleware('throttle:work-order');
+    Route::get('/{report}', [$c, 'showMine'])->whereNumber('report');
+    Route::post('/{report}/messages', [$c, 'replyMine'])->whereNumber('report')->middleware('throttle:work-order');
+    Route::get('/{report}/files/{file}', [$c, 'downloadMine'])->whereNumber(['report', 'file']);
+});
+Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/private-reports')->group(function () {
+    $c = \App\Http\Controllers\PrivateReportController::class;
+    Route::get('/', [$c, 'inbox']);
+    Route::get('/{report}', [$c, 'show'])->whereNumber('report');
+    Route::post('/{report}/messages', [$c, 'reply'])->whereNumber('report')->middleware('throttle:work-order');
+    Route::get('/{report}/files/{file}', [$c, 'download'])->whereNumber(['report', 'file']);
+    Route::patch('/{report}', [$c, 'update'])->whereNumber('report')->middleware('throttle:work-order');
+});
+
+// The employee's own dashboard: what to answer, requests, announcements, documents, the team, my data and notices.
+Route::middleware(['web', 'auth', 'role:employee'])->prefix('my')->whereNumber(['id', 'file', 'document'])->group(function () {
+    $me = \App\Http\Controllers\MyRecordsController::class;
+    Route::get('/home', [$me, 'home']);
+    Route::get('/documents', [$me, 'documents']);
+    Route::get('/documents/{document}/download', [$me, 'download']);
+    Route::get('/team', [$me, 'team']);
+    Route::get('/data', [$me, 'data']);
+    Route::get('/pay', [\App\Http\Controllers\SalaryController::class, 'mine'])->middleware('throttle:insights');
+    Route::get('/pay/{invoice}/pdf', [\App\Http\Controllers\SalaryController::class, 'download'])->whereNumber('invoice')->middleware('throttle:insights');
+
+    $status = \App\Http\Controllers\WorkStatusController::class;
+    Route::get('/status', [$status, 'show']);
+    Route::post('/status', [$status, 'store'])->middleware('throttle:work-order');
+    Route::delete('/status', [$status, 'destroy'])->middleware('throttle:work-order');
+
+    $desk = \App\Http\Controllers\EmployeeRequestController::class;
+    Route::get('/requests/options', [$desk, 'options']);
+    Route::get('/requests', [$desk, 'mine']);
+    Route::post('/requests', [$desk, 'store'])->middleware('throttle:work-order');
+    Route::get('/requests/{id}', [$desk, 'showMine']);
+    Route::post('/requests/{id}/messages', [$desk, 'replyMine'])->middleware('throttle:work-order');
+    Route::post('/requests/{id}/cancel', [$desk, 'cancel'])->middleware('throttle:work-order');
+    Route::get('/requests/{id}/files/{file}', [$desk, 'download']);
+
+    $news = \App\Http\Controllers\AnnouncementController::class;
+    Route::get('/announcements', [$news, 'mine']);
+    Route::post('/announcements/{id}/acknowledge', [$news, 'acknowledge'])->middleware('throttle:work-order');
+
+    $presence = \App\Http\Controllers\PresenceController::class;
+    Route::get('/notices', [$presence, 'mine']);
+    Route::post('/presence/{id}/explain', [$presence, 'explain'])->middleware('throttle:work-order');
+    Route::post('/notices/{id}/acknowledge', [$presence, 'acknowledge'])->middleware('throttle:work-order');
+    Route::post('/notices/{id}/replies', [$presence, 'replyMine'])->middleware('throttle:work-order');
+});
+Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->whereNumber(['id', 'file'])->group(function () {
+    $desk = \App\Http\Controllers\EmployeeRequestController::class;
+    Route::get('/employee-requests', [$desk, 'inbox']);
+    Route::get('/employee-requests/{id}', [$desk, 'show']);
+    Route::post('/employee-requests/{id}/messages', [$desk, 'reply'])->middleware('throttle:work-order');
+    Route::post('/employee-requests/{id}/decision', [$desk, 'decide'])->middleware('throttle:work-order');
+    Route::patch('/employee-requests/{id}/assignee', [$desk, 'assign'])->middleware('throttle:work-order');
+    Route::get('/employee-requests/{id}/files/{file}', [$desk, 'download']);
+
+    $news = \App\Http\Controllers\AnnouncementController::class;
+    Route::get('/announcements', [$news, 'index']);
+    Route::post('/announcements', [$news, 'store'])->middleware('throttle:work-order');
+    Route::get('/announcements/{id}', [$news, 'show']);
+    Route::post('/announcements/{id}/archive', [$news, 'archive'])->middleware('throttle:work-order');
+
+    $presence = \App\Http\Controllers\PresenceController::class;
+    Route::get('/presence/cases', [$presence, 'cases']);
+    Route::post('/presence/cases/{id}/decision', [$presence, 'decide'])->middleware('throttle:work-order');
+    Route::get('/notices', [$presence, 'notices']);
+    Route::post('/notices', [$presence, 'issue'])->middleware('throttle:work-order');
+    Route::post('/notices/{id}/replies', [$presence, 'reply'])->middleware('throttle:work-order');
+});
+
+// Attendance. Employees: their own check-in, check-out, breaks, history, corrections and leave. Admins: the board, records,
+// requests, settings and reports. See docs/attendance-module.md.
+Route::middleware(['web', 'auth', 'role:employee'])->prefix('attendance')->group(function () {
+    Route::get('/today', [\App\Http\Controllers\AttendanceController::class, 'today']);
+    Route::post('/check-in', [\App\Http\Controllers\AttendanceController::class, 'checkIn'])->middleware('throttle:attendance');
+    Route::post('/check-out', [\App\Http\Controllers\AttendanceController::class, 'checkOut'])->middleware('throttle:attendance');
+    Route::post('/break/start', [\App\Http\Controllers\AttendanceController::class, 'startBreak'])->middleware('throttle:attendance');
+    Route::post('/break/end', [\App\Http\Controllers\AttendanceController::class, 'endBreak'])->middleware('throttle:attendance');
+    Route::get('/days', [\App\Http\Controllers\AttendanceController::class, 'days']);
+    Route::get('/corrections', [\App\Http\Controllers\AttendanceController::class, 'corrections']);
+    Route::post('/corrections', [\App\Http\Controllers\AttendanceController::class, 'storeCorrection'])->middleware('throttle:work-order');
+    Route::delete('/corrections/{correction}', [\App\Http\Controllers\AttendanceController::class, 'cancelCorrection'])->whereNumber('correction');
+    Route::get('/leave', [\App\Http\Controllers\AttendanceController::class, 'leave']);
+    Route::post('/leave', [\App\Http\Controllers\AttendanceController::class, 'storeLeave'])->middleware('throttle:work-order');
+    Route::delete('/leave/{leave}', [\App\Http\Controllers\AttendanceController::class, 'cancelLeave'])->whereNumber('leave');
+    Route::post('/leave/{leave}/work', [\App\Http\Controllers\AttendanceController::class, 'workOnLeave'])->whereNumber('leave')->middleware('throttle:work-order');
+    Route::get('/devices', [\App\Http\Controllers\AttendanceController::class, 'devices']);
+    Route::delete('/devices/{device}', [\App\Http\Controllers\AttendanceController::class, 'removeDevice'])->whereNumber('device');
+    $phone = \App\Http\Controllers\AttendancePhoneController::class;
+    Route::get('/phones', [$phone, 'index']);
+    Route::post('/phones/options', [$phone, 'options'])->middleware('throttle:attendance-phone');
+    Route::post('/phones', [$phone, 'store'])->middleware('throttle:attendance-phone');
+    Route::post('/phones/{phone}/lost', [$phone, 'lost'])->whereNumber('phone')->middleware('throttle:work-order');
+    Route::post('/phone-challenge', [$phone, 'challenge'])->middleware('throttle:attendance');
+    // The work computer (laptop or PC): registered with its own unlock, approved by an administrator, verified at check-in.
+    $computer = \App\Http\Controllers\AttendanceComputerController::class;
+    Route::get('/computers', [$computer, 'index']);
+    Route::post('/computers/options', [$computer, 'options'])->middleware('throttle:attendance-phone');
+    Route::post('/computers', [$computer, 'store'])->middleware('throttle:attendance-phone');
+    Route::post('/computers/{computer}/lost', [$computer, 'lost'])->whereNumber('computer')->middleware('throttle:work-order');
+    Route::post('/computer-challenge', [$computer, 'challenge'])->middleware('throttle:attendance');
+    Route::post('/computer/verify', [$computer, 'verify'])->middleware('throttle:attendance');
+});
+Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin/attendance')->group(function () {
+    $c = \App\Http\Controllers\AdminAttendanceController::class;
+    Route::get('/overview', [$c, 'overview']);
+    Route::get('/employees', [$c, 'employees']);
+    Route::get('/employees/{employee}', [$c, 'employeeMonth'])->whereNumber('employee');
+    Route::get('/records', [$c, 'records']);
+    Route::put('/records', [$c, 'saveRecord'])->middleware('throttle:work-order');
+    Route::delete('/records', [$c, 'deleteRecord'])->middleware('throttle:work-order');
+    Route::get('/corrections', [$c, 'corrections']);
+    Route::post('/corrections/{correction}/approve', [$c, 'approveCorrection'])->whereNumber('correction')->middleware('throttle:work-order');
+    Route::post('/corrections/{correction}/reject', [$c, 'rejectCorrection'])->whereNumber('correction')->middleware('throttle:work-order');
+    Route::get('/leave', [$c, 'leave']);
+    Route::post('/leave/{leave}/approve', [$c, 'approveLeave'])->whereNumber('leave')->middleware('throttle:work-order');
+    Route::post('/leave/{leave}/reject', [$c, 'rejectLeave'])->whereNumber('leave')->middleware('throttle:work-order');
+    Route::delete('/leave/{leave}', [$c, 'cancelLeave'])->whereNumber('leave')->middleware('throttle:work-order');
+    Route::get('/extra', [$c, 'extra']);
+    Route::post('/extra/{record}/{decision}', [$c, 'decideExtra'])->whereNumber('record')->middleware('throttle:work-order');
+    Route::post('/leave/{leave}/work/{decision}', [$c, 'decideWork'])->whereNumber('leave')->middleware('throttle:work-order');
+    $x = \App\Http\Controllers\AttendanceExtrasController::class;
+    Route::get('/insights', [$x, 'insights'])->middleware('throttle:insights');
+    Route::get('/months', [$x, 'months']);
+    $pay = \App\Http\Controllers\SalaryController::class;
+    Route::get('/months/{month}/invoices', [$pay, 'month'])->where('month', '\d{4}-(0[1-9]|1[0-2])');
+    Route::post('/months/{month}/invoices', [$pay, 'issue'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->middleware('throttle:work-order');
+    Route::get('/invoices/{invoice}/pdf', [$pay, 'adminDownload'])->whereNumber('invoice')->middleware('throttle:insights');
+    Route::post('/months/{month}/close', [$x, 'close'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->middleware('throttle:work-order');
+    Route::post('/months/{month}/reopen', [$x, 'reopen'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->middleware('throttle:work-order');
+    Route::get('/months/{month}/export/{format}', [$x, 'export'])->where(['month' => '\d{4}-(0[1-9]|1[0-2])', 'format' => 'csv|pdf'])->middleware('throttle:insights');
+    Route::get('/allowances', [$c, 'allowances']);
+    Route::put('/allowances', [$c, 'saveAllowance']);
+    Route::get('/settings', [$c, 'settings']);
+    Route::put('/settings', [$c, 'updateSettings']);
+    Route::post('/holidays', [$c, 'saveHoliday']);
+    Route::delete('/holidays/{holiday}', [$c, 'deleteHoliday'])->whereNumber('holiday');
+    Route::put('/schedules/{employee}', [$c, 'saveSchedule'])->whereNumber('employee');
+    Route::get('/report', [$c, 'report'])->middleware('throttle:insights');
+
+    // Punch access rules: policy groups, allowed networks, devices and the review queue.
+    $a = \App\Http\Controllers\AdminAttendanceAccessController::class;
+    Route::get('/access', [$a, 'index']);
+    $phones = \App\Http\Controllers\AdminAttendancePhoneController::class;
+    Route::get('/access/phones', [$phones, 'index']);
+    Route::post('/access/phones/{phone}/approve', [$phones, 'approve'])->whereNumber('phone')->middleware('throttle:work-order');
+    Route::post('/access/phones/{phone}/revoke', [$phones, 'revoke'])->whereNumber('phone')->middleware('throttle:work-order');
+    Route::post('/access/exemptions', [$phones, 'exempt'])->middleware('throttle:work-order');
+    Route::delete('/access/exemptions/{exemption}', [$phones, 'endExemption'])->whereNumber('exemption')->middleware('throttle:work-order');
+    Route::put('/access/enabled', [$a, 'setEnabled']);
+    Route::post('/access/groups', [$a, 'storeGroup']);
+    Route::put('/access/groups/{group}', [$a, 'updateGroup'])->whereNumber('group');
+    Route::delete('/access/groups/{group}', [$a, 'deleteGroup'])->whereNumber('group');
+    Route::put('/access/groups/{group}/members', [$a, 'setMembers'])->whereNumber('group');
+    Route::post('/access/groups/{group}/networks', [$a, 'addNetwork'])->whereNumber('group');
+    Route::delete('/access/networks/{network}', [$a, 'deleteNetwork'])->whereNumber('network');
+    Route::get('/access/groups/{group}/preview', [$a, 'preview'])->whereNumber('group');
+    Route::post('/access/groups/{group}/test', [$a, 'test'])->whereNumber('group');
+    Route::get('/access/review', [$a, 'review']);
+    Route::post('/access/review/{event}/{decision}', [$a, 'decide'])->whereNumber('event')->middleware('throttle:work-order');
+    Route::get('/access/devices', [$a, 'devices']);
+    Route::post('/access/devices/{device}/approve', [$a, 'approveDevice'])->whereNumber('device');
+    Route::delete('/access/devices/{device}', [$a, 'revokeDevice'])->whereNumber('device');
+    Route::get('/access/audits', [$a, 'audits']);
 });

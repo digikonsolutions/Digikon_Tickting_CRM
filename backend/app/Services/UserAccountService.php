@@ -73,6 +73,7 @@ class UserAccountService
     public function userPayload(User $user): array
     {
         $user->loadMissing('agency');
+        $brandAgency = $user->brandAgency();
 
         $payload = [
             'id' => $user->id,
@@ -81,21 +82,26 @@ class UserAccountService
             'role' => $user->role->value,
             'agency_id' => $user->agency_id,
             // Agency users only ever see their own brand name, never the internal agency record's name.
-            'agency_name' => $user->agency && $user->role->isAgencyRole() ? AgencyBrandingPresenter::displayName($user->agency) : $user->agency?->name,
+            'agency_name' => $brandAgency ? AgencyBrandingPresenter::displayName($brandAgency) : $user->agency?->name,
             'photo_url' => $user->photoUrl(),
         ];
 
-        // Agency-scoped users (owner, client, legacy member) get their agency's branding on every session
-        // load so the app can theme itself before first paint. Everyone else keeps the default look.
-        $payload['agency'] = $user->role->isAgencyRole() && $user->agency ? AgencyBrandingPresenter::present($user->agency) : null;
-        $payload['branding'] = $user->role->isAgencyRole() && $user->agency
-            ? app(AgencyBrandingService::class)->payload($user->agency)
+        // Agency-scoped users (owner, client, legacy member) and employees tied to an agency get that agency's branding
+        // on every session load so the app can theme itself before first paint. Everyone else keeps the default look.
+        $payload['agency'] = $brandAgency ? AgencyBrandingPresenter::present($brandAgency) : null;
+        $payload['branding'] = $brandAgency
+            ? app(AgencyBrandingService::class)->payload($brandAgency)
             : null;
 
         // Employees must accept the monitoring notice before using the app.
         $policy = app(MonitoringPolicy::class);
         if ($policy->requiresConsent($user)) {
             $payload['monitoring_consent_required'] = ! $policy->hasConsented($user);
+        }
+
+        // Opens the ad accounts screen in the menu.
+        if (app(\App\Services\Ads\AdAccounts::class)->handles($user)) {
+            $payload['handles_ads'] = true;
         }
 
         return $payload;
@@ -208,6 +214,7 @@ class UserAccountService
                         ->get();
 
                     app(TimeTracker::class)->stopForUser($user, 'employee_deactivated');
+                    app(\App\Services\Team\TeamTasks::class)->releaseDeactivated(auth()->user() ?? $user, $user);
         foreach ($remainingTickets as $remainingTicket) {
                         $remainingTicket->update(['status' => 'cancelled', 'updated_at' => now()]);
                         $this->recorder->record($remainingTicket, 'cancelled', ['cause' => 'employee_deactivated'], null);
@@ -223,6 +230,11 @@ class UserAccountService
 
     public function deleteUser(User $user): void
     {
+        // Deleting would take the attendance, leave and their history with it.
+        if (\App\Models\AttendanceRecord::query()->where('user_id', $user->id)->exists() || \App\Models\LeaveRequest::query()->where('user_id', $user->id)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['user' => 'This account has attendance or leave history, which must be kept. Deactivate it instead.']);
+        }
+
         // HR documents are files, so the foreign-key cascade cannot remove them: note them first, delete
         // them only once the account is really gone.
         $documents = app(EmployeeDocumentService::class);

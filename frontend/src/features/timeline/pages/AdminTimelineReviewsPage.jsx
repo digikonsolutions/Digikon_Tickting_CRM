@@ -43,7 +43,7 @@ export function AdminTimelineReviewsPage() {
     { key: 'services', label: 'Services', render: (services) => (services?.length ? <span className="tl-service-chips">{services.slice(0, 3).map((label) => <Badge key={label} variant="info">{label}</Badge>)}{services.length > 3 && <small className="ui-muted"> +{services.length - 3} more</small>}</span> : <span className="ui-muted">—</span>) },
     { key: 'requester', label: 'Requested by', render: (requester) => requester ? <span className="tl-requester"><strong>{requester.name}</strong><small>{requester.is_reply ? `${requesterLabel(requester)} reply` : requesterLabel(requester)}</small></span> : <span className="ui-muted">System update</span> },
     { key: 'employee_name', label: 'Employee', render: (value) => value ?? '—' },
-    { key: 'estimated_hours', label: 'Proposed hours', render: (value) => hrs(value) },
+    { key: 'estimated_hours', label: 'Proposed hours', render: (value) => (Number(value) > 0 ? hrs(value) : 'Not given') },
     { key: 'start_date', label: 'Dates', render: (_value, row) => `${formatShortDate(row.start_date)} – ${formatShortDate(row.due_date)}` },
     { key: 'timeline_status', label: 'Status', render: (value, row) => <><TimelineChip status={value} overdue={row.overdue} urgent={row.urgent} />{row.pending_tickets > 0 && <small className="ui-muted"> {row.pending_tickets} new {row.pending_tickets === 1 ? 'ticket' : 'tickets'}</small>}</> },
     { key: 'age_hours', label: 'Waiting', render: (value) => `${value} h` },

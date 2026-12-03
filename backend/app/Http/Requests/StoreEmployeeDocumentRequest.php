@@ -20,6 +20,8 @@ class StoreEmployeeDocumentRequest extends FormRequest
             'file' => ['required', 'file'],
             'type' => ['required', Rule::in(EmployeeDocument::TYPES)],
             'expires_at' => ['nullable', 'date'],
+            // A payslip says which month it is for.
+            'period' => ['required_if:type,payslip', 'nullable', 'date_format:Y-m'],
         ];
     }
 }

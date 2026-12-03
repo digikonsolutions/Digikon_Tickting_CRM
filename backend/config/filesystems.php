@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // No signed /storage links to private files: nothing uses them (downloads go through controllers that check
+            // access), and in Laravel 11 they carry an unpatched flaw (GHSA-crmm-hgp2-wgrp).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

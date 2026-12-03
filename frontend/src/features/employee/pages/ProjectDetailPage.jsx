@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { Button, Card, describeTimelineItem, EmptyState, PageHeader, PlainText, ProjectStatusBadge, RelativeTime, TicketKey } from '../../../components/ui'
-import { formatDate, formatDateRange, formatHours } from '../../../lib/format'
+import { formatDate, formatDateRange, formatHours, formatHoursOf } from '../../../lib/format'
 import { ProjectActions } from '../components/ProjectActions'
 import { TicketList } from '../components/TicketItem'
 import { daysLeftLabel, projectSummary } from '../workspace'
@@ -79,7 +79,7 @@ export function ProjectDetailPage() {
               <div><dt>Agency</dt><dd>{project.agency_name ?? '—'}</dd></div>
               <div><dt>Client</dt><dd>{project.client?.name ?? '—'}</dd></div>
               <div><dt>Dates</dt><dd>{formatDateRange(project.start_date, project.due_date)}{left && ` · ${left}`}</dd></div>
-              <div><dt>Hours</dt><dd>{formatHours(summary.hoursLogged)} logged of {formatHours(summary.hoursEstimated)}</dd></div>
+              <div><dt>Hours</dt><dd>{formatHoursOf(summary.hoursLogged, summary.hoursEstimated, { between: ' logged of ' })}</dd></div>
               <div><dt>Tickets</dt><dd>{summary.ticketsTotal ? `${summary.ticketsDone} of ${summary.ticketsTotal} done` : 'None'}</dd></div>
             </dl>
             {project.description && <div className="ew-description"><PlainText text={project.description} /></div>}

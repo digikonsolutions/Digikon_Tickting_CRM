@@ -74,7 +74,7 @@ class WhiteLabelLeakTest extends TestCase
     private function forbidden(): array
     {
         return [
-            'ClientHub', 'Administrator', 'administrator', 'Shared employee', 'shared employee', 'another agency', 'other agency', ' platform',
+            'Digikon', 'Administrator', 'administrator', 'Shared employee', 'shared employee', 'another agency', 'other agency', ' platform',
             'Sunrise', 'sunrise', 'Bruno Rival', 'bruno@sunrise-rival.test', 'Zed Rivalhire', 'Zoe Rivalhire', 'secret project',
             'Ada Backoffice', 'ada@platform.test', 'Legal Entity', '"role":"admin"', '"actor_role":"admin"',
         ];
@@ -106,6 +106,43 @@ class WhiteLabelLeakTest extends TestCase
                 }
                 $this->assertContains($response->status(), [200], "{$user->role->value} {$path} returned {$response->status()}");
                 $this->assertClean("{$user->role->value} GET {$path}", $response->getContent());
+            }
+        }
+    }
+
+    public function test_the_assistant_and_ai_helpers_are_clean_for_the_owner_and_the_client(): void
+    {
+        // The test writers: plain rules, nothing leaves the machine.
+        config(['ai.enabled' => true, 'ai.driver' => 'fake', 'ai.agencies' => '*', 'ai.chat.enabled' => true, 'ai.email.enabled' => true]);
+        $reads = ['/api/agency/daily-summary', '/api/assistant/questions', '/api/assistant/chat/ai', '/api/agency/ticket-draft'];
+        $posts = [
+            ['/api/agency/ticket-suggestions', ['title' => 'Website header workflow']],
+            ['/api/agency/ticket-draft', ['title' => 'Fix the header', 'description' => 'The logo is blurry on phones.']],
+            ['/api/agency/ticket-draft/email', ['email' => "Hi, two things:
+1. The logo is blurry on phones
+2. Please fix the footer links"]],
+            ['/api/assistant/chat', ['message' => 'What needs me today?']],
+            ['/api/assistant/chat', ['message' => 'Which of our projects are overdue or at risk?']],
+            ['/api/assistant/chat', ['message' => 'who is on my team']],
+            ['/api/assistant/chat/ai', ['message' => 'banana weather']],
+            ['/api/assistant/talk', ['message' => 'create a new ticket to fix our header']],
+            ['/api/assistant/talk', ['message' => 'how are we doing this week']],
+            ['/api/assistant/talk', ['message' => 'banana weather']],
+        ];
+
+        foreach ([$this->ownerA, $this->clientA] as $user) {
+            $this->actingAs($user);
+            foreach ($reads as $path) {
+                $response = $this->getJson($path);
+                if (! in_array($response->status(), [403, 404, 422], true)) {
+                    $this->assertClean("{$user->role->value} GET {$path}", $response->getContent());
+                }
+            }
+            foreach ($posts as [$path, $body]) {
+                $response = $this->postJson($path, $body);
+                if (! in_array($response->status(), [403, 404, 422], true)) {
+                    $this->assertClean("{$user->role->value} POST {$path} ".json_encode($body), $response->getContent());
+                }
             }
         }
     }

@@ -63,7 +63,7 @@ export function NotificationsPage() {
       <PageHeader
         eyebrow="Account"
         title="Notifications"
-        subtitle="Everything that needed your attention on your tickets."
+        subtitle="Updates about your work and anything that needs your attention."
         action={<Link className="ui-button ui-button-secondary ui-button-sm" to="/settings/notifications">Notification settings</Link>}
       />
       <Tabs tabs={[TABS[0], { ...TABS[1], count: state.unread }]} activeTab={tab} onChange={setTab} />

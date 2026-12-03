@@ -140,9 +140,28 @@ class OwnerDashboardExtras
             $items[] = ['type' => 'due_soon_projects', 'severity' => 'warning', 'count' => (int) $row->due_soon, 'label' => $plural((int) $row->due_soon, 'project is', 'projects are').' due within 48 hours', 'action' => ['label' => 'Review projects', 'to' => '/agency/projects?health=at_risk']];
         }
 
+        // Money waiting for the owner's answer: urgent-request quotes still open, and quotes on support tickets.
+        $rushQuotes = DB::table('rush_requests')->where('agency_id', $agencyId)->where('status', 'quoted')
+            ->where(fn ($query) => $query->whereNull('quote_expires_at')->orWhere('quote_expires_at', '>', now()))->count();
+        if ($rushQuotes > 0) {
+            $items[] = ['type' => 'rush_quotes', 'severity' => 'danger', 'count' => $rushQuotes, 'label' => $plural($rushQuotes, 'urgent request quote is', 'urgent request quotes are').' waiting for your answer', 'action' => ['label' => 'Answer quote', 'to' => '/agency/employees?tab=rush']];
+        }
+        $supportQuotes = DB::table('ticket_quotes as q')->join('tickets as t', 't.id', '=', 'q.ticket_id')->where('t.agency_id', $agencyId)->where('q.status', 'pending')
+            ->where(fn ($query) => $query->whereNull('q.valid_until')->orWhere('q.valid_until', '>=', $today->toDateString()))->orderBy('q.id')->pluck('t.ref');
+        if ($supportQuotes->isNotEmpty()) {
+            $n = $supportQuotes->count();
+            $items[] = ['type' => 'support_quotes', 'severity' => 'danger', 'count' => $n, 'label' => $plural($n, 'support quote is', 'support quotes are').' waiting for your approval', 'action' => ['label' => 'Review quote', 'to' => '/agency/support/'.$supportQuotes->first()]];
+        }
+        $supportWaiting = DB::table('tickets')->where('agency_id', $agencyId)->whereNotNull('type')->where('status', 'waiting_agency')->count();
+        if ($supportWaiting > 0) {
+            $items[] = ['type' => 'support_waiting', 'severity' => 'warning', 'count' => $supportWaiting, 'label' => $plural($supportWaiting, 'support ticket is', 'support tickets are').' waiting for your reply', 'action' => ['label' => 'Reply', 'to' => '/agency/support?tab=waiting']];
+        }
+
         if ($employees === []) {
             $items[] = ['type' => 'no_employee', 'severity' => 'warning', 'count' => 1, 'label' => $seats !== null && $seatsUsed < $seats ? 'No employee is assigned to your agency yet' : 'Your agency has no employee assigned', 'action' => ['label' => 'Request an employee', 'request' => 'employee']];
         }
+        // A plan with hours has no weekly allowance: its own "hours used" items speak for it.
+        $employees = array_filter($employees, fn (array $e): bool => empty($e['plan_month']));
         $full = array_filter($employees, fn (array $e): bool => $e['utilization_percent'] >= 100);
         $busy = array_filter($employees, fn (array $e): bool => $e['utilization_percent'] >= 90 && $e['utilization_percent'] < 100);
         if ($full !== []) {

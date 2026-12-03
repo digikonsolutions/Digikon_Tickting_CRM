@@ -16,11 +16,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The timeline review API. Three audiences share one payload shape:
+ * The timeline review API. Two audiences share one payload shape:
  *  - admin: the review queue and every action, any project;
- *  - employee: only their own assigned work, only while the assignment is active;
  *  - agency owner / client: read-only plus replying to a change request, only their own agency (a client only
  *    the projects they created). Anything else is a 404, never a 403, so ids reveal nothing.
+ * Employees have no timeline endpoint: scheduling is an administrator's job.
  */
 class TimelineController extends Controller
 {
@@ -122,17 +122,20 @@ class TimelineController extends Controller
         return response()->json($this->payload($project->fresh(), $request->user()));
     }
 
-    /* ------------------------------------------------- edit / confirm (admin and employee) */
-
     public function update(Request $request, int $workItem): JsonResponse
     {
+        // The days, the ticket hours, or both. A new due date only makes sense together with the days.
         $data = $request->validate([
-            'days' => ['required', 'array', 'min:1', 'max:200'],
+            'days' => ['required_without:tickets', 'required_with:due_date', 'array', 'min:1', 'max:200'],
             'days.*' => ['array'],
             'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'note' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'tickets' => ['sometimes', 'array', 'min:1', 'max:200'],
+            'tickets.*' => ['array'],
+            'tickets.*.id' => ['required', 'integer', 'distinct'],
+            'tickets.*.hours' => ['required', 'numeric', 'decimal:0,2', 'min:0.25', 'max:'.config('scheduling.max_project_hours', 180)],
         ]);
-        $project = $this->review->editDays(WorkItem::query()->findOrFail($workItem), $request->user(), $data['days'], $data['due_date'] ?? null, $data['note'] ?? null);
+        $project = $this->review->editSchedule(WorkItem::query()->findOrFail($workItem), $request->user(), $data['days'] ?? null, $data['due_date'] ?? null, $data['note'] ?? null, array_values($data['tickets'] ?? []));
 
         return response()->json($this->payload($project->fresh(), $request->user()));
     }
@@ -142,50 +145,6 @@ class TimelineController extends Controller
         $project = $this->review->confirm(WorkItem::query()->findOrFail($workItem), $request->user());
 
         return response()->json($this->payload($project->fresh(), $request->user()));
-    }
-
-    /* ----------------------------------------------------------- employee */
-
-    public function employeeShow(Request $request, int $workItem): JsonResponse
-    {
-        $project = $this->employeeProject($request->user(), $workItem);
-
-        return response()->json($this->payload($project, $request->user()));
-    }
-
-    /** Employees reach edit and confirm through the same actions, but only on their own active work. */
-    public function employeeProject(User $user, int $id): WorkItem
-    {
-        $project = WorkItem::query()->where('employee_id', $user->id)->findOrFail($id);
-        abort_unless($project->assignment()->where('status', 'active')->exists(), 404);
-
-        return $project;
-    }
-
-    public function employeeUpdate(Request $request, int $workItem): JsonResponse
-    {
-        $this->employeeProject($request->user(), $workItem);
-
-        return $this->update($request, $workItem);
-    }
-
-    public function employeeConfirm(Request $request, int $workItem): JsonResponse
-    {
-        $this->employeeProject($request->user(), $workItem);
-
-        return $this->confirm($request, $workItem);
-    }
-
-    public function employeeAwaiting(Request $request): JsonResponse
-    {
-        $user = $request->user();
-        $rows = $this->pendingQuery()->with(['agency', 'client'])->where('employee_id', $user->id)
-            ->whereHas('assignment', fn ($q) => $q->where('status', 'active'))->orderBy('start_date')->get();
-
-        return response()->json(['awaiting' => $rows->map(fn (WorkItem $p): array => [
-            'id' => $p->id, 'title' => $p->title, 'agency_name' => $p->agency?->name, 'timeline_status' => $p->timeline_status,
-            'estimated_hours' => (float) $p->estimated_hours, 'start_date' => $p->start_date?->toDateString(), 'due_date' => $p->due_date?->toDateString(),
-        ])->values()]);
     }
 
     /* ------------------------------------------------------------- agency */
@@ -268,10 +227,19 @@ class TimelineController extends Controller
         $project->loadMissing(['agency', 'client', 'employee', 'latestTimelineRequest', 'services']);
         $employee = $project->employee;
         $own = collect($this->review->days($project))->keyBy('date');
-        $from = collect([$project->start_date?->toDateString(), $own->keys()->first()])->filter()->min() ?? now()->toDateString();
-        $to = collect([$project->due_date?->toDateString(), $own->keys()->last()])->filter()->max() ?? $from;
-        $to = CarbonImmutable::parse($from)->addDays(120)->lessThan(CarbonImmutable::parse($to)) ? CarbonImmutable::parse($from)->addDays(120)->toDateString() : $to;
+        $isAdmin = $viewer->role === Role::Admin;
+        $canEdit = $this->review->canEdit($viewer) && in_array($project->status, self::OPEN, true);
         $today = now(config('app.timezone'))->toDateString();
+        $from = collect([$project->start_date?->toDateString(), $own->keys()->first()])->filter()->min() ?? $today;
+        $to = collect([$project->due_date?->toDateString(), $own->keys()->last()])->filter()->max() ?? $from;
+        $last = CarbonImmutable::parse($from)->addDays(120);
+        if ($canEdit) {
+            // The planner may start sooner or move the due date later, so it also gets today onwards and a few weeks past the end.
+            $from = min($from, $today);
+            $to = CarbonImmutable::parse(max($to, $today))->addDays(42)->toDateString();
+            $last = CarbonImmutable::parse(max(CarbonImmutable::parse($from)->addDays(120)->toDateString(), CarbonImmutable::parse($today)->addDays(120)->toDateString()));
+        }
+        $to = min($to, $last->toDateString());
         $days = [];
         if ($employee !== null) {
             $others = $this->review->othersBooked($project, $employee);
@@ -285,12 +253,13 @@ class TimelineController extends Controller
                 ];
             }
         }
-        $isAdmin = $viewer->role === Role::Admin;
         $pending = $this->review->isPending($project);
         $changesWaiting = $project->timeline_status === 'changes_requested' || $project->tickets()->where('timeline_status', 'changes_requested')->exists();
         $manager = $project->project_manager_id ? User::query()->find($project->project_manager_id, ['id', 'name']) : null;
         $confirmedBy = $project->timeline_confirmed_by ? User::query()->find($project->timeline_confirmed_by, ['id', 'name', 'role']) : null;
-        $canEdit = $this->review->canEdit($viewer, $project) && in_array($project->status, self::OPEN, true);
+        $tickets = $project->tickets()->with('projectService')->orderBy('position')->orderBy('id')->get();
+        $logged = $isAdmin ? DB::table('time_entries')->whereIn('ticket_id', $tickets->pluck('id'))->whereNotNull('minutes')
+            ->selectRaw('ticket_id, SUM(minutes) AS minutes')->groupBy('ticket_id')->pluck('minutes', 'ticket_id') : collect();
         // Agency users see internal staff only as "{agency} Support": no admin name, id or role.
         $support = $viewer->role->isAgencyRole() ? \App\Services\AgencyBrandingPresenter::displayName($project->agency).' Support' : null;
 
@@ -312,15 +281,16 @@ class TimelineController extends Controller
                 'project_manager' => $manager ? ($support ? ['id' => null, 'name' => $support] : ['id' => $manager->id, 'name' => $manager->name]) : null,
                 'requester' => $this->requester($project),
                 ...$this->age($project),
-                'can_edit' => $canEdit, 'can_confirm' => $canEdit && $pending && ! ($viewer->role === Role::Employee && $project->timeline_status === 'changes_requested'),
+                'can_edit' => $canEdit, 'can_edit_days' => $canEdit && ! $this->review->daysLocked($project), 'can_confirm' => $canEdit && $pending,
                 'can_request_changes' => $isAdmin && $pending && in_array($project->status, self::OPEN, true),
                 'can_respond' => $changesWaiting && in_array($viewer->role, [Role::AgencyOwner, Role::AgencyClient], true),
             ],
             'capacity' => WorkItemScheduler::capacity(),
             'days' => $days,
-            'tickets' => $project->tickets()->with('projectService')->orderBy('position')->orderBy('id')->get()->map(fn (Ticket $t): array => [
+            'tickets' => $tickets->map(fn (Ticket $t): array => [
                 'id' => $t->id, 'key' => $t->key, 'title' => $t->title, 'status' => $t->status, 'timeline_status' => $t->timeline_status, 'service' => $t->projectService?->label(),
                 'estimated_hours' => (float) $t->estimated_hours, 'start_date' => $t->start_date?->toDateString(), 'due_date' => $t->due_date?->toDateString(),
+                ...($isAdmin ? ['logged_hours' => round((int) ($logged[$t->id] ?? 0) / 60, 2)] : []),
             ])->values(),
             'attachments' => $project->attachments()->orderBy('id')->get()->map(fn (Attachment $a): array => [
                 'id' => $a->id, 'name' => $a->original_name, 'size_bytes' => $a->size, 'download_url' => "/api/project-attachments/{$a->id}/download",

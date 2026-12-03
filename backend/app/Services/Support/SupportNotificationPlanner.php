@@ -39,7 +39,8 @@ class SupportNotificationPlanner
                     ['class' => TicketAssigned::class, 'recipients' => $this->managers(), 'title' => 'New support ticket', 'body' => "{$ref}: {$ticket->title}"],
                 ];
                 if ($ticket->priority === 'urgent') {
-                    $plans[] = ['class' => TicketNeedsYourInput::class, 'recipients' => $this->managers(), 'title' => 'Critical ticket', 'body' => "{$ref} is critical and needs a manager now: {$ticket->title}"];
+                    // The first person on call; with no rota, the managers, as before.
+                    $plans[] = ['class' => TicketNeedsYourInput::class, 'recipients' => app(OnCall::class)->first(), 'title' => 'Critical ticket', 'body' => "{$ref} is critical and needs someone now: {$ticket->title}"];
                 }
 
                 return $plans;
@@ -87,6 +88,14 @@ class SupportNotificationPlanner
 
             case 'escalated_unassigned':
                 return [['class' => TicketNeedsYourInput::class, 'recipients' => $this->managers(), 'title' => 'Nobody has picked this up', 'body' => "{$ref} has been waiting for an owner."]];
+
+            case 'urgent_unacknowledged':
+                return [['class' => TicketNeedsYourInput::class, 'recipients' => app(OnCall::class)->backup(), 'title' => 'Critical ticket not picked up', 'body' => "{$ref} is critical and nobody has taken it yet. Please take it now."]];
+
+            case 'urgent_escalated':
+                $everyone = app(OnCall::class)->now()->merge($this->managers())->unique('id')->values();
+
+                return [['class' => TicketNeedsYourInput::class, 'recipients' => $everyone, 'title' => 'Critical ticket still not picked up', 'body' => "{$ref} is critical and has had no answer for a while."]];
 
             case 'waiting_reminder':
                 return [['class' => TicketNeedsYourInput::class, 'recipients' => $agency, 'title' => 'Still waiting for you', 'body' => "{$ref}: we are still waiting for your reply."]];

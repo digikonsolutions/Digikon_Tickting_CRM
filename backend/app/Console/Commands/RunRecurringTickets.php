@@ -20,11 +20,11 @@ class RunRecurringTickets extends Command
         $made = 0;
         foreach (DB::table('recurring_ticket_schedules')->where('active', true)->where('next_run_on', '<=', $today->toDateString())->get() as $row) {
             $user = User::query()->find($row->created_by);
-            if ($user === null || ! $user->is_active || $user->agency_id !== $row->agency_id) {
+            if ($user === null || ! $user->is_active || $user->agency_id !== $row->agency_id || $user->agency?->status !== 'active') {
                 continue;
             }
             try {
-                $ticket = $service->create($user, ['type' => $row->type, 'title' => $row->title, 'description' => $row->description, 'expected_result' => $row->expected_result, 'details' => json_decode((string) $row->details, true) ?: [], 'end_client_id' => $row->end_client_id]);
+                $ticket = $service->create($user, ['type' => $row->type, 'title' => $row->title, 'description' => $row->description, 'expected_result' => $row->expected_result, 'details' => json_decode((string) $row->details, true) ?: [], 'end_client_id' => $row->end_client_id, 'service' => $row->service, 'service_type' => $row->service_type, 'service_answers' => json_decode((string) $row->service_answers, true) ?: []]);
                 $next = CarbonImmutable::parse($row->next_run_on);
                 do {
                     $next = $row->frequency === 'weekly' ? $next->addWeek() : $next->addMonthNoOverflow();

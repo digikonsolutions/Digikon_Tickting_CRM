@@ -10,6 +10,8 @@ import { Badge, Button, Icon, Loader } from '../components/ui'
 import { NotificationBell } from '../features/notifications'
 import { TimerPill } from '../features/time'
 import { MonitoringConsent, useHeartbeat } from '../features/activity'
+import { ExtensionNotice } from '../features/activity/components/ExtensionNotice'
+import { SignOutGuard } from '../features/attendance/components/SignOutGuard'
 import { AssistantWidget } from '../features/assistant'
 import { useUrgentCounts } from '../features/admin/pages/useUrgentCounts'
 import { useOpenRushCount } from '../features/queue/useOpenRushCount'
@@ -56,9 +58,14 @@ const AGENCY_NAV = Object.freeze([
   { to: '/agency/projects', label: 'Projects', icon: 'briefcase', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
   { to: '/agency/tickets', label: 'Project tickets', icon: 'ticket', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], also: ['/tickets/'] },
   { to: '/agency/support', label: 'Support', icon: 'chat', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  // One address, two screens: the owner's away desk, and a client's conversation with their agency.
+  { to: '/agency/messages', label: 'Away desk', icon: 'inbox', section: 'Workspace', roles: [ROLES.AGENCY_OWNER] },
+  { to: '/agency/messages', label: 'Messages', icon: 'inbox', section: 'Workspace', roles: [ROLES.AGENCY_CLIENT] },
   { to: '/agency/employees', label: 'Employees', icon: 'users', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], badgeKey: 'rush' },
   { to: '/agency/reports', label: 'Reports', icon: 'chart', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  { to: '/agency/work-history', label: 'Work history', icon: 'image', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
   { to: '/agency/time', label: 'Time summary', icon: 'clock', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
+  { to: '/agency/ads', label: 'Ad results', icon: 'chart', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
   { to: '/agency/branding', label: 'Branding', icon: 'palette', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
 ])
 const agencyNav = (role) => AGENCY_NAV.filter((item) => item.roles.includes(role)).map(({ roles: _roles, ...item }) => item)
@@ -67,16 +74,27 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard', section: 'Overview' },
     { to: '/admin/projects', label: 'All projects', icon: 'briefcase', section: 'Projects' },
     { to: '/admin/tickets', label: 'All tickets', icon: 'ticket', section: 'Projects' },
-    { to: '/staff/tickets', label: 'Support queue', icon: 'inbox', section: 'Support' },
-    { to: '/admin/rush-requests', label: 'Urgent requests', icon: 'alert', section: 'Support', badgeKey: 'urgent' },
-    { to: '/staff/reports', label: 'Support reports', icon: 'chart', section: 'Support' },
-    { to: '/staff/workload', label: 'Support workload', icon: 'users', section: 'Support' },
-    { to: '/staff/settings', label: 'Support settings', icon: 'settings', section: 'Support' },
+    { to: '/team', label: 'Team tasks', icon: 'check', section: 'Team' },
     { to: '/admin/employees', label: 'Employees', icon: 'user', section: 'People' },
     { to: '/admin/agencies', label: 'Agencies', icon: 'building', section: 'People' },
+    { to: '/admin/agency-health', label: 'Agency health', icon: 'chart', section: 'People' },
+    { to: '/admin/performance', label: 'Performance', icon: 'chart', section: 'People' },
     { to: '/admin/agency-owners', label: 'Agency owners', icon: 'shield', section: 'People' },
     { to: '/admin/agency-clients', label: 'Agency clients', icon: 'users', section: 'People' },
     { to: '/admin/assignments', label: 'Assignments', icon: 'calendar', section: 'People' },
+    { to: '/admin/attendance', label: 'Attendance', icon: 'check', section: 'People' },
+    { to: '/staff/tickets', label: 'Support queue', icon: 'inbox', section: 'Support' },
+    { to: '/admin/assistant-log', label: 'Assistant log', icon: 'chat', section: 'Support' },
+    { to: '/admin/rush-requests', label: 'Urgent requests', icon: 'alert', section: 'Support', badgeKey: 'urgent' },
+    { to: '/admin/on-call', label: 'On call', icon: 'clock', section: 'Support' },
+    { to: '/ads', label: 'Ad accounts', icon: 'chart', section: 'Support' },
+    { to: '/staff/reports', label: 'Support reports', icon: 'chart', section: 'Support' },
+    { to: '/staff/workload', label: 'Support workload', icon: 'users', section: 'Support' },
+    { to: '/staff/settings', label: 'Support settings', icon: 'settings', section: 'Support' },
+    { to: '/admin/private-reports', label: 'Private reports', icon: 'shield', section: 'People' },
+    { to: '/admin/requests', label: 'Employee requests', icon: 'inbox', section: 'People' },
+    { to: '/admin/announcements', label: 'Announcements', icon: 'bell', section: 'People' },
+    { to: '/admin/presence', label: 'Presence and notices', icon: 'alert', section: 'People' },
     // Less-used pages: tucked behind the "More" toggle instead of crowding the main list.
     { to: '/admin/reports', label: 'Business reports', icon: 'chart', section: 'More' },
     { to: '/admin/time', label: 'Time report', icon: 'clock', section: 'More' },
@@ -86,14 +104,25 @@ const SIDEBAR_ITEMS = Object.freeze({
   [ROLES.TEAM_LEAD]: [{ to: '/profile', label: 'My profile', icon: 'user' }],
   [ROLES.QA]: [{ to: '/profile', label: 'My profile', icon: 'user' }],
   [ROLES.EMPLOYEE]: [
-    { to: '/my-work', label: 'Overview', icon: 'dashboard', section: 'My work', end: true },
+    // Day first (where am I, am I checked in), then the work, then what to ask for, pay, the team and about me.
+    { to: '/my-work', label: 'Home', icon: 'dashboard', section: 'My day', end: true },
+    { to: '/my-work/attendance', label: 'Attendance', icon: 'check', section: 'My day' },
+    { to: '/my-work/help', label: 'Requests', icon: 'inbox', section: 'My day' },
+    { to: '/team', label: 'Team tasks', icon: 'check', section: 'My work' },
+    { to: '/ads', label: 'Ad accounts', icon: 'chart', section: 'My work', needs: 'handles_ads' },
     { to: '/my-work/tickets', label: 'Tickets', icon: 'ticket', section: 'My work' },
-    { to: '/staff/tickets', label: 'Support queue', icon: 'inbox', section: 'My work' },
     { to: '/my-work/projects', label: 'Projects', icon: 'briefcase', section: 'My work' },
-    { to: '/my-work/requests', label: 'Requests', icon: 'chat', section: 'My work' },
+    { to: '/staff/tickets', label: 'My support tickets', icon: 'inbox', section: 'My work' },
     { to: '/my-work/week', label: 'Week', icon: 'calendar', section: 'My work' },
     { to: '/my-work/time', label: 'Time', icon: 'clock', section: 'My work' },
-    { to: '/my-feedback', label: 'My feedback', icon: 'chat', section: 'My work' },
+    { to: '/my-work/requests', label: 'Waiting on others', icon: 'chat', section: 'My work' },
+    { to: '/my-work/documents', label: 'Pay and documents', icon: 'file', section: 'Company' },
+    { to: '/my-work/announcements', label: 'Announcements', icon: 'bell', section: 'Company' },
+    { to: '/my-work/team', label: 'Team', icon: 'users', section: 'Company' },
+    { to: '/my-work/notices', label: 'Questions and notices', icon: 'alert', section: 'Me' },
+    { to: '/my-feedback', label: 'My feedback', icon: 'chat', section: 'Me' },
+    { to: '/my-work/data', label: 'My data', icon: 'search', section: 'Me' },
+    { to: '/my-work/private-reports', label: 'Private reports', icon: 'shield', section: 'Me' },
   ],
   [ROLES.AGENCY_OWNER]: agencyNav(ROLES.AGENCY_OWNER),
   [ROLES.AGENCY_MEMBER]: [
@@ -105,6 +134,9 @@ const SIDEBAR_ITEMS = Object.freeze({
 
 // Detail pages show "Parent / Page" in the header; the parent is a link back to the list.
 const BREADCRUMB_PARENTS = [
+  [/^\/team\/spaces\/\d+$/, { label: 'Departments', to: '/team/spaces' }],
+  [/^\/team\/(spaces|my-work|hours|people)$/, { label: 'Team tasks', to: '/team' }],
+  [/^\/team\/people\/\d+$/, { label: 'People', to: '/team/people' }],
   [/^\/agency\/projects\/\d+$/, { label: 'Projects', to: '/agency/projects' }],
   [/^\/agency\/support\/[A-Za-z]+-\d+$/, { label: 'Support', to: '/agency/support' }],
   [/^\/staff\/tickets\/[A-Za-z]+-\d+$/, { label: 'Support queue', to: '/staff/tickets' }],
@@ -112,6 +144,12 @@ const BREADCRUMB_PARENTS = [
   [/^\/agency\/employees\/\d+\/activity$/, { label: 'Employees', to: '/agency/employees' }],
   [/^\/agency\/employees\/\d+$/, { label: 'Employees', to: '/agency/employees' }],
   [/^\/admin\/projects\/\d+$/, { label: 'All projects', to: '/admin/projects' }],
+  [/^\/admin\/attendance\/employees\/\d+$/, { label: 'Attendance', to: '/admin/attendance' }],
+  [/^\/admin\/timeline-reviews\/\d+$/, { label: 'Timeline reviews', to: '/admin/timeline-reviews' }],
+  [/^\/admin\/private-reports\/\d+$/, { label: 'Private reports', to: '/admin/private-reports' }],
+  [/^\/my-work\/private-reports\/\d+$/, { label: 'Private reports', to: '/my-work/private-reports' }],
+  [/^\/my-work\/help\/\d+$/, { label: 'Requests', to: '/my-work/help' }],
+  [/^\/admin\/requests\/\d+$/, { label: 'Employee requests', to: '/admin/requests' }],
   [/^\/admin\/agencies\/\d+$/, { label: 'Agencies', to: '/admin/agencies' }],
   [/^\/admin\/employees\/\d+(\/activity)?$/, { label: 'Employees', to: '/admin/employees' }],
   [/^\/admin\/(employees|agency-owners)\/new$/, null],
@@ -128,6 +166,8 @@ export function AppLayout() {
   const navigate = useNavigate()
   const [signOutError, setSignOutError] = useState(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
+  // Employees are asked first, in case they are still checked in or a timer is running.
+  const [isLeaving, setIsLeaving] = useState(false)
   const [isNavOpen, setIsNavOpen] = useState(false)
   // Silent for employees only: no panel, no indicator. Everything it records is visible to admins alone.
   useHeartbeat(user.role === ROLES.EMPLOYEE)
@@ -152,7 +192,8 @@ export function AppLayout() {
     }
   })
   const visibleItems = [
-    ...(SIDEBAR_ITEMS[user.role] ?? []),
+    // Some entries are only for people the server marks, such as the Ads department.
+    ...(SIDEBAR_ITEMS[user.role] ?? []).filter((item) => !item.needs || user[item.needs]),
   ]
   const sidebarGroups = visibleItems.reduce((groups, item) => {
     const section = item.section ?? 'Work'
@@ -168,6 +209,12 @@ export function AppLayout() {
       ? 'Employee'
       : /^\/admin\/agencies\/\d+$/.test(location.pathname)
       ? 'Agency'
+      : /^\/admin\/timeline-reviews\/\d+$/.test(location.pathname)
+      ? 'Scheduling'
+      : /\/private-reports\/\d+$/.test(location.pathname)
+      ? 'Report'
+      : /\/(my-work\/help|admin\/requests)\/\d+$/.test(location.pathname)
+      ? 'Request'
       : /^\/agency\/clients\/\d+$/.test(location.pathname)
       ? 'Client'
       : /^\/agency\/employees\/\d+\/activity$/.test(location.pathname)
@@ -178,10 +225,19 @@ export function AppLayout() {
       ? 'New project'
       : /^\/(agency\/support|staff\/tickets)\/[A-Za-z]+-\d+$/.test(location.pathname)
       ? 'Ticket'
+      : /^\/team\/spaces\/\d+$/.test(location.pathname)
+      ? 'Department'
+      : /^\/team\/people\/\d+$/.test(location.pathname)
+      ? 'Person'
       : location.pathname.startsWith('/admin/projects/') || location.pathname.startsWith('/agency/projects/') || location.pathname.startsWith('/my-work/projects/')
       ? 'Project details'
       : ({
       '/profile': 'My profile',
+      '/team': 'Team tasks',
+      '/team/spaces': 'Departments',
+      '/team/my-work': 'My work',
+      '/team/hours': 'Hours',
+      '/team/people': 'People',
       '/notifications': 'Notifications',
       '/settings/notifications': 'Notification settings',
       '/admin/users': 'Employees',
@@ -195,9 +251,27 @@ export function AppLayout() {
       '/admin/tickets': 'All tickets',
       '/admin/reports': 'Business reports',
       '/admin/assignments': 'Assignments',
+      '/admin/timeline-reviews': 'Timeline reviews',
       '/admin/rush-requests': 'Urgent requests',
+      '/admin/on-call': 'On call',
+      '/admin/agency-health': 'Agency health',
+      '/admin/assistant-log': 'Assistant log',
+      '/admin/performance': 'Performance',
       '/admin/time': 'Time report',
+      '/my-work/attendance': 'Attendance',
+      '/my-work/attendance/calendar': 'Attendance calendar',
+      '/my-work/attendance/history': 'Attendance history',
+      '/my-work/attendance/requests': 'Attendance requests',
+      '/admin/attendance': 'Attendance',
+      '/admin/attendance/records': 'Attendance records',
+      '/admin/attendance/requests': 'Attendance requests',
+      '/admin/attendance/reports': 'Attendance reports',
+      '/admin/attendance/access': 'Attendance access',
+      '/admin/attendance/settings': 'Attendance settings',
       '/agency/time': 'Time summary',
+      '/agency/ads': 'Ad results',
+      '/ads': 'Ad accounts',
+      '/agency/work-history': 'Work history',
       '/agency/dashboard': 'Dashboard',
       '/agency/projects': 'Projects',
       '/agency/reports': 'Reports',
@@ -218,11 +292,11 @@ export function AppLayout() {
 
   const breadcrumb = breadcrumbParent(location.pathname)
 
-  // "Agencies · ClientHub" in the tab and in history; falls back to the plain name when the page has no title.
+  // "Agencies · Digikon" in the tab and in history; falls back to the plain name when the page has no title.
   useEffect(() => {
-    const brand = displayName || 'ClientHub'
+    const brand = displayName || 'Digikon Solutions'
     document.title = pageTitle && pageTitle !== 'Workspace' ? `${pageTitle} · ${brand}` : brand
-    return () => { document.title = 'ClientHub' }
+    return () => { document.title = 'Digikon Solutions' }
   }, [pageTitle, displayName])
 
   async function handleSignOut() {
@@ -236,12 +310,16 @@ export function AppLayout() {
       setSignOutError(reason)
     } finally {
       setIsSigningOut(false)
-      navigate(isAgencyRole(user.role) ? portalPath(user.agency?.slug ?? getStoredPortal()) : '/login', {
+      // Agency users, and employees tied to an agency (their payload carries that agency), go back to the agency's own sign-in.
+      const portalSlug = isAgencyRole(user.role) ? (user.agency?.slug ?? getStoredPortal()) : (user.agency?.slug ?? null)
+      navigate(portalSlug ? portalPath(portalSlug) : '/login', {
         replace: true,
         state: error ? { message: error.message } : undefined,
       })
     }
   }
+
+  const requestSignOut = () => (user.role === ROLES.EMPLOYEE ? setIsLeaving(true) : handleSignOut())
 
   // The mobile drawer behaves like a dialog: focus moves in and stays in, Escape closes it, the page behind does
   // not scroll, and focus returns to the Menu button when it closes.
@@ -299,7 +377,7 @@ export function AppLayout() {
       {isNavOpen && <button className="sidebar-backdrop" type="button" aria-label="Close navigation" onClick={() => setIsNavOpen(false)} />}
       <aside className="sidebar" id="primary-navigation">
         <div className="sidebar-brand-row">
-          <NavLink className="brand" to={ROLE_HOME[user.role]} aria-label={`${displayName || 'ClientHub'} home`}>
+          <NavLink className="brand" to={ROLE_HOME[user.role]} aria-label={`${displayName || 'Digikon Solutions'} home`}>
             <BrandMark collapsed={isSidebarCollapsed} />
           </NavLink>
           <button
@@ -377,7 +455,7 @@ export function AppLayout() {
             type="button"
             aria-label={isSigningOut ? 'Signing out' : 'Logout'}
             title="Logout"
-            onClick={handleSignOut}
+            onClick={requestSignOut}
             disabled={isSigningOut}
           >
             <Icon name="logout" size={18} />
@@ -419,12 +497,22 @@ export function AppLayout() {
                   : <span className="header-menu-avatar" aria-hidden="true">{userInitial}</span>}
               </summary>
               <div className="header-user-menu-popover">
-                <strong>{user.name}</strong>
-                <span>{ROLE_LABELS[user.role]}</span>
-                <Link to="/profile">My profile</Link>
-                <Link to="/notifications">Notifications</Link>
-                <Link to="/settings/notifications">Notification settings</Link>
-                <button type="button" onClick={handleSignOut} disabled={isSigningOut}>
+                <div className="hum-head">
+                  {user.photo_url
+                    ? <img className="header-menu-avatar hum-avatar" src={user.photo_url} alt="" />
+                    : <span className="header-menu-avatar hum-avatar" aria-hidden="true">{userInitial}</span>}
+                  <div className="hum-who">
+                    <strong>{user.name}</strong>
+                    {user.email && <span className="hum-email">{user.email}</span>}
+                    <span className="hum-role">{ROLE_LABELS[user.role]}</span>
+                  </div>
+                </div>
+                <nav className="hum-links" aria-label="Account" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>
+                  <Link className="hum-link" to="/profile"><Icon name="user" size={17} />My profile</Link>
+                  <Link className="hum-link" to="/notifications"><Icon name="bell" size={17} />Notifications</Link>
+                  <Link className="hum-link" to="/settings/notifications"><Icon name="settings" size={17} />Notification settings</Link>
+                </nav>
+                <button type="button" onClick={requestSignOut} disabled={isSigningOut}>
                   <Icon name="logout" size={17} />
                   {isSigningOut ? 'Signing out…' : 'Logout'}
                 </button>
@@ -434,10 +522,12 @@ export function AppLayout() {
         </header>
         <main className="dashboard-content">
           <ApiErrorMessage error={signOutError} />
+          {user.role === ROLES.EMPLOYEE && <ExtensionNotice />}
           <Outlet />
         </main>
       </div>
       <AssistantWidget />
+      {isLeaving && <SignOutGuard onClose={() => setIsLeaving(false)} onSignOut={() => { setIsLeaving(false); handleSignOut() }} />}
     </div>
   )
 }

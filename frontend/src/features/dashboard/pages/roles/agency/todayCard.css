@@ -1,0 +1,15 @@
+.today-sections { display: grid; gap: var(--space-2); }
+.today-section { border: 1px solid var(--color-border); border-left: 4px solid var(--color-border-strong); border-radius: var(--radius-control); padding: var(--space-3); min-width: 0; }
+.today-section.is-danger { border-left-color: var(--color-danger-600); }
+.today-section.is-warning { border-left-color: var(--color-warning-500); }
+.today-section summary { cursor: pointer; font-weight: 650; color: var(--color-heading); }
+.today-section summary strong { margin-left: var(--space-2); }
+.today-section ul { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.today-section li { display: grid; gap: .1rem; overflow-wrap: anywhere; }
+.today-section small, .today-section p { color: var(--color-muted); }
+.today-section p { margin: var(--space-2) 0 0; }
+
+.today-brief { display: grid; gap: .5rem; margin-bottom: 1rem; padding: .75rem 1rem; border-radius: var(--radius-card); background: var(--brand-soft); }
+.today-brief ol { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.today-brief li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.today-brief li small { display: block; color: var(--color-text-muted, #5b6472); }

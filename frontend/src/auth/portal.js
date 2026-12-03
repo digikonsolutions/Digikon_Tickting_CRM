@@ -18,6 +18,14 @@ export function storePortal(slug) {
   }
 }
 
+export function clearPortal() {
+  try {
+    window.localStorage.removeItem(KEY)
+  } catch {
+    // Nothing was stored if storage is blocked.
+  }
+}
+
 export function portalPath(slug, path = '/login') {
   return slug ? `/a/${slug}${path}` : path
 }

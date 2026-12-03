@@ -2,9 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The Digikon mark is the tab icon for the platform only. An agency portal (/a/...) and a signed-in agency user (cached
+         branding) get their own icon from the app, so the Digikon mark never flashes there. -->
+    <script>
+      (function () {
+        var agency = location.pathname.indexOf("/a/") === 0
+        try { agency = agency || Boolean(localStorage.getItem("digikon.branding")) } catch (e) { /* storage blocked */ }
+        if (agency) return
+        var link = document.createElement("link")
+        link.rel = "icon"
+        link.type = "image/svg+xml"
+        link.href = "/favicon.svg"
+        document.head.appendChild(link)
+        // "Add to home screen" on phones (needs https). Platform only, for the same reason as the icon above.
+        var extra = [["manifest", "/manifest.webmanifest"], ["apple-touch-icon", "/apple-touch-icon.png"]]
+        for (var i = 0; i < extra.length; i++) {
+          var tag = document.createElement("link")
+          tag.rel = extra[i][0]
+          tag.href = extra[i][1]
+          document.head.appendChild(tag)
+        }
+      })()
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Loading…</title>
+    <title>Digikon Solutions</title>
   </head>
   <body>
     <div id="root"></div>

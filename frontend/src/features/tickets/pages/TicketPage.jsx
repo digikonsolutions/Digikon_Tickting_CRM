@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../auth/useAuth'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import {
-  Alert, Button, Card, CommentForm, DayStrip, EmptyState, FormActions, Modal, NeedsInputBanner, PlainText,
-  PriorityBadge, RelativeTime, Skeleton, StatusBadge, StatusStepper, Tabs, TicketKey, Textarea, Timeline, useToast,
+  Alert, Button, Card, CommentForm, DayStrip, EmptyState, FormActions, Modal, NeedsInputBanner,
+  PriorityBadge, RelativeTime, Skeleton, StatusBadge, StatusStepper, StructuredText, Tabs, TicketKey, Textarea, Timeline, useToast,
 } from '../../../components/ui'
 import { formatDate, formatElapsed, formatHours } from '../../../lib/format'
 import { getAgencyLabels } from '../../../lib/labels'
@@ -188,7 +188,9 @@ export function TicketPage() {
   const [version, setVersion] = useState(0)
   const [busyAction, setBusyAction] = useState(null)
   const [dialogAction, setDialogAction] = useState(null)
-  const [packageOpen, setPackageOpen] = useState(false)
+  // ?package=1 (from a ticket list) opens the review package form straight away.
+  const [searchParams] = useSearchParams()
+  const [packageOpen, setPackageOpen] = useState(() => searchParams.get('package') === '1')
   const [actionError, setActionError] = useState(null)
   const load = useCallback(() => authService.getTicketByKey(key), [key])
   const { data, error, isLoading, reload } = useAsync(load)
@@ -329,7 +331,7 @@ export function TicketPage() {
           <Card>
             {tab === 'overview' && (
               <div className="ticket-overview">
-                <PlainText text={ticket.description || 'No description provided.'} />
+                <StructuredText text={ticket.description} />
                 <TicketBriefView brief={ticket.brief} related={data.related_tickets} />
                 <dl className="ticket-facts">
                   <div><dt>{labels.dueDate}</dt><dd>{formatDate(ticket.due_date)}</dd></div>
@@ -346,11 +348,11 @@ export function TicketPage() {
             {tab === 'workorder' && (
               <div className="ticket-overview">
                 <WorkOrderBadges summary={ticket.details_summary} />
-                <WorkOrderPanel ticket={ticket} projectEmployeeId={project.employee?.id} />
+                <WorkOrderPanel ghlWork={project.ghl_work !== false} ticket={ticket} projectEmployeeId={project.employee?.id} />
                 {project.ghl_brief && <details className="tk-context"><summary>Project brief</summary><GhlBriefView brief={project.ghl_brief} /></details>}
               </div>
             )}
-            {tab === 'review' && <ReviewPanel key={version} ticket={ticket} role={user.role} onChanged={refresh} />}
+            {tab === 'review' && <ReviewPanel ghlWork={project.ghl_work !== false} key={version} ticket={ticket} role={user.role} onChanged={refresh} />}
             {tab === 'activity' && <TicketActivity key={version} ticket={ticket} role={user.role} onPosted={commentPosted} />}
             {tab === 'files' && <FilesTab ticket={ticket} readOnly={['done', 'cancelled'].includes(ticket.status)} onChanged={() => setVersion((value) => value + 1)} />}
             {tab === 'time' && <TimeTab ticket={ticket} role={user.role} isAssignedEmployee={isAssignedEmployee} version={version} onChanged={refresh} />}
@@ -383,7 +385,7 @@ export function TicketPage() {
         </aside>
       </div>
 
-      {packageOpen && <SubmitPackageDialog ticket={ticket} onClose={() => setPackageOpen(false)} onDone={async () => { setPackageOpen(false); showToast('Sent for review.'); await refresh() }} />}
+      {packageOpen && <SubmitPackageDialog ghlWork={project.ghl_work !== false} ticket={ticket} onClose={() => setPackageOpen(false)} onDone={async () => { setPackageOpen(false); showToast('Sent for review.'); await refresh() }} />}
       {dialogAction && (
         <ActionDialog ticket={ticket} action={dialogAction} onClose={() => setDialogAction(null)} onDone={dialogDone} />
       )}

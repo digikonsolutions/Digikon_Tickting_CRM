@@ -9,9 +9,10 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * The in-app assistant ("Ask ClientHub"). Each role gets its own preset questions; a question that is not
+ * The in-app assistant ("Ask Digikon"). Each role gets its own preset questions; a question that is not
  * in the caller's list answers 404, so one role can never run another role's question. Parameters are
- * validated against the options offered to that user (for example only the owner's own employees).
+ * validated against the options offered to that user (for example only the owner's own employees). Typed questions
+ * (Chat) are turned into one of these.
  */
 class AssistantService
 {

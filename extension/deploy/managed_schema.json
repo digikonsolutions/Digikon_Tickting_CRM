@@ -2,8 +2,8 @@
   "type": "object",
   "properties": {
     "apiBase": {
-      "title": "ClientHub API address",
-      "description": "The https address of the ClientHub API, for example https://api.clienthub.example.com/api. Set by the organisation so employees do not type it.",
+      "title": "Digikon API address",
+      "description": "The https address of the Digikon API, for example https://api.digikon.example.com/api. Set by the organisation so employees do not type it.",
       "type": "string"
     }
   }

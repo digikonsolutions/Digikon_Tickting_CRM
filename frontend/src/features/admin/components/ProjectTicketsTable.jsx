@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, EmptyState, FilterChips, Icon, PriorityBadge, ScheduleSummary, StatusBadge, TicketKey } from '../../../components/ui'
-import { formatDateRange, formatHours } from '../../../lib/format'
+import { Badge, EmptyState, FilterChips, Icon, PriorityBadge, StatusBadge, StructuredText, TicketKey } from '../../../components/ui'
+import { formatDate, formatDateRange, formatHours } from '../../../lib/format'
 import { WorkOrderBadges } from '../../workorder/WorkOrderView'
 import './projectTickets.css'
 
@@ -39,18 +39,51 @@ function HoursCell({ ticket }) {
   const share = estimated > 0 ? Math.min(100, (logged / estimated) * 100) : 0
   return (
     <div className="apt-hours" title="Logged of estimated hours">
-      <span>{formatHours(logged)} <small>of {formatHours(estimated)}</small></span>
-      <span className={`apt-bar${ticket.over_estimate ? ' is-over' : ''}`} aria-hidden="true"><i style={{ width: `${share}%` }} /></span>
+      <span>{formatHours(logged)} <small>{estimated > 0 ? `of ${formatHours(estimated)}` : 'logged · no estimate'}</small></span>
+      {estimated > 0 && <span className={`apt-bar${ticket.over_estimate ? ' is-over' : ''}`} aria-hidden="true"><i style={{ width: `${share}%` }} /></span>}
       {ticket.over_estimate && <small className="apt-over">Over estimate</small>}
     </div>
   )
 }
 
-function TicketRow({ ticket, open, onToggle }) {
+// The opened row: what the agency asked for on the left, the facts about the ticket on the right.
+function TicketDetail({ ticket, serviceLabel }) {
+  const days = [...(ticket.schedule ?? [])].sort((a, b) => a.work_date.localeCompare(b.work_date))
+  const planned = days.reduce((sum, day) => sum + (Number(day.hours) || 0), 0)
+  const comments = ticket.comments_count ?? 0
+
+  return (
+    <div className="apt-panel">
+      <div className="apt-panel-main">
+        <h4>Description</h4>
+        <StructuredText text={ticket.description} omit={serviceLabel ? { Service: serviceLabel } : {}} empty="No description provided." />
+        <WorkOrderBadges summary={ticket.details_summary} />
+      </div>
+      <div className="apt-panel-side">
+        <h4>Schedule</h4>
+        {days.length === 0 ? <p className="apt-muted">Not scheduled yet</p> : (
+          <>
+            <ul className="apt-days" aria-label={`Scheduled days of ${ticket.key}`}>
+              {days.map((day) => <li key={day.work_date}><span>{formatDate(day.work_date)}</span><strong>{formatHours(day.hours)}</strong></li>)}
+            </ul>
+            {days.length > 1 && <p className="apt-days-total"><span>Total, {days.length} days</span><strong>{formatHours(planned)}</strong></p>}
+          </>
+        )}
+        <dl className="apt-facts">
+          <div><dt>Created by</dt><dd>{ticket.creator?.name ?? 'Account removed'}</dd></div>
+          <div><dt>Comments</dt><dd>{comments}</dd></div>
+        </dl>
+        <Link className="ui-button ui-button-secondary ui-button-sm apt-panel-open" to={`/tickets/${ticket.key}`}>Open full ticket</Link>
+      </div>
+    </div>
+  )
+}
+
+function TicketRow({ ticket, serviceLabel, open, onToggle }) {
   const when = ticket.start_date ? formatDateRange(ticket.start_date, ticket.due_date) : 'Not scheduled'
   return (
     <>
-      <tr className={`apt-row${isClosed(ticket) ? ' is-closed' : ''}`}>
+      <tr className={`apt-row${isClosed(ticket) ? ' is-closed' : ''}${open ? ' is-open' : ''}`}>
         <td data-label="Ticket">
           <div className="apt-title">
             <Link to={`/tickets/${ticket.key}`}><TicketKey ticketKey={ticket.key} /> {ticket.title}</Link>
@@ -64,26 +97,18 @@ function TicketRow({ ticket, open, onToggle }) {
         <td data-label="Priority"><PriorityBadge priority={ticket.priority} /></td>
         <td data-label="Hours"><HoursCell ticket={ticket} /></td>
         <td data-label="Actions" className="apt-actions">
-          <button type="button" className="apt-toggle" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details of ${ticket.key}`} onClick={onToggle}>
-            <Icon name="arrow" size={14} className="apt-caret" />
-            <span>Details</span>
-          </button>
-          <Link className="apt-open" to={`/tickets/${ticket.key}`} aria-label={`Open ${ticket.key}`}>Open</Link>
+          <div className="apt-action-row">
+            <button type="button" className="apt-toggle" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details of ${ticket.key}`} onClick={onToggle}>
+              <span>{open ? 'Hide' : 'Details'}</span>
+              <Icon name="arrow" size={14} className="apt-caret" />
+            </button>
+            <Link className="apt-open" to={`/tickets/${ticket.key}`} aria-label={`Open ${ticket.key}`}>Open</Link>
+          </div>
         </td>
       </tr>
       {open && (
         <tr className="apt-detail">
-          <td colSpan={5}>
-            <div className="apt-detail-body">
-              <p>{ticket.description || 'No description.'}</p>
-              <div className="apt-detail-meta">
-                <WorkOrderBadges summary={ticket.details_summary} />
-                <span>{ticket.comments_count ?? 0} comment{ticket.comments_count === 1 ? '' : 's'}</span>
-                {ticket.creator?.name && <span>Created by {ticket.creator.name}</span>}
-              </div>
-              <ScheduleSummary schedule={ticket.schedule} />
-            </div>
-          </td>
+          <td colSpan={5}><TicketDetail ticket={ticket} serviceLabel={serviceLabel} /></td>
         </tr>
       )}
     </>
@@ -128,7 +153,7 @@ export function ProjectTicketsTable({ tickets, services = [] }) {
                     <span className={`apt-group-meta${group.estimate != null && hours > Number(group.estimate) ? ' is-over' : ''}`}>{group.tickets.length} ticket{group.tickets.length === 1 ? '' : 's'} · {formatHours(hours)}{group.estimate != null ? ` of ${formatHours(group.estimate)} estimated` : ''}</span>
                   </th>
                 </tr>
-                {group.tickets.map((ticket) => <TicketRow key={ticket.id} ticket={ticket} open={openIds.includes(ticket.id)} onToggle={() => toggle(ticket.id)} />)}
+                {group.tickets.map((ticket) => <TicketRow key={ticket.id} ticket={ticket} serviceLabel={group.key === 'general' ? null : group.label} open={openIds.includes(ticket.id)} onToggle={() => toggle(ticket.id)} />)}
               </tbody>
             )
           })}

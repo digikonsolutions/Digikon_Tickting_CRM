@@ -31,12 +31,13 @@ class StaffTicketController extends Controller
     private function scope(User $user): Builder
     {
         $query = Ticket::query()->whereNotNull('ref');
-        if (StaffCapability::any($user)) {
+        if (StaffCapability::seesQueue($user)) {
             return $query;
         }
 
-        // An employee without a capability keeps seeing exactly their own work.
-        return $query->where(fn (Builder $q) => $q->where('assigned_to_id', $user->id)->orWhereHas('workItem', fn (Builder $w) => $w->where('employee_id', $user->id)));
+        // Everyone else sees what is theirs: tickets they own or review, and unassigned tickets of their own projects.
+        return $query->where(fn (Builder $q) => $q->where('assigned_to_id', $user->id)->orWhere('reviewer_id', $user->id)
+            ->orWhere(fn (Builder $p) => $p->whereNull('assigned_to_id')->whereHas('workItem', fn (Builder $w) => $w->where('employee_id', $user->id))));
     }
 
     private function view(Builder $query, string $view, User $user): Builder
@@ -77,7 +78,9 @@ class StaffTicketController extends Controller
         $query = $this->search->apply($this->view(clone $base, $f['view'] ?? 'all', $user), $f, true)->with(['agency', 'endClient', 'relatedProject', 'assignee', 'slaClocks']);
         $query = match ($f['sort'] ?? 'updated') {
             // Closest running deadline first (breached ones are the oldest), tickets with no running clock last.
-            'sla' => $query->orderByRaw("coalesce((select min(due_at) from ticket_sla_clocks c where c.ticket_id = tickets.id and c.met_at is null and c.paused_at is null), '9999-12-31')")->orderByDesc('updated_at'),
+            // Finished includes the older project-ticket statuses (done, cancelled) that read as closed or rejected.
+            'sla' => $query->orderByRaw("case when status in ('resolved', 'closed', 'rejected', 'done', 'cancelled') then 1 else 0 end")
+                ->orderByRaw("coalesce((select min(due_at) from ticket_sla_clocks c where c.ticket_id = tickets.id and c.met_at is null and c.paused_at is null), '9999-12-31')")->orderByDesc('updated_at'),
             'created' => $query->orderByDesc('created_at'),
             'priority' => $query->orderByRaw("case priority when 'urgent' then 1 when 'high' then 2 when 'normal' then 3 else 4 end")->orderByDesc('updated_at'),
             default => $query->orderByDesc('updated_at'),
@@ -87,15 +90,24 @@ class StaffTicketController extends Controller
         return response()->json([
             'tickets' => collect($page->items())->map(fn (Ticket $t): array => TicketPresenter::staffSummary($t, $request->user()))->values(),
             'counts' => $counts,
+            'can_dispatch' => StaffCapability::seesQueue($user),
             'pagination' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
         ]);
     }
 
-    public function show(Request $request, string $ref): JsonResponse
+    public function show(Request $request, string $ref, \App\Services\Ai\SupportCopilot $copilot): JsonResponse
     {
         $ticket = $this->find($request, $ref);
 
-        return response()->json(['ticket' => TicketPresenter::staff($ticket, $request->user())]);
+        return response()->json(['ticket' => TicketPresenter::staff($ticket, $request->user()), 'copilot' => ['available' => $copilot->available($request->user())]]);
+    }
+
+    /** The support copilot: a summary of the conversation, or a draft reply, for the person to read and use. Sends nothing. */
+    public function copilot(Request $request, string $ref, \App\Services\Ai\SupportCopilot $copilot): JsonResponse
+    {
+        $data = $request->validate(['mode' => ['required', Rule::in(\App\Services\Ai\SupportCopilot::MODES)]]);
+
+        return response()->json($copilot->run($request->user(), $this->find($request, $ref), $data['mode']));
     }
 
     public function transition(Request $request, string $ref, SupportWorkflow $workflow): JsonResponse
@@ -114,12 +126,31 @@ class StaffTicketController extends Controller
         return response()->json(['ticket' => TicketPresenter::staff($this->load($ticket), $request->user())]);
     }
 
+    /** "Not mine": the ticket leaves the sender's list, so only a confirmation comes back. */
+    public function sendBack(Request $request, string $ref, SupportWorkflow $workflow): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']], ['reason.required' => 'Say why it is not yours.']);
+        $workflow->returnToDispatch($this->find($request, $ref), $request->user(), $data['reason']);
+
+        return response()->json(['message' => 'The ticket was sent back to the administrators.']);
+    }
+
     public function assign(Request $request, string $ref, SupportTicketService $service): JsonResponse
     {
         $data = $request->validate(['assigned_to_id' => ['sometimes', 'nullable', 'integer'], 'reviewer_id' => ['sometimes', 'nullable', 'integer'], 'assigned_team' => ['sometimes', 'nullable', 'string', 'max:40']]);
         $ticket = $service->assign($this->find($request, $ref), $request->user(), $data);
 
         return response()->json(['ticket' => TicketPresenter::staff($this->load($ticket), $request->user())]);
+    }
+
+    /** "Who should take this?" for the people who route work. Assigns nothing. */
+    public function suggestAssignee(Request $request, string $ref, \App\Services\Support\AssigneeSuggestions $suggestions): JsonResponse
+    {
+        $ticket = $this->find($request, $ref);
+        abort_unless(StaffCapability::manages($request->user()), 403, 'Only triage or a delivery manager can assign tickets.');
+        abort_unless($ticket->usesLifecycle() && ! in_array($ticket->status, ['resolved', 'closed', 'rejected'], true), 422, 'Only an unfinished support ticket can be assigned.');
+
+        return response()->json($suggestions->suggest($ticket, $request->user()));
     }
 
     /** Priority, kind and service: the fields triage sets. Each change is audited. */
@@ -211,7 +242,7 @@ class StaffTicketController extends Controller
     /** The KPIs of the spec for a date range. Managers, finance and admins. */
     public function dashboard(Request $request, TicketKpis $kpis): JsonResponse
     {
-        abort_unless(StaffCapability::has($request->user(), 'triage', 'delivery_manager', 'finance'), 403);
+        abort_unless(StaffCapability::dispatches($request->user()) && StaffCapability::has($request->user(), 'triage', 'delivery_manager', 'finance'), 403);
         $f = $request->validate(['from' => ['sometimes', 'date_format:Y-m-d'], 'to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:from']]);
         $to = CarbonImmutable::parse($f['to'] ?? now()->toDateString());
         $from = CarbonImmutable::parse($f['from'] ?? $to->subDays(29)->toDateString());
@@ -222,15 +253,21 @@ class StaffTicketController extends Controller
     /** Staff for the assignee and reviewer pickers. */
     public function people(Request $request): JsonResponse
     {
-        abort_unless(StaffCapability::any($request->user()), 403);
+        $viewer = $request->user();
+        abort_unless(StaffCapability::isStaff($viewer), 403);
         $people = User::query()->whereIn('role', [Role::Admin, Role::Employee])->where('is_active', true)->orderBy('name')->get(['id', 'name', 'role', 'staff_capabilities']);
+        // Someone who does not dispatch only needs themselves and the people who can review their work.
+        if (! StaffCapability::seesQueue($viewer)) {
+            $people = $people->filter(fn (User $u): bool => $u->id === $viewer->id || StaffCapability::has($u, 'qa'))->values();
+        }
 
         return response()->json([
-            'people' => $people->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name, 'capabilities' => $u->role === Role::Admin ? StaffCapability::ALL : ($u->staff_capabilities ?? [])])->values(),
+            'people' => $people->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name, 'capabilities' => array_values(array_filter(StaffCapability::ALL, fn (string $c): bool => StaffCapability::has($u, $c)))])->values(),
             // What the status and assign dialogs offer, so the screens never repeat these lists.
             'resolution_categories' => collect(config('support.resolution_categories'))->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values(),
             'teams' => collect(config('support.types'))->pluck('team')->unique()->values(),
             'capabilities' => StaffCapability::ALL,
+            'services' => collect(config('support.services'))->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values(),
         ]);
     }
 

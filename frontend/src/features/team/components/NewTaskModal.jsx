@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from 'react'
+import { authService } from '../../../auth/authService'
+import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
+import { Button, Input, Modal, Select, Textarea } from '../../../components/ui'
+import { PRIORITIES } from '../teamTasks'
+
+/**
+ * A task with the details that matter at the start, in one place: where it goes, who does it, how urgent it is and
+ * when it is due. The quick add above the list stays for a title alone. A member can only give the task to themselves.
+ */
+export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOthers, kinds = [], onClose, onCreated }) {
+  const [form, setForm] = useState({
+    title: '', listId: String(defaultListId ?? lists[0]?.id ?? ''), assignee: canAssignOthers ? '' : String(userId), priority: 'normal',
+    start_date: '', due_date: '', team_kind_id: '', estimate_hours: '', description: '',
+  })
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState(null)
+  const titleBox = useRef(null)
+  // The dialog puts focus on its own first control; typing the title is what comes next.
+  useEffect(() => {
+    const timer = setTimeout(() => titleBox.current?.focus(), 50)
+    return () => clearTimeout(timer)
+  }, [])
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+  const choosable = canAssignOthers ? people : people.filter((person) => person.id === userId)
+  const datesInOrder = !form.start_date || !form.due_date || form.start_date <= form.due_date
+
+  async function save(event) {
+    event.preventDefault()
+    setBusy(true)
+    setFailure(null)
+    try {
+      const body = { title: form.title.trim(), priority: form.priority }
+      if (form.assignee) body.assignee_ids = [Number(form.assignee)]
+      for (const key of ['start_date', 'due_date', 'team_kind_id', 'estimate_hours']) {
+        if (form[key] !== '') body[key] = key === 'team_kind_id' ? Number(form[key]) : form[key]
+      }
+      if (form.description.trim()) body.description = form.description.trim()
+      const { task } = await authService.createTeamTask(Number(form.listId), body)
+      onCreated(task, form.title.trim())
+    } catch (reason) {
+      setFailure(reason)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal open onClose={onClose} title="New task">
+      <form className="ui-form" onSubmit={save} noValidate>
+        <Input label="Title" required maxLength={160} ref={titleBox} placeholder="What needs doing?" value={form.title} onChange={set('title')} />
+        <div className="team-form-grid">
+          {lists.length > 1 && (
+            <Select label="List" value={form.listId} onChange={set('listId')}>
+              {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+            </Select>
+          )}
+          <Select label="Assign to" value={form.assignee} onChange={set('assignee')}>
+            {canAssignOthers && <option value="">Nobody yet</option>}
+            {choosable.map((person) => <option key={person.id} value={person.id}>{person.id === userId ? `${person.name} (me)` : person.name}</option>)}
+          </Select>
+          <Select label="Priority" value={form.priority} onChange={set('priority')}>
+            {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </Select>
+          {kinds.length > 0 && (
+            <Select label="Kind of work" value={form.team_kind_id} onChange={set('team_kind_id')}>
+              <option value="">None</option>
+              {kinds.map((kind) => <option key={kind.id} value={kind.id}>{kind.name}</option>)}
+            </Select>
+          )}
+          <Input label="Start date" type="date" value={form.start_date} onChange={set('start_date')} />
+          <Input label="Due date" type="date" min={form.start_date || undefined} value={form.due_date} onChange={set('due_date')} error={datesInOrder ? undefined : 'The due date is before the start date.'} />
+          <Input label="Estimate (hours)" type="number" min="0" step="0.25" value={form.estimate_hours} onChange={set('estimate_hours')} />
+        </div>
+        <Textarea label="Description" rows={4} maxLength={10000} placeholder="Anything the person doing it needs to know" value={form.description} onChange={set('description')} />
+        <ApiErrorMessage error={failure} />
+        <div className="team-actions">
+          <Button type="submit" loading={busy} disabled={!form.title.trim() || !form.listId || !datesInOrder}>Create task</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

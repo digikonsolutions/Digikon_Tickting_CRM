@@ -66,6 +66,16 @@ class AgencyInsights
 
         $weekHours = (float) $this->between($this->booked($agencyId, $clientId), CarbonImmutable::parse($week['week_start']), CarbonImmutable::parse($week['week_end']))->sum('al.hours');
         $monthHours = (float) $this->between($this->booked($agencyId, $clientId), $monthStart, $monthEnd)->sum('al.hours');
+        // With a plan that sets hours, "month" is the plan's own month and "used" is the time actually worked.
+        $plan = app(PlanHours::class);
+        $pool = $plan->summary($agencyId);
+        $bookedHours = $monthHours;
+        if ($pool !== null) {
+            $monthStart = CarbonImmutable::parse($pool['period_start'], config('app.timezone'));
+            $monthEnd = CarbonImmutable::parse($pool['period_end'], config('app.timezone'));
+            $monthHours = $plan->usedMinutes($agencyId, PlanHours::period($plan->contract($agencyId)), false, $clientId) / 60;
+            $bookedHours = (float) $this->between($this->booked($agencyId, $clientId), $monthStart, $monthEnd)->sum('al.hours');
+        }
         $byDay = $this->between($this->booked($agencyId, $clientId), $windowStart, $today)
             ->selectRaw('DATE(al.work_date) AS d, SUM(al.hours) AS hours')->groupByRaw('DATE(al.work_date)')->pluck('hours', 'd');
 
@@ -81,6 +91,7 @@ class AgencyInsights
         return [
             'week_hours' => round($weekHours, 2),
             'month_hours' => round($monthHours, 2),
+            'booked_hours' => round($bookedHours, 2),
             'period_start' => $monthStart->toDateString(),
             'period_end' => $monthEnd->toDateString(),
             'burn_rate_per_day' => round($total / self::BURN_DAYS, 2),
@@ -137,7 +148,10 @@ class AgencyInsights
 
         $users = User::query()->with(['employeeProfile', 'skills'])->whereIn('id', $rows->pluck('id'))->get()->keyBy('id');
 
-        return $rows->map(function (object $row) use ($users, $budget): array {
+        // With a plan that sets hours there is no weekly allowance: screens show the plan month's shared pool.
+        $months = app(PlanHours::class)->forAssignments($agencyId, $rows->pluck('assignment_id')->map(fn ($id): int => (int) $id)->all());
+
+        return $rows->map(function (object $row) use ($users, $budget, $months): array {
             $used = round((float) $row->used_hours, 2);
 
             return [
@@ -147,6 +161,7 @@ class AgencyInsights
                 'since' => $row->started_at ? CarbonImmutable::parse($row->started_at)->toDateString() : null,
                 'used_hours' => $used,
                 'budget_hours' => $budget,
+                ...(isset($months[(int) $row->assignment_id]) ? ['plan_month' => $months[(int) $row->assignment_id]] : []),
                 'utilization_percent' => $budget > 0 ? (int) round($used / $budget * 100) : 0,
                 ...$this->profiles->publicSummary($users[$row->id]),
             ];
@@ -161,13 +176,13 @@ class AgencyInsights
             ->where('w.agency_id', $agencyId)
             ->when($clientId !== null, fn ($query) => $query->where('w.client_id', $clientId))
             ->orderByDesc('w.created_at')->orderByDesc('w.id')->limit($limit)
-            ->get(['w.id', 'w.title', 'w.status', 'w.due_date', 'w.estimated_hours', 'e.name as employee_name'])
+            ->get(['w.id', 'w.title', 'w.status', 'w.due_date', 'w.estimated_hours', 'w.planned_hours', 'e.name as employee_name'])
             ->map(fn (object $row): array => [
                 'id' => (int) $row->id,
                 'title' => $row->title,
                 'status' => $row->status,
                 'due_date' => $row->due_date ? CarbonImmutable::parse($row->due_date)->toDateString() : null,
-                'estimated_hours' => (float) $row->estimated_hours,
+                'estimated_hours' => (float) ($row->planned_hours ?? $row->estimated_hours),
                 'employee_name' => $row->employee_name,
             ])->values()->all();
     }
@@ -218,7 +233,9 @@ class AgencyInsights
         }
         $items = [];
         $included = AgencyContracts::limits($contract)['hours'];
-        if ($included !== null && $included > 0) {
+        if (! empty($contract['hours_used_up'])) {
+            $items[] = ['type' => 'hours_used_up', 'severity' => 'danger', 'count' => 1, 'label' => 'Your plan has ended: all hours are used. Ask for a renewal.', 'link' => '/agency/dashboard'];
+        } elseif ($included !== null && $included > 0) {
             $share = $hoursUsed / $included;
             if ($share >= 1) {
                 $items[] = ['type' => 'hours_used_up', 'severity' => 'danger', 'count' => 1, 'label' => 'All included hours are used', 'link' => '/agency/dashboard'];

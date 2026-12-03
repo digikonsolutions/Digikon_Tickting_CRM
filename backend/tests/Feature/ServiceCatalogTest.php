@@ -80,6 +80,33 @@ class ServiceCatalogTest extends TestCase
         $this->getJson('/api/agency/service-catalog')->assertUnauthorized();
     }
 
+    public function test_every_service_belongs_to_a_listed_line_and_older_ones_are_ghl(): void
+    {
+        $response = $this->actingAs($this->owner)->getJson('/api/agency/service-catalog')->assertOk();
+        $this->assertSame(['ghl', 'web', 'meta_ads', 'google_ads', 'other'], array_column($response->json('lines'), 'key'));
+        $lines = collect($response->json('types'))->pluck('line', 'key');
+        $this->assertSame('ghl', $lines['workflow']);
+        $this->assertSame('ghl', $lines['funnel']);
+        $this->assertSame(['web', 'web', 'meta_ads', 'google_ads', 'other'], [$lines['web_new'], $lines['web_changes'], $lines['meta_ads'], $lines['google_ads'], $lines['other']]);
+        $this->assertSame([], array_diff($lines->values()->all(), array_column($response->json('lines'), 'key')));
+        $this->assertSame('Meta ads specialist', $response->json('employee_request.roles.meta_ads_specialist'));
+    }
+
+    public function test_only_ghl_work_is_treated_as_ghl(): void
+    {
+        $this->assertTrue($this->createProject()->isGhlWork());
+        $this->assertTrue($this->createProject(['service_type' => null, 'details' => null, 'estimated_hours' => 1])->isGhlWork());
+
+        $body = $this->project(['service_type' => 'meta_ads', 'estimated_hours' => 1, 'details' => ['goal' => 'leads', 'placements' => ['facebook'], 'budget' => 'USD 500'], 'ghl_brief' => ['scope' => ['goal' => 'More leads']]]);
+        $id = $this->actingAs($this->owner)->postJson('/api/agency/projects', $body)->assertCreated()->assertJsonPath('project.ghl_work', false)->json('project.id');
+        // What was said is kept and shown, but nothing scores it against the GHL questions.
+        $this->getJson("/api/agency/projects/{$id}")->assertOk()->assertJsonPath('project.ghl_work', false)
+            ->assertJsonPath('project.ghl_brief.scope.goal', 'More leads')->assertJsonPath('project.ghl_brief.completeness', null);
+
+        $this->assertTrue(\App\Support\ServiceCatalog::isGhlWork(['meta_ads', 'crm']));
+        $this->assertFalse(\App\Support\ServiceCatalog::isGhlWork([null, 'web_new', 'google_ads']));
+    }
+
     public function test_a_project_stores_its_service_and_answers_and_returns_them(): void
     {
         $this->actingAs($this->owner)->postJson('/api/agency/projects', $this->project())->assertCreated()
@@ -170,8 +197,8 @@ class ServiceCatalogTest extends TestCase
 
         $this->patchJson($url, ['service_type' => 'funnel'])->assertOk()->assertJsonPath('project.service_type', 'funnel')->assertJsonPath('project.details', null);
         $this->patchJson($url, ['service_type' => 'crm', 'details' => ['pipeline_type' => 'sales']])->assertOk()->assertJsonPath('project.details.pipeline_type', 'sales');
-        // Only owners edit.
-        $this->actingAs($this->client)->patchJson($url, ['details' => ['pipeline_type' => 'support']])->assertForbidden();
+        // Clients of the agency edit too; employees do not.
+        $this->actingAs($this->client)->patchJson($url, ['details' => ['pipeline_type' => 'support']])->assertOk();
     }
 
     public function test_changing_the_estimate_while_editing_replans_the_hours(): void

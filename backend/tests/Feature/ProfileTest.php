@@ -76,6 +76,7 @@ class ProfileTest extends TestCase
             'agency' => $role->isAgencyRole() ? $response->json('user.agency') : null,
             'branding' => $role->isAgencyRole() ? $response->json('user.branding') : null,
             ...($role === Role::Employee ? ['monitoring_consent_required' => true] : []),
+            ...($role === Role::Admin ? ['handles_ads' => true] : []),
         ]]);
         $this->assertSame($role->isAgencyRole(), $response->json('user.branding') !== null);
 

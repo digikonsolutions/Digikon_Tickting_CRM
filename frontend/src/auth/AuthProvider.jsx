@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './AuthContext.js'
 import { authService, isKnownRole } from './authService'
-import { storePortal } from './portal'
+import { clearPortal, storePortal } from './portal'
+import { isAgencyRole } from './roles'
 
 function sessionUser(user) {
   return {
@@ -95,7 +96,9 @@ export function AuthProvider({ children }) {
       const response = await authService.signIn(credentials)
       const nextUser = response?.user ?? response
       establishSession(nextUser)
-      storePortal(nextUser?.agency?.slug)
+      // Only agency users sign in through an agency portal. Staff must never be sent to one after signing out.
+      if (isAgencyRole(nextUser?.role)) storePortal(nextUser?.agency?.slug)
+      else clearPortal()
       return nextUser
     },
     signOut: async () => {

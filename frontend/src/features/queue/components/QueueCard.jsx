@@ -18,7 +18,9 @@ function NowBlock({ now }) {
     <div className="queue-now-body">
       <strong>{now.ticket_key ? `${now.ticket_key} · ` : ''}{now.title}</strong>
       <span className="queue-muted">{now.project_title} · started {now.started_at ? formatDateTime(now.started_at) : 'recently'}</span>
-      <CapacityBar used={now.hours_logged ?? 0} budget={now.hours_estimated || 1} label="logged" ariaLabel={`Progress on ${now.title}`} />
+      {now.hours_estimated > 0
+        ? <CapacityBar used={now.hours_logged ?? 0} budget={now.hours_estimated} label="logged" ariaLabel={`Progress on ${now.title}`} />
+        : <span className="queue-muted">{now.hours_logged ?? 0} h logged · no estimate</span>}
     </div>
   )
 }
@@ -140,7 +142,7 @@ export function QueueCard({ assignmentId, queue, isOwner = false, userId, onAddT
                 <div className="queue-item-main">
                   <strong>{item.title}</strong>
                   <span className="queue-muted">
-                    {item.client_name ? `${item.client_name} · ` : ''}{item.estimated_hours} h · {plannedRange(item.planned_start, item.planned_end)} · due {formatDate(item.due_date)}
+                    {item.client_name ? `${item.client_name} · ` : ''}{item.planned_hours ?? item.estimated_hours} h · {plannedRange(item.planned_start, item.planned_end)} · due {formatDate(item.due_date)}
                   </span>
                   {!item.fits && <Badge variant="warning">May finish after its due date</Badge>}
                   {item.created_by_id === userId && !isOwner && <Badge variant="info">Yours</Badge>}

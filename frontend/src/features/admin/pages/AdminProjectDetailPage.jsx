@@ -33,7 +33,7 @@ function SummaryStrip({ project, tickets }) {
       <div className="aps-item">
         <span className="aps-label">Hours</span>
         <span className="aps-value">{formatHours(logged)} logged</span>
-        <span className="aps-sub">{formatHours(inTickets)} in tickets, of {formatHours(total)} for the project</span>
+        <span className="aps-sub">{total > 0 ? `${formatHours(inTickets)} in tickets, of ${formatHours(total)} for the project` : `${formatHours(inTickets)} in tickets · project hours not planned yet`}</span>
       </div>
       <div className="aps-item">
         <span className="aps-label">Dates</span>
@@ -117,7 +117,7 @@ export function AdminProjectDetailPage() {
             <ProjectEmployee employee={project.employee} feedbackTo={project.employee ? `/admin/employees/${project.employee.id}` : null} />
           </Card>
           <ProjectServicesView services={project.services} />
-          {project.ghl_brief && <Card title="GoHighLevel brief" description="Internal notes are shown to staff only."><GhlBriefView brief={project.ghl_brief} /></Card>}
+          {project.ghl_brief && <Card title={project.ghl_work === false ? 'Project brief' : 'GoHighLevel brief'} description="Internal notes are shown to staff only."><GhlBriefView brief={project.ghl_brief} /></Card>}
         </>
       )}
     </section>

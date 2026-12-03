@@ -13,6 +13,8 @@ export function LoginPage() {
   const location = useLocation()
   const [error, setError] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // Asked for only when the server says the account has a second step.
+  const [needsCode, setNeedsCode] = useState(false)
   const notice = location.state?.message
   const portal = usePortal()
 
@@ -33,9 +35,11 @@ export function LoginPage() {
         email: String(data.get('email')).trim(),
         password: data.get('password'),
         agencySlug: portal?.slug,
+        ...(needsCode ? { code: String(data.get('code') ?? '').trim() } : {}),
       })
       navigate(postLoginPath(user, location.state?.from), { replace: true })
     } catch (reason) {
+      if (reason.payload?.two_factor_required) setNeedsCode(true)
       setError(reason)
     } finally {
       setIsSubmitting(false)
@@ -44,9 +48,8 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      eyebrow="Welcome back"
       title={portal ? `Sign in to ${portal.brand.display_name}` : 'Sign in to your workspace'}
-      description={portal ? 'Use the email and password for your account.' : 'Keep every conversation, client, and ticket moving forward.'}
+      description={portal ? 'Use the email and password for your account.' : 'Use your Digikon Solutions account to continue.'}
     >
       <form onSubmit={submit}>
         <Input
@@ -71,6 +74,9 @@ export function LoginPage() {
           required
           disabled={isSubmitting}
         />
+        {needsCode && (
+          <Input id="code" label="Code from your authenticator app" name="code" autoComplete="one-time-code" inputMode="text" maxLength="20" required autoFocus disabled={isSubmitting} helperText="A recovery code works too." />
+        )}
         <div className="auth-form-meta">
           <Link className="inline-link" to={portalPath(portal?.slug, '/forgot-password')}>Forgot password?</Link>
         </div>

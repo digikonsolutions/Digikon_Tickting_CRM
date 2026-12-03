@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** One picture of the browser tab in front, taken while the employee worked a ticket. */
+/** One picture of the browser tab in front, taken now and then in working hours. */
 class WorkSnapshot extends Model
 {
     public const UPDATED_AT = null;
@@ -20,6 +20,11 @@ class WorkSnapshot extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function teamTask(): BelongsTo
+    {
+        return $this->belongsTo(TeamTask::class);
     }
 
     public function ticket(): BelongsTo

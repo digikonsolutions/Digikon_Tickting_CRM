@@ -21,7 +21,10 @@ export function domainAllowed(host, allowed = [], blocked = []) {
 export function capturable(tab, allowed = [], blocked = []) {
   if (!tab || tab.incognito || typeof tab.url !== 'string' || !/^https?:\/\//.test(tab.url)) return null
   try {
-    const host = new URL(tab.url).hostname.toLowerCase()
+    const url = new URL(tab.url)
+    // The private-report pages are never photographed.
+    if (url.pathname.includes('/private-reports')) return null
+    const host = url.hostname.toLowerCase()
     return domainAllowed(host, allowed, blocked) ? host : null
   } catch {
     return null

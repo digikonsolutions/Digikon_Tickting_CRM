@@ -43,6 +43,17 @@ class SupportTicketService
     /**
      * @param  array<string, mixed>  $data  validated by StoreSupportTicketRequest
      */
+    /** The type's answers, plus those of a Web or ads service when one was chosen. @return array<string, mixed>|null */
+    private static function details(array $data): ?array
+    {
+        $details = $data['details'] ?? null;
+        if (empty($data['service_type'])) {
+            return $details;
+        }
+
+        return ($details ?? []) + ['service_request' => ['type' => $data['service_type'], 'answers' => array_filter($data['service_answers'] ?? [])]];
+    }
+
     public function create(User $user, array $data): Ticket
     {
         $type = (string) $data['type'];
@@ -51,7 +62,7 @@ class SupportTicketService
         if ($priority === 'urgent' && $type !== 'critical_incident' && empty($data['confirm_urgent'])) {
             throw ValidationException::withMessages(['priority' => 'Critical priority is only for a critical incident. Please confirm it, or choose another priority.']);
         }
-        $kinds = $this->scanner->scan($data['title'], $data['description'], $data['expected_result'] ?? null, json_encode($data['details'] ?? []));
+        $kinds = $this->scanner->scan($data['title'], $data['description'], $data['expected_result'] ?? null, json_encode(self::details($data) ?? []));
 
         return DB::transaction(function () use ($user, $data, $type, $config, $priority, $kinds): Ticket {
             $agency = Agency::query()->lockForUpdate()->findOrFail($user->agency_id);
@@ -77,7 +88,7 @@ class SupportTicketService
                 'requested_deadline' => $data['requested_deadline'] ?? null,
                 'issue_started_at' => $data['issue_started_at'] ?? null,
                 'impact' => $data['impact'] ?? null,
-                'details' => $data['details'] ?? null,
+                'details' => self::details($data),
                 'assigned_team' => $config['team'],
                 'secret_flagged_at' => $kinds !== [] ? now() : null,
             ]);
@@ -110,6 +121,12 @@ class SupportTicketService
                     if ($data[$field] && ($user === null || ! StaffCapability::isStaff($user) || ! $user->is_active)) {
                         throw ValidationException::withMessages([$field => 'Choose an active member of staff.']);
                     }
+                    if ($field === 'reviewer_id' && $user !== null && ! StaffCapability::has($user, 'qa')) {
+                        throw ValidationException::withMessages([$field => 'The reviewer needs the QA capability.']);
+                    }
+                    if ($field === 'assigned_to_id' && $user === null && $locked->usesLifecycle() && in_array($locked->status, ['assigned', 'in_progress', 'qa'], true)) {
+                        throw ValidationException::withMessages([$field => 'Work in hand needs an owner. Choose someone else, or move the ticket back first.']);
+                    }
                     $changes[$field] = $user?->id;
                 }
             }
@@ -117,6 +134,10 @@ class SupportTicketService
                 $changes['assigned_team'] = $data['assigned_team'];
             }
             $locked->forceFill($changes)->save();
+            // The previous owner's timer does not keep running on work that moved to someone else.
+            if ($locked->work_item_id === null && $locked->wasChanged('assigned_to_id')) {
+                app(\App\Services\TimeTracker::class)->stopForTickets([$locked->id], 'reassigned');
+            }
             $locked->load(['assignee', 'reviewer']);
             $after = ['owner' => $locked->assignee?->name, 'team' => $locked->assigned_team, 'reviewer' => $locked->reviewer?->name];
             if ($before !== $after) {

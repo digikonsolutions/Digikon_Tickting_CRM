@@ -1,4 +1,4 @@
-// Service worker: listens to tab events, queues records locally and syncs them to ClientHub.
+// Service worker: listens to tab events, queues records locally and syncs them to Digikon.
 // Everything it keeps lives in chrome.storage.local so a restart of the worker or the browser loses nothing
 // that was already recorded.
 import { activate, adoptTab, closeTab, createState, focusWindow, isEmpty, navigate, openTab, setPending } from './tracker.js'
@@ -6,12 +6,12 @@ import { effectiveApiBase, readManaged } from './config.js'
 import { runSync, trimQueue, uploadSnapshot } from './sync.js'
 import { capturable, cleanTitle, nextDelayMs, shrink, tickAction } from './snapshot.js'
 
-const DEFAULTS = { enabled: true, apiBase: '' }
-const SYNC_ALARM = 'clienthub-sync'
+const DEFAULTS = { apiBase: '' }
+const SYNC_ALARM = 'digikon-sync'
 // Check in twice a minute, so recording starts and stops soon after a ticket is started or sent for review.
 const SYNC_MINUTES = 0.5
 // Work snapshots are decided once a minute; the server says how often and on which sites.
-const SNAPSHOT_ALARM = 'clienthub-snapshot'
+const SNAPSHOT_ALARM = 'digikon-snapshot'
 
 let chain = Promise.resolve()
 
@@ -38,17 +38,17 @@ function run(task) {
 }
 
 function recordingOn(store) {
-  return store.settings.enabled && Boolean(store.settings.apiBase) && store.status.allowed && store.status.recording === true
+  return Boolean(store.settings.apiBase) && store.status.allowed && store.status.recording === true
 }
 
 function snapshotsOn(store) {
-  return store.settings.enabled && Boolean(store.settings.apiBase) && store.status.allowed && store.status.signedIn && store.status.snapshots?.enabled === true
+  return Boolean(store.settings.apiBase) && store.status.allowed && store.status.signedIn && store.status.snapshots?.enabled === true
 }
 
 // No toolbar badge: the employee already agreed to this once at login, so it is not repeated here.
 function showBadge() {}
 
-// Applies a tracker update and stores the records it produced. Does nothing while tracking is off, the
+// Applies a tracker update and stores the records it produced. Does nothing while the
 // employee is signed out, or the current notice has not been accepted.
 function track(update) {
   return run(async () => {
@@ -118,7 +118,9 @@ function syncNow() {
   return run(async () => {
     const store = await load()
     if (!store.settings.apiBase) return
-    const result = await runSync({ apiBase: store.settings.apiBase, queue: store.queue, cookies: chrome.cookies })
+    // Only "in use" or not: the server keeps it while presence checking is on, and never learns what is being done.
+    const computer = (await chrome.idle?.queryState(120).catch(() => null)) === 'active' ? 'active' : null
+    const result = await runSync({ apiBase: store.settings.apiBase, queue: store.queue, computer, cookies: chrome.cookies })
     const status = {
       ...store.status,
       ...result.status,
@@ -126,8 +128,9 @@ function syncNow() {
     }
 
     let { queue, tracker } = store
-    if (result.offline) {
-      // No connection: keep everything and try again on the next alarm.
+    const unreachable = !result.status.signedIn && (result.status.error === 'not api' || String(result.status.error).startsWith('server'))
+    if (result.offline || unreachable) {
+      // No connection, or a server that cannot answer: keep everything and try again on the next alarm.
     } else if (result.status.signedIn && result.status.allowed) {
       queue = queue.filter((event) => !result.stored.has(event.client_event_id))
       // No work in progress: stop following tabs. What was queued was recorded during work and has been sent.
@@ -137,9 +140,9 @@ function syncNow() {
       queue = []
       tracker = createState()
     }
-    const recordingNow = !result.offline && store.settings.enabled && result.status.allowed && result.status.recording === true
+    const recordingNow = !result.offline && result.status.allowed && result.status.recording === true
     // Not recording (or snapshots no longer offered): the next picture is scheduled afresh when work starts again.
-    const stillSnapshotting = !result.offline && store.settings.enabled && result.status.allowed && result.status.snapshots !== null
+    const stillSnapshotting = !result.offline && result.status.allowed && result.status.snapshots !== null
     await chrome.storage.local.set({ status, queue, tracker, ...(stillSnapshotting ? {} : { snapshotNextAt: 0 }) })
     showBadge(recordingNow)
 
@@ -151,37 +154,42 @@ function syncNow() {
 // One picture of the tab in front, now and then, in working hours, on any site that is not blocked. The toolbar icon flashes
 // when one is taken. A failed upload is dropped, never queued.
 function maybeSnapshot() {
+  // What the last check decided, shown in the popup so "why no picture?" can be answered without a debugger.
+  const note = (text, extra = {}) => chrome.storage.local.set({ snapshotNote: { at: Date.now(), text }, ...extra })
+
   return run(async () => {
     const store = await load()
     const config = store.status.snapshots
     // Working hours are decided by the server (it only offers snapshots then); no ticket has to be in progress.
-    if (!snapshotsOn(store) || !config?.enabled) return
+    if (!snapshotsOn(store) || !config?.enabled) { await note('Not offered by the server right now (off, outside working hours, or the notice is not accepted).'); return }
     const now = Date.now()
     const action = tickAction({ now, nextAt: store.snapshotNextAt })
     if (action === 'schedule') {
-      await chrome.storage.local.set({ snapshotNextAt: now + nextDelayMs(config.min_minutes, config.max_minutes) })
+      const wait = nextDelayMs(config.min_minutes, config.max_minutes)
+      await note(`Next picture planned in ${Math.round(wait / 60_000)} min.`, { snapshotNextAt: now + wait })
       return
     }
     if (action === 'wait') return
     // Due: but only when the person is really at the computer, in the browser window, on an approved site.
-    if ((await chrome.idle.queryState(120)) !== 'active') return
+    if ((await chrome.idle.queryState(120)) !== 'active') { await note('Picture due, skipped: no keyboard or mouse use in the last 2 minutes.'); return }
     const focused = await chrome.windows.getLastFocused().catch(() => null)
-    if (!focused?.focused) return
+    if (!focused?.focused) { await note('Picture due, skipped: the browser is not the window in front.'); return }
     const [tab] = await chrome.tabs.query({ active: true, windowId: focused.id })
     const host = capturable(tab, config.allowed_domains, config.blocked_domains)
-    if (!host) return
+    if (!host) { await note('Picture due, skipped: the tab in front is not an ordinary http(s) page, is private, or the site is blocked.'); return }
     let shot
     try {
       const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 70 })
       shot = await shrink(dataUrl)
-    } catch {
+    } catch (reason) {
       // The browser refused (permission, a protected page): try again at the next tick.
+      await note(`Picture due, the browser refused to capture: ${String(reason?.message ?? reason).slice(0, 160)}`)
       return
     }
-    if (shot.blob.size > (config.max_kb ?? 400) * 1024) { await chrome.storage.local.set({ snapshotNextAt: now + 60_000 }); return }
+    if (shot.blob.size > (config.max_kb ?? 400) * 1024) { await note('Picture was larger than allowed; trying again in a minute.', { snapshotNextAt: now + 60_000 }); return }
     const outcome = await uploadSnapshot({ apiBase: store.settings.apiBase, blob: shot.blob, meta: { domain: host, title: cleanTitle(tab.title), capturedAt: new Date(now).toISOString(), width: shot.width, height: shot.height }, cookies: chrome.cookies })
     const wait = outcome === 'retry' ? 2 * 60_000 : nextDelayMs(config.min_minutes, config.max_minutes)
-    await chrome.storage.local.set({ snapshotNextAt: Date.now() + wait, ...(outcome === 'stored' ? { snapshotLast: Date.now() } : {}) })
+    await note(outcome === 'stored' ? `Picture of ${host} sent.` : `Picture of ${host} not accepted by the server (${outcome}).`, { snapshotNextAt: Date.now() + wait, ...(outcome === 'stored' ? { snapshotLast: Date.now() } : {}) })
   })
 }
 
@@ -193,20 +201,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message?.type === 'sync-now') {
     syncNow().then(() => reply({ ok: true }))
-
-    return true
-  }
-  if (message?.type === 'settings-changed') {
-    // Turning tracking off forgets what the tracker was following; whatever was already queued is still sent.
-    run(async () => {
-      const store = await load()
-      if (!store.settings.enabled) await chrome.storage.local.set({ tracker: createState() })
-    }).then(() => syncNow()).then(() => reply({ ok: true }))
-
-    return true
-  }
-  if (message?.type === 'clear-queue') {
-    run(() => chrome.storage.local.set({ queue: [] })).then(() => reply({ ok: true }))
 
     return true
   }

@@ -13,15 +13,15 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 
-  /* Brand (teal) */
-  /* Teal-700 / 800: white text on --brand and --brand text on light tints both pass WCAG AA (4.5:1). */
-  --brand: #0f766e;
-  --brand-hover: #115e59;
-  --brand-soft: #f0fdfa;
-  --brand-ring: rgb(13 148 136 / 22%);
-  --brand-shadow: 0 4px 12px rgb(13 148 136 / 20%);
-  --brand-shadow-hover: 0 6px 16px rgb(13 148 136 / 26%);
-  --focus-ring: #14b8a6;
+  /* Brand: Digikon Solutions. Colours read from the logo: ink #1d3338 and green #7dd77f. White text on --brand and --brand
+     text on light tints both pass WCAG AA; the green is for accents and fills, never for text on white. */
+  --brand: #1d3338;
+  --brand-hover: #14262a;
+  --brand-soft: #eef8ef;
+  --brand-ring: rgb(29 51 56 / 22%);
+  --brand-shadow: 0 4px 12px rgb(29 51 56 / 20%);
+  --brand-shadow-hover: 0 6px 16px rgb(29 51 56 / 26%);
+  --focus-ring: #2f6f5e;
 
   /* Neutrals. Text and muted text keep at least 4.5:1 on every surface below. */
   --color-white: #fff;
@@ -29,7 +29,7 @@
   --color-card: #fff;
   --color-surface-sunken: #f1f5f9;
   --color-surface-hover: #f8fafc;
-  --color-brand-tint: #f6fcfb;
+  --color-brand-tint: #f4faf5;
   --color-border: #e2e8f0;
   --color-border-soft: #edf0f5;
   --color-border-strong: #cbd5e1;
@@ -66,23 +66,23 @@
 
   /* Teal scale (legacy names kept; all resolve to the brand) */
   --color-primary-50: var(--brand-soft);
-  --color-primary-100: #ccfbf1;
-  --color-primary-200: #99f6e4;
+  --color-primary-100: #d6f0d8;
+  --color-primary-200: #b4e3b7;
   --color-primary-500: var(--focus-ring);
   --color-primary-600: var(--brand);
   --color-primary-700: var(--brand-hover);
-  --color-primary-900: #134e4a;
-  --color-navy: #134e4a;
-  --color-navy-light: #0f766e;
-  --color-accent-300: #5eead4;
-  --color-accent-400: #2dd4bf;
-  --color-accent-50: #f0fdfa;
-  --color-accent-600: #0f766e;
-  --color-accent-700: #115e59;
-  --color-accent-ring: rgb(13 148 136 / 18%);
-  --brand-shadow-sm: 0 4px 10px rgb(13 148 136 / 24%);
-  --brand-shadow-xs: 0 .3rem .8rem rgb(13 148 136 / 8%);
-  --brand-border-soft: rgb(13 148 136 / 20%);
+  --color-primary-900: #14262a;
+  --color-navy: #1d3338;
+  --color-navy-light: #24434a;
+  --color-accent-300: #a9e6ab;
+  --color-accent-400: #7dd77f;
+  --color-accent-50: #eef8ef;
+  --color-accent-600: #1d3338;
+  --color-accent-700: #14262a;
+  --color-accent-ring: rgb(29 51 56 / 18%);
+  --brand-shadow-sm: 0 4px 10px rgb(29 51 56 / 24%);
+  --brand-shadow-xs: 0 .3rem .8rem rgb(29 51 56 / 8%);
+  --brand-border-soft: rgb(29 51 56 / 20%);
   /* The sign-in page tints follow the brand, so an agency portal never shows another colour. */
   --color-auth-bg-start: var(--brand-soft);
   --color-auth-bg-end: #f8fafc;
@@ -133,6 +133,22 @@
 /* Dark theme: applied by BrandingProvider (agency theme_mode dark, or system + OS dark). */
 :root[data-theme="dark"] {
   color-scheme: dark;
+  /* Dark surfaces keep a lighter teal so brand text and buttons stay readable on them. */
+  --brand: #0f766e;
+  --brand-hover: #115e59;
+  --brand-soft: #0b2a27;
+  --brand-ring: rgb(13 148 136 / 22%);
+  --brand-shadow: 0 4px 12px rgb(13 148 136 / 20%);
+  --brand-shadow-hover: 0 6px 16px rgb(13 148 136 / 26%);
+  --focus-ring: #14b8a6;
+  --color-accent-300: #5eead4;
+  --color-accent-400: #2dd4bf;
+  --color-accent-50: #0b2a27;
+  --color-accent-600: #0f766e;
+  --color-accent-700: #115e59;
+  --color-accent-ring: rgb(13 148 136 / 18%);
+  --brand-shadow-sm: 0 4px 10px rgb(13 148 136 / 24%);
+  --brand-border-soft: rgb(13 148 136 / 20%);
   --color-page: #0b1220;
   --color-card: #111827;
   --color-surface-sunken: #0f172a;

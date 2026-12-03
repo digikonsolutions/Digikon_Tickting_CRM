@@ -43,7 +43,7 @@ function Links({ label, items }) {
 }
 
 // A ticket's work order, read-only, grouped by section with empty ones hidden. `staff` adds the internal notes.
-export function WorkOrderView({ order }) {
+export function WorkOrderView({ order, ghlWork = true }) {
   if (!order) return null
   const { requirements: r = {}, ghl = {}, inputs: i = {}, dependencies: d = {}, environment: env = {}, testing: t = {}, delivery = {}, review = {} } = order
   const yn = (value) => (value === true ? 'Yes' : value === false ? 'No' : null)
@@ -71,7 +71,7 @@ export function WorkOrderView({ order }) {
       </Group>
       <Group title="Notes">{[<Line key="c" label="Client notes" value={order.notes?.client} />, <Line key="n" label="Internal notes (staff only)" value={order.notes?.internal} />]}</Group>
       <Group title="Delivery">
-        {[<Line key="d" label="What was done" value={delivery.done} />, <Links key="l" label="Delivered work" items={delivery.links} />, <Line key="g" label="Changes in GoHighLevel" value={delivery.ghl_changes} />, <Line key="m" label="How to use and maintain" value={delivery.maintain} />, <Line key="k" label="Known limitations" value={delivery.limitations} />, <Line key="f" label="Follow-up suggestions" value={delivery.followups} />, <Line key="t" label="Time note" value={delivery.time_note} />]}
+        {[<Line key="d" label="What was done" value={delivery.done} />, <Links key="l" label="Delivered work" items={delivery.links} />, <Line key="g" label={ghlWork ? 'Changes in GoHighLevel' : 'Changes made'} value={delivery.ghl_changes} />, <Line key="m" label="How to use and maintain" value={delivery.maintain} />, <Line key="k" label="Known limitations" value={delivery.limitations} />, <Line key="f" label="Follow-up suggestions" value={delivery.followups} />, <Line key="t" label="Time note" value={delivery.time_note} />]}
       </Group>
       <Group title="Review">{[<Line key="f" label="Feedback" value={review.feedback} />, <Line key="a" label="Approved" value={yn(review.approved)} />, <Line key="r" label="Rework reason" value={review.rework_reason} />]}</Group>
     </div>
@@ -114,7 +114,7 @@ function Checklist({ ticket, order, canTick, onOrder }) {
   )
 }
 
-function DeliveryForm({ ticket, order, onOrder }) {
+function DeliveryForm({ ticket, order, onOrder, ghlWork }) {
   const d = order.delivery ?? {}
   const [values, setValues] = useState({ done: d.done ?? '', links: d.links ?? [], ghl_changes: d.ghl_changes ?? '', maintain: d.maintain ?? '', limitations: d.limitations ?? '', followups: d.followups ?? '', time_note: d.time_note ?? '' })
   const [saving, setSaving] = useState(false)
@@ -142,7 +142,7 @@ function DeliveryForm({ ticket, order, onOrder }) {
       <p className="tk-readonly-note">Fill this in before you send the ticket for review: what you did, and at least one link.</p>
       <Textarea id={`delivery-done-${ticket.id}`} label="What was done" rows={3} maxLength={4000} value={values.done} onChange={set('done')} error={err('done')} />
       <ChipInput label="Links to the delivered work" value={values.links} onChange={(next) => { setValues((current) => ({ ...current, links: next })); setSaved(false) }} max={20} maxLength={500} placeholder="https://… then Enter" error={err('links') ?? err('links.0')} />
-      <Textarea id={`delivery-ghl-${ticket.id}`} label="Changes made in GoHighLevel" rows={2} maxLength={3000} value={values.ghl_changes} onChange={set('ghl_changes')} error={err('ghl_changes')} />
+      <Textarea id={`delivery-ghl-${ticket.id}`} label={ghlWork ? 'Changes made in GoHighLevel' : 'Changes made'} rows={2} maxLength={3000} value={values.ghl_changes} onChange={set('ghl_changes')} error={err('ghl_changes')} />
       <Textarea id={`delivery-maintain-${ticket.id}`} label="How to use and maintain it" rows={2} maxLength={3000} value={values.maintain} onChange={set('maintain')} error={err('maintain')} />
       <Textarea id={`delivery-limits-${ticket.id}`} label="Known limitations" rows={2} maxLength={2000} value={values.limitations} onChange={set('limitations')} error={err('limitations')} />
       <Textarea id={`delivery-follow-${ticket.id}`} label="Follow-up suggestions" rows={2} maxLength={2000} value={values.followups} onChange={set('followups')} error={err('followups')} />
@@ -196,7 +196,7 @@ function BlockedForm({ ticket, order, onOrder }) {
 
 // The work order of one ticket for whoever is looking: read-only for everyone, a checklist the assigned employee and
 // the agency can tick, and the delivery and blocked forms for the assigned employee only. Fetches its own data.
-export function WorkOrderPanel({ ticket, projectEmployeeId, mine = false }) {
+export function WorkOrderPanel({ ticket, projectEmployeeId, mine = false, ghlWork = true }) {
   const { user } = useAuth()
   const load = useCallback(() => authService.getTicketByKey(ticket.key), [ticket.key])
   const { data, error, isLoading, reload } = useAsync(load)
@@ -215,10 +215,10 @@ export function WorkOrderPanel({ ticket, projectEmployeeId, mine = false }) {
   return (
     <div className="tk-order">
       {order.completeness?.missing?.length > 0 && !isAssigned && <p className="tk-missing">Details {order.completeness.percent}% complete.</p>}
-      <WorkOrderView order={order} />
+      <WorkOrderView order={order} ghlWork={ghlWork} />
       <Checklist ticket={ticket} order={order} canTick={canTick} onOrder={onOrder} />
       {isAssigned && !closed && <BlockedForm key={`b${order.blocked?.blocked}`} ticket={ticket} order={order} onOrder={onOrder} />}
-      {isAssigned && !closed && <DeliveryForm ticket={ticket} order={order} onOrder={onOrder} />}
+      {isAssigned && !closed && <DeliveryForm ghlWork={ghlWork} ticket={ticket} order={order} onOrder={onOrder} />}
     </div>
   )
 }

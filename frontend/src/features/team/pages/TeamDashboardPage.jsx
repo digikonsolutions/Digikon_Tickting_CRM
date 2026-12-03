@@ -1,0 +1,151 @@
+import { Link } from 'react-router-dom'
+import { useAuth } from '../../../auth/useAuth'
+import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
+import { Alert, Avatar, Badge, Card, DueText, EmptyState, KpiCard, RelativeTime, Skeleton } from '../../../components/ui'
+import { formatMinutes } from '../../time/timeEvents'
+import { ReviewQueue } from '../components/ReviewQueue'
+import { TeamHeader } from '../components/TeamHeader'
+import { taskLink } from '../teamTasks'
+import { useTeamDashboard } from '../useTeamDashboard'
+import '../team.css'
+
+const UP_NEXT = 6
+
+function greeting(name) {
+  const hour = new Date().getHours()
+  return `Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}, ${name.split(' ')[0]}`
+}
+
+/** One list's progress as a bar: how much is done, and what is stuck. */
+function ProgressRow({ row }) {
+  const percent = row.total > 0 ? Math.round((row.done / row.total) * 100) : 0
+  return (
+    <li className="team-progress">
+      <div className="team-progress-head">
+        <Link to={`/team/spaces/${row.space_id}`}><strong>{row.list}</strong><span className="team-meta">{row.space}</span></Link>
+        <span className="team-progress-count"><strong>{percent}%</strong> {row.done}/{row.total}</span>
+      </div>
+      <div className="team-bar-track" role="progressbar" aria-label={`${row.list} progress`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
+      {(row.blocked > 0 || row.overdue > 0) && (
+        <p className="team-progress-flags">
+          {row.blocked > 0 && <Badge variant="danger">{row.blocked} blocked</Badge>}
+          {row.overdue > 0 && <Badge variant="warning">{row.overdue} overdue</Badge>}
+        </p>
+      )}
+    </li>
+  )
+}
+
+/** The Team home: what needs a decision or attention now. Everything else lives one tab away. */
+export function TeamDashboardPage() {
+  const { user } = useAuth()
+  const { data, error, isLoading, reload } = useTeamDashboard()
+
+  const mine = data ? [...(data.my_tasks?.overdue ?? []), ...(data.my_tasks?.today ?? []), ...(data.my_tasks?.week ?? [])] : []
+  const subtitle = data?.sees_team ? 'What needs a decision or attention across the team today.' : 'What is on your plate, and how the team’s lists are going.'
+
+  return (
+    <section className="team-page">
+      <TeamHeader title={greeting(user.name)} subtitle={subtitle} seesTeam={data?.sees_team} />
+      <ApiErrorMessage error={error} />
+      {isLoading && !data && <Skeleton />}
+      {data && (
+        <>
+          {data.summary ? (
+            <div className="team-summary" aria-label="Team summary">
+              <KpiCard title="Open tasks" value={data.summary.open} icon="check" />
+              <KpiCard title="Blocked" value={data.summary.blocked} icon="alert" tone={data.summary.blocked > 0 ? 'danger' : 'teal'} />
+              <KpiCard title="Overdue" value={data.summary.overdue} icon="calendar" tone={data.summary.overdue > 0 ? 'danger' : 'teal'} />
+              <KpiCard title="Due today" value={data.summary.due_today} icon="clock" tone={data.summary.due_today > 0 ? 'warning' : 'teal'} />
+              <KpiCard title="Timing now" value={data.summary.timing_now} icon="clock" />
+            </div>
+          ) : data.me && (
+            <div className="team-cards">
+              <KpiCard title="Logged today" value={formatMinutes(data.me.today_minutes)} subtext={`${formatMinutes(data.me.today_team_minutes)} on team tasks`} icon="clock" />
+              <KpiCard title="Logged this week" value={formatMinutes(data.me.week_minutes)} subtext={`${formatMinutes(data.me.week_team_minutes)} on team tasks`} icon="calendar" />
+            </div>
+          )}
+
+          {data.spaces_without_lead?.length > 0 && (
+            <Alert variant="warning" title="Departments without a team lead">
+              {data.spaces_without_lead.map((space) => space.name).join(', ')}: nobody plans or approves work there yet. <Link to="/team/spaces">Choose a lead under Manage.</Link>
+            </Alert>
+          )}
+
+          <div className="team-split">
+            <div className="team-split-main">
+              {data.sees_team && <ReviewQueue tasks={data.review ?? []} onChanged={reload} />}
+
+              {data.sees_team && (data.attention.blocked.length > 0 || data.attention.overdue.length > 0) && (
+                <Card title="Needs attention">
+                  {[['blocked', 'Blocked'], ['overdue', 'Overdue']].filter(([key]) => data.attention[key].length > 0).map(([key, label]) => (
+                    <div key={key} className={`team-group${key === 'overdue' ? ' is-overdue' : ''}`}>
+                      <h3>{label} ({data.attention[key].length})</h3>
+                      <ul className="team-rows">
+                        {data.attention[key].map((task) => (
+                          <li key={task.id}>
+                            <div>
+                              <Link className="team-title" to={taskLink(task.space.id, task.id)}>{task.title}</Link>
+                              <span className="team-meta">{[task.space.name, task.list_name, task.assignees.length ? task.assignees.map((who) => who.name).join(', ') : 'Nobody assigned'].join(' · ')}</span>
+                              {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
+                            </div>
+                            {task.due_date && <DueText dueDate={task.due_date} status={task.status} />}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </Card>
+              )}
+
+              {(data.me || mine.length > 0) && (
+                <Card title="Up next for you" footer={<Link to="/team/my-work">See all my work</Link>}>
+                  {mine.length === 0 ? (
+                    <EmptyState title="Nothing due soon">Tasks assigned to you with a date this week appear here.</EmptyState>
+                  ) : (
+                    <ul className="team-rows">
+                      {mine.slice(0, UP_NEXT).map((task) => (
+                        <li key={task.id}>
+                          <div>
+                            <Link className="team-title" to={taskLink(task.space.id, task.id)}>{task.title}</Link>
+                            <span className="team-meta">{task.space.name} · {task.list_name}</span>
+                          </div>
+                          {task.due_date && <DueText dueDate={task.due_date} status={task.status} />}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+              )}
+            </div>
+
+            <aside className="team-split-side">
+              {data.sees_team && (
+                <Card title="Working now">
+                  {data.working_now.length === 0 ? (
+                    <p className="team-meta">Nobody is timing a team task. Running timers appear here.</p>
+                  ) : (
+                    <ul className="team-rows">
+                      {data.working_now.map((row) => (
+                        <li key={row.user.id} className="team-person-row">
+                          <Avatar name={row.user.name} size="sm" />
+                          <div>
+                            <Link to={`/team/people/${row.user.id}`}><strong>{row.user.name}</strong></Link>
+                            <span className="team-meta"><Link to={taskLink(row.space.id, row.task.id)}>{row.task.title}</Link> · <RelativeTime date={row.started_at} /></span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+              )}
+              <Card title="Progress by list">
+                {data.progress.length === 0 ? <p className="team-meta">Lists with tasks appear here.</p> : <ul className="team-progress-list">{data.progress.map((row) => <ProgressRow key={row.list_id} row={row} />)}</ul>}
+              </Card>
+            </aside>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}

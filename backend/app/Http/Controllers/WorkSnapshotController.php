@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\WorkSnapshot;
 use App\Services\MonitoringPolicy;
 use App\Services\SnapshotPolicy;
+use App\Services\Team\TeamRecords;
 use App\Services\WorkContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -14,9 +15,9 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Work snapshots. The extension uploads one small picture now and then while the employee has a ticket in progress; the
- * server decides whether it is allowed (switched on, notice accepted, real work in progress, an approved site) and which
- * ticket it belongs to. Administrators read them, every view is written to the audit log, and nobody can edit one.
+ * Work snapshots. The extension uploads one small picture now and then in working hours; the server decides whether it is
+ * allowed (switched on, notice accepted, an approved site) and which team task or ticket it belongs to. Administrators
+ * read them, every view is written to the audit log, and nobody can edit one.
  */
 class WorkSnapshotController extends Controller
 {
@@ -28,8 +29,6 @@ class WorkSnapshotController extends Controller
         abort_unless($snapshots->enabled(), 404);
         abort_unless($monitoring->allows('work_snapshots') && $monitoring->hasConsented($user), 403, 'Snapshots are not allowed until you accept the current monitoring notice.');
         abort_unless($snapshots->inWorkingHours(), 409, 'Snapshots are only kept in working hours.');
-        // The ticket in progress, when there is one; a picture in working hours is kept either way.
-        $active = $work->current($user);
 
         $data = $request->validate([
             'image' => ['required', 'file', 'mimetypes:image/webp,image/jpeg,image/png', 'max:'.$snapshots->maxKb()],
@@ -48,11 +47,15 @@ class WorkSnapshotController extends Controller
         $last = WorkSnapshot::query()->where('user_id', $user->id)->max('captured_at');
         abort_if($last !== null && CarbonImmutable::parse($last)->greaterThan(now()->subSeconds($snapshots->minSpacingSeconds())), 429, 'Too soon after the last snapshot.');
 
+        // The team task timed at that moment, else the ticket in progress, if any; a picture in working hours is kept either way.
+        $timed = $work->at($work->periods($user, $capturedAt, $capturedAt), $capturedAt)['team_task_id'] ?? null;
+        $active = $timed === null ? $work->ticketOrProject($user) : null;
+
         $file = $request->file('image');
         $disk = $snapshots->disk();
         $path = Storage::disk($disk)->putFile('snapshots/'.$user->id.'/'.$capturedAt->format('Ymd'), $file);
         $row = WorkSnapshot::create([
-            'user_id' => $user->id, 'ticket_id' => $active['ticket_id'] ?? null, 'work_item_id' => $active['work_item_id'] ?? null,
+            'user_id' => $user->id, 'ticket_id' => $active['ticket_id'] ?? null, 'work_item_id' => $active['work_item_id'] ?? null, 'team_task_id' => $timed,
             'captured_at' => $capturedAt, 'domain' => $domain, 'page_title' => $data['title'] ?? null,
             'disk' => $disk, 'path' => $path, 'mime' => $file->getMimeType(), 'size_bytes' => $file->getSize(),
             'width' => $data['width'] ?? null, 'height' => $data['height'] ?? null,
@@ -74,13 +77,15 @@ class WorkSnapshotController extends Controller
 
     /* ------------------------------------------------------------------- admin */
 
-    public function adminIndex(Request $request): JsonResponse
+    public function adminIndex(Request $request, TeamRecords $team): JsonResponse
     {
         $filters = $request->validate([
             'user_id' => ['sometimes', 'nullable', 'integer'], 'ticket_id' => ['sometimes', 'nullable', 'integer'],
             'from' => ['sometimes', 'nullable', 'date'], 'to' => ['sometimes', 'nullable', 'date'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:60'],
+            ...TeamRecords::RULES,
         ]);
-        $page = WorkSnapshot::query()->with(['user:id,name', 'ticket'])
+        $query = $team->filter(WorkSnapshot::query(), $request, $filters, $filters['user_id'] ?? null);
+        $page = $query->with(['user:id,name', 'ticket', 'teamTask.list'])
             ->when($filters['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
             ->when($filters['ticket_id'] ?? null, fn ($q, $id) => $q->where('ticket_id', $id))
             ->when($filters['from'] ?? null, fn ($q, $d) => $q->where('captured_at', '>=', CarbonImmutable::parse($d)->startOfDay()))
@@ -92,6 +97,7 @@ class WorkSnapshotController extends Controller
                 'id' => $s->id, 'captured_at' => $s->captured_at->toISOString(), 'domain' => $s->domain, 'title' => $s->page_title,
                 'employee' => ['id' => $s->user_id, 'name' => $s->user?->name],
                 'ticket' => $s->ticket ? ['id' => $s->ticket->id, 'key' => $s->ticket->key, 'title' => $s->ticket->title] : null,
+                'team_task' => TeamRecords::describe($s->teamTask),
                 'image_url' => '/api/admin/browser-history/snapshots/'.$s->id.'/image',
             ])->values(),
             'pagination' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],

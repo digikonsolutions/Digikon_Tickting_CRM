@@ -41,6 +41,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery',
     ];
 
     /**
@@ -55,6 +57,9 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => Role::class,
             'staff_capabilities' => 'array',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery' => 'encrypted:array',
+            'two_factor_enabled_at' => 'datetime',
             'is_active' => 'boolean',
         ];
     }
@@ -62,6 +67,24 @@ class User extends Authenticatable
     public function agency(): BelongsTo
     {
         return $this->belongsTo(Agency::class);
+    }
+
+    /**
+     * The agency whose brand this user wears: an agency user's own agency; for an employee, the agency they are tied to
+     * (`agency_id`) or, when they are a shared employee, the agency they are currently assigned to (an employee holds
+     * at most one active assignment). Everyone else, and a shared employee with no assignment, gets null: the Digikon look.
+     */
+    public function brandAgency(): ?Agency
+    {
+        if ($this->role->isAgencyRole()) {
+            return $this->agency;
+        }
+        if ($this->role !== Role::Employee) {
+            return null;
+        }
+
+        return $this->agency
+            ?? $this->employeeAssignments()->where('status', 'active')->with('agency')->latest('started_at')->first()?->agency;
     }
 
     /** Public URL of the profile photo, or null when the user has none (the UI shows an initial instead). */

@@ -19,8 +19,26 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="SNAPSHOTS_TIMEZONE" value="UTC"/>
+        <!-- Many suites log time without attendance; WorkRulesTest switches this on. -->
+        <env name="ATTENDANCE_REQUIRE_CHECK_IN" value="false"/>
         <!-- The suite predates admin-only scheduling: tests of the older auto-scheduling flow rely on this; the new flow is tested with the setting turned on. -->
         <env name="SCHEDULING_ADMIN_ONLY" value="false"/>
+        <!-- Pinned so a developer's local .env (used for manual browser testing) can never change what the suite exercises. -->
+        <env name="REQUIRE_EXTENSION_FOR_WORK" value="false"/>
+        <env name="PRESENCE_MODE" value="off"/>
+        <!-- The AI is off for the whole suite: a developer's local .env switches (used for real Claude runs) must never change it, and no test can reach the real API by accident. Tests that need it switch it on with config(). -->
+        <env name="AI_ENABLED" value="false"/>
+        <env name="AI_DRIVER" value="none"/>
+        <env name="AI_AGENCY_IDS" value=""/>
+        <env name="AI_CHAT_ENABLED" value="false"/>
+        <env name="AI_STAFF_ENABLED" value="false"/>
+        <env name="AI_EMAIL_ENABLED" value="false"/>
+        <env name="AI_REPLY_ENABLED" value="false"/>
+        <env name="AI_UPDATE_ENABLED" value="false"/>
+        <env name="AI_COPILOT_ENABLED" value="false"/>
+        <env name="AI_REVIEW_ENABLED" value="false"/>
+        <env name="ANTHROPIC_API_KEY" value=""/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_STORE" value="array"/>

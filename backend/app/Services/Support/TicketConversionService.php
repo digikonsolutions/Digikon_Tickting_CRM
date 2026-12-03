@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  */
 class TicketConversionService
 {
-    public function __construct(private TicketEventRecorder $recorder, private EmployeeQueuePlanner $queue) {}
+    public function __construct(private TicketEventRecorder $recorder, private EmployeeQueuePlanner $queue, private SlaService $sla) {}
 
     /**
      * @param  array{assignment_id: int, title?: string|null}  $data
@@ -61,9 +61,14 @@ class TicketConversionService
             // The ticket closes with the right category; its history stays exactly as it was.
             if (! in_array($locked->status, ['closed', 'rejected'], true)) {
                 $from = $locked->status;
+                if ($locked->work_item_id === null) {
+                    app(\App\Services\TimeTracker::class)->stopForTickets([$locked->id], 'converted');
+                }
                 $locked->forceFill(['status' => 'closed', 'closed_at' => now(), 'resolved_at' => $locked->resolved_at ?? now(),
                     'resolution_summary' => "Converted to project: {$project->title}", 'resolution_category' => 'converted_to_project'])->save();
                 $this->recorder->record($locked, 'status_changed', ['from' => $from, 'to' => 'closed', 'from_label' => \App\Support\TicketStatus::label($from), 'to_label' => 'Closed', 'reason' => 'Converted to a project'], $actor, 'public');
+                $this->sla->met($locked, 'response');
+                $this->sla->met($locked, 'resolution');
             }
 
             return $project;

@@ -56,6 +56,8 @@ export function describeTimelineItem(item, viewerRole) {
       return 'Note on the quote answer'
     case 'reassigned':
       return `${actor} reassigned this ticket`
+    case 'returned':
+      return `${actor} sent this back as not theirs${payload.reason ? `: ${payload.reason}` : ''}`
     case 'status_detail':
       return 'Internal note on the status change'
     case 'secret_flagged':

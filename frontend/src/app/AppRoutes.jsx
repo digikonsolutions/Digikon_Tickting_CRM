@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { AppLayout, HomeRedirect, ProtectedRoute, PublicOnlyRoute, RoleRoute } from '../auth/RouteGuards'
 import { isAgencyRole, ROLES } from '../auth/roles'
 import { useAuth } from '../auth/useAuth'
@@ -16,6 +16,11 @@ import {
   AdminProjectDetailPage,
   AdminProjectsPage,
   AdminRushRequestsPage,
+  AdminOnCallPage,
+  AdminAgencyHealthPage,
+  AdminAssistantLogPage,
+  AdminPerformancePage,
+  AdminPerformanceDetailPage,
   AdminTicketsPage,
   AdminUsersPage,
 } from '../features/admin'
@@ -32,14 +37,27 @@ import {
 } from '../features/agency'
 import { NotificationSettingsPage, NotificationsPage } from '../features/notifications'
 import { EmployeeProjectPage, OverviewPage, ProjectsPage, RequestsPage, TicketsPage, TimePage, WeekPage } from '../features/employee'
+import {
+  AdminAttendanceBoardPage, AdminAttendanceEmployeePage, AdminAttendanceLayout, AdminAttendanceRecordsPage, AdminAttendanceReportsPage,
+  AdminAttendanceAccessPage, AdminAttendanceInsightsPage, AdminAttendanceMonthsPage, AdminAttendanceRequestsPage, AdminAttendanceSettingsPage, AttendanceCalendarPage, AttendanceHistoryPage, AttendanceLayout, AttendanceRequestsPage, AttendanceTodayPage,
+} from '../features/attendance'
 import { AdminEmployeePage } from '../features/activity'
 import { AdminTimelineReviewsPage, TimelineReviewPage } from '../features/timeline'
-import { AdminHistoryPage } from '../features/history'
+import { AdminHistoryPage, AgencyWorkHistoryPage } from '../features/history'
+import { AgencyMessagesPage } from '../features/awayDesk'
 import { TimeSummaryPage } from '../features/time'
 import { TicketPage } from '../features/tickets'
 import { MyFeedbackPage } from '../features/feedback'
+import { PrivateReportsPage } from '../features/private-reports/PrivateReportsPage'
+import { RequestDeskPage } from '../features/self-service/RequestDeskPage'
+import { AnnouncementsPage } from '../features/self-service/AnnouncementsPage'
+import { MyDataPage, MyDocumentsPage, TeamPage } from '../features/self-service/MyPages'
+import { AdminPresencePage, NoticesPage } from '../features/self-service/NoticesPage'
 import { AgencyRecurringPage, AgencySupportHelpPage, AgencySupportDetailPage, AgencySupportListPage, AgencySupportNewPage, StaffQueuePage, StaffReportsPage, StaffSettingsPage, StaffTicketPage, StaffWorkloadPage } from '../features/support'
 import { AdminReportsPage, AgencyReportsPage } from '../features/reports'
+import { AgencyAdsPage } from '../features/ads/AgencyAdsPage'
+import { StaffAdsPage } from '../features/ads/StaffAdsPage'
+import { TeamDashboardPage, TeamHoursPage, TeamMyWorkPage, TeamPeoplePage, TeamPersonPage, TeamSpacePage, TeamSpacesPage } from '../features/team'
 import {
   ForgotPasswordPage,
   LoginPage,
@@ -86,6 +104,16 @@ export function AppRoutes() {
           <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN, ROLES.EMPLOYEE]} />}>
             <Route path="/staff/tickets" element={<StaffQueuePage />} />
             <Route path="/staff/tickets/:ref" element={<StaffTicketPage />} />
+            <Route path="/ads" element={<StaffAdsPage />} />
+            <Route path="/team" element={<TeamDashboardPage />} />
+            <Route path="/team/my-work" element={<TeamMyWorkPage />} />
+            <Route path="/team/hours" element={<TeamHoursPage />} />
+            <Route path="/team/people" element={<TeamPeoplePage />} />
+            <Route path="/team/spaces" element={<TeamSpacesPage />} />
+            <Route path="/team/people/:id" element={<TeamPersonPage />} />
+            <Route path="/team/spaces/:id" element={<TeamSpacePage />} />
+          </Route>
+          <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN]} />}>
             <Route path="/staff/reports" element={<StaffReportsPage />} />
             <Route path="/staff/settings" element={<StaffSettingsPage />} />
             <Route path="/staff/workload" element={<StaffWorkloadPage />} />
@@ -101,6 +129,11 @@ export function AppRoutes() {
             <Route path="/admin/reports" element={<AdminReportsPage />} />
             <Route path="/admin/assignments" element={<AdminAssignmentsPage />} />
             <Route path="/admin/rush-requests" element={<AdminRushRequestsPage />} />
+            <Route path="/admin/on-call" element={<AdminOnCallPage />} />
+            <Route path="/admin/agency-health" element={<AdminAgencyHealthPage />} />
+            <Route path="/admin/assistant-log" element={<AdminAssistantLogPage />} />
+            <Route path="/admin/performance" element={<AdminPerformancePage />} />
+            <Route path="/admin/performance/:id" element={<AdminPerformanceDetailPage />} />
             <Route path="/admin/time" element={<TimeSummaryPage scope="admin" />} />
             <Route path="/admin/employees" element={<AdminUsersPage key={ROLES.EMPLOYEE} role={ROLES.EMPLOYEE} title="Employees" createTo="/admin/employees/new" createLabel="Create employee" />} />
             <Route path="/admin/employees/new" element={<AdminCreateEmployeePage />} />
@@ -112,6 +145,23 @@ export function AppRoutes() {
             <Route path="/admin/agency-owners" element={<AdminUsersPage key={ROLES.AGENCY_OWNER} role={ROLES.AGENCY_OWNER} title="Agency owners" createTo="/admin/agency-owners/new" createLabel="Create agency owner" />} />
             <Route path="/admin/agency-owners/new" element={<AdminCreateAgencyOwnerPage />} />
             <Route path="/admin/plans" element={<AdminPlansPage />} />
+            <Route path="/admin/attendance" element={<AdminAttendanceLayout />}>
+              <Route index element={<AdminAttendanceBoardPage />} />
+              <Route path="records" element={<AdminAttendanceRecordsPage />} />
+              <Route path="requests" element={<AdminAttendanceRequestsPage />} />
+              <Route path="reports" element={<AdminAttendanceReportsPage />} />
+              <Route path="access" element={<AdminAttendanceAccessPage />} />
+              <Route path="settings" element={<AdminAttendanceSettingsPage />} />
+              <Route path="insights" element={<AdminAttendanceInsightsPage />} />
+              <Route path="months" element={<AdminAttendanceMonthsPage />} />
+            </Route>
+            <Route path="/admin/attendance/employees/:id" element={<AdminAttendanceEmployeePage />} />
+            <Route path="/admin/requests" element={<RequestDeskPage />} />
+            <Route path="/admin/requests/:id" element={<RequestDeskPage />} />
+            <Route path="/admin/announcements" element={<AnnouncementsPage />} />
+            <Route path="/admin/presence" element={<AdminPresencePage />} />
+            <Route path="/admin/private-reports" element={<PrivateReportsPage />} />
+            <Route path="/admin/private-reports/:id" element={<PrivateReportsPage />} />
             <Route path="/admin/timeline-reviews" element={<AdminTimelineReviewsPage />} />
             <Route path="/admin/timeline-reviews/:id" element={<TimelineReviewPage />} />
             <Route path="/admin/agency-clients" element={<AdminUsersPage key={ROLES.AGENCY_CLIENT} role={ROLES.AGENCY_CLIENT} title="Agency clients" />} />
@@ -128,8 +178,24 @@ export function AppRoutes() {
               <Route path="week" element={<WeekPage />} />
               <Route path="time" element={<TimePage />} />
             </Route>
-            <Route path="/my-work/timeline/:id" element={<TimelineReviewPage />} />
+            {/* Employees have no scheduling screen; older notifications and emails still point here. */}
+            <Route path="/my-work/attendance" element={<AttendanceLayout />}>
+              <Route index element={<AttendanceTodayPage />} />
+              <Route path="calendar" element={<AttendanceCalendarPage />} />
+              <Route path="history" element={<AttendanceHistoryPage />} />
+              <Route path="requests" element={<AttendanceRequestsPage />} />
+            </Route>
+            <Route path="/my-work/timeline/:id" element={<OldEmployeeTimelineLink />} />
             <Route path="/my-feedback" element={<MyFeedbackPage />} />
+            <Route path="/my-work/help" element={<RequestDeskPage />} />
+            <Route path="/my-work/help/:id" element={<RequestDeskPage />} />
+            <Route path="/my-work/announcements" element={<AnnouncementsPage />} />
+            <Route path="/my-work/documents" element={<MyDocumentsPage />} />
+            <Route path="/my-work/team" element={<TeamPage />} />
+            <Route path="/my-work/notices" element={<NoticesPage />} />
+            <Route path="/my-work/data" element={<MyDataPage />} />
+            <Route path="/my-work/private-reports" element={<PrivateReportsPage />} />
+            <Route path="/my-work/private-reports/:id" element={<PrivateReportsPage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER, ROLES.AGENCY_MEMBER, ROLES.AGENCY_CLIENT]} />}>
             <Route path="/agency/dashboard" element={<AgencyDashboard />} />
@@ -138,12 +204,15 @@ export function AppRoutes() {
             <Route path="/agency/clients" element={<AgencyClientsPage />} />
             <Route path="/agency/users" element={<Navigate to="/agency/clients" replace />} />
             <Route path="/agency/branding" element={<AgencyBrandingPage />} />
+            <Route path="/agency/ads" element={<AgencyAdsPage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER]} />}>
             <Route path="/agency/employees/:id/activity" element={<AdminEmployeePage scope="agency" />} />
             <Route path="/agency/time" element={<TimeSummaryPage scope="agency" />} />
+            <Route path="/agency/work-history" element={<AgencyWorkHistoryPage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT]} />}>
+            <Route path="/agency/messages" element={<AgencyMessagesPage />} />
             <Route path="/agency/reports" element={<AgencyReportsPage />} />
             <Route path="/agency/projects" element={<AgencyProjectsPage />} />
             <Route path="/agency/projects/new" element={<AgencyProjectCreatePage />} />
@@ -181,6 +250,11 @@ export function AppRoutes() {
 function PortalGate() {
   const { user } = useAuth()
   return user && isAgencyRole(user.role) ? <PublicOnlyRoute /> : <Outlet />
+}
+
+function OldEmployeeTimelineLink() {
+  const { id } = useParams()
+  return <Navigate to={`/my-work/projects/${id}`} replace />
 }
 
 // Signed-in users get a real 404; signed-out users are sent to sign in as before.

@@ -170,7 +170,7 @@ export function ProfessionalPanel({ values, set, errors }) {
         <FieldRow columns={3}>
           <Select id="emp-availability" label="Availability" {...field('availability')}><Options options={AVAILABILITY} blank={null} /></Select>
           <Input id="emp-timezone" label="Time zone" list="emp-timezones" placeholder="Asia/Karachi" {...field('timezone')} />
-          <Input id="emp-hours" label="Preferred hours" maxLength="120" placeholder="e.g. 10:00 to 18:00 PKT" {...field('preferred_hours')} />
+          <Input id="emp-hours" label="Preferred hours" maxLength="120" placeholder="e.g. 10:00 to 17:00 PKT" {...field('preferred_hours')} />
         </FieldRow>
         <datalist id="emp-timezones">{TIME_ZONES.map((zone) => <option key={zone} value={zone} />)}</datalist>
       </FormSection>

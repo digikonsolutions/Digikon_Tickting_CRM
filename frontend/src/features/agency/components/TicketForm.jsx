@@ -6,8 +6,8 @@ import { Alert, FieldRow, FormActions, FormSection, Input, Modal, Select, Textar
 import { BRIEF_LIMITS, FilePicker, readTicketBrief, TicketBriefFields, uploadErrorMessage } from '../../briefs'
 import { PRIORITIES } from '../../briefs/briefData'
 import { ProjectServicesView } from './projectCreate/ProjectServicesView'
-import { ServiceFields } from '../../services/ServiceFields'
-import { buildFromAnswers, cleanDetails, typeOf } from '../../services/serviceCatalog'
+import { ServiceLineFields } from '../../services/ServiceLineFields'
+import { buildFromAnswers, cleanDetails, lineOf, typeOf } from '../../services/serviceCatalog'
 import { WorkOrderFields, WorkTypeField } from '../../workorder/WorkOrderFields'
 import { useTicketDetails } from '../../workorder/useTicketDetails'
 import '../../services/services.css'
@@ -33,6 +33,8 @@ export function TicketForm({ project, tickets = [], ticket, onClose, onSaved }) 
   const [saving, setSaving] = useState(false)
   const details = useTicketDetails({ ticket, location: project?.ghl_brief?.ghl?.location_id ?? '' })
   const ticketType = typeOf(catalog, service.serviceType)
+  // The ticket's own service decides; without one, the project does.
+  const ghlWork = ticketType ? lineOf(ticketType) === 'ghl' : project?.ghl_work !== false
 
   useEffect(() => {
     if (error?.errors) document.querySelector(`#${FORM_ID} [aria-invalid="true"]`)?.focus()
@@ -105,7 +107,7 @@ export function TicketForm({ project, tickets = [], ticket, onClose, onSaved }) 
               )}
             </>
           )}
-          <ServiceFields catalog={catalog} scope="ticket" serviceType={service.serviceType} details={service.details} onChange={changeService} errors={serviceError} />
+          <ServiceLineFields catalog={catalog} defaultService={projectServices[0]?.key ?? project?.service_type} scope="ticket" serviceType={service.serviceType} details={service.details} onChange={changeService} errors={serviceError} />
         </FormSection>
         <FormSection title="Basics">
           <Input name="title" label="Title" maxLength="160" required value={text.title} onChange={(event) => { setText({ ...text, title: event.target.value }); setTouched({ ...touched, title: true }) }} error={error?.errors?.title?.[0]} />
@@ -121,7 +123,7 @@ export function TicketForm({ project, tickets = [], ticket, onClose, onSaved }) 
           <WorkTypeField details={details} errors={error?.errors} disabled={saving} />
         </FormSection>
         <FormSection title="Work order" description="Optional. The more the team knows up front, the less they need to ask you.">
-          <WorkOrderFields details={details} errors={error?.errors} siblings={others} brief={project?.ghl_brief} disabled={saving} />
+          <WorkOrderFields details={details} errors={error?.errors} siblings={others} brief={project?.ghl_brief} showGhl={ghlWork} disabled={saving} />
         </FormSection>
         <FormSection title="Details and files" description="Optional. Helpful for bug reports and change requests.">
           <TicketBriefFields key={ticket?.id ?? 'new'} errors={error?.errors} defaults={ticket?.brief} otherTickets={others} />

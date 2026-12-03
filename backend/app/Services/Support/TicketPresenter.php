@@ -42,6 +42,42 @@ class TicketPresenter
         ];
     }
 
+    /** The type's questions with what was answered, in the order the form asks them. @return list<array{label: string, value: string}> */
+    private static function answers(Ticket $t): array
+    {
+        $details = is_array($t->details) ? $t->details : [];
+
+        return [...self::typeAnswers($t, $details), ...self::serviceAnswers($details['service_request'] ?? null)];
+    }
+
+    /** @param  array<string, mixed>  $details  @return list<array{label: string, value: string}> */
+    private static function typeAnswers(Ticket $t, array $details): array
+    {
+        return collect(config("support.type_fields.{$t->type}", []))
+            ->filter(fn (array $field, string $key): bool => is_scalar($details[$key] ?? null) && trim((string) $details[$key]) !== '')
+            ->map(fn (array $field, string $key): array => ['label' => $field[0], 'value' => (string) $details[$key]])
+            ->values()->all();
+    }
+
+    /** The Web or ads questions, with choices shown by their wording. @return list<array{label: string, value: string}> */
+    private static function serviceAnswers(mixed $request): array
+    {
+        if (! is_array($request) || ! \App\Support\ServiceCatalog::has($request['type'] ?? null)) {
+            return [];
+        }
+        $out = [['label' => 'What was asked for', 'value' => \App\Support\ServiceCatalog::types()[$request['type']]['label']]];
+        foreach (\App\Support\ServiceCatalog::fields($request['type'], 'ticket') as $field) {
+            $words = fn (mixed $v): string => (string) ($field['options'][$v] ?? $v);
+            $value = $request['answers'][$field['key']] ?? null;
+            $text = is_array($value) ? implode(', ', array_map($words, $value)) : (is_scalar($value) ? $words($value) : '');
+            if (trim($text) !== '') {
+                $out[] = ['label' => $field['label'], 'value' => $text];
+            }
+        }
+
+        return $out;
+    }
+
     /** @return array<string, mixed> */
     public static function agencySummary(Ticket $t): array
     {
@@ -60,6 +96,7 @@ class TicketPresenter
             'description' => $t->description,
             'expected_result' => $t->expected_result,
             'details' => $t->details,
+            'answers' => self::answers($t),
             'requested_deadline' => $t->requested_deadline?->toDateString(),
             // The owner by name, as the spec asks; unassigned tickets show the brand's support team.
             'owner' => $t->usesLifecycle() ? ['name' => $t->relationLoaded('assignee') && $t->assignee ? $t->assignee->name : $brand] : null,
@@ -77,8 +114,32 @@ class TicketPresenter
             'can_reopen' => $t->usesLifecycle() && in_array($t->status, ['resolved', 'closed'], true) && $workflow->insideReopenWindow($t),
             // Soft target only: the time we aim to respond by. At-risk and breached flags never leave the staff side.
             'respond_by' => self::respondBy($t),
+            'status_note' => self::statusNote($t),
             'flagged_secret' => false,
         ];
+    }
+
+    /**
+     * Where the ticket stands, in plain words for the agency: honest, no promised time, and nothing about our internal
+     * alerts or who is on call. Null where the status badge already says everything.
+     */
+    public static function statusNote(Ticket $t): ?string
+    {
+        if (! $t->usesLifecycle()) {
+            return null;
+        }
+        $name = $t->relationLoaded('assignee') ? $t->assignee?->name : null;
+
+        return match (TicketStatus::lifecycle($t->status)) {
+            'new' => $t->priority === 'urgent'
+                ? 'Support has this and has been alerted because it is critical. Nobody has replied yet.'
+                : 'Support has your ticket. Nobody has replied yet.',
+            'triage' => 'Support is looking at your ticket to decide who should take it.',
+            'assigned', 'in_progress' => ($name ? "{$name} is working on this." : 'Someone from support is working on this.').' There is no fixed time yet.',
+            'waiting_third_party' => 'Support is waiting for another party. You do not need to do anything now.',
+            'qa' => 'The work is being checked before we tell you it is done.',
+            default => null,
+        };
     }
 
     /** @return array<string, mixed> */
@@ -105,6 +166,7 @@ class TicketPresenter
             'description' => $t->description,
             'expected_result' => $t->expected_result,
             'details' => $t->details,
+            'answers' => self::answers($t),
             'impact' => $t->impact,
             'requested_deadline' => $t->requested_deadline?->toDateString(),
             'issue_started_at' => $t->issue_started_at?->toISOString(),
@@ -113,7 +175,12 @@ class TicketPresenter
             'waiting' => $t->waiting_kind ? ['kind' => $t->waiting_kind, 'reason' => $t->waiting_reason, 'follow_up_date' => $t->follow_up_date?->toDateString()] : null,
             'first_response_at' => $t->first_response_at?->toISOString(),
             'resolution' => $t->resolution_summary ? ['summary' => $t->resolution_summary, 'category' => $t->resolution_category, 'root_cause' => $t->root_cause, 'resolved_at' => $t->resolved_at?->toISOString(), 'closed_at' => $t->closed_at?->toISOString()] : null,
+            // A ticket without a project has a timer for the employee who owns it; null for everyone else.
+            'timer' => $t->usesLifecycle() && $t->work_item_id === null && app(\App\Services\TicketAccess::class)->isAssignedEmployee($viewer, $t)
+                ? ['running' => app(\App\Services\TimeTracker::class)->runningFor($viewer)?->ticket_id === $t->id]
+                : null,
             'allowed_transitions' => app(SupportWorkflow::class)->allowed($t, $viewer),
+            'can_return' => app(SupportWorkflow::class)->canReturn($t, $viewer),
             'quotes' => app(TicketQuotes::class)->forStaff($t),
             'scope_proposal' => $t->scope_proposal ?? null,
             'feedback' => \Illuminate\Support\Facades\DB::table('ticket_feedback')->where('ticket_id', $t->id)->first(['rating', 'comment']),

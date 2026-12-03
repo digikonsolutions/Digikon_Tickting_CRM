@@ -1,0 +1,33 @@
+/* The employee dashboard pages and their admin sides. */
+.ss-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.ss-muted { color: var(--color-muted); font-size: .85rem; }
+.ss-list, .ss-thread { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ss-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); }
+.ss-main { display: grid; flex: 1 1 14rem; gap: .2rem; min-width: 0; color: var(--color-heading); text-decoration: none; overflow-wrap: anywhere; }
+a.ss-main:hover strong { text-decoration: underline; }
+.ss-thread li { display: grid; gap: .25rem; max-width: 46rem; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); }
+.ss-thread li.is-mine { justify-self: end; background: var(--brand-soft); }
+.ss-text { margin: 0; color: var(--color-heading); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ss-thread p { margin: 0; color: var(--color-heading); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ss-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.ss-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.ss-files { display: grid; gap: .3rem; font-weight: 600; }
+.ss-check { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.ss-stack { display: grid; gap: var(--space-3); }
+.ss-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; }
+.ss-todo { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ss-todo a { display: flex; align-items: baseline; gap: .5rem; padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-card); color: var(--color-heading); font-weight: 600; text-decoration: none; }
+.ss-todo a:hover { border-color: var(--brand); }
+.ss-todo strong { font-size: 1.15rem; }
+/* The extension warning sits above whatever the page shows. */
+.ext-notice { margin-bottom: var(--space-4); }
+.ss-details { padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); }
+.ss-details summary { color: var(--color-heading); font-weight: 600; cursor: pointer; }
+.ss-details[open] summary { margin-bottom: var(--space-3); }
+.ss-row-center { align-items: center; }
+.ss-heading { margin: 0; font-size: 1.15rem; color: var(--color-heading); }
+.ss-push { margin-left: auto; }
+.ss-pay { width: 100%; border-collapse: collapse; }
+.ss-pay th, .ss-pay td { padding: .55rem 0; border-bottom: 1px solid var(--color-border-soft); text-align: left; vertical-align: top; font-weight: 500; color: var(--color-heading); }
+.ss-pay td { padding-left: 1rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ss-pay .is-total th, .ss-pay .is-total td { border-bottom: 0; border-top: 2px solid var(--color-heading); font-weight: 800; }

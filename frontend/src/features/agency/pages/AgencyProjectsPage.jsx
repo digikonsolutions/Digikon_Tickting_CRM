@@ -22,7 +22,8 @@ const STATUS_FILTERS = [
 export function AgencyProjectsPage({ viewAs }) {
   const { user } = useAuth()
   const isClient = (viewAs ?? user.role) === 'agency_client'
-  const isOwner = user.role === 'agency_owner'
+  // Owners and clients both edit projects and add tickets.
+  const canManageProjects = ['agency_owner', 'agency_client'].includes(user.role)
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
   const statusFilter = params.get('status') ?? ''
@@ -122,7 +123,7 @@ export function AgencyProjectsPage({ viewAs }) {
         <ProjectCardList
           projects={projects}
           routeFor={(project) => `/agency/projects/${project.id}`}
-          actionsFor={isOwner ? (project) => (
+          actionsFor={canManageProjects ? (project) => (
             <>
               {['scheduled', 'in_progress'].includes(project.status) && (
                 <Button type="button" variant="secondary" size="sm" disabled={opening} onClick={() => openEdit(project)}>Edit project</Button>
@@ -133,6 +134,7 @@ export function AgencyProjectsPage({ viewAs }) {
             </>
           ) : undefined}
           showClient
+          showCreator
           emptyTitle={hasFilters ? 'No matching projects' : 'No projects yet'}
           emptyText={hasFilters ? 'Try a different status or search.' : 'Create your first project to start assigning work.'}
         />

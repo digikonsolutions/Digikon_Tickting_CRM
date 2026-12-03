@@ -2,6 +2,12 @@
 
 .emp-page { display: grid; gap: var(--space-5); }
 .emp-tabpanel { display: grid; gap: var(--space-5); margin-top: var(--space-4); min-width: 0; }
+.emp-permissions { display: grid; gap: var(--space-4); }
+.emp-permissions fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.emp-permissions legend { padding: 0; font-weight: 600; color: var(--color-heading); }
+.emp-permissions ul { display: grid; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.emp-permissions label { display: flex; align-items: center; gap: var(--space-2); }
+.emp-permissions li p { margin: 0; padding-left: calc(1rem + var(--space-2)); }
 .emp-empty { margin: 0; color: var(--color-muted); font-size: .9rem; }
 .emp-icon-button { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); cursor: pointer; }
 .emp-icon-button:hover { background: var(--color-surface-sunken); color: var(--color-heading); }
@@ -27,6 +33,10 @@
 
 /* Header card */
 .emp-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(16rem, 22rem); align-items: start; gap: var(--space-5); }
+.emp-work { display: grid; gap: var(--space-3); margin: 0; }
+.emp-work dt { font-size: .8rem; color: var(--color-muted); }
+.emp-work dd { margin: .15rem 0 0; display: grid; gap: var(--space-1); }
+.emp-work ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
 .emp-summary-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .emp-summary h2 { margin: 0; font-size: 1.15rem; color: var(--color-heading); }
 .emp-summary p { margin: .15rem 0 0; color: var(--color-muted); font-size: .85rem; }
@@ -72,6 +82,13 @@
 .emp-check:has(input:focus-visible) { outline: 2px solid var(--color-accent-600); outline-offset: 2px; }
 
 /* Documents */
+.emp-letters, .emp-letter-fields { display: grid; gap: var(--space-5); min-width: 0; }
+.emp-letter-missing { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.emp-letter-missing li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); max-width: 28rem; }
+.emp-letter-notes { margin: 0; padding-left: 1.1rem; color: var(--color-muted); font-size: .85rem; }
+.emp-letter-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
+.ui-modal.emp-letter-modal { width: min(60rem, 100%); max-width: 100%; }
+.emp-letter-frame { display: block; width: 100%; height: 70vh; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .emp-docs { display: grid; gap: var(--space-4); }
 .emp-dropzone { display: grid; justify-items: center; gap: .25rem; padding: var(--space-6) var(--space-4); border: 2px dashed var(--color-border-strong); border-radius: var(--radius-card); background: var(--color-surface-sunken); color: var(--color-muted); text-align: center; cursor: pointer; font-size: .85rem; }
 .emp-dropzone strong { color: var(--color-heading); font-size: .95rem; }

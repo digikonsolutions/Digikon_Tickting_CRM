@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\ServiceCatalog;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,7 +16,24 @@ class StoreSupportTicketRequest extends FormRequest
 
     public function rules(): array
     {
-        return self::rulesFor((string) $this->input('type'), $this->user()?->agency_id);
+        return self::rulesFor((string) $this->input('type'), $this->user()?->agency_id) + self::serviceRules($this->input('service'), $this->input('service_type'));
+    }
+
+    /** The extra questions of a Web or ads ticket. All optional: the person may not know the answers yet. @return array<string, mixed> */
+    public static function serviceRules(mixed $service, mixed $type): array
+    {
+        $types = array_column(ServiceCatalog::supportQuestions(is_string($service) ? $service : null), 'key');
+        if (! is_string($type) || ! in_array($type, $types, true)) {
+            return ['service_type' => ['nullable', 'string', Rule::in($types)], 'service_answers' => ['prohibited']];
+        }
+        $rules = ['service_type' => ['required', 'string'], 'service_answers' => ['nullable', 'array:'.implode(',', array_column(ServiceCatalog::fields($type, 'ticket'), 'key'))]];
+        foreach (ServiceCatalog::detailRules($type, 'ticket', true) as $key => $rule) {
+            if ($key !== 'details.notes') {
+                $rules['service_answers.'.substr($key, strlen('details.'))] = $rule;
+            }
+        }
+
+        return $rules;
     }
 
     /** @return array<string, mixed> shared with the recurring-ticket form, which needs the same answers */
@@ -38,7 +56,8 @@ class StoreSupportTicketRequest extends FormRequest
             'impact.live_broken' => ['nullable', 'boolean'],
             'impact.revenue_affected' => ['nullable', 'boolean'],
             'impact.workaround' => ['nullable', 'boolean'],
-            'details' => ['nullable', 'array'],
+            // Only the questions this type asks; anything else would be stored and shown as it came.
+            'details' => ['nullable', rtrim('array:'.implode(',', array_keys(config("support.type_fields.{$type}", []))), ':')],
         ];
         foreach (config("support.type_fields.{$type}", []) as $key => [$label, $required]) {
             $rules["details.{$key}"] = [$required ? 'required' : 'nullable', 'string', 'max:5000'];

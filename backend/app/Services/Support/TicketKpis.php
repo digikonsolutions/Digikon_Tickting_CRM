@@ -23,6 +23,8 @@ class TicketKpis
     {
         $tickets = Ticket::query()->whereNotNull('type')->whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])->with('agency:id,name')->get();
         $closedTickets = $tickets->filter(fn (Ticket $t): bool => $t->resolved_at !== null);
+        // Reopening clears resolved_at, so "was ever resolved" also counts the tickets that are open again.
+        $everResolved = $tickets->filter(fn (Ticket $t): bool => $t->resolved_at !== null || $t->reopened_count > 0);
 
         return [
             'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
@@ -30,7 +32,7 @@ class TicketKpis
             'first_response_minutes' => $this->average($tickets->filter(fn (Ticket $t) => $t->first_response_at !== null)->map(fn (Ticket $t) => $this->calendar->businessMinutesBetween(CarbonImmutable::instance($t->created_at), CarbonImmutable::instance($t->first_response_at)))),
             'resolution_minutes' => $closedTickets->groupBy('priority')->map(fn (Collection $group) => $this->average($group->map(fn (Ticket $t) => $this->calendar->businessMinutesBetween(CarbonImmutable::instance($t->created_at), CarbonImmutable::instance($t->resolved_at)))))->all(),
             'sla_compliance_percent' => $this->slaCompliance($tickets),
-            'reopen_rate_percent' => $closedTickets->count() ? round($closedTickets->where('reopened_count', '>', 0)->count() / $closedTickets->count() * 100, 1) : null,
+            'reopen_rate_percent' => $everResolved->count() ? round($everResolved->where('reopened_count', '>', 0)->count() / $everResolved->count() * 100, 1) : null,
             'first_pass_qa_percent' => $this->firstPassQa($tickets),
             'on_time_percent' => $this->onTime($closedTickets),
             'critical_defects' => $tickets->where('type', 'bug')->where('priority', 'urgent')->count(),

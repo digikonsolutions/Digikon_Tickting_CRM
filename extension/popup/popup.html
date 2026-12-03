@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ClientHub Tab History</title>
+    <title>Digikon Tab History</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -16,11 +16,7 @@
         </div>
       </header>
 
-      <label class="switch">
-        <input id="enabled" type="checkbox" />
-        <span>Track tab activity</span>
-      </label>
-      <p class="hint" id="hint"></p>
+      <p class="hint">Records the address (without anything after &ldquo;?&rdquo; or &ldquo;#&rdquo;), title and time of the tabs you use. Never page content, passwords or private windows.</p>
       <p class="hint" id="snap" hidden></p>
 
       <dl>
@@ -30,7 +26,6 @@
 
       <div class="actions">
         <button id="sync" type="button">Sync now</button>
-        <button id="clear" type="button" class="secondary">Discard unsent</button>
       </div>
       <a id="options" href="#">Settings</a>
     </main>

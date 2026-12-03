@@ -29,6 +29,12 @@ class SupportSlaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['support.employee_dispatch' => true]); // the capability model with dispatch switched on
+        // The clock arithmetic below is worked out for a Monday to Friday, 09:00 to 18:00 week.
+        config(['support.hours' => ['days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00'], 'support.sla' => [
+            'urgent' => ['response' => 60, 'resolution' => 240], 'high' => ['response' => 240, 'resolution' => 540],
+            'normal' => ['response' => 540, 'resolution' => 1620], 'low' => ['response' => 1080, 'resolution' => 2700],
+        ]]);
         config(['support.timezone' => 'Asia/Karachi']);
         $this->buildFixture();
         // Monday 30 November 2026, 10:00 in Karachi.

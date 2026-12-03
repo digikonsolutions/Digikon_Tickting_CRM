@@ -102,7 +102,7 @@ class QueueLeakTest extends TestCase
     private function forbidden(): array
     {
         return [
-            'ClientHub', 'Administrator', 'administrator', 'Shared employee', 'shared employee', 'shared pool', 'another agency', 'other agency', ' platform',
+            'Digikon', 'Administrator', 'administrator', 'Shared employee', 'shared employee', 'shared pool', 'another agency', 'other agency', ' platform',
             'Sunrise', 'sunrise', 'Bruno Rival', 'bruno@sunrise-rival.test', 'Zed Rivalhire', 'secret project',
             'Ada Backoffice', 'ada@platform.test', 'Legal Entity', 'Peter Hidden', '"role":"admin"', '"actor_role":"admin"', '777', '77700',
         ];

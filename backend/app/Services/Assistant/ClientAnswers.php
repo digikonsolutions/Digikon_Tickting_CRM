@@ -11,12 +11,18 @@ use Illuminate\Support\Facades\DB;
 /** Agency client questions: only the client's own projects and the employees they hold. */
 class ClientAnswers extends AnswerSet
 {
+    use AgencyTicketAnswers;
+
     public function questions(User $user): array
     {
         return [
+            ['key' => 'client_today', 'label' => 'What needs me today?', 'description' => 'What waits on you and what to keep an eye on.', 'category' => 'Today'],
+            ['key' => 'client_overdue_tickets', 'label' => 'Which of my tickets are overdue?', 'description' => 'Your unfinished project tickets past their due date.', 'category' => 'My projects'],
             ['key' => 'client_my_projects', 'label' => 'What is the status of my projects?', 'description' => 'Your open projects with ticket progress and due dates.', 'category' => 'My projects'],
             ['key' => 'client_needs_my_input', 'label' => 'Does anything need my input?', 'description' => 'Tickets paused until you answer.', 'category' => 'My projects'],
             ['key' => 'client_upcoming_deadlines', 'label' => 'What is due in the next two weeks?', 'description' => 'Your open projects due within 14 days.', 'category' => 'My projects'],
+            ['key' => 'client_recently_done', 'label' => 'What was finished recently?', 'description' => 'Your tickets completed in the last two weeks.', 'category' => 'My projects'],
+            ['key' => 'client_in_progress', 'label' => 'What is being worked on right now?', 'description' => 'Your tickets that are in progress or waiting for review.', 'category' => 'My projects'],
             ['key' => 'client_my_specialists', 'label' => 'How busy are my employees this week?', 'description' => 'Hours scheduled on your projects this week.', 'category' => 'Employees'],
         ];
     }
@@ -28,6 +34,10 @@ class ClientAnswers extends AnswerSet
             'client_needs_my_input' => $this->needsInput($user),
             'client_upcoming_deadlines' => $this->deadlines($user),
             'client_my_specialists' => $this->specialists($user),
+            'client_recently_done' => $this->tickets($user, ['done'], 'Finished in the last two weeks', 'Newest first', 'Nothing of yours was finished in the last two weeks.', 14),
+            'client_in_progress' => $this->tickets($user, ['in_progress', 'in_review', 'changes_requested'], 'Being worked on', 'Oldest update first', 'Nothing of yours is being worked on at this moment.'),
+            'client_today' => $this->todayAnswer($user),
+            'client_overdue_tickets' => $this->sectionAnswer($user, 'overdue', 'Your overdue tickets', 'None of your tickets is past its due date.'),
             default => null,
         };
     }
@@ -90,6 +100,39 @@ class ClientAnswers extends AnswerSet
                 ];
             })->all())],
             'empty_message' => $rows->isEmpty() ? 'Nothing is waiting on you right now.' : null,
+        ];
+    }
+
+    /** @param list<string> $statuses */
+    private function tickets(User $user, array $statuses, string $title, string $heading, string $empty, ?int $withinDays = null): array
+    {
+        $query = DB::table('tickets as t')
+            ->join('work_items as wi', 'wi.id', '=', 't.work_item_id')
+            ->leftJoin('agencies as ag', 'ag.id', '=', 't.agency_id')
+            ->where('wi.client_id', $user->id)
+            ->whereIn('t.status', $statuses);
+        if ($withinDays !== null) {
+            $query->where('t.updated_at', '>=', $this->today()->subDays($withinDays)->startOfDay())->orderByDesc('t.updated_at');
+        } else {
+            $query->orderBy('t.updated_at');
+        }
+        $labels = ['done' => 'Done', 'in_progress' => 'In progress', 'in_review' => 'Waiting for review', 'changes_requested' => 'Changes requested'];
+        $rows = $query->limit(15)->get(['t.title', 't.number', 't.status', 't.updated_at', 'ag.ticket_prefix', 'wi.title as project']);
+
+        return [
+            'title' => $title,
+            'blocks' => [$this->listBlock($heading, $rows->map(function (object $r) use ($labels): array {
+                $key = $r->ticket_prefix && $r->number ? "{$r->ticket_prefix}-{$r->number}" : null;
+
+                return [
+                    'title' => ($key ? "{$key} · " : '').$r->title,
+                    'subtitle' => $r->project,
+                    'meta' => ($labels[$r->status] ?? 'Open').' · '.$this->date((string) $r->updated_at),
+                    'tone' => null,
+                    'href' => $key ? "/tickets/{$key}" : null,
+                ];
+            })->all())],
+            'empty_message' => $rows->isEmpty() ? $empty : null,
         ];
     }
 

@@ -4,6 +4,7 @@ import { authService } from '../../auth/authService'
 import { useAuth } from '../../auth/useAuth'
 import { storePortal } from '../../auth/portal'
 import { brandingVariables } from '../../branding/brandingVariables'
+import { agencyFavicon } from '../../branding/favicon'
 import { Loader } from '../../components/ui'
 import { PortalContext } from './PortalContext'
 
@@ -56,13 +57,17 @@ export function PortalRoute() {
     document.title = brand.display_name
     let link = document.querySelector('link[rel~="icon"]')
     const before = link?.getAttribute('href')
-    if (brand.favicon_url) {
-      if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
-      link.setAttribute('href', brand.favicon_url)
-    }
+    const beforeType = link?.getAttribute('type')
+    // The agency's own icon, else a letter icon: the Digikon mark never shows on an agency's portal.
+    if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
+    const icon = agencyFavicon(brand, brand.display_name)
+    if (icon.startsWith('data:image/svg+xml')) link.setAttribute('type', 'image/svg+xml')
+    else link.removeAttribute('type')
+    link.setAttribute('href', icon)
     return () => {
       document.title = previous
-      if (link && brand.favicon_url && before) link.setAttribute('href', before)
+      if (before) link.setAttribute('href', before)
+      if (beforeType) link.setAttribute('type', beforeType)
     }
   }, [brand])
 

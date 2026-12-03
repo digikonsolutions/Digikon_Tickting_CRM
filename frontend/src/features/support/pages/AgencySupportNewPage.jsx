@@ -1,25 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
+import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Alert, Button, CopyButton, FormActions, FormSection, Input, LifecyclePriorityBadge, PageHeader, Select, Skeleton, Textarea } from '../../../components/ui'
+import { Alert, Button, CopyButton, FormActions, FormSection, Input, LifecyclePriorityBadge, PageHeader, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { FilePicker, uploadErrorMessage } from '../../briefs'
+import { Answer } from '../../services/ServiceFields'
+import '../../services/services.css'
 import '../support.css'
 
-const DRAFT_KEY = 'support-ticket-draft'
-const readDraft = () => { try { return JSON.parse(window.localStorage.getItem(DRAFT_KEY) ?? 'null') } catch { return null } }
-const writeDraft = (value) => { try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify(value)) } catch { /* storage blocked: the form still works */ } }
-const clearDraft = () => { try { window.localStorage.removeItem(DRAFT_KEY) } catch { /* nothing to clear */ } }
-const BLANK = { type: '', title: '', description: '', expected_result: '', service: '', end_client_id: '', related_project_id: '', requested_deadline: '', details: {}, impact: { live_broken: false, revenue_affected: false, workaround: false }, priority: '', links: [] }
+// One draft per person, so people who share a browser never see each other's unfinished ticket.
+const draftKey = (userId) => `support-ticket-draft:${userId ?? 'anonymous'}`
+const readDraft = (key) => { try { return JSON.parse(window.localStorage.getItem(key) ?? 'null') } catch { return null } }
+const writeDraft = (key, value) => { try { window.localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage blocked: the form still works */ } }
+const clearDraft = (key) => { try { window.localStorage.removeItem(key) } catch { /* nothing to clear */ } }
+const BLANK = { type: '', title: '', description: '', expected_result: '', service: '', service_type: '', service_answers: {}, end_client_id: '', related_project_id: '', requested_deadline: '', details: {}, impact: { live_broken: false, revenue_affected: false, workaround: false }, priority: '', links: [] }
 
 // One page, no wizard: choose what you need, answer the questions that type needs, add evidence, review and send.
 export function AgencySupportNewPage() {
   const loadForm = useCallback(() => authService.getSupportForm(), [])
   const form = useAsync(loadForm)
   const [params] = useSearchParams()
+  const { user } = useAuth()
+  const { showToast } = useToast()
+  const key = draftKey(user?.id)
   // A choice on the help page arrives with its type; it wins over an old saved draft's type.
-  const [values, setValues] = useState(() => ({ ...BLANK, ...(readDraft() ?? {}), ...(params.get('type') ? { type: params.get('type'), details: {} } : {}) }))
+  const [values, setValues] = useState(() => {
+    const draft = { ...BLANK, ...(readDraft(key) ?? {}) }
+    const wanted = params.get('type')
+    return wanted && wanted !== draft.type ? { ...draft, type: wanted, details: {} } : draft
+  })
   const [files, setFiles] = useState([])
   const [fileNotice, setFileNotice] = useState(null)
   const [link, setLink] = useState('')
@@ -37,7 +48,7 @@ export function AgencySupportNewPage() {
   const fieldError = (name) => error?.errors?.[name]?.[0]
 
   // Draft autosave and a guard against losing the form by accident.
-  useEffect(() => { if (dirty.current) writeDraft(values) }, [values])
+  useEffect(() => { if (dirty.current) writeDraft(key, values) }, [key, values])
   useEffect(() => {
     const guard = (event) => { if (dirty.current && !done) { event.preventDefault(); event.returnValue = '' } }
     window.addEventListener('beforeunload', guard)
@@ -62,12 +73,21 @@ export function AgencySupportNewPage() {
   useEffect(() => {
     if (values.title.trim().length < 4) return undefined
     let active = true
-    const timer = window.setTimeout(() => authService.listSupportTickets({ tab: 'open', q: values.title.trim(), per_page: 4 }).then((result) => { if (active) setSimilar(result.tickets) }).catch(() => {}), 500)
+    // Matched by the words of the subject and the description together, not by the subject alone.
+    const timer = window.setTimeout(() => authService.findSimilarSupportTickets({ title: values.title.trim(), description: values.description.trim().slice(0, 2000) }).then((result) => { if (active) setSimilar(result.similar) }).catch(() => {}), 700)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [values.title])
+  }, [values.title, values.description])
 
   const priority = values.priority || hint?.priority || 'normal'
+  // Web and ads services ask a few questions of their own; a service with one kind of request needs no second choice.
+  const kinds = form.data?.service_questions?.[values.service] ?? []
+  const kind = kinds.length === 1 ? kinds[0] : kinds.find((item) => item.key === values.service_type)
+  const setAnswer = (key) => (value) => set({ service_answers: { ...values.service_answers, [key]: value } })
   const projects = useMemo(() => form.data?.projects ?? [], [form.data])
+  const missing = [
+    ['Subject', values.title], ['Description', values.description], ['Expected result', values.expected_result],
+    ...(type?.fields ?? []).filter((field) => field.required).map((field) => [field.label, values.details[field.key]]),
+  ].filter(([, value]) => !String(value ?? '').trim()).map(([label]) => label)
 
   async function submit(event) {
     event.preventDefault()
@@ -76,7 +96,8 @@ export function AgencySupportNewPage() {
     setError(null)
     const body = {
       type: values.type, title: values.title.trim(), description: values.description.trim(), expected_result: values.expected_result.trim(), details: values.details, impact: values.impact,
-      ...(values.service ? { service: values.service } : {}), ...(values.end_client_id ? { end_client_id: Number(values.end_client_id) } : {}),
+      ...(values.service ? { service: values.service } : {}),
+      ...(kind ? { service_type: kind.key, service_answers: Object.fromEntries(Object.entries(values.service_answers ?? {}).filter(([, value]) => value && value.length > 0)) } : {}), ...(values.end_client_id ? { end_client_id: Number(values.end_client_id) } : {}),
       ...(values.related_project_id ? { related_project_id: Number(values.related_project_id) } : {}), ...(values.requested_deadline ? { requested_deadline: values.requested_deadline } : {}),
       ...(values.priority ? { priority: values.priority } : {}), ...(values.type === 'critical_incident' ? { confirm_urgent: true } : {}),
     }
@@ -89,7 +110,7 @@ export function AgencySupportNewPage() {
       if (files.length) {
         try { await authService.uploadTicketAttachments(result.ticket.id, { files }) } catch (reason) { notes.push(`Files were not uploaded: ${uploadErrorMessage(reason)}`) }
       }
-      clearDraft()
+      clearDraft(key)
       dirty.current = false
       setDone({ ticket: result.ticket, notes, warnings: result.warnings })
     } catch (reason) {
@@ -147,9 +168,15 @@ export function AgencySupportNewPage() {
                   <Select label="Related project" value={values.related_project_id} onChange={(event) => set({ related_project_id: event.target.value })} error={fieldError('related_project_id')}>
                     <option value="">None</option>{projects.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
                   </Select>
-                  <Select label="Service" value={values.service} onChange={(event) => set({ service: event.target.value })} error={fieldError('service')}>
+                  <Select label="Service" value={values.service} onChange={(event) => set({ service: event.target.value, service_type: '', service_answers: {} })} error={fieldError('service')}>
                     <option value="">Not sure</option>{(form.data.services ?? []).map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
                   </Select>
+                  {kinds.length > 1 && (
+                    <Select label="What do you need exactly?" value={values.service_type} onChange={(event) => set({ service_type: event.target.value, service_answers: {} })} error={fieldError('service_type')}>
+                      <option value="">Not sure</option>{kinds.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                    </Select>
+                  )}
+                  {kind?.fields.map((field) => <Answer key={`${kind.key}-${field.key}`} idPrefix="support-service" field={{ ...field, required: false }} value={values.service_answers?.[field.key]} onChange={setAnswer(field.key)} error={fieldError(`service_answers.${field.key}`)} />)}
                   <Input label="Subject" required maxLength={160} value={values.title} onChange={(event) => set({ title: event.target.value })} error={fieldError('title')} />
                   <Textarea label="Description" required rows={5} maxLength={10000} value={values.description} onChange={(event) => set({ description: event.target.value })} error={fieldError('description')} />
                   <Textarea label="Expected result" required rows={3} maxLength={5000} value={values.expected_result} onChange={(event) => set({ expected_result: event.target.value })} error={fieldError('expected_result')} helperText="What should happen when this is done or fixed?" />
@@ -179,15 +206,15 @@ export function AgencySupportNewPage() {
 
                 <ApiErrorMessage error={error && !error.errors ? error : null} />
                 {error?.errors && <Alert variant="error">Some answers need attention. They are marked above.</Alert>}
-                <FormActions submitLabel="Submit ticket" loadingLabel="Sending…" loading={saving} disabled={!values.title.trim() || !values.description.trim()} disabledReason="Add a subject and a description.">
-                  <Button type="button" variant="ghost" onClick={() => { writeDraft(values); dirty.current = false }}>Save draft</Button>
+                <FormActions submitLabel="Submit ticket" loadingLabel="Sending…" loading={saving} disabled={missing.length > 0} disabledReason={`Still needed: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''}.`}>
+                  <Button type="button" variant="ghost" onClick={() => { writeDraft(key, values); dirty.current = false; showToast('Draft saved on this device.') }}>Save draft</Button>
                 </FormActions>
               </>
             )}
           </div>
           <aside className="sup-rail" aria-label="Help">
             <div className="sup-banner"><strong>Similar open tickets</strong>
-              {similar.length === 0 ? <span className="ui-field-help">Start typing a subject and we will check.</span> : <ul>{similar.map((item) => <li key={item.id}><Link to={`/agency/support/${item.ref}`}>{item.ref}: {item.title}</Link></li>)}</ul>}
+              {similar.length === 0 ? <span className="ui-field-help">Start typing a subject and we will check.</span> : <ul>{similar.map((item) => <li key={item.link}><Link to={item.link}>{item.key}: {item.title}</Link></li>)}</ul>}
             </div>
             <div className="sup-banner"><strong>Good to know</strong><ul><li>Include steps, links and examples.</li><li>One problem per ticket.</li><li>Never share a password or API key.</li></ul></div>
           </aside>

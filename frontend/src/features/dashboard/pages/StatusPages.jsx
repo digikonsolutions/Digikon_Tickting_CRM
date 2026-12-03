@@ -26,7 +26,7 @@ export function UnauthorizedPage() {
         <p className="page-copy">
           {hasHome
             ? 'Your account is not permitted to view this page.'
-            : 'Your role does not have a workspace in this version of ClientHub. Ask an administrator to update your account.'}
+            : 'Your role does not have a workspace in this version of Digikon. Ask an administrator to update your account.'}
         </p>
         {hasHome
           ? <Link className="ui-button ui-button-primary" to={home}>Back to your home</Link>

@@ -12,7 +12,7 @@ return [
     'max_heartbeat_gap_seconds' => 120,
 
     // Used to flag late and early first logins (application timezone).
-    'workday_start' => env('ACTIVITY_WORKDAY_START', '09:00'),
+    'workday_start' => env('ACTIVITY_WORKDAY_START', '10:00'),
     'login_grace_minutes' => 15,
 
     'retention_days' => (int) env('ACTIVITY_RETENTION_DAYS', 365),
@@ -36,12 +36,20 @@ return [
         'allowed_domains' => array_values(array_filter(array_map('trim', explode(',', (string) env('SNAPSHOTS_ALLOWED_DOMAINS', ''))))),
         // Never photographed, whatever the list above says (for example a bank or a password manager).
         'blocked_domains' => array_values(array_filter(array_map('trim', explode(',', (string) env('SNAPSHOTS_BLOCKED_DOMAINS', ''))))),
-        // Pictures are only taken in working hours, in the application timezone. Days are ISO numbers, 1 = Monday.
-        'hours_start' => env('SNAPSHOTS_HOURS_START', '09:00'),
-        'hours_end' => env('SNAPSHOTS_HOURS_END', '18:00'),
+        // Pictures are only taken in working hours, in the team's timezone (the server may run on UTC). Days are ISO
+        // numbers, 1 = Monday.
+        'timezone' => env('SNAPSHOTS_TIMEZONE', env('ATTENDANCE_TIMEZONE', 'Asia/Karachi')),
+        'hours_start' => env('SNAPSHOTS_HOURS_START', '10:00'),
+        'hours_end' => env('SNAPSHOTS_HOURS_END', '17:00'),
         'days' => array_map('intval', array_filter(explode(',', (string) env('SNAPSHOTS_DAYS', '1,2,3,4,5,6')))),
     ],
 
     // The extension counts as connected when it checked in within this many minutes.
     'extension_connected_minutes' => 3,
+
+    // When on, an employee can only start work (a ticket, a project or a timer) while their extension is connected and
+    // the work activity notice is accepted. Switch it on only after employees have a way to install the extension.
+    'require_extension_for_work' => filter_var(env('REQUIRE_EXTENSION_FOR_WORK', false), FILTER_VALIDATE_BOOLEAN),
+    // Where the employee installs it (the Chrome Web Store link). Shown with the warning when set.
+    'extension_install_url' => env('EXTENSION_INSTALL_URL') ?: null,
 ];

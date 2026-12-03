@@ -206,7 +206,7 @@ class StaffSupportToolsController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'filters' => ['required', 'array'], 'filters.view' => ['nullable', 'string', 'max:30'], 'filters.q' => ['nullable', 'string', 'max:100'], 'filters.status' => ['nullable', 'string', 'max:30'],
-            'filters.priority' => ['nullable', 'string', 'max:10'], 'filters.type' => ['nullable', 'string', 'max:40'], 'filters.sort' => ['nullable', 'string', 'max:10'], 'filters.layout' => ['nullable', 'string', 'max:10'],
+            'filters.priority' => ['nullable', 'string', 'max:10'], 'filters.type' => ['nullable', 'string', 'max:40'], 'filters.service' => ['nullable', 'string', 'max:40'], 'filters.sort' => ['nullable', 'string', 'max:10'], 'filters.layout' => ['nullable', 'string', 'max:10'],
         ]);
         abort_if(DB::table('saved_views')->where('user_id', $request->user()->id)->count() >= 20, 422, 'You can keep up to 20 views.');
         DB::table('saved_views')->updateOrInsert(['user_id' => $request->user()->id, 'name' => $data['name']], ['filters' => json_encode(array_filter($data['filters'], fn ($v) => $v !== null && $v !== '')), 'updated_at' => now(), 'created_at' => now()]);
@@ -232,7 +232,7 @@ class StaffSupportToolsController extends Controller
             'assigned_to_id' => ['required_if:action,assign', 'nullable', 'integer'], 'priority' => ['required_if:action,priority', Rule::in(['low', 'normal', 'high', 'urgent'])],
             'to' => ['required_if:action,transition', Rule::in(\App\Support\TicketStatus::LIFECYCLE)], 'reason' => ['nullable', 'string', 'max:2000'], 'waiting_reason' => ['nullable', 'string', 'max:500'], 'follow_up_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
-        abort_unless(StaffCapability::any($request->user()), 403);
+        abort_unless(StaffCapability::seesQueue($request->user()), 403);
         $results = [];
         foreach (array_unique($data['refs']) as $ref) {
             $ticket = Ticket::query()->where('ref', $ref)->first();

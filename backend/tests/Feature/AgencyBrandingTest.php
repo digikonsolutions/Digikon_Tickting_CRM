@@ -303,7 +303,7 @@ class AgencyBrandingTest extends TestCase
     {
         $owner = $this->owner();
 
-        // The stock ClientHub teal (#0D9488) is 3.7:1 on white, so it is too light for white button text.
+        // The stock Digikon teal (#0D9488) is 3.7:1 on white, so it is too light for white button text.
         $this->actingAs($owner)->putJson('/api/agency/branding', ['primary_color' => '#0D9488'])
             ->assertStatus(422)->assertJsonValidationErrors('primary_color')
             ->assertJsonPath('errors.primary_color.0', fn ($m) => str_contains($m, 'too light') && str_contains($m, '4.5:1'));

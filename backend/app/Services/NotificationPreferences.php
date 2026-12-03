@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Role;
 use App\Models\NotificationPreference;
 use App\Models\User;
 
@@ -92,6 +93,63 @@ class NotificationPreferences
             'email_default' => true,
             'locked' => false,
         ],
+        'attendance' => [
+            'label' => 'Attendance and leave',
+            'description' => 'Reminders, missed check-outs, corrections and leave requests and their decisions.',
+            'email_default' => false,
+            'locked' => false,
+        ],
+        'private_report' => [
+            'label' => 'Private reports',
+            'description' => 'A new private report, a reply or a change of status. The message never contains the report.',
+            'email_default' => true,
+            'locked' => true,
+        ],
+        'employee_request' => [
+            'label' => 'Employee requests',
+            'description' => 'A request is sent, answered or decided, or has been waiting too long.',
+            'email_default' => true,
+            'locked' => false,
+        ],
+        'announcement' => [
+            'label' => 'Announcements and policies',
+            'description' => 'A new announcement or policy for the team.',
+            'email_default' => false,
+            'locked' => false,
+        ],
+        'document' => [
+            'label' => 'My documents',
+            'description' => 'A payslip or document was shared with you.',
+            'email_default' => true,
+            'locked' => false,
+        ],
+        'presence' => [
+            'label' => 'Presence questions and notices',
+            'description' => 'A question about your attendance, or a formal notice and its replies.',
+            'email_default' => true,
+            'locked' => true,
+        ],
+        'attendance_activity' => [
+            'label' => 'Attendance confirmations',
+            'description' => 'A confirmation each time you check in, check out or take a break.',
+            'email_default' => false,
+            'locked' => false,
+        ],
+        'team_task' => [
+            'label' => 'Team tasks',
+            'description' => 'A team task is assigned to you, blocked or ready for review, or someone mentions you on one.',
+            'email_default' => false,
+            'locked' => false,
+            // Internal work: people outside the team never see that this setting exists.
+            'team_only' => true,
+        ],
+        'ad_report' => [
+            'label' => 'Ad results',
+            'description' => 'A monthly ad results report is ready to read.',
+            'email_default' => true,
+            'locked' => false,
+            'agency_only' => true,
+        ],
         'assignment' => [
             'label' => 'Team assignments',
             'description' => 'Employee holds and assignment updates.',
@@ -109,6 +167,12 @@ class NotificationPreferences
 
         $rows = [];
         foreach (self::TYPES as $type => $meta) {
+            if (($meta['team_only'] ?? false) && ! in_array($user->role, [Role::Admin, Role::Employee], true)) {
+                continue;
+            }
+            if (($meta['agency_only'] ?? false) && $user->role !== Role::AgencyOwner) {
+                continue;
+            }
             $row = $stored->get($type);
             $rows[] = [
                 'type' => $type,
@@ -135,6 +199,9 @@ class NotificationPreferences
         }
 
         $row = collect($this->forUser($user))->firstWhere('type', $type);
+        if ($row === null) {
+            return [];
+        }
         $channels = [];
         if ($row['in_app']) {
             $channels[] = 'database';
@@ -158,6 +225,9 @@ class NotificationPreferences
             }
             $meta = self::TYPES[$type];
             $current = collect($this->forUser($user))->firstWhere('type', $type);
+            if ($current === null) {
+                continue;
+            }
 
             NotificationPreference::query()->updateOrCreate(
                 ['user_id' => $user->id, 'type' => $type],

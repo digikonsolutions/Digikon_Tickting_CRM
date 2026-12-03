@@ -7,23 +7,31 @@
 */
 
 return [
+    // Off: only administrators see the whole queue and assign tickets; an employee works what is assigned to them.
+    // On: employees holding triage or another capability see the queue again, as before.
+    'employee_dispatch' => (bool) env('SUPPORT_EMPLOYEE_DISPATCH', false),
+
     'ticket_prefix' => env('TICKET_ID_PREFIX', 'DG'),
     'first_number' => (int) env('TICKET_FIRST_NUMBER', 1000),
 
     'timezone' => env('SUPPORT_TIMEZONE', 'Asia/Karachi'),
-    'hours' => ['days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00'],
+    'hours' => ['days' => [1, 2, 3, 4, 5, 6], 'start' => '10:00', 'end' => '17:00'],
     'holidays' => [], // 'Y-m-d' dates
 
     // Business minutes. "first response" and "resolution" per priority (P1..P4 = urgent, high, normal, low).
+    // One business day is 7 hours (10:00 to 17:00).
     'sla' => [
         'urgent' => ['response' => 60, 'resolution' => 4 * 60],
-        'high' => ['response' => 4 * 60, 'resolution' => 9 * 60],
-        'normal' => ['response' => 9 * 60, 'resolution' => 3 * 9 * 60],
-        'low' => ['response' => 2 * 9 * 60, 'resolution' => 5 * 9 * 60],
+        'high' => ['response' => 4 * 60, 'resolution' => 7 * 60],
+        'normal' => ['response' => 7 * 60, 'resolution' => 3 * 7 * 60],
+        'low' => ['response' => 2 * 7 * 60, 'resolution' => 5 * 7 * 60],
     ],
     'at_risk_ratio' => 0.75,
     'pause_while_waiting_for_agency' => true,
     'unassigned_escalation_minutes' => ['default' => 120, 'urgent' => 15],
+    // A critical ticket nobody has taken or answered, in real minutes (not working minutes): the backup on call is told
+    // after "first", the managers and everyone on call after "second".
+    'urgent_escalation_minutes' => ['first' => 15, 'second' => 30],
 
     'reopen_days' => 14,
     'auto_close_days' => 7,
@@ -38,7 +46,14 @@ return [
         'low' => ['label' => 'P4 Low', 'short' => 'P4'],
     ],
 
-    'services' => ['ghl' => 'GoHighLevel', 'ai' => 'AI', 'n8n_api' => 'n8n / API', 'website_funnel' => 'Website / Funnel', 'other' => 'Other'],
+    'services' => ['ghl' => 'GoHighLevel', 'ai' => 'AI', 'n8n_api' => 'n8n / API', 'website_funnel' => 'Website / Funnel', 'web' => 'Web development', 'meta_ads' => 'Meta ads', 'google_ads' => 'Google ads', 'other' => 'Other'],
+
+    // Services the shared internal team does without a dedicated employee. On a ticket with no project, their time uses
+    // the agency's monthly plan hours (unless the ticket is non-billable or complimentary).
+    'team_services' => ['web', 'meta_ads', 'google_ads'],
+
+    // The address agencies invite to their Meta or Google ad account. Access is by invitation only.
+    'ads_access_email' => env('ADS_ACCESS_EMAIL'),
 
     'resolution_categories' => [
         'fixed' => 'Fixed', 'configuration_updated' => 'Configuration updated', 'information_provided' => 'Information provided', 'user_error' => 'User error',

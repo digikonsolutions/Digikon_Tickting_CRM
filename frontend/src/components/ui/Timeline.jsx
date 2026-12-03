@@ -17,6 +17,7 @@ const ICONS = {
   time_logged: 'clock',
   priority_changed: 'alert',
   reassigned: 'users',
+  returned: 'lock',
   status_detail: 'lock',
   secret_flagged: 'shield',
   quote_sent: 'file',

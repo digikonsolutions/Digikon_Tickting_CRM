@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\BrowserHistoryEvent;
+use App\Services\ExtensionConnection;
 use App\Services\MonitoringPolicy;
+use App\Services\Team\TeamRecords;
 use App\Services\WorkContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,13 +33,20 @@ class BrowserHistoryController extends Controller
 
     /**
      * The extension's check-in. Besides consent it says whether to record right now (only while a ticket or a
-     * ticket-less project is in progress) and for what, so the extension can show it. The check-in time lets the
+     * ticket-less project is in progress, or a team task is being timed) and for what, so the extension can show it. The check-in time lets the
      * app tell the employee that the extension is connected.
      */
     public function status(Request $request, MonitoringPolicy $policy, WorkContext $work): JsonResponse
     {
         $user = $request->user();
-        $user->forceFill(['browser_extension_seen_at' => now()])->saveQuietly();
+        // Only the extension itself counts as a check-in, not somebody opening this address in a tab.
+        if ($request->hasHeader(ExtensionConnection::HEADER)) {
+            $user->forceFill(['browser_extension_seen_at' => now()])->saveQuietly();
+            // Only a yes: kept only while presence checking is on (App\Services\Presence decides when).
+            if ($request->header('X-Digikon-Computer') === 'active') {
+                app(\App\Services\Presence::class)->computerActive($user);
+            }
+        }
         $allowed = $this->trackingAllowed($request, $policy);
         $active = $allowed ? $work->current($user) : null;
 
@@ -52,18 +61,19 @@ class BrowserHistoryController extends Controller
     }
 
     /** For the employee's own screen: is the extension connected, and is anything being recorded now? */
-    public function me(Request $request, MonitoringPolicy $policy, WorkContext $work): JsonResponse
+    public function me(Request $request, MonitoringPolicy $policy, WorkContext $work, ExtensionConnection $extension): JsonResponse
     {
         $user = $request->user();
         $allowed = $this->trackingAllowed($request, $policy);
-        $seen = $user->browser_extension_seen_at;
-        $connected = $seen !== null && CarbonImmutable::parse($seen)->greaterThan(now()->subMinutes((int) config('activity.extension_connected_minutes', 3)));
+        $connected = $extension->connected($user);
         $active = $work->current($user);
 
         return response()->json([
             'consented' => $allowed,
             'extension_connected' => $connected,
-            'extension_seen_at' => $seen ? CarbonImmutable::parse($seen)->toISOString() : null,
+            'extension_seen_at' => $extension->seenAt($user)?->toISOString(),
+            'extension_required' => $extension->required(),
+            'extension_install_url' => config('activity.extension_install_url'),
             'active_work' => $active,
             'recording' => $allowed && $connected && $active !== null,
             'retention_days' => (int) config('activity.retention_days'),
@@ -124,6 +134,7 @@ class BrowserHistoryController extends Controller
                 'user_id' => $userId,
                 'ticket_id' => $linked['ticket_id'] ?? null,
                 'work_item_id' => $linked['work_item_id'] ?? null,
+                'team_task_id' => $linked['team_task_id'] ?? null,
                 'client_event_id' => $event['client_event_id'],
                 'event_type' => $event['event_type'],
                 'tab_session_id' => $event['tab_session_id'],
@@ -183,7 +194,7 @@ class BrowserHistoryController extends Controller
         $perPage = $request->validate(['per_page' => ['sometimes', 'integer', 'min:1', 'max:100']])['per_page'] ?? 50;
 
         $page = $this->filtered($request)
-            ->with(['user:id,name,photo_path,avatar_url', 'ticket.agency', 'workItem:id,title'])
+            ->with(['user:id,name,photo_path,avatar_url', 'ticket.agency', 'workItem:id,title', 'teamTask.list'])
             ->orderByDesc('occurred_at')->orderByDesc('id')
             ->paginate($perPage);
 
@@ -193,6 +204,7 @@ class BrowserHistoryController extends Controller
                 'employee' => ['id' => $event->user_id, 'name' => $event->user?->name, 'photo_url' => $event->user?->photoUrl()],
                 'ticket' => $event->ticket ? ['id' => $event->ticket->id, 'key' => $event->ticket->key, 'title' => $event->ticket->title] : null,
                 'project' => $event->workItem ? ['id' => $event->workItem->id, 'title' => $event->workItem->title] : null,
+                'team_task' => TeamRecords::describe($event->teamTask),
                 'event_type' => $event->event_type,
                 'tab_session_id' => $event->tab_session_id,
                 'tab_id' => $event->tab_id,
@@ -228,6 +240,7 @@ class BrowserHistoryController extends Controller
             'employee_id' => ['sometimes', 'integer'],
             'ticket_id' => ['sometimes', 'integer'],
             'work_item_id' => ['sometimes', 'integer'],
+            ...TeamRecords::RULES,
             'agency_id' => ['sometimes', 'integer'],
             'domain' => ['sometimes', 'string', 'max:255'],
             'q' => ['sometimes', 'string', 'max:200'],
@@ -237,7 +250,7 @@ class BrowserHistoryController extends Controller
         ]);
         $tz = (string) config('app.timezone');
 
-        return BrowserHistoryEvent::query()
+        return app(TeamRecords::class)->filter(BrowserHistoryEvent::query(), $request, $f, $f['employee_id'] ?? null)
             ->when($f['employee_id'] ?? null, fn (Builder $q, int $id) => $q->where('user_id', $id))
             ->when($f['ticket_id'] ?? null, fn (Builder $q, int $id) => $q->where('ticket_id', $id))
             ->when($f['work_item_id'] ?? null, fn (Builder $q, int $id) => $q->where('work_item_id', $id))
@@ -269,6 +282,10 @@ class BrowserHistoryController extends Controller
     {
         $parts = parse_url(trim($url));
         if ($parts === false || ! isset($parts['scheme'], $parts['host']) || ! in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
+            return null;
+        }
+        // Visits to the private-report pages are never kept: even the fact of writing one is private.
+        if (str_contains($parts['path'] ?? '', '/private-reports')) {
             return null;
         }
         $host = strtolower($parts['host']);

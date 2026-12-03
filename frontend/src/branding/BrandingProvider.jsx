@@ -3,8 +3,9 @@ import { useAuth } from '../auth/useAuth'
 import { authService } from '../auth/authService'
 import { BrandingContext } from './BrandingContext'
 import { brandingVariables, resolveTheme } from './brandingVariables'
+import { agencyFavicon } from './favicon'
 
-const CACHE_KEY = 'clienthub.branding'
+const CACHE_KEY = 'digikon.branding'
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 function readCache() {
@@ -118,13 +119,15 @@ export function BrandingProvider({ children }) {
   const logoUrl = branding?.logo_url ?? null
   // An agency user always sees their agency's name, never the platform's: the chosen display name, else the agency's own name.
   const displayName = branding?.display_name || user?.agency?.display_name || user?.agency_name || null
-  const faviconUrl = branding?.favicon_url ?? null
+  // Agency users (and employees tied to an agency) never get the Digikon mark in the tab: their uploaded icon, else a letter icon.
+  const faviconUrl = branding ? agencyFavicon(branding, displayName) : null
 
   useEffect(() => {
     if (!faviconUrl) return undefined
     const link = faviconLink()
     const previous = { href: link.getAttribute('href'), type: link.getAttribute('type') }
-    link.removeAttribute('type')
+    if (faviconUrl.startsWith('data:image/svg+xml')) link.setAttribute('type', 'image/svg+xml')
+    else link.removeAttribute('type')
     link.setAttribute('href', faviconUrl)
     return () => {
       if (previous.href) link.setAttribute('href', previous.href)

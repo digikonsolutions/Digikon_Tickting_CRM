@@ -33,6 +33,9 @@ class StoreTicketRequest extends FormRequest
             ...$this->projectServiceRules($project?->id),
             ...TicketWorkOrder::rules('work_order', $project?->id),
             ...TicketWorkOrder::agencyProhibited(),
+            // The offer and draft shown while this ticket was written, if any (App\Services\SuggestionOutcomes).
+            'suggestion_id' => ['nullable', 'integer'],
+            'draft_id' => ['nullable', 'integer'],
             'title' => ['required', 'string', 'max:160'],
             'description' => ['required', 'string'],
             'estimated_hours' => ['required', 'numeric', 'decimal:0,2', 'min:0.01'],

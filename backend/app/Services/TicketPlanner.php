@@ -11,6 +11,9 @@ use Illuminate\Validation\ValidationException;
 
 class TicketPlanner
 {
+    /** Said when the project has hours left on paper but no free scheduled time for a ticket this size. */
+    public const NO_TIME = 'This project has no free scheduled time for a ticket this size. Lower the hours, choose another project, or ask for more hours.';
+
     public function __construct(private ?TicketEventRecorder $recorder = null)
     {
         $this->recorder ??= app(TicketEventRecorder::class);
@@ -115,7 +118,7 @@ class TicketPlanner
                 fn (Ticket $ticket): int => (int) round((float) $ticket->estimated_hours * 100)
             )) {
                 throw ValidationException::withMessages([
-                    'estimated_hours' => 'Ticket hours exceed the project work allocation capacity.',
+                    'estimated_hours' => self::NO_TIME,
                 ]);
             }
 
@@ -131,7 +134,7 @@ class TicketPlanner
 
                     if (! isset($pool[$poolIndex])) {
                         throw ValidationException::withMessages([
-                            'estimated_hours' => 'Ticket hours exceed the project work allocation capacity.',
+                            'estimated_hours' => self::NO_TIME,
                         ]);
                     }
 

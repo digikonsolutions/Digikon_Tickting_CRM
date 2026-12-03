@@ -1,69 +1,4 @@
-/* ==========================================================================
-   Auth / Login ("Clear Teal" Design Language)
-   ========================================================================== */
-
-.auth-page {
-  position: relative;
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 2rem 1rem;
-  background:
-    radial-gradient(ellipse at 8% 10%, rgb(45 212 191 / 14%), transparent 28rem),
-    linear-gradient(160deg, var(--color-auth-bg-start, var(--brand-soft)) 0%, var(--color-auth-bg-end, var(--color-page)) 100%);
-  overflow-x: hidden;
-}
-
-.auth-page::before {
-  position: absolute;
-  top: -5rem;
-  left: -5rem;
-  width: 24rem;
-  height: 24rem;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(45 212 191 / 25%) 0%, transparent 70%);
-  filter: blur(48px);
-  pointer-events: none;
-  content: "";
-}
-
-.auth-shell {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 1040px);
-  min-height: 38rem;
-  display: grid;
-  grid-template-columns: 45% 55%;
-  border: 1px solid var(--color-border);
-  border-radius: 24px;
-  background: var(--color-card, var(--color-white));
-  box-shadow: 0 24px 60px rgb(15 23 42 / 8%);
-  overflow: hidden;
-  animation: auth-card-entrance 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes auth-card-entrance {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* ---------- Left Panel (Desktop >=900px) ---------- */
-.auth-showcase {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(2rem, 3.5vw, 3rem);
-  background: linear-gradient(160deg, var(--color-auth-panel-start, var(--color-success-50)) 0%, var(--color-auth-panel-end, var(--brand-soft)) 100%);
-  border-right: 1px solid var(--color-border);
-}
-
+/* ---------- Brand (sidebar and headers) ---------- */
 .brand {
   position: relative;
   z-index: 1;
@@ -91,370 +26,16 @@
   box-shadow: var(--brand-shadow-sm);
 }
 
+.brand-mark-img {
+  display: block;
+  width: 2.4rem;
+  height: auto;
+  flex: 0 0 auto;
+}
+
 .brand-name {
   color: var(--color-heading);
   font-weight: 800;
-}
-
-.showcase-content {
-  margin: auto 0;
-  padding: 1.75rem 0;
-}
-
-.showcase-title {
-  margin: 0;
-  color: var(--color-heading);
-  font-size: 2.25rem;
-  font-weight: 650;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-}
-
-.showcase-subtitle {
-  margin: 0.85rem 0 0;
-  color: var(--color-text-soft);
-  font-size: 0.95rem;
-  line-height: 1.6;
-}
-
-/* Product Preview Mock (CSS-only) */
-.auth-preview-card {
-  margin-top: 1.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: var(--color-card);
-  padding: 1.25rem;
-  box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
-}
-
-.preview-card-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.preview-card-title {
-  color: var(--color-heading);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.preview-card-hours {
-  color: var(--color-muted);
-  font-size: 0.8rem;
-}
-
-.preview-card-hours strong {
-  color: var(--color-heading);
-  font-size: 0.88rem;
-  font-weight: 750;
-}
-
-.preview-progress-track {
-  height: 8px;
-  overflow: hidden;
-  margin: 0.6rem 0 1rem;
-  border-radius: 9999px;
-  background: var(--color-border);
-}
-
-.preview-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-accent-600);
-}
-
-.preview-ticket-list {
-  display: grid;
-  gap: 0;
-}
-
-.preview-ticket-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.55rem 0;
-  border-top: 1px solid var(--color-surface-sunken);
-}
-
-.preview-ticket-row:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.preview-ticket-name {
-  color: var(--color-heading);
-  font-size: 0.8rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.preview-badge {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  border: 1px solid transparent;
-  border-radius: 9999px;
-  padding: 0.15rem 0.55rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.preview-badge-in-progress {
-  border-color: var(--brand-border-soft);
-  background: var(--color-accent-50);
-  color: var(--color-accent-600);
-}
-
-.preview-badge-in-review {
-  border-color: var(--color-violet-200);
-  background: var(--color-violet-50);
-  color: var(--color-violet-700);
-}
-
-.preview-badge-done {
-  border-color: var(--color-success-200);
-  background: var(--color-success-50);
-  color: var(--color-success-700);
-}
-
-.showcase-caption {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.76rem;
-}
-
-/* ---------- Right Column (Form Column) ---------- */
-.auth-main {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: clamp(2rem, 4.5vw, 3.5rem);
-  background: var(--color-card, var(--color-white));
-}
-
-.auth-card {
-  width: min(100%, 25rem);
-  display: flex;
-  flex-direction: column;
-}
-
-.brand-mobile {
-  display: none;
-}
-
-.auth-heading {
-  margin: 0 0 1.5rem;
-}
-
-.auth-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-accent-600);
-  font-size: 0.72rem;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.auth-status-dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--color-accent-600);
-}
-
-.auth-heading h1 {
-  margin: 0.6rem 0 0;
-  color: var(--color-heading, var(--color-heading));
-  font-size: 2rem;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-
-.auth-heading p {
-  margin: 0.5rem 0 0;
-  color: var(--color-text-soft);
-  font-size: 0.95rem;
-  line-height: 1.5;
-}
-
-/* Form Layout & 8px grid (20px gap) */
-.auth-card form {
-  display: grid;
-  gap: 20px;
-}
-
-/* Auth fields and buttons use the shared primitives; only the size is a little larger here. */
-.auth-card .ui-input { min-height: 3rem; }
-.auth-card .ui-password-wrap .ui-input { padding-right: 3.25rem; }
-
-/* Links & Meta */
-.auth-card .auth-form-meta {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: -8px;
-}
-
-.auth-card .inline-link {
-  color: var(--color-accent-600);
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: color 150ms ease;
-}
-
-.auth-card .inline-link:hover {
-  color: var(--color-accent-700);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.auth-card .inline-link:focus-visible {
-  outline: 2px solid var(--color-accent-600);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-/* Alert Area */
-.auth-alert-area {
-  display: grid;
-  gap: 0.65rem;
-}
-
-.auth-alert-area:empty {
-  display: none;
-}
-
-.auth-card .ui-button { width: 100%; min-height: 3rem; }
-
-/* Footer & Privacy inside form column */
-.auth-card .auth-footer {
-  margin: 1rem 0 0;
-  color: var(--color-muted);
-  font-size: 0.85rem;
-  text-align: center;
-}
-
-.auth-card .auth-footer a {
-  color: var(--color-accent-600);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.auth-card .auth-footer a:hover {
-  color: var(--color-accent-700);
-  text-decoration: underline;
-}
-
-.auth-card .auth-footer a:focus-visible {
-  outline: 2px solid var(--color-accent-600);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.auth-form-footer {
-  margin-top: 2rem;
-  display: grid;
-  gap: 0.65rem;
-  text-align: center;
-}
-
-.auth-privacy {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
-
-.auth-lock-icon {
-  color: var(--color-accent-600);
-  flex: 0 0 auto;
-}
-
-.auth-copyright {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.72rem;
-}
-
-.auth-copyright span {
-  padding: 0 0.25rem;
-}
-
-/* ---------- Responsive Layout (Tablet and Mobile <900px) ---------- */
-@media (max-width: 899px) {
-  .auth-page {
-    padding: 1rem;
-  }
-
-  .auth-shell {
-    width: 100%;
-    max-width: 480px;
-    grid-template-columns: 1fr;
-    border-radius: 20px;
-    min-height: auto;
-  }
-
-  .auth-showcase {
-    display: none;
-  }
-
-  .auth-main {
-    padding: 24px;
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .auth-card {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .brand-mobile {
-    display: inline-flex;
-    margin-bottom: 1.5rem;
-  }
-
-  .auth-heading h1 {
-    font-size: clamp(1.65rem, 5vw, 2rem);
-  }
-}
-
-@media (max-width: 380px) {
-  .auth-page {
-    padding: 0.75rem;
-  }
-
-  .auth-main {
-    padding: 20px 16px;
-  }
-
-  .auth-heading h1 {
-    font-size: 1.5rem;
-  }
-
-  .auth-heading p {
-    font-size: 0.88rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-shell {
-    animation: none !important;
-  }
 }
 
 /* ==========================================================================
@@ -804,6 +385,7 @@
   gap: 0.5rem;
   color: var(--color-muted);
   font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .dashboard-breadcrumb a {
@@ -896,43 +478,119 @@
   top: calc(100% + 0.65rem);
   right: 0;
   display: grid;
-  width: min(15rem, calc(100vw - 2rem));
-  gap: 0.35rem;
+  width: min(18rem, calc(100vw - 2rem));
+  gap: 0.25rem;
   border: 1px solid var(--color-border);
-  border-radius: 0.85rem;
-  padding: 0.85rem;
+  border-radius: 1rem;
+  padding: 0.5rem;
   background: var(--color-card);
   box-shadow: var(--shadow-card-hover);
 }
 
-.header-user-menu-popover > strong {
+.hum-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  background: var(--brand-soft);
+}
+
+.hum-avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.05rem;
+}
+
+.hum-who {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.hum-who strong {
   overflow: hidden;
   color: var(--color-heading);
-  font-size: 0.84rem;
+  font-size: 0.95rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.header-user-menu-popover > span {
+.hum-email {
+  overflow: hidden;
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hum-role {
+  justify-self: start;
+  margin-top: 0.25rem;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  background: var(--color-card);
+  color: var(--brand-hover);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.hum-links {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.header-user-menu-popover .hum-link {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.6rem;
+  padding: 0 0.75rem;
+  color: var(--color-text);
+  font-size: 0.88rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.header-user-menu-popover .hum-link .ui-icon {
+  color: var(--color-muted);
+}
+
+.header-user-menu-popover .hum-link:hover,
+.header-user-menu-popover .hum-link:focus-visible {
+  background: var(--color-surface-sunken);
+  color: var(--color-heading);
+}
+
+.header-user-menu-popover .hum-link:focus-visible,
+.header-user-menu-popover > button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 
 .header-user-menu-popover > button {
   display: flex;
+  min-height: 2.75rem;
   align-items: center;
-  gap: 0.55rem;
-  margin-top: 0.45rem;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
   border: 0;
   border-top: 1px solid var(--color-border);
-  padding: 0.7rem 0.1rem 0.1rem;
+  border-radius: 0 0 0.6rem 0.6rem;
+  padding: 0.25rem 0.75rem 0;
   background: transparent;
   color: var(--color-danger-700);
   cursor: pointer;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 650;
   text-align: left;
+}
+
+.header-user-menu-popover > button:hover:not(:disabled) {
+  background: var(--color-danger-50);
 }
 
 .header-user-menu-popover > button:disabled {
@@ -1287,29 +945,4 @@
 .tk-card-title { color: var(--color-heading); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .tk-card-title:hover { text-decoration: underline; }
 .tk-card small { color: var(--color-muted); }
-
-/* ---------- Agency portal sign-in polish ---------- */
-/* The soft glows follow the brand colour, so no other colour ever shows behind an agency's sign-in. */
-.auth-page {
-  background:
-    radial-gradient(ellipse at 8% 10%, color-mix(in srgb, var(--color-accent-400) 14%, transparent), transparent 28rem),
-    linear-gradient(160deg, var(--color-auth-bg-start, var(--brand-soft)) 0%, var(--color-auth-bg-end, var(--color-page)) 100%);
-}
-.auth-page::before { background: radial-gradient(circle, color-mix(in srgb, var(--color-accent-400) 25%, transparent) 0%, transparent 70%); }
-
-.portal-logo { display: block; max-width: 11rem; max-height: 2.75rem; width: auto; height: auto; object-fit: contain; }
-.auth-showcase.is-agency { overflow: hidden; }
-.auth-showcase.is-agency::after {
-  position: absolute; right: -6rem; bottom: -6rem; width: 18rem; height: 18rem; border-radius: 50%; content: "";
-  background: radial-gradient(circle, color-mix(in srgb, var(--brand) 16%, transparent) 0%, transparent 68%); pointer-events: none;
-}
-.auth-showcase.is-agency .showcase-title { max-width: 16ch; font-size: clamp(1.75rem, 2.6vw, 2.25rem); text-wrap: balance; }
-.auth-showcase.is-agency .showcase-subtitle { max-width: 28ch; }
-.portal-secure { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .45rem; margin: 0; color: var(--color-muted); font-size: .8rem; }
-.portal-help { margin: 0 0 .35rem; color: var(--color-muted); font-size: .85rem; text-align: center; }
-.portal-help a { color: var(--brand-hover); font-weight: 600; }
-.is-agency .auth-copyright { margin: 0; text-align: center; font-size: .8rem; color: var(--color-muted); }
-.is-agency .auth-form-footer { display: grid; gap: .1rem; }
-/* On phones the tagline panel is hidden, so the card carries the tagline instead. */
-.portal-tagline { display: none; margin: .4rem 0 0; color: var(--brand-hover); font-size: .85rem; font-weight: 600; }
-@media (max-width: 899px) { .portal-tagline { display: block; } }
+

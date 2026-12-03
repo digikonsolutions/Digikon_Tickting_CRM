@@ -1,6 +1,6 @@
 // Everything the employee workspace derives from /work-items/mine and /work-items/mine/tickets. Pure functions, so
 // every rule (what is overdue, what needs a reply, what a week holds) is unit tested in one place.
-import { addDays, daysBetween, mondayOf, toDateStr, todayIn } from '../../lib/format'
+import { addDays, daysBetween, mondayOf, projectHoursTotal, toDateStr, todayIn } from '../../lib/format'
 import { DEFAULT_CAPACITY } from '../../lib/constants'
 
 export const CLOSED = ['done', 'cancelled']
@@ -188,7 +188,7 @@ export function projectSummary(project, workspace, today) {
     ticketsTotal: tickets.length,
     ticketsDone: tickets.filter((ticket) => ticket.status === 'done').length,
     hoursLogged: Math.round(loggedFromTickets * 100) / 100,
-    hoursEstimated: Number(project.estimated_hours) || 0,
+    hoursEstimated: projectHoursTotal(project) ?? 0,
     daysLeft: OPEN_PROJECT.includes(project.status) && project.due_date ? daysBetween(today, project.due_date) : null,
   }
 }

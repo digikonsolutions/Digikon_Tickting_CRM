@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** A private file on an employee's record. `path` and `disk` are internal and never serialised. */
 class EmployeeDocument extends Model
 {
-    public const TYPES = ['cnic_front', 'cnic_back', 'cv', 'degree', 'experience_letter', 'contract', 'nda', 'other'];
+    public const TYPES = ['cnic_front', 'cnic_back', 'cv', 'degree', 'experience_letter', 'contract', 'nda', 'payslip', 'other'];
 
     protected $guarded = ['id'];
 
@@ -19,6 +19,7 @@ class EmployeeDocument extends Model
         return [
             'expires_at' => 'date',
             'verified_at' => 'datetime',
+            'shared_at' => 'datetime',
             'size' => 'integer',
         ];
     }
