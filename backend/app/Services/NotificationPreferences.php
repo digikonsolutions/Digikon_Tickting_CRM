@@ -143,6 +143,13 @@ class NotificationPreferences
             // Internal work: people outside the team never see that this setting exists.
             'team_only' => true,
         ],
+        'ad_report' => [
+            'label' => 'Ad results',
+            'description' => 'A monthly ad results report is ready to read.',
+            'email_default' => true,
+            'locked' => false,
+            'agency_only' => true,
+        ],
         'assignment' => [
             'label' => 'Team assignments',
             'description' => 'Employee holds and assignment updates.',
@@ -161,6 +168,9 @@ class NotificationPreferences
         $rows = [];
         foreach (self::TYPES as $type => $meta) {
             if (($meta['team_only'] ?? false) && ! in_array($user->role, [Role::Admin, Role::Employee], true)) {
+                continue;
+            }
+            if (($meta['agency_only'] ?? false) && $user->role !== Role::AgencyOwner) {
                 continue;
             }
             $row = $stored->get($type);

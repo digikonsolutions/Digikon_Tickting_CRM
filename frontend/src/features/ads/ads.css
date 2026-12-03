@@ -1,0 +1,8 @@
+.ads-page { display: flex; flex-direction: column; gap: 1rem; }
+.ads-line { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0 0 .75rem; }
+.ads-report { padding: .75rem 0; border-top: 1px solid var(--color-border-soft); overflow-wrap: anywhere; }
+.ads-report h4 { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .5rem; font-size: var(--text-md); }
+.ads-report dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem 1rem; margin: 0; }
+.ads-report dt { color: var(--color-muted); font-size: var(--text-sm); }
+.ads-report dd { margin: 0; font-weight: 600; color: var(--color-heading); }
+.ads-report p { margin: .5rem 0 0; white-space: pre-wrap; }

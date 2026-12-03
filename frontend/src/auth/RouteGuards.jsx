@@ -65,6 +65,7 @@ const AGENCY_NAV = Object.freeze([
   { to: '/agency/reports', label: 'Reports', icon: 'chart', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
   { to: '/agency/work-history', label: 'Work history', icon: 'image', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
   { to: '/agency/time', label: 'Time summary', icon: 'clock', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
+  { to: '/agency/ads', label: 'Ad results', icon: 'chart', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
   { to: '/agency/branding', label: 'Branding', icon: 'palette', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
 ])
 const agencyNav = (role) => AGENCY_NAV.filter((item) => item.roles.includes(role)).map(({ roles: _roles, ...item }) => item)
@@ -86,6 +87,7 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/admin/assistant-log', label: 'Assistant log', icon: 'chat', section: 'Support' },
     { to: '/admin/rush-requests', label: 'Urgent requests', icon: 'alert', section: 'Support', badgeKey: 'urgent' },
     { to: '/admin/on-call', label: 'On call', icon: 'clock', section: 'Support' },
+    { to: '/ads', label: 'Ad accounts', icon: 'chart', section: 'Support' },
     { to: '/staff/reports', label: 'Support reports', icon: 'chart', section: 'Support' },
     { to: '/staff/workload', label: 'Support workload', icon: 'users', section: 'Support' },
     { to: '/staff/settings', label: 'Support settings', icon: 'settings', section: 'Support' },
@@ -107,6 +109,7 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/my-work/attendance', label: 'Attendance', icon: 'check', section: 'My day' },
     { to: '/my-work/help', label: 'Requests', icon: 'inbox', section: 'My day' },
     { to: '/team', label: 'Team tasks', icon: 'check', section: 'My work' },
+    { to: '/ads', label: 'Ad accounts', icon: 'chart', section: 'My work', needs: 'handles_ads' },
     { to: '/my-work/tickets', label: 'Tickets', icon: 'ticket', section: 'My work' },
     { to: '/my-work/projects', label: 'Projects', icon: 'briefcase', section: 'My work' },
     { to: '/staff/tickets', label: 'My support tickets', icon: 'inbox', section: 'My work' },
@@ -189,7 +192,8 @@ export function AppLayout() {
     }
   })
   const visibleItems = [
-    ...(SIDEBAR_ITEMS[user.role] ?? []),
+    // Some entries are only for people the server marks, such as the Ads department.
+    ...(SIDEBAR_ITEMS[user.role] ?? []).filter((item) => !item.needs || user[item.needs]),
   ]
   const sidebarGroups = visibleItems.reduce((groups, item) => {
     const section = item.section ?? 'Work'
@@ -262,6 +266,8 @@ export function AppLayout() {
       '/admin/attendance/access': 'Attendance access',
       '/admin/attendance/settings': 'Attendance settings',
       '/agency/time': 'Time summary',
+      '/agency/ads': 'Ad results',
+      '/ads': 'Ad accounts',
       '/agency/work-history': 'Work history',
       '/agency/dashboard': 'Dashboard',
       '/agency/projects': 'Projects',

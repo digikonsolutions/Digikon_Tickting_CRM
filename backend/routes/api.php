@@ -273,6 +273,21 @@ Route::middleware('web')->prefix('agency')->group(function () {
 // Warns while someone types: text that looks like a password or an API key. Agency users and staff both use it.
 Route::post('/support/scan-text', [SupportTicketController::class, 'scanText'])->middleware(['web', 'auth', 'role:agency_owner,agency_client,employee,admin', 'throttle:work-order']);
 // Support module (staff console): the queue, one ticket, transitions, assignment and who is on the team.
+// Ad accounts (by invitation only) and their monthly results. The owner sees their own; the ads team sees all.
+Route::middleware(['web', 'auth', 'role:agency_owner', 'agency.active'])->prefix('agency/ads')->group(function () {
+    Route::get('/', [\App\Http\Controllers\AgencyAdsController::class, 'index']);
+    Route::post('/accounts', [\App\Http\Controllers\AgencyAdsController::class, 'store'])->middleware('throttle:work-order');
+    Route::patch('/accounts/{account}', [\App\Http\Controllers\AgencyAdsController::class, 'access'])->whereNumber('account');
+});
+Route::middleware(['web', 'auth', 'role:admin,employee'])->prefix('staff/ads')->group(function () {
+    Route::get('/', [\App\Http\Controllers\StaffAdsController::class, 'index']);
+    Route::post('/accounts', [\App\Http\Controllers\StaffAdsController::class, 'store']);
+    Route::patch('/accounts/{account}', [\App\Http\Controllers\StaffAdsController::class, 'update'])->whereNumber('account');
+    Route::put('/accounts/{account}/reports/{month}', [\App\Http\Controllers\StaffAdsController::class, 'saveReport'])->whereNumber('account')->where('month', '[0-9]{4}-(0[1-9]|1[0-2])');
+    Route::post('/reports/{report}/publish', [\App\Http\Controllers\StaffAdsController::class, 'publish'])->whereNumber('report');
+    Route::post('/accounts/{account}/monthly-tasks', [\App\Http\Controllers\StaffAdsController::class, 'monthlyTasks'])->whereNumber('account');
+});
+
 // Team tasks: the internal team's own work. Anyone else gets "not found"; membership is checked on every request.
 Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/', [TeamSpaceController::class, 'index']);

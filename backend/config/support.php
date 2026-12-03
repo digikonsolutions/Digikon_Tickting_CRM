@@ -52,6 +52,9 @@ return [
     // the agency's monthly plan hours (unless the ticket is non-billable or complimentary).
     'team_services' => ['web', 'meta_ads', 'google_ads'],
 
+    // The address agencies invite to their Meta or Google ad account. Access is by invitation only.
+    'ads_access_email' => env('ADS_ACCESS_EMAIL'),
+
     'resolution_categories' => [
         'fixed' => 'Fixed', 'configuration_updated' => 'Configuration updated', 'information_provided' => 'Information provided', 'user_error' => 'User error',
         'third_party_issue' => 'Third-party issue', 'duplicate' => 'Duplicate', 'out_of_scope' => 'Out of scope', 'converted_to_project' => 'Converted to project', 'no_issue_found' => 'No issue found',

@@ -99,6 +99,11 @@ class UserAccountService
             $payload['monitoring_consent_required'] = ! $policy->hasConsented($user);
         }
 
+        // Opens the ad accounts screen in the menu.
+        if (app(\App\Services\Ads\AdAccounts::class)->handles($user)) {
+            $payload['handles_ads'] = true;
+        }
+
         return $payload;
     }
 

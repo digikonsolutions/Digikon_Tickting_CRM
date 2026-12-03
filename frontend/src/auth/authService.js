@@ -1735,6 +1735,33 @@ export const authService = {
   async removeTeamWait(taskId, otherId) {
     return request(`/team/tasks/${encodeURIComponent(taskId)}/waits/${encodeURIComponent(otherId)}`, { method: 'DELETE' })
   },
+  async getAgencyAds() {
+    return request('/agency/ads')
+  },
+  async createAgencyAdAccount(data) {
+    return request('/agency/ads/accounts', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async setAgencyAdAccess(id, status) {
+    return request(`/agency/ads/accounts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ access_status: status }) })
+  },
+  async getStaffAds() {
+    return request('/staff/ads')
+  },
+  async createStaffAdAccount(data) {
+    return request('/staff/ads/accounts', { method: 'POST', body: JSON.stringify(data) })
+  },
+  async updateStaffAdAccount(id, data) {
+    return request(`/staff/ads/accounts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) })
+  },
+  async saveAdReport(accountId, month, data) {
+    return request(`/staff/ads/accounts/${encodeURIComponent(accountId)}/reports/${encodeURIComponent(month)}`, { method: 'PUT', body: JSON.stringify(data) })
+  },
+  async publishAdReport(id) {
+    return request(`/staff/ads/reports/${encodeURIComponent(id)}/publish`, { method: 'POST' })
+  },
+  async makeAdMonthlyTasks(accountId, listId) {
+    return request(`/staff/ads/accounts/${encodeURIComponent(accountId)}/monthly-tasks`, { method: 'POST', body: JSON.stringify({ list_id: listId }) })
+  },
   async createTeamKind(name) {
     return request('/team/kinds', { method: 'POST', body: JSON.stringify({ name }) })
   },

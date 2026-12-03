@@ -55,6 +55,8 @@ import { MyDataPage, MyDocumentsPage, TeamPage } from '../features/self-service/
 import { AdminPresencePage, NoticesPage } from '../features/self-service/NoticesPage'
 import { AgencyRecurringPage, AgencySupportHelpPage, AgencySupportDetailPage, AgencySupportListPage, AgencySupportNewPage, StaffQueuePage, StaffReportsPage, StaffSettingsPage, StaffTicketPage, StaffWorkloadPage } from '../features/support'
 import { AdminReportsPage, AgencyReportsPage } from '../features/reports'
+import { AgencyAdsPage } from '../features/ads/AgencyAdsPage'
+import { StaffAdsPage } from '../features/ads/StaffAdsPage'
 import { TeamDashboardPage, TeamPersonPage, TeamSpacePage, TeamSpacesPage } from '../features/team'
 import {
   ForgotPasswordPage,
@@ -102,6 +104,7 @@ export function AppRoutes() {
           <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN, ROLES.EMPLOYEE]} />}>
             <Route path="/staff/tickets" element={<StaffQueuePage />} />
             <Route path="/staff/tickets/:ref" element={<StaffTicketPage />} />
+            <Route path="/ads" element={<StaffAdsPage />} />
             <Route path="/team" element={<TeamDashboardPage />} />
             <Route path="/team/spaces" element={<TeamSpacesPage />} />
             <Route path="/team/people/:id" element={<TeamPersonPage />} />
@@ -198,6 +201,7 @@ export function AppRoutes() {
             <Route path="/agency/clients" element={<AgencyClientsPage />} />
             <Route path="/agency/users" element={<Navigate to="/agency/clients" replace />} />
             <Route path="/agency/branding" element={<AgencyBrandingPage />} />
+            <Route path="/agency/ads" element={<AgencyAdsPage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER]} />}>
             <Route path="/agency/employees/:id/activity" element={<AdminEmployeePage scope="agency" />} />

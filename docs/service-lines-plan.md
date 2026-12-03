@@ -1,6 +1,6 @@
 # Plan: Web development, Meta ads, Google ads and other services
 
-Status: Phases 1 and 2 are built and tested (not yet checked on screen, not deployed). Phases 3 to 6 are not built. Written 2 December 2026. Section 4 describes the app before Phase 1.
+Status: Phases 1, 2 and 6 (without automatic figures from Meta or Google) are built and tested, not deployed. Phases 3 and 5 are not built; Phase 4 was replaced by Team tasks. Written 2 December 2026. Section 4 describes the app before Phase 1.
 
 ## 1. Goal
 
@@ -117,6 +117,8 @@ This is the largest and riskiest change, so it comes after the simpler ones work
 3. Ad spend recorded separately from plan hours.
 4. Ad account access by invitation only. Passwords are never stored.
 5. Later, if wanted: pull figures from Meta and Google automatically.
+
+Built with these choices: the admin and Ads department employees work with every ad account; the agency owner adds accounts, says when the invitation is sent, and sees a month only once it is published; spend and budget live on the ad account and never touch plan hours; anything that looks like a password is refused; monthly tasks (checks, optimisation, report) are made once per account as repeating Team tasks. Set `ADS_ACCESS_EMAIL` to the address agencies should invite.
 
 ## 6. Rules for every phase
 
