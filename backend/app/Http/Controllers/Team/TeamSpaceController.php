@@ -127,6 +127,7 @@ class TeamSpaceController extends Controller
                 'subtasks' => $task->subtasks->map(fn (TeamTask $sub): array => $this->presenter->task($user, $sub, $standing))->all(),
             ])->all(),
             'kinds' => $this->kinds(),
+            'setup' => $this->presenter->setup($space),
             'tags' => TeamTag::query()->where('team_space_id', $space->id)->orderBy('name')->pluck('name')->all(),
         ]);
     }

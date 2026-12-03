@@ -8,13 +8,16 @@ import { Badge, Button, DueText, EmptyState, Input, PageHeader, PriorityBadge, S
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
 import { SpaceModal } from '../components/SpaceModal'
+import { SpaceSetupModal } from '../components/SpaceSetupModal'
+import { StatusSelect } from '../components/StatusSelect'
 import { StatusModal } from '../components/StatusModal'
 import { TaskPanel } from '../components/TaskPanel'
 import { TaskTags } from '../components/TaskTags'
 import { TeamBoard } from '../components/TeamBoard'
 import { TeamCalendar } from '../components/TeamCalendar'
+import { TeamTimeline } from '../components/TeamTimeline'
 import { TaskTimerButton } from '../components/TaskTimerButton'
-import { filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, repeatLabel, statusLabel, STATUSES } from '../teamTasks'
+import { baseOf, filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, repeatLabel, statusChange, statusLabel, STATUSES, statusValue } from '../teamTasks'
 import '../team.css'
 
 /** One space: its tasks as a list, with filters, adding in place and the task panel. */
@@ -28,7 +31,7 @@ function Space({ id }) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
-  const view = ['board', 'calendar'].includes(params.get('view')) ? params.get('view') : 'list'
+  const view = ['board', 'calendar', 'timeline'].includes(params.get('view')) ? params.get('view') : 'list'
   const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id), [id]))
   const [filters, setFilters] = useState(NO_FILTERS)
   const [title, setTitle] = useState('')
@@ -39,6 +42,8 @@ function Space({ id }) {
   // undefined: closed; null: a new list; a list: renaming it.
   const [listEditing, setListEditing] = useState(undefined)
   const [isManaging, setManaging] = useState(false)
+  const [isSettingUp, setSettingUp] = useState(false)
+  const [template, setTemplate] = useState('')
   useTimerChanged(reload)
 
   if (!data) {
@@ -50,12 +55,12 @@ function Space({ id }) {
     )
   }
 
-  const { space, lists, tasks, kinds, tags = [] } = data
+  const { space, lists, tasks, kinds, tags = [], setup = { statuses: [], fields: [], templates: [], automations: [] } } = data
   const openLists = lists.filter((list) => !list.archived)
   const chosen = lists.find((list) => String(list.id) === filters.list) ?? null
   const addTo = chosen ? (chosen.archived ? null : chosen) : openLists.find((list) => String(list.id) === target) ?? openLists[0] ?? null
   // The board's columns are the statuses, and the calendar is arranged by date, so those filters are for the list.
-  const shown = filterTasks(tasks, view === 'list' ? filters : { ...filters, status: 'all', ...(view === 'calendar' ? { due: 'all' } : {}) }, user.id)
+  const shown = filterTasks(tasks, view === 'list' ? filters : { ...filters, status: 'all', ...(view === 'board' ? {} : { due: 'all' }) }, user.id)
   const openTaskId = Number(params.get('task')) || null
   const set = (key) => (event) => setFilters({ ...filters, [key]: event.target.value })
   const address = (nextView, taskId) => setParams({ ...(nextView !== 'list' ? { view: nextView } : {}), ...(taskId ? { task: String(taskId) } : {}) }, { replace: true })
@@ -84,14 +89,24 @@ function Space({ id }) {
   const apply = (task, changes) => run(async () => {
     await authService.updateTeamTask(task.id, changes)
     setPending(null)
-    if (changes.status === 'done') announceTimerChanged()
-    showToast(`Moved to ${statusLabel(changes.status)}.`)
+    const moved = changes.status ?? setup.statuses.find((step) => step.id === changes.team_status_id)?.base
+    if (moved === 'done') announceTimerChanged()
+    showToast(`Moved to ${setup.statuses.find((step) => step.id === changes.team_status_id)?.name ?? statusLabel(moved)}.`)
   })
 
-  function changeStatus(task, status) {
-    if (status === 'blocked' || (status === 'done' && openSubtasks(task) > 0)) setPending({ task, status })
-    else apply(task, { status })
+  // The value is a status, or one of the space's own steps inside it.
+  function changeStatus(task, value) {
+    const status = baseOf(value)
+    if (status === 'blocked' || (status === 'done' && openSubtasks(task) > 0)) setPending({ task, status, value })
+    else apply(task, statusChange(value))
   }
+
+  const fromTemplate = () => run(async () => {
+    const { task } = await authService.useTeamTemplate(addTo.id, { template_id: Number(template), title: title.trim() || null })
+    setTitle('')
+    setTemplate('')
+    openTask(task.id)
+  })
 
   async function saveList(name) {
     if (listEditing) await authService.updateTeamList(listEditing.id, { name })
@@ -112,6 +127,7 @@ function Space({ id }) {
             {[!chosen && lists.find((list) => list.id === task.list_id)?.name, task.kind?.name, task.repeat_every && repeatLabel(task.repeat_every), task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`, task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`].filter(Boolean).join(' · ')}
           </span>
           <TaskTags tags={task.tags} />
+          {task.waiting_on > 0 && <span className="team-meta">Waits for {task.waiting_on} {task.waiting_on === 1 ? 'task' : 'tasks'}</span>}
           {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
         </div>
       ),
@@ -130,10 +146,8 @@ function Space({ id }) {
     {
       key: 'status', label: 'Status', render: (status, task) => (
         task.permissions.change_status && !space.archived ? (
-          <Select aria-label={`Status of ${task.title}`} value={status} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)}>
-            {STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </Select>
-        ) : <Badge status={status}>{statusLabel(status)}</Badge>
+          <StatusSelect steps={setup.statuses} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)} />
+        ) : <Badge status={status}>{task.step?.name ?? statusLabel(status)}</Badge>
       ),
     },
   ]
@@ -146,6 +160,7 @@ function Space({ id }) {
         action={(
           <div className="team-actions">
             {space.permissions.export && <a className="team-link" href={authService.teamTasksCsvUrl(space.id)}>Export tasks (CSV)</a>}
+            {space.permissions.setup && <Button type="button" variant="secondary" onClick={() => setSettingUp(true)}>Set up</Button>}
             {space.permissions.create_list && <Button type="button" variant="secondary" onClick={() => setListEditing(null)}>New list</Button>}
             {space.permissions.manage && <Button type="button" variant="secondary" onClick={() => setManaging(true)}>Members</Button>}
           </div>
@@ -154,7 +169,7 @@ function Space({ id }) {
       <p className="team-meta">{space.members.length === 0 ? 'No members yet.' : space.members.map((person) => (person.is_lead ? `${person.name} (team lead)` : person.name)).join(', ')}</p>
 
       <div className="team-actions" role="group" aria-label="View">
-        {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar']].map(([key, label]) => (
+        {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
         ))}
       </div>
@@ -191,7 +206,7 @@ function Space({ id }) {
             {tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
           </Select>
         )}
-        {view !== 'calendar' && (
+        {(view === 'list' || view === 'board') && (
           <Select label="Due date" value={filters.due} onChange={set('due')}>
             <option value="all">Any</option>
             <option value="overdue">Overdue</option>
@@ -225,6 +240,16 @@ function Space({ id }) {
         </form>
       )}
 
+      {addTo && !space.archived && setup.templates.length > 0 && (
+        <div className="team-inline">
+          <Select aria-label="Template" value={template} onChange={(event) => setTemplate(event.target.value)}>
+            <option value="">Start from a template</option>
+            {setup.templates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </Select>
+          <Button type="button" variant="secondary" disabled={busy || !template} onClick={fromTemplate}>Create</Button>
+        </div>
+      )}
+
       <ApiErrorMessage error={failure ?? error} />
 
       {openLists.length === 0 && !chosen ? (
@@ -233,16 +258,19 @@ function Space({ id }) {
         <EmptyState title="This list is archived">Restore it to see its tasks.</EmptyState>
       ) : view === 'calendar' ? (
         <TeamCalendar tasks={shown} onOpen={openTask} />
+      ) : view === 'timeline' ? (
+        <TeamTimeline tasks={shown} onOpen={openTask} />
       ) : view === 'board' ? (
-        <TeamBoard tasks={shown} archived={space.archived} busy={busy} onOpen={openTask} onMove={changeStatus} />
+        <TeamBoard tasks={shown} steps={setup.statuses} archived={space.archived} busy={busy} onOpen={openTask} onMove={changeStatus} />
       ) : (
         <Table columns={columns} rows={shown} emptyTitle="No tasks here" emptyText={tasks.length ? 'Nothing matches these filters.' : 'Add the first task above.'} />
       )}
 
-      {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={(changes) => apply(pending.task, changes)} />}
+      {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}
       {listEditing !== undefined && <ListModal list={listEditing} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
       {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Space saved.'); reload() }} />}
-      {openTaskId && <TaskPanel taskId={openTaskId} space={space} lists={lists} kinds={kinds} tags={tags} userId={user.id} onOpen={openTask} onClose={() => openTask(null)} onChanged={reload} />}
+      {isSettingUp && <SpaceSetupModal space={space} setup={setup} onClose={() => setSettingUp(false)} onChanged={reload} />}
+      {openTaskId && <TaskPanel taskId={openTaskId} space={space} lists={lists} kinds={kinds} tags={tags} setup={setup} tasks={tasks} userId={user.id} onOpen={openTask} onClose={() => openTask(null)} onChanged={reload} />}
     </section>
   )
 }

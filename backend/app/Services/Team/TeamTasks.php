@@ -22,10 +22,10 @@ class TeamTasks
     private const LABELS = [
         'title' => 'Title', 'description' => 'Description', 'team_kind_id' => 'Kind of work', 'status' => 'Status',
         'priority' => 'Priority', 'start_date' => 'Start date', 'due_date' => 'Due date', 'estimate_hours' => 'Estimate',
-        'blocked_reason' => 'Blocked reason', 'team_list_id' => 'List', 'repeat_every' => 'Repeats',
+        'blocked_reason' => 'Blocked reason', 'team_list_id' => 'List', 'repeat_every' => 'Repeats', 'team_status_id' => 'Step',
     ];
 
-    public function __construct(private TeamAccess $access, private TimeTracker $time, private TeamRepeats $repeats) {}
+    public function __construct(private TeamAccess $access, private TimeTracker $time, private TeamRepeats $repeats, private TeamExtras $extras, private TeamAutomations $automations) {}
 
     /** @param array<string, mixed> $data validated task fields, optionally with assignee_ids */
     public function create(User $actor, TeamList $list, string $standing, array $data, ?TeamTask $parent = null): TeamTask
@@ -34,7 +34,7 @@ class TeamTasks
         $this->checkAssignees($actor, $list, $standing, [], $ids);
         $new = new TeamTask(['parent_id' => $parent?->id]);
         $this->checkRepeat($new, $standing, $data);
-        $data = $this->settle($new, $data);
+        $data = $this->settle($new, $this->extras->resolveStep($data, $list->team_space_id));
 
         $task = DB::transaction(function () use ($actor, $list, $data, $ids, $parent): TeamTask {
             $task = TeamTask::create([
@@ -47,6 +47,7 @@ class TeamTasks
             ]);
             $task->assignees()->sync($ids);
             $this->setTags($task, $list->team_space_id, $data['tags'] ?? []);
+            $this->extras->saveFields($task, $list->team_space_id, $data['fields'] ?? []);
             $task->events()->create(['user_id' => $actor->id, 'action' => 'created']);
             $parent?->events()->create(['user_id' => $actor->id, 'action' => 'subtask_added', 'changes' => [['field' => 'Subtask', 'to' => $task->title]]]);
 
@@ -56,6 +57,10 @@ class TeamTasks
         $task->load('assignees', 'list.space');
         $this->tellAssigned($actor, $task, $ids);
         $this->tellStatus($actor, $task);
+        $this->automate($actor, $task, 'created');
+        if ($task->status !== 'todo') {
+            $this->automate($actor, $task, $task->status);
+        }
 
         return $task;
     }
@@ -68,7 +73,9 @@ class TeamTasks
         $after = array_key_exists('assignee_ids', $data) ? $this->ids($data['assignee_ids']) : $before;
         $this->checkAssignees($actor, $task->list, $standing, $before, $after);
 
-        $statusMoves = isset($data['status']) && $data['status'] !== $task->status;
+        $data = $this->extras->resolveStep($data, $task->list->team_space_id);
+        $statusMoves = (isset($data['status']) && $data['status'] !== $task->status)
+            || (array_key_exists('team_status_id', $data) && $data['team_status_id'] !== $task->team_status_id);
         $reasonMoves = array_key_exists('blocked_reason', $data) && trim((string) $data['blocked_reason']) !== (string) $task->blocked_reason;
         abort_if(($statusMoves || $reasonMoves) && ! $this->access->canChangeStatus($actor, $task, $standing), 403, 'You can change the status of tasks assigned to you or created by you.');
 
@@ -83,6 +90,9 @@ class TeamTasks
         $this->checkRepeat($task, $standing, $data);
         $data = $this->settle($task, $data);
         $oldStatus = $task->status;
+        if ($data['status'] === 'done' && $oldStatus !== 'done') {
+            $this->extras->requireNothingOpen($task);
+        }
 
         DB::transaction(function () use ($actor, $task, $data, $before, $after): void {
             $task->fill(collect($data)->only([...array_keys(self::LABELS), 'repeat_day'])->all());
@@ -102,6 +112,9 @@ class TeamTasks
                 if ($tags !== null) {
                     $changes[] = ['field' => 'Tags', ...$tags];
                 }
+            }
+            if (array_key_exists('fields', $data)) {
+                $changes = [...$changes, ...$this->extras->saveFields($task, $task->list->team_space_id, $data['fields'] ?? [])];
             }
             if ($changes !== []) {
                 $task->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => $changes]);
@@ -124,9 +137,15 @@ class TeamTasks
         $this->tellAssigned($actor, $task, array_values(array_diff($after, $before)));
         if ($task->status !== $oldStatus) {
             $this->tellStatus($actor, $task);
+            $this->automate($actor, $task, $task->status);
         }
 
         return $task;
+    }
+
+    private function automate(User $actor, TeamTask $task, string $trigger): void
+    {
+        $this->automations->run($task, $trigger, $actor, fn (TeamTask $about, Collection $people, string $title, string $body) => $this->tell($actor, $about, $people, $title, $body));
     }
 
     /** Takes people who left a space off its tasks, and says so in each task's history. @param list<int> $userIds */
@@ -289,6 +308,7 @@ class TeamTasks
             'priority' => TeamTask::PRIORITIES[$value] ?? (string) $value,
             'team_kind_id' => TeamKind::find($value)?->name,
             'team_list_id' => TeamList::find($value)?->name,
+            'team_status_id' => \App\Models\TeamStatus::find($value)?->name,
             'start_date', 'due_date' => substr($value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) $value, 0, 10),
             'estimate_hours' => (float) $value.' h',
             default => (string) $value,

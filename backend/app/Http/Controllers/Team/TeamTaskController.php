@@ -112,6 +112,8 @@ class TeamTaskController extends Controller
             'assignee_ids.*' => ['integer'],
             'tags' => ['sometimes', 'array', 'max:10'],
             'tags.*' => ['nullable', 'string', 'max:30'],
+            'team_status_id' => ['sometimes', 'nullable', 'integer'],
+            'fields' => ['sometimes', 'array', 'max:20'],
         ];
     }
 }

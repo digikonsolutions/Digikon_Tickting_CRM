@@ -23,7 +23,7 @@ class TeamTask extends Model
     protected $fillable = [
         'team_list_id', 'parent_id', 'title', 'description', 'team_kind_id', 'status', 'priority', 'start_date',
         'due_date', 'estimate_hours', 'blocked_reason', 'created_by_id', 'completed_at',
-        'repeat_every', 'repeat_day',
+        'repeat_every', 'repeat_day', 'team_status_id',
     ];
 
     protected $attributes = ['status' => 'todo', 'priority' => 'normal'];
@@ -86,6 +86,28 @@ class TeamTask extends Model
     public function files(): MorphMany
     {
         return $this->morphMany(Attachment::class, 'attachable')->orderBy('id');
+    }
+
+    public function step(): BelongsTo
+    {
+        return $this->belongsTo(TeamStatus::class, 'team_status_id');
+    }
+
+    public function fieldValues(): HasMany
+    {
+        return $this->hasMany(TeamFieldValue::class);
+    }
+
+    /** The tasks that have to be finished before this one. */
+    public function waitsFor(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'team_dependencies', 'team_task_id', 'waits_for_id')->orderBy('team_tasks.id');
+    }
+
+    /** The tasks waiting for this one. */
+    public function holds(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'team_dependencies', 'waits_for_id', 'team_task_id')->orderBy('team_tasks.id');
     }
 
     public function events(): HasMany

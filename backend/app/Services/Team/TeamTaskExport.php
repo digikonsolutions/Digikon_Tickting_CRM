@@ -2,6 +2,7 @@
 
 namespace App\Services\Team;
 
+use App\Models\TeamField;
 use App\Models\TeamSpace;
 use App\Models\TeamTask;
 use App\Services\Reports\CsvExport;
@@ -21,9 +22,10 @@ class TeamTaskExport
         $lists = $space->lists()->when($standing !== 'admin', fn ($q) => $q->whereNull('archived_at'))->pluck('id');
         $query = TeamTask::query()->whereIn('team_list_id', $lists);
         $truncated = (clone $query)->count() > CsvExport::MAX_ROWS;
-        $tasks = $query->with(['list', 'parent', 'kind', 'creator', 'assignees', 'tags', 'checklist', 'timeEntries', 'subtasks'])
+        $tasks = $query->with(['list', 'parent', 'kind', 'creator', 'assignees', 'tags', 'checklist', 'timeEntries', 'subtasks', 'step', 'waitsFor', 'fieldValues'])
             ->orderBy('team_list_id')->orderBy('id')->limit(CsvExport::MAX_ROWS)->get();
         $today = app(TeamDashboard::class)->today()->toDateString();
+        $fields = TeamField::query()->where('team_space_id', $space->id)->orderBy('id')->get();
 
         $rows = $tasks->map(fn (TeamTask $task): array => [
             $task->id,
@@ -47,8 +49,11 @@ class TeamTaskExport
             $task->creator?->name,
             $task->created_at?->toDateString(),
             $task->completed_at?->toDateString(),
+            $task->step?->name,
+            $task->waitsFor->pluck('title')->implode(', '),
+            ...$fields->map(fn (TeamField $field): ?string => $task->fieldValues->firstWhere('team_field_id', $field->id)?->value)->all(),
         ])->all();
 
-        return CsvExport::response("team-tasks-{$space->id}-{$today}.csv", self::HEADERS, $rows, $truncated);
+        return CsvExport::response("team-tasks-{$space->id}-{$today}.csv", [...self::HEADERS, 'Step', 'Waits for', ...$fields->pluck('name')->all()], $rows, $truncated);
     }
 }

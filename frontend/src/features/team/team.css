@@ -79,6 +79,27 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
   .team-date-long { display: inline; }
 }
 
+.team-setup { display: flex; flex-direction: column; gap: 1.25rem; }
+.team-setup h3 { margin: 0 0 .35rem; font-size: var(--text-md); }
+.team-setup .team-inline { flex-wrap: wrap; }
+.team-timeline h3 { margin: 0; margin-right: auto; font-size: var(--text-md); }
+.team-timeline ul { margin: 0; padding: 0; list-style: none; }
+.team-weeks, .team-bar-row { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: .75rem; }
+.team-weeks > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); color: var(--color-muted); font-size: var(--text-sm); }
+.team-bar-row { align-items: center; padding: .5rem 0; border-top: 1px solid var(--color-border-soft); }
+.team-bar-row > div:first-child { display: flex; flex-direction: column; align-items: flex-start; overflow-wrap: anywhere; }
+.team-bar-row .team-link { text-align: left; }
+.team-track { position: relative; height: 1.75rem; border-radius: .35rem; background: var(--color-border-soft); }
+.team-track i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--color-heading); }
+.team-bar { position: absolute; top: .35rem; bottom: .35rem; min-width: .35rem; border-radius: .3rem; background: var(--color-heading); }
+.team-bar.is-done { opacity: .35; }
+.team-bar.is-overdue { background: var(--color-danger-700); }
+/* On a phone the bars have no room: the dates written under each task say the same. */
+@media (max-width: 640px) {
+  .team-weeks, .team-track { display: none; }
+  .team-bar-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 .team-subtasks a { text-decoration: underline; overflow-wrap: anywhere; }
 .team-check { display: flex; flex: 1; align-items: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
 .team-check .is-done { color: var(--color-muted); text-decoration: line-through; }

@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { calendarWeeks, draftChanges, filterTasks, NO_FILTERS, shiftMonth, today, toDraft } from './teamTasks'
+import { addDays, calendarWeeks, draftChanges, ruleText, statusOptions, weekStart, filterTasks, NO_FILTERS, shiftMonth, today, toDraft } from './teamTasks'
 
 const me = { id: 2, name: 'Mo Member', role: 'employee' }
 const row = (extra) => ({
@@ -190,5 +190,37 @@ describe('planning', () => {
     await user.selectOptions(await screen.findByLabelText('Repeats'), 'weekly')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(10, { repeat_every: 'weekly' }))
+  })
+})
+
+describe('a space\'s own setup', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const setup = { statuses: [{ id: 4, name: 'Client approval', base: 'in_review' }], fields: [{ id: 2, name: 'Platform', type: 'choice', options: ['WordPress', 'Shopify'] }], templates: [], automations: [] }
+
+  it('puts a step after its status and sends it as a step', () => {
+    expect(statusOptions(setup.statuses).map(([value]) => value)).toEqual(['todo', 'in_progress', 'in_review', 'in_review:4', 'blocked', 'done'])
+    const before = toDraft(row({ status: 'todo', fields: {} }))
+    expect(draftChanges(before, { ...before, status: 'in_review:4', fields: { 2: 'Shopify' } })).toEqual({ team_status_id: 4, fields: { 2: 'Shopify' } })
+    expect([weekStart('2027-03-07'), addDays('2027-02-28', 1)]).toEqual(['2027-03-01', '2027-03-01'])
+    expect(ruleText({ trigger: 'done', action: 'tell_leads' }, [])).toBe('When a task is done, tell the team leads')
+  })
+
+  it('moves a task to a step and edits the space\'s fields', async () => {
+    const user = userEvent.setup()
+    api.getTeamSpace.mockResolvedValue({ ...payload(), setup })
+    show()
+    await user.selectOptions(await screen.findByLabelText('Status of Fix the checkout page'), 'Client approval')
+    await waitFor(() => expect(api.updateTeamTask).toHaveBeenCalledWith(10, { team_status_id: 4 }))
+    await user.click(screen.getByRole('button', { name: 'Fix the checkout page' }))
+    await user.selectOptions(await screen.findByLabelText('Platform'), 'Shopify')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.updateTeamTask).toHaveBeenLastCalledWith(10, { fields: { 2: 'Shopify' } }))
+  })
+
+  it('draws dated tasks on the timeline', async () => {
+    api.getTeamSpace.mockResolvedValue({ ...payload(), tasks: [row({ due_date: today() }), row({ id: 12, title: 'Someday' })] })
+    show('/team/spaces/3?view=timeline')
+    expect(await screen.findByText('1 without dates is not on the timeline.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fix the checkout page' })).toBeInTheDocument()
   })
 })

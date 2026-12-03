@@ -38,7 +38,7 @@ class TeamRepeats
             if ($from === null || $from->repeat_every === null || $from->due_date === null || $from->parent_id !== null) {
                 return null;
             }
-            $from->load('list.space', 'assignees', 'tags', 'checklist', 'subtasks.assignees', 'subtasks.tags', 'subtasks.checklist');
+            $from->load('list.space', 'assignees', 'tags', 'checklist', 'fieldValues', 'subtasks.assignees', 'subtasks.tags', 'subtasks.checklist', 'subtasks.fieldValues');
             $members = $from->list->space->members()->where('users.is_active', true)->pluck('users.id')->all();
 
             $oldDue = CarbonImmutable::parse($from->due_date->toDateString());
@@ -85,6 +85,9 @@ class TeamRepeats
         $copy->tags()->sync($from->tags->pluck('id')->all());
         foreach ($from->checklist as $item) {
             $copy->checklist()->create(['title' => $item->title]);
+        }
+        foreach ($from->fieldValues as $value) {
+            $copy->fieldValues()->create($value->only(['team_field_id', 'value']));
         }
 
         return $copy;

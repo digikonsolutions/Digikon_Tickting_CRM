@@ -6,11 +6,13 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
+import { StatusSelect } from './StatusSelect'
+import { SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
-import { draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
+import { baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
-export function TaskPanel({ taskId, space, lists, kinds, tags, userId, onOpen, onClose, onChanged }) {
+export function TaskPanel({ taskId, space, lists, kinds, tags, setup, tasks, userId, onOpen, onClose, onChanged }) {
   const { data, error, reload } = useAsync(useCallback(() => authService.getTeamTask(taskId), [taskId]))
   const task = data?.task?.id === taskId ? data.task : null
   useTimerChanged(() => { reload(); onChanged() })
@@ -20,14 +22,14 @@ export function TaskPanel({ taskId, space, lists, kinds, tags, userId, onOpen, o
       <ApiErrorMessage error={error} />
       {!task && !error && <Skeleton />}
       {task && (
-        <TaskDetail key={task.id} task={task} space={space} lists={lists} kinds={kinds} tags={tags} userId={userId} onOpen={onOpen} onClose={onClose}
+        <TaskDetail key={task.id} task={task} space={space} lists={lists} kinds={kinds} tags={tags} setup={setup} tasks={tasks} userId={userId} onOpen={onOpen} onClose={onClose}
           onChanged={() => { reload(); onChanged() }} />
       )}
     </Drawer>
   )
 }
 
-function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onClose, onChanged }) {
+function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], userId, onOpen, onClose, onChanged }) {
   const isAdmin = space.standing === 'admin'
   const { showToast } = useToast()
   const [saved, setSaved] = useState(() => toDraft(task))
@@ -58,7 +60,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
 
   function save(event, confirmed = false) {
     event?.preventDefault()
-    if (changes.status === 'done' && openSubtasks(task) > 0 && !confirmed) {
+    if ((changes.status === 'done' || 'team_status_id' in changes) && baseOf(draft.status) === 'done' && openSubtasks(task) > 0 && !confirmed) {
       setWarning(true)
       return
     }
@@ -68,9 +70,9 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
       setSaved(next)
       setDraft(next)
       setWarning(false)
-      showToast(saved.repeat_every && !result.task.repeat_every && changes.status === 'done' ? 'Task saved. The next one was made.' : 'Task saved.')
+      showToast(saved.repeat_every && !result.task.repeat_every && baseOf(next.status) === 'done' ? 'Task saved. The next one was made.' : 'Task saved.')
       // Finishing a task, or taking someone off it, stops timers on the server.
-      if ('status' in changes || 'assignee_ids' in changes) announceTimerChanged()
+      if ('status' in changes || 'team_status_id' in changes || 'assignee_ids' in changes) announceTimerChanged()
       onChanged()
     })
   }
@@ -111,14 +113,12 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
           <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />
           <Textarea label="Description" rows={4} maxLength={10000} value={draft.description} onChange={set('description')} />
           <FieldRow>
-            <Select label="Status" value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'}>
-              {STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </Select>
+            <StatusSelect label="Status" steps={setup?.statuses} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'} />
             <Select label="Priority" value={draft.priority} onChange={set('priority')}>
               {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
           </FieldRow>
-          {draft.status === 'blocked' && <Input label="Blocked by" required maxLength={500} disabled={!canStatus} value={draft.blocked_reason} onChange={set('blocked_reason')} />}
+          {baseOf(draft.status) === 'blocked' && <Input label="Blocked by" required maxLength={500} disabled={!canStatus} value={draft.blocked_reason} onChange={set('blocked_reason')} />}
           <FieldRow>
             <Input label="Start date" type="date" value={draft.start_date} onChange={set('start_date')} />
             <Input label="Due date" type="date" min={draft.start_date || undefined} value={draft.due_date} onChange={set('due_date')} />
@@ -138,6 +138,16 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
             <Input label="Estimate (hours)" type="number" min="0" step="0.25" value={draft.estimate_hours} onChange={set('estimate_hours')} />
           </FieldRow>
           <Input label="Tags" maxLength={300} value={draft.tags} onChange={set('tags')} helperText={tags.length > 0 ? `Separate with commas. In use here: ${tags.join(', ')}` : 'Separate with commas, for example: shop, urgent fix'} />
+          {setup?.fields.map((field) => {
+            const value = draft.fields?.[field.id] ?? ''
+            const change = (event) => setDraft({ ...draft, fields: { ...draft.fields, [field.id]: event.target.value } })
+            return field.type === 'choice' ? (
+              <Select key={field.id} label={field.name} value={value} onChange={change}>
+                <option value="">None</option>
+                {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
+              </Select>
+            ) : <Input key={field.id} label={field.name} type={field.type === 'text' ? 'text' : field.type} maxLength={500} value={value} onChange={change} />
+          })}
           {!task.parent && lists.length > 1 && (
             <Select label="List" value={draft.team_list_id} onChange={set('team_list_id')}>
               {lists.filter((list) => !list.archived || list.id === task.list_id).map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
@@ -163,6 +173,8 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
         )}
         {!closed && <div className="team-actions"><Button type="submit" loading={busy} disabled={!isDirty || !draft.title.trim()}>Save changes</Button></div>}
       </form>
+
+      <TaskWaits task={task} tasks={tasks} closed={closed} onOpen={onOpen} onChanged={onChanged} />
 
       <TaskChecklist task={task} closed={closed} onChanged={onChanged} />
 
@@ -210,6 +222,8 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
         </ul>
       </section>
 
+      {!closed && !task.parent && space.permissions.setup && <SaveTemplate task={task} onChanged={onChanged} />}
+
       {!closed && task.permissions.delete && (
         <div className="team-actions">
           {isDeleting ? (
@@ -227,6 +241,9 @@ function TaskDetail({ task, space, lists, kinds, tags = [], userId, onOpen, onCl
 
 function describe(event) {
   if (event.action === 'created') return 'created the task'
+  if (event.action === 'automation') return `was followed by a rule: ${event.changes[0]?.to}`
+  if (event.action === 'wait_added') return `made this wait for “${event.changes[0]?.to}”`
+  if (event.action === 'wait_removed') return `stopped this waiting for “${event.changes[0]?.from}”`
   if (event.action === 'next_made') return `made the next one, due ${event.changes[0]?.to}`
   if (event.action === 'repeated') return `made this task from the repeating one due ${event.changes[0]?.to}`
   if (event.action === 'subtask_added') return `added the subtask “${event.changes[0]?.to}”`

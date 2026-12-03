@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { DueText, PriorityBadge, Select } from '../../../components/ui'
-import { repeatLabel, STATUSES } from '../teamTasks'
+import { DueText, PriorityBadge } from '../../../components/ui'
+import { repeatLabel, STATUSES, statusValue } from '../teamTasks'
+import { StatusSelect } from './StatusSelect'
 import { TaskTags } from './TaskTags'
 import { TaskTimerButton } from './TaskTimerButton'
 
 /** The tasks as columns by status. A card is dragged to another column, or moved with its status box. */
-export function TeamBoard({ tasks, archived, busy, onOpen, onMove }) {
+export function TeamBoard({ tasks, steps, archived, busy, onOpen, onMove }) {
   const [dragged, setDragged] = useState(null)
   const [over, setOver] = useState(null)
 
@@ -37,6 +38,7 @@ export function TeamBoard({ tasks, archived, busy, onOpen, onMove }) {
                   task.subtasks_total > 0 && `${task.subtasks_done}/${task.subtasks_total} subtasks`,
                   task.checklist_total > 0 && `${task.checklist_done}/${task.checklist_total} checklist`,
                   task.repeat_every && repeatLabel(task.repeat_every),
+                  task.waiting_on > 0 && `waits for ${task.waiting_on}`,
                 ].filter(Boolean).join(' · ')
                 return (
                   <li
@@ -57,9 +59,7 @@ export function TeamBoard({ tasks, archived, busy, onOpen, onMove }) {
                       {!archived && <TaskTimerButton task={task} />}
                     </div>
                     {movable && (
-                      <Select aria-label={`Status of ${task.title}`} value={task.status} disabled={busy} onChange={(event) => onMove(task, event.target.value)}>
-                        {STATUSES.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-                      </Select>
+                      <StatusSelect steps={steps} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => onMove(task, event.target.value)} />
                     )}
                   </li>
                 )

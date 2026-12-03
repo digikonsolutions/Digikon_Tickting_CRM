@@ -1702,6 +1702,39 @@ export const authService = {
   teamTasksCsvUrl(spaceId) {
     return `${API_URL}/team/spaces/${encodeURIComponent(spaceId)}/export`
   },
+  async addTeamStatus(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/statuses`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteTeamStatus(id) {
+    return request(`/team/statuses/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async addTeamField(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/fields`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteTeamField(id) {
+    return request(`/team/fields/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async addTeamAutomation(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/automations`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async deleteTeamAutomation(id) {
+    return request(`/team/automations/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async saveTeamTemplate(taskId, name) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/template`, { method: 'POST', body: JSON.stringify({ name }) })
+  },
+  async deleteTeamTemplate(id) {
+    return request(`/team/templates/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async useTeamTemplate(listId, data) {
+    return request(`/team/lists/${encodeURIComponent(listId)}/from-template`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async addTeamWait(taskId, otherId) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/waits`, { method: 'POST', body: JSON.stringify({ task_id: otherId }) })
+  },
+  async removeTeamWait(taskId, otherId) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/waits/${encodeURIComponent(otherId)}`, { method: 'DELETE' })
+  },
   async createTeamKind(name) {
     return request('/team/kinds', { method: 'POST', body: JSON.stringify({ name }) })
   },

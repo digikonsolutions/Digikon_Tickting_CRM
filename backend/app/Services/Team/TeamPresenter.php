@@ -4,12 +4,16 @@ namespace App\Services\Team;
 
 use App\Enums\Role;
 use App\Models\Attachment;
+use App\Models\TeamAutomation;
+use App\Models\TeamField;
 use App\Models\TeamChecklistItem;
 use App\Models\TeamComment;
 use App\Models\TeamList;
 use App\Models\TeamSpace;
+use App\Models\TeamStatus;
 use App\Models\TeamTask;
 use App\Models\TeamTaskEvent;
+use App\Models\TeamTemplate;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Services\TimeTracker;
@@ -18,7 +22,10 @@ use App\Services\TimeTracker;
 class TeamPresenter
 {
     /** What a task row needs loaded. */
-    public const ROW = ['assignees', 'kind', 'tags', 'checklist', 'timeEntries', 'subtasks.assignees', 'subtasks.kind', 'subtasks.tags', 'subtasks.checklist', 'subtasks.timeEntries', 'subtasks.subtasks'];
+    public const ROW = [
+        'assignees', 'kind', 'tags', 'checklist', 'timeEntries', 'step', 'fieldValues', 'waitsFor',
+        'subtasks.assignees', 'subtasks.kind', 'subtasks.tags', 'subtasks.checklist', 'subtasks.timeEntries', 'subtasks.step', 'subtasks.fieldValues', 'subtasks.waitsFor', 'subtasks.subtasks',
+    ];
 
     public function __construct(private TeamAccess $access, private TimeTracker $time) {}
 
@@ -40,7 +47,21 @@ class TeamPresenter
                 'create_list' => $this->access->leads($standing) && $space->archived_at === null,
                 'assign_others' => $this->access->leads($standing),
                 'export' => $this->access->leads($standing),
+                'setup' => $this->access->leads($standing) && $space->archived_at === null,
             ],
+        ];
+    }
+
+    /** The space's own steps, fields, templates and rules. @return array<string, mixed> */
+    public function setup(TeamSpace $space): array
+    {
+        $of = fn (string $model) => $model::query()->where('team_space_id', $space->id)->orderBy('id')->get();
+
+        return [
+            'statuses' => $of(TeamStatus::class)->map(fn (TeamStatus $s): array => $s->only(['id', 'name', 'base']))->all(),
+            'fields' => $of(TeamField::class)->map(fn (TeamField $f): array => [...$f->only(['id', 'name', 'type']), 'options' => $f->options ?? []])->all(),
+            'templates' => $of(TeamTemplate::class)->map(fn (TeamTemplate $t): array => $t->only(['id', 'name']))->all(),
+            'automations' => $of(TeamAutomation::class)->map(fn (TeamAutomation $a): array => $a->only(['id', 'trigger', 'action', 'action_value']))->all(),
         ];
     }
 
@@ -64,6 +85,10 @@ class TeamPresenter
             'parent_id' => $task->parent_id,
             'title' => $task->title,
             'status' => $task->status,
+            'step' => $task->step ? ['id' => $task->step->id, 'name' => $task->step->name] : null,
+            'fields' => (object) $task->fieldValues->pluck('value', 'team_field_id')->all(),
+            'waits_for_ids' => $task->waitsFor->pluck('id')->all(),
+            'waiting_on' => $task->waitsFor->where('status', '!=', 'done')->count(),
             'priority' => $task->priority,
             'kind' => $task->kind ? ['id' => $task->kind->id, 'name' => $task->kind->name] : null,
             'start_date' => $task->start_date?->toDateString(),
@@ -101,6 +126,8 @@ class TeamPresenter
         return [
             ...$this->task($viewer, $task, $standing),
             'description' => $task->description,
+            'waits_for' => $task->waitsFor->map(fn (TeamTask $other): array => $other->only(['id', 'title', 'status']))->all(),
+            'holds' => $task->holds()->get()->map(fn (TeamTask $other): array => $other->only(['id', 'title', 'status']))->all(),
             'space_id' => $task->list->team_space_id,
             'list' => $this->list($task->list),
             'parent' => $task->parent ? ['id' => $task->parent->id, 'title' => $task->parent->title] : null,
