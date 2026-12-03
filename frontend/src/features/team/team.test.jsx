@@ -53,6 +53,9 @@ vi.mock('../../components/ui', async (original) => ({ ...(await original()), use
 
 const { TeamSpacePage } = await import('./pages/TeamSpacePage')
 const { TeamDashboardPage } = await import('./pages/TeamDashboardPage')
+const { TeamMyWorkPage } = await import('./pages/TeamMyWorkPage')
+const { TeamPeoplePage } = await import('./pages/TeamPeoplePage')
+const { TeamHoursPage } = await import('./pages/TeamHoursPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { SpaceModal } = await import('./components/SpaceModal')
 const { MoveTask } = await import('./components/TaskPlanning')
@@ -181,7 +184,7 @@ describe('the team dashboard', () => {
 
   it('lets a member quick add for themselves and start a timer in one click, without the team parts', async () => {
     const user = userEvent.setup()
-    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    render(<MemoryRouter><TeamMyWorkPage /></MemoryRouter>)
     await user.type(await screen.findByLabelText('New task'), 'Write the brief')
     await user.click(screen.getByRole('button', { name: 'Add task' }))
     expect(api.createTeamTask).toHaveBeenCalledWith(5, { title: 'Write the brief', assignee_ids: [2] })
@@ -198,7 +201,7 @@ describe('the team dashboard', () => {
     api.getTeamDashboard.mockResolvedValueOnce(dashboard({
       my_tasks: { overdue: [], today: [row({ space: { id: 3, name: 'Web', steps }, list_name: 'Company website' })], week: [], later: [], none: [] },
     }))
-    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    render(<MemoryRouter><TeamMyWorkPage /></MemoryRouter>)
     await user.selectOptions(await screen.findByLabelText('Status of Fix the checkout page'), 'in_progress:7')
     expect(api.updateTeamTask).toHaveBeenCalledWith(10, { team_status_id: 7 })
   })
@@ -271,6 +274,38 @@ describe('the team dashboard', () => {
     expect(await screen.findByLabelText('Team summary')).toBeInTheDocument()
     expect(screen.queryByText('My tasks')).not.toBeInTheDocument()
     expect(screen.queryByText('Nothing waiting for you')).not.toBeInTheDocument()
+  })
+})
+
+describe('the team sections', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows a member the sections without People, and the overview preview of their work', async () => {
+    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    expect(await screen.findByText('Up next for you')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Fix the checkout page' })).toHaveAttribute('href', '/team/spaces/3?task=10')
+    const nav = screen.getByRole('navigation', { name: 'Team sections' })
+    for (const name of ['Overview', 'My work', 'Spaces', 'Hours']) expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'People' })).not.toBeInTheDocument()
+  })
+
+  it('shows a lead the workload per person on the People page and the hours by person on Hours', async () => {
+    const lead = { sees_team: true, summary: { open: 1, blocked: 0, overdue: 0, due_today: 0, timing_now: 0 }, attention: { blocked: [], overdue: [] }, spaces_without_lead: [], workload: [{ user: { id: 4, name: 'Mia Mate' }, open_tasks: 3, estimated_hours: 5, unestimated: 1 }] }
+    api.getTeamDashboard.mockResolvedValue(dashboard({ ...lead, hours: { key: 'week', from: '2026-11-30', to: '2026-12-06', total_minutes: 120, people: [{ user: { id: 4, name: 'Mia Mate' }, minutes: 120 }], lists: [] } }))
+    const view = render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: 'Mia Mate' })).toHaveAttribute('href', '/team/people/4')
+    expect(screen.getByText('5 h (1 without an estimate)')).toBeInTheDocument()
+    view.unmount()
+    render(<MemoryRouter><TeamHoursPage /></MemoryRouter>)
+    expect(await screen.findByText('By person')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mia Mate' })).toBeInTheDocument()
+    api.getTeamDashboard.mockImplementation(async () => dashboard())
+  })
+
+  it('tells a member the People page is for team leads', async () => {
+    api.getTeamDashboard.mockImplementation(async () => dashboard())
+    render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)
+    expect(await screen.findByText('Only for team leads')).toBeInTheDocument()
   })
 })
 

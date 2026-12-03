@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Badge, Button, Card, EmptyState, PageHeader, Skeleton, useToast } from '../../../components/ui'
+import { Avatar, Badge, Button, Card, EmptyState, Skeleton, useToast } from '../../../components/ui'
+import { TeamHeader } from '../components/TeamHeader'
 import { KindsModal } from '../components/KindsModal'
 import { SpaceModal } from '../components/SpaceModal'
 import { STANDINGS } from '../teamTasks'
@@ -21,7 +22,7 @@ export function TeamSpacesPage() {
 
   return (
     <section className="team-page">
-      <PageHeader
+      <TeamHeader
         title="Spaces"
         subtitle="The team's own work. Agencies and their clients never see it."
         action={canManage && (
@@ -40,12 +41,23 @@ export function TeamSpacesPage() {
         {spaces.map((space) => {
           const leads = space.members.filter((person) => person.is_lead).map((person) => person.name)
           return (
-            <Card key={space.id} title={<Link to={`/team/spaces/${space.id}`}>{space.name}</Link>}>
-              {space.description && <p>{space.description}</p>}
-              <p className="team-meta">
-                {space.open_tasks} open {space.open_tasks === 1 ? 'task' : 'tasks'} · {space.members.length} {space.members.length === 1 ? 'member' : 'members'}
-              </p>
-              <p className="team-meta">{leads.length > 0 ? `Team lead: ${leads.join(', ')}` : <Badge variant="warning">No team lead yet</Badge>}</p>
+            <Card key={space.id} className="team-space-card" header={(
+              <div className="team-space-head">
+                <span className="team-space-tile" aria-hidden="true">{space.name.slice(0, 1).toUpperCase()}</span>
+                <div>
+                  <h2><Link to={`/team/spaces/${space.id}`}>{space.name}</Link></h2>
+                  {space.description && <p className="team-meta">{space.description}</p>}
+                </div>
+              </div>
+            )}>
+              <dl className="team-space-stats">
+                <div><dt>Open tasks</dt><dd>{space.open_tasks}</dd></div>
+                <div><dt>Members</dt><dd>{space.members.length}</dd></div>
+              </dl>
+              <div className="team-space-people">
+                <span className="team-avatars">{space.members.slice(0, 5).map((person) => <Avatar key={person.id} name={person.name} size="sm" />)}</span>
+                {leads.length > 0 ? <span className="team-meta">Led by {leads.join(', ')}</span> : <Badge variant="warning">No team lead yet</Badge>}
+              </div>
               <div className="team-actions">
                 <Link className="ui-button ui-button-secondary ui-button-sm" to={`/team/spaces/${space.id}`} aria-label={`Open ${space.name}`}>Open</Link>
                 {space.archived ? <Badge>Archived</Badge> : !canManage && <Badge variant="info">{STANDINGS[space.standing]}</Badge>}
