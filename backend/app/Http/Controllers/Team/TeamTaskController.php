@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Controllers\Team;
+
+use App\Http\Controllers\Controller;
+use App\Models\TeamList;
+use App\Models\TeamTask;
+use App\Services\Team\TeamAccess;
+use App\Services\Team\TeamPresenter;
+use App\Services\Team\TeamTasks;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class TeamTaskController extends Controller
+{
+    public function __construct(private TeamAccess $access, private TeamTasks $tasks, private TeamPresenter $presenter) {}
+
+    public function store(Request $request, TeamList $list): JsonResponse
+    {
+        $standing = $this->access->enterList($request->user(), $list);
+        $this->access->requireOpen($list);
+        $data = $request->validate([...$this->rules(), 'title' => ['required', 'string', 'max:160'], 'parent_id' => ['nullable', 'integer']]);
+
+        $parent = null;
+        if (! empty($data['parent_id'])) {
+            $parent = TeamTask::query()->where('team_list_id', $list->id)->find($data['parent_id']);
+            abort_if($parent === null, 404);
+            abort_if($parent->parent_id !== null, 422, 'A subtask cannot have subtasks of its own.');
+        }
+
+        $task = $this->tasks->create($request->user(), $list, $standing, $data, $parent);
+
+        return response()->json(['task' => $this->presenter->detail($request->user(), $task, $standing)], 201);
+    }
+
+    public function show(Request $request, TeamTask $task): JsonResponse
+    {
+        $standing = $this->access->enterTask($request->user(), $task);
+
+        return response()->json(['task' => $this->presenter->detail($request->user(), $task, $standing)]);
+    }
+
+    public function update(Request $request, TeamTask $task): JsonResponse
+    {
+        $standing = $this->access->enterTask($request->user(), $task);
+        $this->access->requireOpen($task->list);
+        $data = $request->validate([...$this->rules(), 'title' => ['sometimes', 'required', 'string', 'max:160'], 'team_list_id' => ['sometimes', 'required', 'integer']]);
+        $task = $this->tasks->update($request->user(), $task, $standing, $data);
+
+        return response()->json(['task' => $this->presenter->detail($request->user(), $task, $standing)]);
+    }
+
+    public function destroy(Request $request, TeamTask $task): JsonResponse
+    {
+        $standing = $this->access->enterTask($request->user(), $task);
+        $this->access->requireOpen($task->list);
+        $task->load('subtasks');
+        abort_unless($this->access->canDelete($request->user(), $task, $standing), 403, 'You can delete only tasks you created.');
+
+        DB::transaction(function () use ($request, $task): void {
+            $task->parent?->events()->create(['user_id' => $request->user()->id, 'action' => 'subtask_deleted', 'changes' => [['field' => 'Subtask', 'from' => $task->title]]]);
+            $task->delete();
+        });
+
+        return response()->json(['deleted' => true]);
+    }
+
+    /** @return array<string, mixed> */
+    private function rules(): array
+    {
+        return [
+            'description' => ['sometimes', 'nullable', 'string', 'max:10000'],
+            'team_kind_id' => ['sometimes', 'nullable', 'integer', Rule::exists('team_kinds', 'id')],
+            'status' => ['sometimes', 'required', Rule::in(array_keys(TeamTask::STATUSES))],
+            'priority' => ['sometimes', 'nullable', Rule::in(array_keys(TeamTask::PRIORITIES))],
+            'start_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'estimate_hours' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999'],
+            'blocked_reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'assignee_ids' => ['sometimes', 'array', 'max:50'],
+            'assignee_ids.*' => ['integer'],
+        ];
+    }
+}

@@ -1621,6 +1621,51 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { person: { id: userId, capabilities } }
     return request(`/staff/people/${encodeURIComponent(userId)}/capabilities`, { method: 'PATCH', body: JSON.stringify({ capabilities }) })
   },
+  // Team tasks: the internal team's own spaces, lists and tasks.
+  async getTeamSpaces() {
+    if (AUTH_MODE === 'mock') return { spaces: [], can_manage: false, kinds: [] }
+    return request('/team')
+  },
+  async getTeamPeople() {
+    if (AUTH_MODE === 'mock') return { people: [] }
+    return request('/team/people')
+  },
+  async createTeamSpace(space) {
+    return request('/team/spaces', { method: 'POST', body: JSON.stringify(space) })
+  },
+  async updateTeamSpace(id, changes) {
+    return request(`/team/spaces/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async getTeamSpace(id) {
+    return request(`/team/spaces/${encodeURIComponent(id)}`)
+  },
+  async createTeamList(spaceId, name) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`, { method: 'POST', body: JSON.stringify({ name }) })
+  },
+  async updateTeamList(id, changes) {
+    return request(`/team/lists/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async createTeamTask(listId, task) {
+    return request(`/team/lists/${encodeURIComponent(listId)}/tasks`, { method: 'POST', body: JSON.stringify(task) })
+  },
+  async getTeamTask(id) {
+    return request(`/team/tasks/${encodeURIComponent(id)}`)
+  },
+  async updateTeamTask(id, changes) {
+    return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async deleteTeamTask(id) {
+    return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async createTeamKind(name) {
+    return request('/team/kinds', { method: 'POST', body: JSON.stringify({ name }) })
+  },
+  async updateTeamKind(id, name) {
+    return request(`/team/kinds/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+  },
+  async deleteTeamKind(id) {
+    return request(`/team/kinds/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
   async listStaffPeople() {
     if (AUTH_MODE === 'mock') return { people: [] }
     return request('/staff/people')

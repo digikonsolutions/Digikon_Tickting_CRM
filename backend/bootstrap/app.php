@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureActiveAgency;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\EnsureTeamMember;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureRole::class,
             'agency.active' => EnsureActiveAgency::class,
+            'team' => EnsureTeamMember::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

@@ -73,6 +73,7 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard', section: 'Overview' },
     { to: '/admin/projects', label: 'All projects', icon: 'briefcase', section: 'Projects' },
     { to: '/admin/tickets', label: 'All tickets', icon: 'ticket', section: 'Projects' },
+    { to: '/team', label: 'Team tasks', icon: 'check', section: 'Team' },
     { to: '/admin/employees', label: 'Employees', icon: 'user', section: 'People' },
     { to: '/admin/agencies', label: 'Agencies', icon: 'building', section: 'People' },
     { to: '/admin/agency-health', label: 'Agency health', icon: 'chart', section: 'People' },
@@ -105,6 +106,7 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/my-work', label: 'Home', icon: 'dashboard', section: 'My day', end: true },
     { to: '/my-work/attendance', label: 'Attendance', icon: 'check', section: 'My day' },
     { to: '/my-work/help', label: 'Requests', icon: 'inbox', section: 'My day' },
+    { to: '/team', label: 'Team tasks', icon: 'check', section: 'My work' },
     { to: '/my-work/tickets', label: 'Tickets', icon: 'ticket', section: 'My work' },
     { to: '/my-work/projects', label: 'Projects', icon: 'briefcase', section: 'My work' },
     { to: '/staff/tickets', label: 'My support tickets', icon: 'inbox', section: 'My work' },
@@ -129,6 +131,7 @@ const SIDEBAR_ITEMS = Object.freeze({
 
 // Detail pages show "Parent / Page" in the header; the parent is a link back to the list.
 const BREADCRUMB_PARENTS = [
+  [/^\/team\/spaces\/\d+$/, { label: 'Team tasks', to: '/team' }],
   [/^\/agency\/projects\/\d+$/, { label: 'Projects', to: '/agency/projects' }],
   [/^\/agency\/support\/[A-Za-z]+-\d+$/, { label: 'Support', to: '/agency/support' }],
   [/^\/staff\/tickets\/[A-Za-z]+-\d+$/, { label: 'Support queue', to: '/staff/tickets' }],
@@ -216,10 +219,13 @@ export function AppLayout() {
       ? 'New project'
       : /^\/(agency\/support|staff\/tickets)\/[A-Za-z]+-\d+$/.test(location.pathname)
       ? 'Ticket'
+      : /^\/team\/spaces\/\d+$/.test(location.pathname)
+      ? 'Space'
       : location.pathname.startsWith('/admin/projects/') || location.pathname.startsWith('/agency/projects/') || location.pathname.startsWith('/my-work/projects/')
       ? 'Project details'
       : ({
       '/profile': 'My profile',
+      '/team': 'Team tasks',
       '/notifications': 'Notifications',
       '/settings/notifications': 'Notification settings',
       '/admin/users': 'Employees',

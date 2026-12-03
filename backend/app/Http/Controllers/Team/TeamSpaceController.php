@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Http\Controllers\Team;
+
+use App\Enums\Role;
+use App\Http\Controllers\Controller;
+use App\Models\TeamKind;
+use App\Models\TeamList;
+use App\Models\TeamSpace;
+use App\Models\TeamTask;
+use App\Models\User;
+use App\Services\Team\TeamAccess;
+use App\Services\Team\TeamPresenter;
+use App\Services\Team\TeamTasks;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+/** Spaces with their members and leads, the lists inside them, and the admin's kinds of work. */
+class TeamSpaceController extends Controller
+{
+    public function __construct(private TeamAccess $access, private TeamPresenter $presenter) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $spaces = $this->access->visibleSpaces($user)->with('members')->get();
+        $open = TeamTask::query()
+            ->join('team_lists', 'team_lists.id', '=', 'team_tasks.team_list_id')
+            ->whereNull('team_lists.archived_at')->whereNull('team_tasks.parent_id')->where('team_tasks.status', '!=', 'done')
+            ->groupBy('team_lists.team_space_id')
+            ->pluck(DB::raw('count(*)'), 'team_lists.team_space_id');
+
+        return response()->json([
+            'spaces' => $spaces->map(fn (TeamSpace $space): array => [
+                ...$this->presenter->space($space, $this->access->standing($user, $space)),
+                'open_tasks' => (int) ($open[$space->id] ?? 0),
+            ])->all(),
+            'can_manage' => $this->access->isAdmin($user),
+            'kinds' => $this->kinds(),
+        ]);
+    }
+
+    /** Everyone who can be put into a space. */
+    public function people(Request $request): JsonResponse
+    {
+        $this->requireAdmin($request);
+
+        return response()->json([
+            'people' => $this->eligible()->orderBy('name')->get()->map(fn (User $person): array => [
+                'id' => $person->id, 'name' => $person->name, 'role' => $person->role->value,
+            ])->all(),
+        ]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $this->requireAdmin($request);
+        $data = $request->validate(['name' => ['required', 'string', 'max:80', Rule::unique('team_spaces', 'name')], ...$this->spaceRules()]);
+
+        $space = DB::transaction(function () use ($request, $data): TeamSpace {
+            $space = TeamSpace::create(['name' => $data['name'], 'description' => $data['description'] ?? null, 'created_by_id' => $request->user()->id]);
+            $this->setMembers($request->user(), $space, $data['members'] ?? []);
+
+            return $space;
+        });
+
+        return response()->json(['space' => $this->presenter->space($space->load('members'), 'admin')], 201);
+    }
+
+    public function update(Request $request, TeamSpace $space): JsonResponse
+    {
+        $this->requireAdmin($request);
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:80', Rule::unique('team_spaces', 'name')->ignore($space->id)],
+            'archived' => ['sometimes', 'boolean'],
+            ...$this->spaceRules(),
+        ]);
+
+        DB::transaction(function () use ($request, $space, $data): void {
+            $space->fill(collect($data)->only(['name', 'description'])->all());
+            if (array_key_exists('archived', $data)) {
+                $space->archived_at = $data['archived'] ? ($space->archived_at ?? now()) : null;
+            }
+            $space->save();
+            if (array_key_exists('members', $data)) {
+                $this->setMembers($request->user(), $space, $data['members'] ?? []);
+            }
+        });
+
+        return response()->json(['space' => $this->presenter->space($space->load('members'), 'admin')]);
+    }
+
+    /** One space with its lists and tasks. */
+    public function show(Request $request, TeamSpace $space): JsonResponse
+    {
+        $user = $request->user();
+        $standing = $this->access->enterSpace($user, $space);
+        $lists = $space->lists()->when($standing !== 'admin', fn ($q) => $q->whereNull('archived_at'))->get();
+        $tasks = TeamTask::query()
+            ->whereIn('team_list_id', $lists->whereNull('archived_at')->pluck('id'))
+            ->whereNull('parent_id')
+            ->with(['assignees', 'kind', 'subtasks.assignees', 'subtasks.kind', 'subtasks.subtasks'])
+            ->orderByDesc('id')->get();
+
+        return response()->json([
+            'space' => $this->presenter->space($space->load('members'), $standing),
+            'lists' => $lists->map(fn (TeamList $list): array => $this->presenter->list($list))->all(),
+            'tasks' => $tasks->map(fn (TeamTask $task): array => [
+                ...$this->presenter->task($user, $task, $standing),
+                'subtasks' => $task->subtasks->map(fn (TeamTask $sub): array => $this->presenter->task($user, $sub, $standing))->all(),
+            ])->all(),
+            'kinds' => $this->kinds(),
+        ]);
+    }
+
+    public function storeList(Request $request, TeamSpace $space): JsonResponse
+    {
+        $standing = $this->access->enterSpace($request->user(), $space);
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the administrator can create lists.');
+        abort_if($space->archived_at !== null, 422, 'This is archived. Restore it before changing it.');
+        $data = $request->validate(['name' => ['required', 'string', 'max:120', Rule::unique('team_lists', 'name')->where('team_space_id', $space->id)]]);
+        $list = $space->lists()->create(['name' => $data['name'], 'created_by_id' => $request->user()->id]);
+
+        return response()->json(['list' => $this->presenter->list($list)], 201);
+    }
+
+    public function updateList(Request $request, TeamList $list): JsonResponse
+    {
+        $standing = $this->access->enterList($request->user(), $list);
+        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the administrator can change lists.');
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120', Rule::unique('team_lists', 'name')->where('team_space_id', $list->team_space_id)->ignore($list->id)],
+            'archived' => ['sometimes', 'boolean'],
+        ]);
+        if (array_key_exists('archived', $data)) {
+            abort_unless($standing === 'admin', 403, 'Only the administrator can archive or restore a list.');
+            $list->archived_at = $data['archived'] ? ($list->archived_at ?? now()) : null;
+        }
+        $list->fill(collect($data)->only('name')->all())->save();
+
+        return response()->json(['list' => $this->presenter->list($list)]);
+    }
+
+    public function storeKind(Request $request): JsonResponse
+    {
+        $this->requireAdmin($request);
+        $data = $request->validate(['name' => ['required', 'string', 'max:40', Rule::unique('team_kinds', 'name')]]);
+        TeamKind::create($data);
+
+        return response()->json(['kinds' => $this->kinds()], 201);
+    }
+
+    public function updateKind(Request $request, TeamKind $kind): JsonResponse
+    {
+        $this->requireAdmin($request);
+        $data = $request->validate(['name' => ['required', 'string', 'max:40', Rule::unique('team_kinds', 'name')->ignore($kind->id)]]);
+        $kind->update($data);
+
+        return response()->json(['kinds' => $this->kinds()]);
+    }
+
+    /** Tasks that carried the label simply lose it. */
+    public function destroyKind(Request $request, TeamKind $kind): JsonResponse
+    {
+        $this->requireAdmin($request);
+        $kind->delete();
+
+        return response()->json(['kinds' => $this->kinds()]);
+    }
+
+    private function requireAdmin(Request $request): void
+    {
+        abort_unless($this->access->isAdmin($request->user()), 403, 'Only the administrator can do this.');
+    }
+
+    private function eligible()
+    {
+        return User::query()->whereIn('role', [Role::Admin->value, Role::Employee->value])->where('is_active', true);
+    }
+
+    /** @return array<string, mixed> */
+    private function spaceRules(): array
+    {
+        return [
+            'description' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'members' => ['sometimes', 'nullable', 'array', 'max:200'],
+            'members.*.user_id' => ['required', 'integer', 'distinct'],
+            'members.*.is_lead' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    /** Replaces the membership of a space. Internal people only; a deactivated member may stay but cannot be newly added. @param list<array{user_id: int, is_lead?: bool}> $members */
+    private function setMembers(User $actor, TeamSpace $space, array $members): void
+    {
+        $current = $space->members()->pluck('users.id')->all();
+        $wanted = collect($members)->mapWithKeys(fn (array $row): array => [(int) $row['user_id'] => ['is_lead' => (bool) ($row['is_lead'] ?? false)]])->all();
+        $added = array_values(array_diff(array_keys($wanted), $current));
+        if ($added !== [] && $this->eligible()->whereIn('id', $added)->count() !== count($added)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['members' => 'Only active employees and administrators can be members.']);
+        }
+
+        $space->members()->sync($wanted);
+        app(TeamTasks::class)->release($actor, $space->id, array_values(array_diff($current, array_keys($wanted))));
+    }
+
+    /** @return list<array{id: int, name: string}> */
+    private function kinds(): array
+    {
+        return TeamKind::query()->orderBy('id')->get()->map(fn (TeamKind $kind): array => ['id' => $kind->id, 'name' => $kind->name])->all();
+    }
+}

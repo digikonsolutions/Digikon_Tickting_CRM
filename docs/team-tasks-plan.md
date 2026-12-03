@@ -1,10 +1,12 @@
 # Plan: Team tasks, a separate module for the internal team
 
-Status: defined, nothing built. Written 3 December 2026.
+Status: Stage A built (spaces, team leads, lists, tasks, subtasks, history, notifications); Stages B to F not built. Written 3 December 2026; team lead role, employee parity and snapshots added the same day.
+
+Choices made while building Stage A: the three starting spaces and the kinds of work are created by the migration; leads create and rename lists, only the admin archives or restores them; a person removed from a space comes off its tasks.
 
 ## 1. Goal
 
-One place where Digikon's own team plans, assigns and tracks work, in the style of ClickUp, kept apart from agency projects and tickets.
+One place where Digikon's own team plans, assigns and tracks work, in the style of ClickUp, kept apart from agency projects and tickets. The work can be of any kind (web, ads, design, content, operations); nothing in it is specific to GoHighLevel.
 
 | | Agency side | Team tasks (new) |
 |---|---|---|
@@ -28,43 +30,62 @@ One place where Digikon's own team plans, assigns and tracks work, in the style 
 |---|---|
 | Title | Required, up to 160 characters |
 | Description | Optional |
+| Kind of work | Optional label the admin can edit: Web, Ads, Design, Content, Operations, Other |
 | Assignees | None, one or several; only members of the space |
 | Status | To do, In progress, In review, Blocked, Done. New tasks start at To do |
 | Priority | Low, Normal, High, Urgent. Normal if not chosen |
 | Start date, due date | Optional; due is never before start |
 | Estimate | Optional, in hours |
+| Progress | From subtasks done; without subtasks, from the status |
 | Blocked reason | Required when the status is Blocked |
 | History | Who changed what and when, kept automatically |
 
-A task moved to Done stops any timer running on it. A task with open subtasks can be finished, after a warning.
+No GoHighLevel fields, briefs or service questions appear on a task. A task moved to Done stops any timer running on it. A task with open subtasks can be finished, after a warning.
 
-## 4. Who can do what
+## 4. Team members and roles
 
-| Action | Admin | Employee who is a member | Other employee |
+**An internal team member is the same Employee as an agency employee.** Everything they have today stays the same: sign-in, check-in and attendance, leave and requests, timer and timesheet, browser extension, work snapshots, performance, pay and documents, announcements, feedback and private reports. One person can hold agency work and team tasks at once, with one account, one timer and one week.
+
+**Team lead** is a role the admin gives a person for one or more spaces. The person keeps their normal employee account, so nothing about their own work changes; they also get the team lead dashboard for those spaces.
+
+| Action | Admin | Team lead of the space | Employee in the space | Others |
+|---|---|---|---|---|
+| Create or archive a space; choose members and leads | Yes | No | No | No |
+| See the space and its tasks | All | Yes | Yes | No |
+| Create lists | Yes | Yes | No | No |
+| Create and edit tasks | Yes | Yes | Yes | No |
+| Assign tasks to others | Yes | Yes | Only to themselves | No |
+| Change status | Yes | Yes | Tasks assigned to them or created by them | No |
+| Delete a task with no time on it | Yes | Yes | Only their own creation | No |
+| See members' progress and hours on the space's tasks | Yes | Yes | Own only | No |
+| See snapshots and browser activity | Yes | No | No | No |
+| Log time on a task | If an employee and assigned | If assigned | If assigned | No |
+
+A team lead cannot see snapshots, browser activity, pay, documents, private reports, attendance records, other spaces or any agency work through this role. Agency and client accounts get "not found" on every Team tasks address.
+
+## 5. Dashboards and screens
+
+Team tasks is a separate area with its own menu entry. The current employee home stays as it is. What it shows depends on the person.
+
+| Part | Employee | Team lead | Admin |
 |---|---|---|---|
-| Create, rename, archive a space; choose members | Yes | No | No |
-| See the space and its tasks | Yes | Yes | No |
-| Create a list | Yes | Yes | No |
-| Create, edit, assign, move tasks | Yes | Yes | No |
-| Log time on a task | Only if an employee | When assigned to it | No |
-| Delete a task | Yes | Only one they created, with no time on it | No |
-| Archive a list | Yes | No | No |
-
-Archiving hides; nothing with logged time is ever erased. No new login role. Agency and client accounts get "not found" on every Team tasks address.
-
-## 5. Screens
+| Running timer, own hours today and this week | Yes | Yes | If an employee |
+| My tasks: Overdue, Today, This week, Later, No date | Yes | Yes | Yes |
+| Quick add | Yes | Yes | Yes |
+| Who is working on what now | No | Own spaces | All |
+| Progress per list: done, open, blocked, overdue | Own lists, counts only | Own spaces | All |
+| Hours per person and per list, by day, week or month, against estimates | Own | Own spaces | All, with export |
+| Workload: open tasks and estimated hours per person | No | Own spaces | All |
+| Snapshots and activity per person | No | No | All |
 
 | Screen | Contents |
 |---|---|
-| Dashboard (`/team`) | Running timer, hours today and this week, quick add, My tasks grouped Overdue / Today / This week / Later / No date, your lists with open counts, newly assigned to you |
-| List (`/team/lists/…`) | Table of tasks with filters for status, assignee, priority and due date; add a task in place |
-| Task | Opens as a side panel: all fields, subtasks, time, history; later comments, files, checklist |
-| Spaces (admin) | Create spaces, choose members |
-| Board (Stage B) | One column per status, drag or use a menu |
-| Calendar (Stage C) | Tasks on their due dates |
-| Team view (Stage C, admin) | Who is working on what now, overdue tasks, workload per person |
-
-Navigation: a "Team tasks" entry for admins and employees. The current employee home stays as it is.
+| Dashboard (`/team`) | The parts above |
+| List | Table of tasks with filters for status, assignee, priority, kind and due date; add a task in place |
+| Task | Side panel: all fields, subtasks, time, progress, history; later comments, files, checklist |
+| Person (lead, admin) | One member's tasks and hours for a chosen day or week; snapshots for the admin only |
+| Spaces (admin) | Create spaces, choose members and leads |
+| Board, Calendar (later stages) | Columns by status; tasks on due dates |
 
 Ease rules: one main action per row; starting a timer or changing a status takes one click; plain words; works on a phone and with the keyboard.
 
@@ -77,93 +98,97 @@ Hours tracking stays as it is.
 - Task time appears in the same weekly timesheet and attendance totals.
 - Task time never uses a client's plan hours, and a plan ending never stops a task timer.
 
-## 7. Notifications
+## 7. Snapshots and activity on team tasks
+
+**Only the admin sees snapshots and browser activity.** Team leads and other employees never do.
+
+The existing extension and rules are used: consent first, working hours for snapshots, the same retention, and every admin view is logged.
+
+- Browser activity and snapshots are linked to a team task while its timer is running.
+- Agencies never see records linked to a team task, even from their own dedicated employee.
+- No new viewer is added. Before this goes live, check that the monitoring notice's description of when recording happens also covers team tasks.
+
+## 8. Notifications
 
 | When | Who is told |
 |---|---|
 | Assigned to a task | The new assignee |
-| Mentioned in a comment (Stage B) | The person mentioned |
-| Task set to Blocked | The task's creator |
-| Due today or overdue | The assignees, once a day in one summary |
+| Task set to Blocked | The task's creator and the space's leads |
+| Task moved to In review | The space's leads |
+| Mentioned in a comment (later stage) | The person mentioned |
+| Due today or overdue | The assignees and leads, once a day in one summary |
 
 Nobody is notified about their own action.
 
-## 8. How it is built
+## 9. How it is built
 
-- New tables: `team_spaces`, `team_space_members`, `team_lists`, `team_tasks`, `team_task_assignees`, `team_task_events`. Tickets and projects are not reused.
-- `time_entries` gets one new optional column, `team_task_id`, so there stays a single timer and a single timesheet.
+- New tables: `team_spaces`, `team_space_members` (with a lead flag), `team_lists`, `team_tasks`, `team_task_assignees`, `team_task_events`. Tickets and projects are not reused.
+- `time_entries`, browser history and snapshots each get one new optional column, `team_task_id`, so there stays a single timer, timesheet and extension.
 - Plan hours already ignore time that has no project and no ticket; a test will guard this.
-- Server routes under `/api/team`, for admin and employee only. Space membership is checked on every request.
-- Screens under `frontend/src/features/team`.
+- Agency monitoring queries must exclude team task records; a test will guard this too.
+- Server routes under `/api/team`, for admin and employee only. Membership and lead status are checked on every request. Snapshot and activity routes stay admin only.
+- The unused "Team lead" login role in the code stays unused: lead is a setting on the space membership.
 
-## 9. Stages
+## 10. Stages
 
 Each stage is built, tested and committed on its own. Nothing is pushed or deployed without approval.
 
-### Stage A: Tasks, assigning and time
+### Stage A: Spaces, roles and tasks
+1. Tables and access rules, with tests for all four columns of section 4.
+2. Spaces, members and team leads.
+3. Lists, tasks, subtasks, history, list view and task panel.
+4. Assigned, Blocked and In review notifications.
 
-1. Tables, access rules and their tests.
-2. Spaces and members (admin).
-3. Lists and tasks with all fields in section 3, subtasks, history.
-4. List view with filters, and the task panel.
-5. Timer and manual time on a task; timesheet shows it.
-6. Dashboard with My tasks and quick add.
-7. Assigned and Blocked notifications.
+Done when: an admin creates a space with a lead and two employees, the lead gives them tasks, and a non-member and an agency account cannot open it.
 
-Done when:
-- an admin creates a space and a list and gives a task to two employees;
-- both see it on their dashboard, time it and move it to Done;
-- the time is in their week and in no agency's plan;
-- a non-member and an agency account cannot open it.
+### Stage B: Time and dashboards
+1. Timer and manual time on a task, in the same timesheet.
+2. Employee dashboard with My tasks and quick add.
+3. Lead and admin dashboards: working now, progress, hours against estimates, workload.
 
-### Stage B: Working together
+Done when: a task is timed and finished, its hours show for the employee, lead and admin, and no agency's plan changes.
 
-1. Board view.
-2. Comments with mentions.
-3. Files, using the same safety checks as other uploads.
-4. Checklists and tags.
+### Stage C: Snapshots and activity
+1. Link activity and snapshots to the running task.
+2. Admin view of them per person and per task, with view logging.
+3. Check the monitoring notice wording.
 
-Done when: a task can be discussed, given files and moved on the board.
+Done when: the admin sees snapshots for task time, and a team lead and an agency owner see none of it.
 
-### Stage C: Planning and overview
+### Stage D: Working together
+Board view, comments with mentions, files, checklists, tags.
 
-1. Calendar view.
-2. Admin Team view: working now, overdue, workload.
-3. Progress per list.
-4. Recurring tasks.
-5. Daily due and overdue summary.
+### Stage E: Planning
+Calendar view, recurring tasks, daily due and overdue summary, export.
 
-Done when: the admin can see on one screen who is overloaded and what is late.
+### Stage F: Only if wanted
+Timeline (Gantt) view, dependencies, custom statuses and fields, automations, templates.
 
-### Stage D: Only if wanted
-
-Timeline (Gantt) view, dependencies, custom statuses and fields, automations, list templates, a link from a task to an agency ticket.
-
-## 10. Not included
+## 11. Not included
 
 - Anything agencies or clients can see.
 - Chat, documents or whiteboards.
 - Importing from ClickUp.
 - Pay or cost calculations.
 
-## 11. Effect on the earlier plan
+## 12. Effect on the earlier plan
 
-- Replaces Phase 4 (internal company work) in `service-lines-plan.md`. No pretend agency account is needed.
+- Replaces Phase 4 (internal company work) in `service-lines-plan.md`.
 - Covers several people on one internal task. Phase 5 is only needed if agency projects need that too.
-- Phase 3 (team leads) can later become a lead per space.
+- Replaces Phase 3 for internal work. Leads for agency support queues are still separate and not planned here.
 
-## 12. Rules
+## 13. Rules
 
 - Interface in English; the word is "Employee".
 - Existing projects, tickets and plans keep working as they do now.
 - Tested on the local database first.
 
-## 13. Decisions to confirm
+## 14. Decisions to confirm
 
 | Question | Default if you agree |
 |---|---|
-| Can employees create tasks, or only the admin? | Employees can, in their spaces |
-| Can an employee log time on a task not assigned to them? | No; they assign themselves first |
-| Do agency tickets also appear in Team tasks? | No, they stay separate at first |
-| Must a task have an estimate? | No |
+| Is team lead a role per space on a normal employee account? | Yes |
+| May an employee assign tasks to others? | No, only to themselves |
+| May a team lead approve leave or correct time? | No, that stays with the admin |
+| Should a team lead also assign agency support tickets? | Not in this plan |
 | Which spaces to start with? | Web, Ads, Company |

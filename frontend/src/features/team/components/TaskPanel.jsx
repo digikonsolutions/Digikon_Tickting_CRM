@@ -1,0 +1,208 @@
+import { useCallback, useState } from 'react'
+import { authService } from '../../../auth/authService'
+import { useAsync } from '../../../hooks/useAsync'
+import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
+import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
+import { draftChanges, openSubtasks, PRIORITIES, STATUSES, toDraft } from '../teamTasks'
+
+/** One task: every field, its subtasks and its history. */
+export function TaskPanel({ taskId, space, lists, kinds, userId, onOpen, onClose, onChanged }) {
+  const { data, error, reload } = useAsync(useCallback(() => authService.getTeamTask(taskId), [taskId]))
+  const task = data?.task?.id === taskId ? data.task : null
+
+  return (
+    <Drawer open onClose={onClose} title={task?.parent ? 'Subtask' : 'Task'} width="lg">
+      <ApiErrorMessage error={error} />
+      {!task && !error && <Skeleton />}
+      {task && (
+        <TaskDetail key={task.id} task={task} space={space} lists={lists} kinds={kinds} userId={userId} onOpen={onOpen} onClose={onClose}
+          onChanged={() => { reload(); onChanged() }} />
+      )}
+    </Drawer>
+  )
+}
+
+function TaskDetail({ task, space, lists, kinds, userId, onOpen, onClose, onChanged }) {
+  const { showToast } = useToast()
+  const [saved, setSaved] = useState(() => toDraft(task))
+  const [draft, setDraft] = useState(saved)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState(null)
+  const [isWarning, setWarning] = useState(false)
+  const [isDeleting, setDeleting] = useState(false)
+  const [subtitle, setSubtitle] = useState('')
+
+  const closed = space.archived || task.list.archived
+  const canStatus = !closed && task.permissions.change_status
+  const changes = draftChanges(saved, draft)
+  const isDirty = Object.keys(changes).length > 0
+  const set = (key) => (event) => { setWarning(false); setDraft({ ...draft, [key]: event.target.value }) }
+
+  async function run(action) {
+    setBusy(true)
+    setFailure(null)
+    try {
+      await action()
+    } catch (reason) {
+      setFailure(reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function save(event, confirmed = false) {
+    event?.preventDefault()
+    if (changes.status === 'done' && openSubtasks(task) > 0 && !confirmed) {
+      setWarning(true)
+      return
+    }
+    run(async () => {
+      const result = await authService.updateTeamTask(task.id, changes)
+      const next = toDraft(result.task)
+      setSaved(next)
+      setDraft(next)
+      setWarning(false)
+      showToast('Task saved.')
+      onChanged()
+    })
+  }
+
+  function addSubtask(event) {
+    event.preventDefault()
+    run(async () => {
+      await authService.createTeamTask(task.list_id, { title: subtitle.trim(), parent_id: task.id })
+      setSubtitle('')
+      onChanged()
+    })
+  }
+
+  const finishSubtask = (sub, done) => run(async () => {
+    await authService.updateTeamTask(sub.id, { status: done ? 'done' : 'todo' })
+    onChanged()
+  })
+
+  const remove = () => run(async () => {
+    await authService.deleteTeamTask(task.id)
+    showToast('Task deleted.')
+    onChanged()
+    if (task.parent) onOpen(task.parent.id)
+    else onClose()
+  })
+
+  // A member may only put themselves on or off a task; a lead chooses among all members of the space.
+  const choosable = space.permissions.assign_others ? space.members : space.members.filter((person) => person.id === userId)
+  const others = task.assignees.filter((person) => !choosable.some((member) => member.id === person.id))
+  const toggleAssignee = (id, on) => setDraft({ ...draft, assignee_ids: (on ? [...draft.assignee_ids, id] : draft.assignee_ids.filter((other) => other !== id)).sort((a, b) => a - b) })
+
+  return (
+    <div className="team-panel">
+      {task.parent && <p><button type="button" className="team-link" onClick={() => onOpen(task.parent.id)}>Back to “{task.parent.title}”</button></p>}
+      {closed && <Alert variant="warning">This is archived. Restore it before changing it.</Alert>}
+      <form className="ui-form" onSubmit={save} noValidate>
+        <fieldset className="team-fields" disabled={closed}>
+          <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />
+          <Textarea label="Description" rows={4} maxLength={10000} value={draft.description} onChange={set('description')} />
+          <FieldRow>
+            <Select label="Status" value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'}>
+              {STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </Select>
+            <Select label="Priority" value={draft.priority} onChange={set('priority')}>
+              {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </Select>
+          </FieldRow>
+          {draft.status === 'blocked' && <Input label="Blocked by" required maxLength={500} disabled={!canStatus} value={draft.blocked_reason} onChange={set('blocked_reason')} />}
+          <FieldRow>
+            <Input label="Start date" type="date" value={draft.start_date} onChange={set('start_date')} />
+            <Input label="Due date" type="date" min={draft.start_date || undefined} value={draft.due_date} onChange={set('due_date')} />
+          </FieldRow>
+          <FieldRow>
+            <Select label="Kind of work" value={draft.team_kind_id} onChange={set('team_kind_id')}>
+              <option value="">None</option>
+              {kinds.map((kind) => <option key={kind.id} value={kind.id}>{kind.name}</option>)}
+            </Select>
+            <Input label="Estimate (hours)" type="number" min="0" step="0.25" value={draft.estimate_hours} onChange={set('estimate_hours')} />
+          </FieldRow>
+          {!task.parent && lists.length > 1 && (
+            <Select label="List" value={draft.team_list_id} onChange={set('team_list_id')}>
+              {lists.filter((list) => !list.archived || list.id === task.list_id).map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+            </Select>
+          )}
+          <fieldset className="team-members">
+            <legend>Assigned to</legend>
+            {others.length > 0 && <p className="team-meta">Also: {others.map((person) => person.name).join(', ')}</p>}
+            {choosable.map((person) => (
+              <label key={person.id} className="team-member-row">
+                <input type="checkbox" checked={draft.assignee_ids.includes(person.id)} disabled={!person.is_active && !draft.assignee_ids.includes(person.id)} onChange={(event) => toggleAssignee(person.id, event.target.checked)} />
+                {person.id === userId ? `${person.name} (me)` : person.name}
+              </label>
+            ))}
+            {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This space has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
+          </fieldset>
+        </fieldset>
+        <ApiErrorMessage error={failure} />
+        {isWarning && (
+          <Alert variant="warning" title={`${openSubtasks(task)} ${openSubtasks(task) === 1 ? 'subtask is' : 'subtasks are'} still open`}>
+            <Button type="button" size="sm" loading={busy} onClick={() => save(null, true)}>Finish anyway</Button>
+          </Alert>
+        )}
+        {!closed && <div className="team-actions"><Button type="submit" loading={busy} disabled={!isDirty || !draft.title.trim()}>Save changes</Button></div>}
+      </form>
+
+      <p className="team-meta">Progress: {task.progress}% · Created by {task.created_by ?? 'someone who has left'}</p>
+
+      {!task.parent && (
+        <section>
+          <h3>Subtasks {task.subtasks_total > 0 && `(${task.subtasks_done} of ${task.subtasks_total} done)`}</h3>
+          <ul className="team-subtasks">
+            {task.subtasks.map((sub) => (
+              <li key={sub.id}>
+                <input type="checkbox" aria-label={`${sub.title} is done`} checked={sub.status === 'done'} disabled={closed || busy || !sub.permissions.change_status} onChange={(event) => finishSubtask(sub, event.target.checked)} />
+                <button type="button" className="team-link" onClick={() => onOpen(sub.id)}>{sub.title}</button>
+                <span className="team-meta">{STATUSES.find(([key]) => key === sub.status)?.[1]}{sub.assignees.length > 0 && ` · ${sub.assignees.map((person) => person.name).join(', ')}`}</span>
+              </li>
+            ))}
+          </ul>
+          {!closed && (
+            <form className="team-inline" onSubmit={addSubtask}>
+              <Input aria-label="New subtask" placeholder="Add a subtask" maxLength={160} value={subtitle} onChange={(event) => setSubtitle(event.target.value)} />
+              <Button type="submit" variant="secondary" disabled={busy || !subtitle.trim()}>Add</Button>
+            </form>
+          )}
+        </section>
+      )}
+
+      <section>
+        <h3>History</h3>
+        <ul className="team-history">
+          {task.history.map((event) => (
+            <li key={event.id}>
+              <strong>{event.actor ?? 'Someone'}</strong> {describe(event)} <span className="team-meta"><RelativeTime date={event.at} /></span>
+              {event.action === 'changed' && (
+                <ul>{event.changes.map((change) => <li key={change.field}>{change.field}{'from' in change || 'to' in change ? `: ${change.from ?? 'none'} → ${change.to ?? 'none'}` : ' changed'}</li>)}</ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {!closed && task.permissions.delete && (
+        <div className="team-actions">
+          {isDeleting ? (
+            <>
+              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? This cannot be undone.</span>
+              <Button type="button" variant="danger" size="sm" loading={busy} onClick={remove}>Delete</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(false)}>Keep it</Button>
+            </>
+          ) : <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(true)}>Delete task</Button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function describe(event) {
+  if (event.action === 'created') return 'created the task'
+  if (event.action === 'subtask_added') return `added the subtask “${event.changes[0]?.to}”`
+  if (event.action === 'subtask_deleted') return `deleted the subtask “${event.changes[0]?.from}”`
+  return 'made changes'
+}

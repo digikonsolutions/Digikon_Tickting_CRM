@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** One piece of internal work, or (with a parent) one smaller step of it. */
+class TeamTask extends Model
+{
+    public const STATUSES = ['todo' => 'To do', 'in_progress' => 'In progress', 'in_review' => 'In review', 'blocked' => 'Blocked', 'done' => 'Done'];
+
+    public const PRIORITIES = ['low' => 'Low', 'normal' => 'Normal', 'high' => 'High', 'urgent' => 'Urgent'];
+
+    /** Progress of a task without subtasks. */
+    private const STATUS_PROGRESS = ['todo' => 0, 'in_progress' => 40, 'blocked' => 40, 'in_review' => 80, 'done' => 100];
+
+    protected $fillable = [
+        'team_list_id', 'parent_id', 'title', 'description', 'team_kind_id', 'status', 'priority', 'start_date',
+        'due_date', 'estimate_hours', 'blocked_reason', 'created_by_id', 'completed_at',
+    ];
+
+    protected $attributes = ['status' => 'todo', 'priority' => 'normal'];
+
+    protected function casts(): array
+    {
+        return ['start_date' => 'date:Y-m-d', 'due_date' => 'date:Y-m-d', 'estimate_hours' => 'float', 'completed_at' => 'datetime'];
+    }
+
+    public function list(): BelongsTo
+    {
+        return $this->belongsTo(TeamList::class, 'team_list_id');
+    }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function subtasks(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id')->orderBy('id');
+    }
+
+    public function kind(): BelongsTo
+    {
+        return $this->belongsTo(TeamKind::class, 'team_kind_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_id');
+    }
+
+    public function assignees(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'team_task_assignees')->withTimestamps()->orderBy('name');
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(TeamTaskEvent::class)->orderByDesc('id');
+    }
+
+    /** Percent done: from the subtasks when there are any, otherwise from the status. A finished task is 100. */
+    public function progress(): int
+    {
+        if ($this->status === 'done' || $this->subtasks->isEmpty()) {
+            return self::STATUS_PROGRESS[$this->status] ?? 0;
+        }
+
+        return (int) floor($this->subtasks->where('status', 'done')->count() / $this->subtasks->count() * 100);
+    }
+}

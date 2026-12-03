@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Role;
 use App\Models\NotificationPreference;
 use App\Models\User;
 
@@ -134,6 +135,14 @@ class NotificationPreferences
             'email_default' => false,
             'locked' => false,
         ],
+        'team_task' => [
+            'label' => 'Team tasks',
+            'description' => 'A team task is assigned to you, blocked, or ready for review.',
+            'email_default' => false,
+            'locked' => false,
+            // Internal work: people outside the team never see that this setting exists.
+            'team_only' => true,
+        ],
         'assignment' => [
             'label' => 'Team assignments',
             'description' => 'Employee holds and assignment updates.',
@@ -151,6 +160,9 @@ class NotificationPreferences
 
         $rows = [];
         foreach (self::TYPES as $type => $meta) {
+            if (($meta['team_only'] ?? false) && ! in_array($user->role, [Role::Admin, Role::Employee], true)) {
+                continue;
+            }
             $row = $stored->get($type);
             $rows[] = [
                 'type' => $type,
@@ -177,6 +189,9 @@ class NotificationPreferences
         }
 
         $row = collect($this->forUser($user))->firstWhere('type', $type);
+        if ($row === null) {
+            return [];
+        }
         $channels = [];
         if ($row['in_app']) {
             $channels[] = 'database';
@@ -200,6 +215,9 @@ class NotificationPreferences
             }
             $meta = self::TYPES[$type];
             $current = collect($this->forUser($user))->firstWhere('type', $type);
+            if ($current === null) {
+                continue;
+            }
 
             NotificationPreference::query()->updateOrCreate(
                 ['user_id' => $user->id, 'type' => $type],

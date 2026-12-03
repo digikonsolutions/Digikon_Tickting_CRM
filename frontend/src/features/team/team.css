@@ -1,0 +1,38 @@
+.team-page { display: flex; flex-direction: column; gap: 1rem; }
+.team-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.team-meta { display: block; margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+p.team-meta + p.team-meta { margin-top: .25rem; }
+
+.team-spaces { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.team-spaces .ui-card-body { display: flex; flex-direction: column; gap: .5rem; }
+.team-page .ui-table .ui-select { min-width: 9rem; }
+
+.team-filters { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+.team-inline { display: flex; align-items: center; gap: .5rem; }
+.team-inline > .ui-field:first-child { flex: 1; }
+.team-add > .ui-field + .ui-field { min-width: 10rem; }
+
+.team-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+.team-title { color: var(--color-heading); font-weight: 600; text-decoration: none; }
+.team-title:hover { text-decoration: underline; }
+.team-blocked { display: block; color: var(--color-danger-700); font-size: var(--text-sm); }
+
+.team-members, .team-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+.team-members legend { margin-bottom: .35rem; font-size: var(--text-sm); font-weight: 600; }
+.team-fields { display: flex; flex-direction: column; gap: 1rem; }
+.team-member-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; padding: .3rem 0; }
+label.team-member-row { justify-content: flex-start; gap: .5rem; }
+
+.team-kinds, .team-subtasks, .team-history { margin: 0 0 .75rem; padding: 0; list-style: none; }
+.team-kinds li { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.team-kinds li > .ui-field { flex: 1; }
+.team-subtasks li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--color-border-soft); }
+.team-history li { padding: .35rem 0; font-size: var(--text-sm); }
+.team-history ul { margin: .15rem 0 0; padding-left: 1.1rem; color: var(--color-muted); }
+
+.team-panel { display: flex; flex-direction: column; gap: 1.25rem; }
+.team-panel h3 { margin: 0 0 .5rem; font-size: var(--text-md); }
+
+@media (max-width: 640px) {
+  .team-add { flex-wrap: wrap; }
+}

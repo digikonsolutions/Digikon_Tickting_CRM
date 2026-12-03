@@ -41,6 +41,8 @@ use App\Http\Controllers\AgencyRushRequestController;
 use App\Http\Controllers\HoursRequestController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\WorkItemController;
+use App\Http\Controllers\Team\TeamSpaceController;
+use App\Http\Controllers\Team\TeamTaskController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->prefix('auth')->group(function () {
@@ -268,6 +270,24 @@ Route::middleware('web')->prefix('agency')->group(function () {
 // Warns while someone types: text that looks like a password or an API key. Agency users and staff both use it.
 Route::post('/support/scan-text', [SupportTicketController::class, 'scanText'])->middleware(['web', 'auth', 'role:agency_owner,agency_client,employee,admin', 'throttle:work-order']);
 // Support module (staff console): the queue, one ticket, transitions, assignment and who is on the team.
+// Team tasks: the internal team's own work. Anyone else gets "not found"; membership is checked on every request.
+Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
+    Route::get('/', [TeamSpaceController::class, 'index']);
+    Route::get('/people', [TeamSpaceController::class, 'people']);
+    Route::post('/spaces', [TeamSpaceController::class, 'store']);
+    Route::get('/spaces/{space}', [TeamSpaceController::class, 'show'])->whereNumber('space');
+    Route::patch('/spaces/{space}', [TeamSpaceController::class, 'update'])->whereNumber('space');
+    Route::post('/spaces/{space}/lists', [TeamSpaceController::class, 'storeList'])->whereNumber('space');
+    Route::patch('/lists/{list}', [TeamSpaceController::class, 'updateList'])->whereNumber('list');
+    Route::post('/lists/{list}/tasks', [TeamTaskController::class, 'store'])->whereNumber('list');
+    Route::get('/tasks/{task}', [TeamTaskController::class, 'show'])->whereNumber('task');
+    Route::patch('/tasks/{task}', [TeamTaskController::class, 'update'])->whereNumber('task');
+    Route::delete('/tasks/{task}', [TeamTaskController::class, 'destroy'])->whereNumber('task');
+    Route::post('/kinds', [TeamSpaceController::class, 'storeKind']);
+    Route::patch('/kinds/{kind}', [TeamSpaceController::class, 'updateKind'])->whereNumber('kind');
+    Route::delete('/kinds/{kind}', [TeamSpaceController::class, 'destroyKind'])->whereNumber('kind');
+});
+
 Route::middleware(['web', 'auth', 'role:admin,employee'])->prefix('staff')->group(function () {
     Route::get('/tickets', [StaffTicketController::class, 'index']);
     Route::get('/tickets/{ref}', [StaffTicketController::class, 'show'])->where('ref', '[A-Za-z]+-[0-9]+');
