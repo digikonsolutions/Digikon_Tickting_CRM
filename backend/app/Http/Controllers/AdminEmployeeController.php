@@ -8,6 +8,8 @@ use App\Http\Requests\AdminUpdateEmployeeRequest;
 use App\Http\Resources\AdminEmployeeProfileResource;
 use App\Models\AuditLog;
 use App\Models\EmployeeDocument;
+use App\Models\TeamSpace;
+use App\Models\TeamTask;
 use App\Models\User;
 use App\Services\AvatarService;
 use App\Services\EmployeeDocumentService;
@@ -127,7 +129,31 @@ class AdminEmployeeController extends Controller
     /** @return array<string, mixed> */
     private function present(User $employee): array
     {
-        return (new AdminEmployeeProfileResource($employee))->resolve();
+        return [...(new AdminEmployeeProfileResource($employee))->resolve(), 'work' => $this->work($employee)];
+    }
+
+    /**
+     * Where this person works, in one place: the agency they are tied to or assigned to, and the internal team spaces
+     * they are in. Each is managed on its own side; this only shows both.
+     *
+     * @return array<string, mixed>
+     */
+    private function work(User $employee): array
+    {
+        $open = TeamTask::query()->whereNull('parent_id')->where('status', '!=', 'done')
+            ->whereHas('assignees', fn ($q) => $q->where('users.id', $employee->id))
+            ->with('list')->get()->countBy(fn (TeamTask $task): int => $task->list->team_space_id);
+
+        return [
+            'tied_agency' => $employee->agency?->name,
+            'assignments' => $employee->employeeAssignments()->where('status', 'active')->with('agency')->get()
+                ->map(fn ($assignment): array => ['agency' => $assignment->agency?->name, 'since' => $assignment->started_at?->toDateString()])->all(),
+            'team_spaces' => TeamSpace::query()->whereHas('members', fn ($q) => $q->where('users.id', $employee->id))->with(['members' => fn ($q) => $q->where('users.id', $employee->id)])
+                ->orderBy('name')->get()->map(fn (TeamSpace $space): array => [
+                    'id' => $space->id, 'name' => $space->name, 'archived' => $space->archived_at !== null,
+                    'is_lead' => (bool) $space->members->first()?->pivot->is_lead, 'open_tasks' => (int) ($open[$space->id] ?? 0),
+                ])->all(),
+        ];
     }
 
     /**

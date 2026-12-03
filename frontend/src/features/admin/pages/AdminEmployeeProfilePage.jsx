@@ -9,6 +9,7 @@ import { AccountPanel, EmploymentPanel, PersonalPanel, ProfessionalPanel } from 
 import { SavedDocuments } from '../employee/DocumentsPanel'
 import { LettersPanel } from '../employee/LettersPanel'
 import { PermissionsPanel } from '../employee/PermissionsPanel'
+import { WorkPanel } from '../employee/WorkPanel'
 import {
   AVAILABILITY, AVAILABILITY_VARIANT, DEPARTMENTS, EMPLOYMENT_STATUSES, STATUS_VARIANT,
   buildPayload, formFromEmployee, labelOf, tabsWithErrors,
@@ -186,6 +187,8 @@ function ProfileEditor({ initial }) {
           </div>
         </div>
       </Card>
+
+      <WorkPanel work={employee.work} employeeId={employee.id} />
 
       <Card className="ui-form-card">
         <form className="ui-form" onSubmit={save}>

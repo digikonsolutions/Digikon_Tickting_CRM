@@ -332,6 +332,22 @@ class TeamTasksTest extends TestCase
         Notification::assertSentTo($this->mate, TeamTaskNotice::class);
     }
 
+    public function test_the_admin_sees_an_employees_team_spaces_next_to_their_agency_work(): void
+    {
+        $this->task($this->lead, ['assignee_ids' => [$this->member->id]]);
+        $done = $this->task($this->lead, ['title' => 'Old one', 'assignee_ids' => [$this->member->id]]);
+        $this->patchTask($this->lead, $done, ['status' => 'done'])->assertOk();
+
+        $work = $this->actingAs($this->admin)->getJson("/api/admin/employees/{$this->member->id}")->assertOk()->json('employee.work');
+        $this->assertSame([['id' => $this->space->id, 'name' => 'QA space', 'archived' => false, 'is_lead' => false, 'open_tasks' => 1]], $work['team_spaces']);
+        $this->assertSame([], $work['assignments']);
+        $this->assertNull($work['tied_agency']);
+
+        $lead = $this->actingAs($this->admin)->getJson("/api/admin/employees/{$this->lead->id}")->json('employee.work.team_spaces.0');
+        $this->assertTrue($lead['is_lead']);
+        $this->assertSame(0, $lead['open_tasks']);
+    }
+
     public function test_deactivating_someone_frees_their_open_team_tasks_and_tells_the_lead(): void
     {
         $open = $this->task($this->lead, ['assignee_ids' => [$this->member->id, $this->mate->id]]);

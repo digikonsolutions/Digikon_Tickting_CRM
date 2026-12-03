@@ -33,6 +33,10 @@
 
 /* Header card */
 .emp-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(16rem, 22rem); align-items: start; gap: var(--space-5); }
+.emp-work { display: grid; gap: var(--space-3); margin: 0; }
+.emp-work dt { font-size: .8rem; color: var(--color-muted); }
+.emp-work dd { margin: .15rem 0 0; display: grid; gap: var(--space-1); }
+.emp-work ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
 .emp-summary-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .emp-summary h2 { margin: 0; font-size: 1.15rem; color: var(--color-heading); }
 .emp-summary p { margin: .15rem 0 0; color: var(--color-muted); font-size: .85rem; }
