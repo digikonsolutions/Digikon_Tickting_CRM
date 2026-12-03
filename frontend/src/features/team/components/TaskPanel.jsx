@@ -253,7 +253,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         <div className="team-actions">
           {isDeleting ? (
             <>
-              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? {task.repeat_every && 'It will not repeat any more. '}This cannot be undone.</span>
+              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? {task.repeat_every && 'It will not repeat any more. '}A team lead can bring it back from Deleted tasks within 30 days.</span>
               <Button type="button" variant="danger" size="sm" loading={busy} onClick={remove}>Delete</Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(false)}>Keep it</Button>
             </>
