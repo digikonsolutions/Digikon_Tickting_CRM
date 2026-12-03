@@ -124,7 +124,8 @@ export function ContractCard({ dashboard, onRequest }) {
           {contract?.document_available
             ? <a className="ui-button ui-button-secondary ui-button-md" href={authService.agencyContractDocumentUrl()}><Icon name="download" size={16} /> Download contract</a>
             : <Button type="button" variant="secondary" disabled title="No contract document is available yet"><Icon name="download" size={16} /> Download contract</Button>}
-          <Button type="button" onClick={() => onRequest('renewal')}>Request renewal</Button>
+          {contract?.payment_url && <a className="ui-button ui-button-primary ui-button-md" href={contract.payment_url} target="_blank" rel="noopener noreferrer">Pay for renewal</a>}
+          <Button type="button" variant={contract?.payment_url ? 'secondary' : 'primary'} onClick={() => onRequest('renewal')}>Request renewal</Button>
         </div>
         {!contract?.document_available && <p className="adm-muted">The contract document is not available to download yet.</p>}
       </div>

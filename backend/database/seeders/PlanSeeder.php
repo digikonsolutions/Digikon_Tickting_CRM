@@ -35,6 +35,7 @@ class PlanSeeder extends Seeder
                 'description' => 'A dedicated GoHighLevel builder to set up your account, implement automations and improve your workflows. Monthly plan, cancel anytime.',
                 'best_for' => 'Best for 1 GHL account or 5–10 sub-accounts.',
                 'price' => 799,
+                'payment_url' => 'https://whop.com/checkout/plan_PcMMVNaRrteqG',
                 'employees' => 1,
                 'is_custom' => false,
                 'features' => [
@@ -57,6 +58,7 @@ class PlanSeeder extends Seeder
                 'description' => "Extend your agency's delivery capacity with dedicated builders for ongoing client automation projects. Monthly plan, cancel anytime.",
                 'best_for' => 'Best for agencies managing 10–20 sub-accounts.',
                 'price' => 1499,
+                'payment_url' => 'https://whop.com/checkout/plan_bQmBCjDJJgT7P',
                 'employees' => 2,
                 'is_custom' => false,
                 'features' => [

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AgencyContract;
+use App\Models\Plan;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -82,6 +83,8 @@ class AgencyContracts
             'discount' => $contract->discount_percent !== null ? rtrim(rtrim((string) $contract->discount_percent, '0'), '.').'%' : null,
             'overage_rate' => $contract->overage_rate !== null ? (float) $contract->overage_rate : null,
             'notice_period_days' => $contract->notice_period_days,
+            // Where the agency pays to renew: the checkout link of the plan the contract was made from.
+            'payment_url' => $contract->plan_name ? Plan::query()->where('name', $contract->plan_name)->value('payment_url') : null,
             'document_available' => $hasDocument,
             'seats_allowed' => $limitsApply ? $contract->employees : null,
             'hours_included' => ($limitsApply || $usedUp) && $contract->hours_per_month !== null ? (float) $contract->hours_per_month : null,

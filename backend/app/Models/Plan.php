@@ -12,7 +12,7 @@ class Plan extends Model
     /** Plan columns a contract snapshots (and an admin may override per agency). */
     public const SNAPSHOT_FIELDS = ['employees', 'hours_per_month', 'max_open_projects', 'max_client_accounts', 'price', 'currency', 'billing_cycle', 'overage_rate'];
 
-    protected $fillable = ['name', 'tagline', 'description', 'best_for', 'features', 'is_custom', 'sort_order', 'employees', 'hours_per_month', 'max_open_projects', 'max_client_accounts', 'price', 'currency', 'billing_cycle', 'overage_rate', 'is_active'];
+    protected $fillable = ['name', 'tagline', 'description', 'best_for', 'features', 'is_custom', 'sort_order', 'employees', 'hours_per_month', 'max_open_projects', 'max_client_accounts', 'price', 'currency', 'billing_cycle', 'payment_url', 'overage_rate', 'is_active'];
 
     protected function casts(): array
     {
