@@ -45,7 +45,7 @@ export function TeamSpacesPage() {
               <p className="team-meta">
                 {space.open_tasks} open {space.open_tasks === 1 ? 'task' : 'tasks'} · {space.members.length} {space.members.length === 1 ? 'member' : 'members'}
               </p>
-              <p className="team-meta">{leads.length > 0 ? `Team lead: ${leads.join(', ')}` : 'No team lead yet'}</p>
+              <p className="team-meta">{leads.length > 0 ? `Team lead: ${leads.join(', ')}` : <Badge variant="warning">No team lead yet</Badge>}</p>
               <div className="team-actions">
                 <Link className="ui-button ui-button-secondary ui-button-sm" to={`/team/spaces/${space.id}`} aria-label={`Open ${space.name}`}>Open</Link>
                 {space.archived ? <Badge>Archived</Badge> : !canManage && <Badge variant="info">{STANDINGS[space.standing]}</Badge>}

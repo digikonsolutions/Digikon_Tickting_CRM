@@ -4,7 +4,7 @@ import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Card, KpiCard, PageHeader, RelativeTime, Skeleton, Table } from '../../../components/ui'
+import { Card, DueText, KpiCard, PageHeader, RelativeTime, Skeleton, Table } from '../../../components/ui'
 import { formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { MyTasks, QuickAdd } from '../components/MyTasks'
 import { PeriodPicker } from '../components/PeriodPicker'
@@ -18,6 +18,8 @@ export function TeamDashboardPage() {
   const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamDashboard(range), [range]))
   useTimerChanged(reload)
 
+  // An administrator who is not an employee has no tasks of their own, so an empty list is not shown.
+  const hasMyTasks = Object.values(data?.my_tasks ?? {}).some((group) => group.length > 0)
   const person = (who) => (data?.sees_team ? <Link to={`/team/people/${who.id}`}>{who.name}</Link> : who.name)
 
   return (
@@ -38,8 +40,50 @@ export function TeamDashboardPage() {
             </div>
           )}
 
+          {data.summary && (
+            <div className="team-cards" aria-label="Team summary">
+              <KpiCard title="Open tasks" value={data.summary.open} icon="check" />
+              <KpiCard title="Blocked" value={data.summary.blocked} icon="alert" />
+              <KpiCard title="Overdue" value={data.summary.overdue} icon="calendar" />
+              <KpiCard title="Due today" value={data.summary.due_today} icon="clock" />
+              <KpiCard title="Timing now" value={data.summary.timing_now} icon="clock" />
+            </div>
+          )}
+
+          {data.spaces_without_lead?.length > 0 && (
+            <Card title="Spaces without a team lead">
+              <ul className="team-rows">
+                {data.spaces_without_lead.map((space) => (
+                  <li key={space.id}><Link to="/team/spaces">{space.name}</Link><span className="team-meta">Nobody leads this space. Choose a lead under Manage.</span></li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {data.sees_team && (data.attention.blocked.length > 0 || data.attention.overdue.length > 0) && (
+            <Card title="Needs attention">
+              {[['blocked', 'Blocked'], ['overdue', 'Overdue']].filter(([key]) => data.attention[key].length > 0).map(([key, label]) => (
+                <div key={key} className={`team-group${key === 'overdue' ? ' is-overdue' : ''}`}>
+                  <h3>{label} ({data.attention[key].length})</h3>
+                  <ul className="team-rows">
+                    {data.attention[key].map((task) => (
+                      <li key={task.id}>
+                        <div>
+                          <Link className="team-title" to={taskLink(task.space.id, task.id)}>{task.title}</Link>
+                          <span className="team-meta">{[task.space.name, task.list_name, task.assignees.length ? task.assignees.map((who) => who.name).join(', ') : 'Nobody assigned'].join(' · ')}</span>
+                          {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
+                        </div>
+                        {task.due_date && <DueText dueDate={task.due_date} status={task.status} />}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </Card>
+          )}
+
           <QuickAdd lists={data.quick_lists} userId={user.id} onAdded={reload} />
-          <MyTasks groups={data.my_tasks} onChanged={reload} />
+          {(data.me || hasMyTasks) && <MyTasks groups={data.my_tasks} onChanged={reload} />}
 
           {data.sees_team && (
             <Card title="Working now">

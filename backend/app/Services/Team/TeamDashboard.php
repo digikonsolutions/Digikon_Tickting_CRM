@@ -39,6 +39,9 @@ class TeamDashboard
             'my_tasks' => $this->myTasks($viewer, $open, $standings),
             'quick_lists' => $this->quickLists($viewer, $spaces),
             'working_now' => $led === [] ? [] : $this->workingNow($all, $led),
+            'summary' => $led === [] ? null : $this->summary($open, $led),
+            'attention' => $led === [] ? ['blocked' => [], 'overdue' => []] : $this->attention($viewer, $open, $led, $standings),
+            'spaces_without_lead' => $this->access->isAdmin($viewer) ? $this->spacesWithoutLead($spaces) : [],
             'progress' => $this->progress($open, $spaces),
             'workload' => $led === [] ? [] : $this->workload($open, $spaces, $led),
             'hours' => $this->hours($viewer, $all, $led, $period, $date),
@@ -117,6 +120,16 @@ class TeamDashboard
         return [$spaces, $spaces->map(fn (TeamSpace $s): string => $this->access->standing($viewer, $s))->all()];
     }
 
+    /** @var array<int, list<array<string, mixed>>> */
+    private array $stepsBySpace = [];
+
+    /** A space's own steps, so a task row offers the same choices here as on the space page. @return list<array<string, mixed>> */
+    private function steps(int $spaceId): array
+    {
+        return $this->stepsBySpace[$spaceId] ??= \App\Models\TeamStatus::query()->where('team_space_id', $spaceId)->orderBy('id')->get()
+            ->map(fn (\App\Models\TeamStatus $s): array => $s->only(['id', 'name', 'base']))->all();
+    }
+
     /** @param list<int> $spaceIds @return Collection<int, TeamTask> */
     private function tasks(array $spaceIds): Collection
     {
@@ -130,7 +143,7 @@ class TeamDashboard
     {
         return [
             ...$this->presenter->task($viewer, $task, $standings[$task->list->team_space_id]),
-            'space' => ['id' => $task->list->team_space_id, 'name' => $task->list->space->name],
+            'space' => ['id' => $task->list->team_space_id, 'name' => $task->list->space->name, 'steps' => $this->steps($task->list->team_space_id)],
             'list_name' => $task->list->name,
             'parent_title' => $task->parent?->title,
         ];
@@ -201,6 +214,48 @@ class TeamDashboard
                 'space' => ['id' => $tasks[$e->team_task_id]->list->team_space_id, 'name' => $tasks[$e->team_task_id]->list->space->name],
                 'started_at' => $e->started_at?->toIso8601String(),
             ])->values()->all();
+    }
+
+    /** The team's state in five numbers, for the spaces this person leads. Subtasks are steps of a task, so they are not counted. @param Collection<int, TeamTask> $open @param list<int> $led @return array<string, int> */
+    private function summary(Collection $open, array $led): array
+    {
+        $mine = $this->unfinished($open, $led);
+        $today = $this->today()->toDateString();
+
+        return [
+            'open' => $mine->count(),
+            'blocked' => $mine->where('status', 'blocked')->count(),
+            'overdue' => $mine->filter(fn (TeamTask $t): bool => $t->due_date !== null && $t->due_date->toDateString() < $today)->count(),
+            'due_today' => $mine->filter(fn (TeamTask $t): bool => $t->due_date?->toDateString() === $today)->count(),
+            'timing_now' => TimeEntry::query()->whereIn('team_task_id', $open->pluck('id'))->where('source', 'timer')->whereNull('ended_at')->count(),
+        ];
+    }
+
+    /** Blocked and overdue tasks of the led spaces, the oldest first. @param Collection<int, TeamTask> $open @param list<int> $led @param array<int, string> $standings @return array{blocked: list<array<string, mixed>>, overdue: list<array<string, mixed>>} */
+    private function attention(User $viewer, Collection $open, array $led, array $standings): array
+    {
+        $today = $this->today()->toDateString();
+        $tasks = $this->unfinished($open, $led);
+        $row = fn (TeamTask $t): array => $this->row($viewer, $t, $standings);
+
+        return [
+            'blocked' => $tasks->where('status', 'blocked')->sortBy('updated_at')->take(10)->map($row)->values()->all(),
+            'overdue' => $tasks->filter(fn (TeamTask $t): bool => $t->status !== 'blocked' && $t->due_date !== null && $t->due_date->toDateString() < $today)
+                ->sortBy(fn (TeamTask $t): string => $t->due_date->toDateString())->take(10)->map($row)->values()->all(),
+        ];
+    }
+
+    /** @param Collection<int, TeamTask> $open @param list<int> $led @return Collection<int, TeamTask> */
+    private function unfinished(Collection $open, array $led): Collection
+    {
+        return $open->whereNull('parent_id')->filter(fn (TeamTask $t): bool => $t->status !== 'done' && in_array($t->list->team_space_id, $led, true));
+    }
+
+    /** Spaces nobody leads (or whose leads have all left), for the admin to notice. @param Collection<int, TeamSpace> $spaces @return list<array{id: int, name: string}> */
+    private function spacesWithoutLead(Collection $spaces): array
+    {
+        return $spaces->filter(fn (TeamSpace $s): bool => $s->members->where('pivot.is_lead', true)->where('is_active', true)->isEmpty())
+            ->map(fn (TeamSpace $s): array => ['id' => $s->id, 'name' => $s->name])->values()->all();
     }
 
     /** Counts per list in use. @param Collection<int, TeamTask> $open @param Collection<int, TeamSpace> $spaces @return list<array<string, mixed>> */

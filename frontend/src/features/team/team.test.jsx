@@ -122,6 +122,47 @@ describe('the team dashboard', () => {
     expect(api.startTeamTimer).toHaveBeenCalledWith(10)
     expect(screen.queryByText('Workload')).not.toBeInTheDocument()
     expect(screen.queryByText('Working now')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Team summary')).not.toBeInTheDocument()
+  })
+
+  it('offers the space’s own steps and keeps the step when a task is moved to one', async () => {
+    const user = userEvent.setup()
+    const steps = [{ id: 7, name: 'Waiting for client', base: 'in_progress' }]
+    api.getTeamDashboard.mockResolvedValueOnce(dashboard({
+      my_tasks: { overdue: [], today: [row({ space: { id: 3, name: 'Web', steps }, list_name: 'Company website' })], week: [], later: [], none: [] },
+    }))
+    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    await user.selectOptions(await screen.findByLabelText('Status of Fix the checkout page'), 'in_progress:7')
+    expect(api.updateTeamTask).toHaveBeenCalledWith(10, { team_status_id: 7 })
+  })
+
+  it('shows the lead and admin a summary, what needs attention and spaces without a lead', async () => {
+    const task = row({ id: 12, title: 'Stuck task', status: 'blocked', blocked_reason: 'Waiting for the logo', space: { id: 3, name: 'Web', steps: [] }, list_name: 'Company website' })
+    api.getTeamDashboard.mockResolvedValueOnce(dashboard({
+      sees_team: true,
+      summary: { open: 9, blocked: 1, overdue: 2, due_today: 3, timing_now: 1 },
+      attention: { blocked: [task], overdue: [] },
+      spaces_without_lead: [{ id: 4, name: 'Ads' }],
+      my_tasks: { overdue: [], today: [], week: [], later: [], none: [] },
+    }))
+    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    const summary = await screen.findByLabelText('Team summary')
+    expect(summary).toHaveTextContent('Open tasks')
+    expect(summary).toHaveTextContent('9')
+    expect(screen.getByRole('link', { name: 'Stuck task' })).toHaveAttribute('href', '/team/spaces/3?task=12')
+    expect(screen.getByText('Blocked by: Waiting for the logo')).toBeInTheDocument()
+    expect(screen.getByText('Spaces without a team lead')).toBeInTheDocument()
+  })
+
+  it('does not show an administrator who is not an employee an empty list of their own tasks', async () => {
+    api.getTeamDashboard.mockResolvedValueOnce(dashboard({
+      me: null, sees_team: true, summary: { open: 0, blocked: 0, overdue: 0, due_today: 0, timing_now: 0 }, attention: { blocked: [], overdue: [] }, spaces_without_lead: [],
+      my_tasks: { overdue: [], today: [], week: [], later: [], none: [] },
+    }))
+    render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
+    expect(await screen.findByLabelText('Team summary')).toBeInTheDocument()
+    expect(screen.queryByText('My tasks')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing waiting for you')).not.toBeInTheDocument()
   })
 })
 

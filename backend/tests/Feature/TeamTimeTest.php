@@ -224,6 +224,60 @@ class TeamTimeTest extends TestCase
         $this->actingAs($this->makeOwner($this->makeAgency('Acme')))->getJson('/api/team/dashboard')->assertNotFound();
     }
 
+    public function test_the_lead_and_admin_see_a_summary_and_what_needs_attention_and_a_member_does_not(): void
+    {
+        $this->task(['title' => 'Late', 'due_date' => '2026-12-01']);
+        $this->task(['title' => 'Today', 'due_date' => '2026-12-02']);
+        $stuck = $this->task(['title' => 'Stuck']);
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$stuck->id}", ['status' => 'blocked', 'blocked_reason' => 'Waiting for the logo'])->assertOk();
+        $this->start($this->mate, $this->task(['title' => 'Busy', 'assignee_ids' => [$this->mate->id]]))->assertCreated();
+
+        foreach ([$this->lead, $this->admin] as $viewer) {
+            $all = $this->actingAs($viewer)->getJson('/api/team/dashboard')->assertOk()->json();
+            $this->assertSame(['open' => 4, 'blocked' => 1, 'overdue' => 1, 'due_today' => 1, 'timing_now' => 1], $all['summary']);
+            $this->assertSame(['Stuck'], array_column($all['attention']['blocked'], 'title'));
+            $this->assertSame(['Late'], array_column($all['attention']['overdue'], 'title'));
+        }
+
+        $mine = $this->actingAs($this->member)->getJson('/api/team/dashboard')->assertOk()->json();
+        $this->assertNull($mine['summary']);
+        $this->assertSame(['blocked' => [], 'overdue' => []], $mine['attention']);
+        $this->assertSame([], $mine['spaces_without_lead']);
+    }
+
+    public function test_the_admin_is_shown_spaces_that_nobody_leads(): void
+    {
+        // The three starting spaces have no lead yet; the space made in setUp has one.
+        $names = fn () => array_column($this->actingAs($this->admin)->getJson('/api/team/dashboard')->json('spaces_without_lead'), 'name');
+        $this->assertSame(['Ads', 'Company', 'Web'], $names());
+        $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Leaderless', 'members' => [['user_id' => $this->member->id]]])->assertCreated();
+        $this->assertContains('Leaderless', $names());
+        $this->assertNotContains('QA space', $names());
+        $this->assertSame([], $this->actingAs($this->lead)->getJson('/api/team/dashboard')->json('spaces_without_lead'));
+    }
+
+
+    public function test_a_task_on_the_dashboard_carries_its_spaces_own_steps(): void
+    {
+        $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/statuses", ['name' => 'Waiting for client', 'base' => 'in_progress'])->assertSuccessful();
+        $this->task(['title' => 'Own step', 'due_date' => '2026-12-04']);
+        $row = $this->actingAs($this->member)->getJson('/api/team/dashboard')->assertOk()->json('my_tasks.week.0');
+        $this->assertSame('Waiting for client', $row['space']['steps'][0]['name']);
+        $this->assertSame('in_progress', $row['space']['steps'][0]['base']);
+    }
+
+    public function test_timing_a_team_task_adds_nothing_to_what_an_agency_sees_of_activity(): void
+    {
+        $agency = $this->makeAgency('Acme');
+        $owner = $this->makeOwner($agency);
+        $this->hold($this->member, $agency, $owner)->forceFill(['started_at' => '2026-11-01 00:00:00'])->save();
+        $before = \App\Models\EmployeeActivityLog::query()->count();
+        $this->start($this->member, $this->task())->assertCreated();
+        $this->log($this->member, $this->task(['title' => 'Other']), 30)->assertCreated();
+        $this->assertSame($before, \App\Models\EmployeeActivityLog::query()->count());
+        $this->assertSame([], $this->actingAs($owner)->getJson('/api/agency/monitoring/activity?from=2026-12-01&to=2026-12-02')->assertOk()->json('events'));
+    }
+
     public function test_the_person_view_is_for_the_lead_of_their_space_and_the_admin(): void
     {
         $task = $this->task();

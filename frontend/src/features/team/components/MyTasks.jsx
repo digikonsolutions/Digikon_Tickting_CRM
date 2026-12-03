@@ -4,8 +4,9 @@ import { authService } from '../../../auth/authService'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Button, Card, DueText, EmptyState, Input, PriorityBadge, Select, useToast } from '../../../components/ui'
 import { announceTimerChanged } from '../../time/timeEvents'
-import { openSubtasks, statusLabel, STATUSES, taskLink } from '../teamTasks'
+import { baseOf, openSubtasks, statusChange, statusLabel, statusValue, taskLink } from '../teamTasks'
 import { StatusModal } from './StatusModal'
+import { StatusSelect } from './StatusSelect'
 import { TaskTimerButton } from './TaskTimerButton'
 
 const GROUPS = [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['none', 'No date']]
@@ -64,8 +65,9 @@ export function MyTasks({ groups, onChanged }) {
     try {
       await authService.updateTeamTask(task.id, changes)
       setPending(null)
-      showToast(`Moved to ${statusLabel(changes.status)}.`)
-      if (changes.status === 'done') announceTimerChanged()
+      const step = task.space?.steps?.find((item) => item.id === changes.team_status_id)
+      showToast(`Moved to ${step?.name ?? statusLabel(changes.status)}.`)
+      if ((changes.status ?? step?.base) === 'done') announceTimerChanged()
       onChanged()
     } catch (reason) {
       setFailure(reason)
@@ -75,9 +77,11 @@ export function MyTasks({ groups, onChanged }) {
     }
   }
 
-  function changeStatus(task, status) {
-    if (status === 'blocked' || (status === 'done' && openSubtasks(task) > 0)) setPending({ task, status })
-    else apply(task, { status })
+  // The value is a status, or one of the space's own steps inside it.
+  function changeStatus(task, value) {
+    const status = baseOf(value)
+    if (status === 'blocked' || (status === 'done' && openSubtasks(task) > 0)) setPending({ task, status, value })
+    else apply(task, statusChange(value))
   }
 
   return (
@@ -99,16 +103,14 @@ export function MyTasks({ groups, onChanged }) {
                   <PriorityBadge priority={task.priority} />
                   {task.due_date && <DueText dueDate={task.due_date} status={task.status} />}
                   <TaskTimerButton task={task} />
-                  <Select aria-label={`Status of ${task.title}`} value={task.status} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)}>
-                    {STATUSES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-                  </Select>
+                  <StatusSelect steps={task.space.steps} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)} />
                 </div>
               </li>
             ))}
           </ul>
         </div>
       ))}
-      {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={(changes) => apply(pending.task, changes)} />}
+      {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}
     </Card>
   )
 }
