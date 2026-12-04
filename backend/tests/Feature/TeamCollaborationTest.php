@@ -87,6 +87,20 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->member)->patchJson("/api/team/tasks/{$this->task->id}", ['tags' => [str_repeat('a', 31)]])->assertUnprocessable();
     }
 
+    public function test_the_sidebar_lists_only_departments_a_person_can_open(): void
+    {
+        $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Other space', 'members' => []])->assertCreated();
+        $mine = $this->actingAs($this->member)->getJson('/api/team/sidebar')->assertOk()
+            ->assertJsonPath('can_manage', false)->assertJsonPath('leads', false)->assertJsonCount(1, 'departments')
+            ->assertJsonPath('departments.0.name', 'QA space')->assertJsonPath('departments.0.mine', true)->assertJsonPath('departments.0.members', 3);
+        $this->assertArrayNotHasKey('people', $mine->json('departments.0'));
+        $this->actingAs($this->lead)->getJson('/api/team/sidebar')->assertJsonPath('leads', true);
+        // The administrator sees every department, including ones that were already there and the one just added.
+        $names = array_column($this->actingAs($this->admin)->getJson('/api/team/sidebar')->assertJsonPath('can_manage', true)->json('departments'), 'name');
+        $this->assertContains('Other space', $names);
+        $this->assertContains('QA space', $names);
+    }
+
     public function test_a_big_department_page_loads_tasks_in_pages(): void
     {
         foreach (range(2, 5) as $n) {

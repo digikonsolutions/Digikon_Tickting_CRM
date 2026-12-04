@@ -1622,6 +1622,11 @@ export const authService = {
     return request(`/staff/people/${encodeURIComponent(userId)}/capabilities`, { method: 'PATCH', body: JSON.stringify({ capabilities }) })
   },
   // Team tasks: the internal team's own spaces, lists and tasks.
+  async getTeamSidebar() {
+    if (AUTH_MODE === 'mock') return { departments: [], can_manage: false }
+    return request('/team/sidebar')
+  },
+
   async getTeamSpaces() {
     if (AUTH_MODE === 'mock') return { spaces: [], can_manage: false, kinds: [] }
     return request('/team')

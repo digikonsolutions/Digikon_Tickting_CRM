@@ -46,6 +46,27 @@ class TeamSpaceController extends Controller
         ]);
     }
 
+    /** The Team sidebar: every department the person can open, with just enough to draw the tree. No members, no tasks. */
+    public function sidebar(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $spaces = $this->access->visibleSpaces($user)->withCount('members')->orderBy('name')->get();
+        $open = DB::table('team_tasks')->join('team_lists', 'team_lists.id', '=', 'team_tasks.team_list_id')
+            ->whereIn('team_lists.team_space_id', $spaces->modelKeys())->whereNull('team_lists.archived_at')->whereNull('team_tasks.deleted_at')
+            ->whereNull('team_tasks.parent_id')->where('team_tasks.status', '!=', 'done')->groupBy('team_lists.team_space_id')
+            ->pluck(DB::raw('count(*)'), 'team_lists.team_space_id');
+        $mine = DB::table('team_space_members')->where('user_id', $user->id)->pluck('team_space_id')->flip();
+
+        return response()->json([
+            'departments' => $spaces->map(fn (TeamSpace $space): array => [
+                'id' => $space->id, 'name' => $space->name, 'archived' => $space->archived_at !== null,
+                'members' => (int) $space->members_count, 'open_tasks' => (int) ($open[$space->id] ?? 0), 'mine' => $mine->has($space->id),
+            ])->all(),
+            'can_manage' => $this->access->isAdmin($user),
+            'leads' => $this->access->ledSpaceIds($user) !== [],
+        ]);
+    }
+
     /** Everyone who can be put into a space. */
     public function people(Request $request): JsonResponse
     {

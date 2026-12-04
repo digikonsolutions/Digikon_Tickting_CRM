@@ -57,7 +57,8 @@ import { AgencyRecurringPage, AgencySupportHelpPage, AgencySupportDetailPage, Ag
 import { AdminReportsPage, AgencyReportsPage } from '../features/reports'
 import { AgencyAdsPage } from '../features/ads/AgencyAdsPage'
 import { StaffAdsPage } from '../features/ads/StaffAdsPage'
-import { TeamDashboardPage, TeamHoursPage, TeamMyWorkPage, TeamPeoplePage, TeamPersonPage, TeamSpacePage, TeamSpacesPage } from '../features/team'
+import { TeamShell } from '../features/team/components/TeamShell'
+import { TeamDashboardPage,TeamHoursPage, TeamMyWorkPage, TeamPeoplePage, TeamPersonPage, TeamSpacePage, TeamSpacesPage } from '../features/team'
 import {
   ForgotPasswordPage,
   LoginPage,
@@ -97,6 +98,17 @@ export function AppRoutes() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
+        <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN, ROLES.EMPLOYEE]} />}>
+          <Route element={<TeamShell />}>
+            <Route path="/team" element={<TeamDashboardPage />} />
+            <Route path="/team/my-work" element={<TeamMyWorkPage />} />
+            <Route path="/team/hours" element={<TeamHoursPage />} />
+            <Route path="/team/people" element={<TeamPeoplePage />} />
+            <Route path="/team/spaces" element={<TeamSpacesPage />} />
+            <Route path="/team/people/:id" element={<TeamPersonPage />} />
+            <Route path="/team/spaces/:id" element={<TeamSpacePage />} />
+          </Route>
+        </Route>
         <Route element={<AppLayout />}>
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
@@ -105,13 +117,6 @@ export function AppRoutes() {
             <Route path="/staff/tickets" element={<StaffQueuePage />} />
             <Route path="/staff/tickets/:ref" element={<StaffTicketPage />} />
             <Route path="/ads" element={<StaffAdsPage />} />
-            <Route path="/team" element={<TeamDashboardPage />} />
-            <Route path="/team/my-work" element={<TeamMyWorkPage />} />
-            <Route path="/team/hours" element={<TeamHoursPage />} />
-            <Route path="/team/people" element={<TeamPeoplePage />} />
-            <Route path="/team/spaces" element={<TeamSpacesPage />} />
-            <Route path="/team/people/:id" element={<TeamPersonPage />} />
-            <Route path="/team/spaces/:id" element={<TeamSpacePage />} />
           </Route>
           <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN]} />}>
             <Route path="/staff/reports" element={<StaffReportsPage />} />

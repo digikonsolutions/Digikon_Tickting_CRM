@@ -307,6 +307,7 @@ Route::middleware(['web', 'auth', 'role:admin,employee'])->prefix('staff/ads')->
 // Team tasks: the internal team's own work. Anyone else gets "not found"; membership is checked on every request.
 Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/', [TeamSpaceController::class, 'index']);
+    Route::get('/sidebar', [TeamSpaceController::class, 'sidebar']);
     Route::get('/people', [TeamSpaceController::class, 'people']);
     Route::get('/dashboard', [TeamDashboardController::class, 'show']);
     Route::get('/hours/export', [TeamDashboardController::class, 'export']);

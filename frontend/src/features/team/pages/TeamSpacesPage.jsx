@@ -5,6 +5,7 @@ import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, Badge, Button, Card, EmptyState, Skeleton, useToast } from '../../../components/ui'
 import { TeamHeader } from '../components/TeamHeader'
+import { announceDepartmentsChanged } from '../components/TeamShell'
 import { KindsModal } from '../components/KindsModal'
 import { SpaceModal } from '../components/SpaceModal'
 import { STANDINGS } from '../teamTasks'
@@ -69,7 +70,7 @@ export function TeamSpacesPage() {
         })}
       </div>
       {editing !== undefined && (
-        <SpaceModal space={editing} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); showToast('Department saved.'); reload() }} />
+        <SpaceModal space={editing} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); showToast('Department saved.'); reload(); announceDepartmentsChanged() }} />
       )}
       {isKindsOpen && <KindsModal kinds={kinds ?? data?.kinds ?? []} onClose={() => { setKindsOpen(false); setKinds(null); reload() }} onChanged={setKinds} />}
     </section>
