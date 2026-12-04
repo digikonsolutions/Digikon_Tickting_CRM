@@ -7,6 +7,7 @@ import { useAsync } from '../../../hooks/useAsync'
 import { Avatar } from '../../../components/ui'
 import { BrandMark } from '../../../branding/BrandMark'
 import { TeamSearch, useSearchShortcut } from './TeamSearch'
+import { TeamUserMenu, useTeamLook } from './TeamUserMenu'
 import { NotificationBell } from '../../notifications'
 import { TimerPill } from '../../time'
 import { useHeartbeat } from '../../activity'
@@ -144,7 +145,8 @@ function DepartmentTree({ departments }) {
  * expandable tree of departments, so a new department shows up as soon as it exists.
  */
 export function TeamShell() {
-  const { user } = useAuth()
+  const { user, signOut } = useAuth()
+  const look = useTeamLook()
   const location = useLocation()
   const [isNavOpen, setNavOpen] = useState(false)
   const [isSearching, setSearching] = useState(false)
@@ -167,7 +169,7 @@ export function TeamShell() {
   ]
 
   return (
-    <div className={`tshell${isNavOpen ? ' is-nav-open' : ''}`}>
+    <div className={`tshell${isNavOpen ? ' is-nav-open' : ''}`} style={look.style}>
       <aside className="tshell-side" aria-label="Team Management">
         <div className="tshell-brand">
           <Link className="brand" to="/team"><BrandMark /></Link>
@@ -195,7 +197,7 @@ export function TeamShell() {
           </button>
           <span className="tshell-spacer" />          <TimerPill />
           <NotificationBell />
-          <span className="tshell-user"><Avatar name={user.name} size="sm" /><span>{user.name}</span></span>
+          <TeamUserMenu user={user} look={look} onSignOut={() => signOut?.()} />
         </header>
         <main className="tshell-main"><Outlet /></main>
         <TeamSearch open={isSearching} onClose={() => setSearching(false)} />
