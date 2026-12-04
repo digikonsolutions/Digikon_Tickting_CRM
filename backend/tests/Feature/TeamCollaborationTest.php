@@ -87,6 +87,22 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->member)->patchJson("/api/team/tasks/{$this->task->id}", ['tags' => [str_repeat('a', 31)]])->assertUnprocessable();
     }
 
+    public function test_a_big_department_page_loads_tasks_in_pages(): void
+    {
+        foreach (range(2, 5) as $n) {
+            $this->task(['title' => "Task {$n}"]);
+        }
+        $url = "/api/team/spaces/{$this->spaceId}";
+        // Without a limit everything comes back, as before.
+        $this->assertCount(5, $this->actingAs($this->member)->getJson($url)->assertJsonMissingPath('next_cursor')->json('tasks'));
+
+        $first = $this->actingAs($this->member)->getJson("{$url}?limit=2")->assertOk()->assertJsonPath('tasks_total', 5)->assertJsonCount(2, 'tasks');
+        $second = $this->actingAs($this->member)->getJson("{$url}?limit=2&cursor=".$first->json('next_cursor'))->assertJsonCount(2, 'tasks');
+        $last = $this->actingAs($this->member)->getJson("{$url}?limit=2&cursor=".$second->json('next_cursor'))->assertJsonCount(1, 'tasks')->assertJsonPath('next_cursor', null);
+        $ids = array_merge(array_column($first->json('tasks'), 'id'), array_column($second->json('tasks'), 'id'), array_column($last->json('tasks'), 'id'));
+        $this->assertCount(5, array_unique($ids));
+    }
+
     public function test_a_checklist_is_ticked_off_and_remembered(): void
     {
         $id = $this->actingAs($this->member)->postJson("/api/team/tasks/{$this->task->id}/checklist", ['title' => 'Test on a phone'])->assertCreated()->json('task.checklist.0.id');

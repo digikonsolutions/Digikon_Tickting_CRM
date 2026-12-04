@@ -124,13 +124,25 @@ class TeamSpaceController extends Controller
         $user = $request->user();
         $standing = $this->access->enterSpace($user, $space);
         $lists = $space->lists()->when($standing !== 'admin', fn ($q) => $q->whereNull('archived_at'))->get();
-        $tasks = TeamTask::query()
+        $query = TeamTask::query()
             ->whereIn('team_list_id', $lists->whereNull('archived_at')->pluck('id'))
-            ->whereNull('parent_id')
-            ->with(TeamPresenter::ROW)
-            ->orderByDesc('id')->get();
+            ->whereNull('parent_id');
+        // Paging contract for big departments: `limit` (1-200) returns that many tasks, newest first; pass the returned
+        // `next_cursor` as `cursor` for the following page. Without `limit` every task comes back, as before.
+        $paged = $request->has('limit');
+        $total = $paged ? (clone $query)->count() : null;
+        $limit = $paged ? max(1, min(200, (int) $request->query('limit'))) : null;
+        if ($paged) {
+            $query->when($request->filled('cursor'), fn ($q) => $q->where('id', '<', (int) $request->query('cursor')))->limit($limit + 1);
+        }
+        $tasks = $query->with(TeamPresenter::ROW)->orderByDesc('id')->get();
+        $more = $paged && $tasks->count() > $limit;
+        if ($more) {
+            $tasks = $tasks->take($limit)->values();
+        }
 
         return response()->json([
+            ...($paged ? ['tasks_total' => $total, 'next_cursor' => $more ? $tasks->last()->id : null] : []),
             'space' => $this->presenter->space($space->load('members'), $standing),
             'lists' => $lists->map(fn (TeamList $list): array => $this->presenter->list($list))->all(),
             'tasks' => $tasks->map(fn (TeamTask $task): array => [
