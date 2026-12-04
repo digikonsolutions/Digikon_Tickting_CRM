@@ -85,6 +85,7 @@ export function PersonAttendance({ personId }) {
             <KpiCard title="Hours worked" value={formatMinutes(data.summary.normal_minutes)} subtext={`of ${formatMinutes(data.summary.target_minutes)}`} icon="clock" />
           </div>
           <Card title="Days">
+            {data.days.every((day) => !day.status || day.is_future) && <p className="team-meta">Nothing recorded this month yet.</p>}
             <div className="temp-table-wrap">
               <table className="temp-table">
                 <thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th className="temp-num">Worked</th><th className="temp-num">On tasks</th></tr></thead>

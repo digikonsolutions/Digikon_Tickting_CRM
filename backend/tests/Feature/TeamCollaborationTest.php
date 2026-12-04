@@ -120,6 +120,9 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->admin)->getJson('/api/team/employees?role=lead')->assertJsonPath('employees.0.name', 'Lena Lead');
         $this->actingAs($this->admin)->getJson("/api/team/employees?department={$this->spaceId}")->assertJsonCount(3, 'employees');
         $this->actingAs($this->admin)->getJson('/api/team/employees?per_page=101')->assertUnprocessable();
+        // Most open work first.
+        $this->actingAs($this->admin)->getJson('/api/team/employees?sort=open')->assertOk()->assertJsonPath('employees.0.name', 'Mo')->assertJsonPath('employees.0.open_tasks', 1);
+        $this->actingAs($this->admin)->getJson('/api/team/employees?sort=bogus')->assertUnprocessable();
         unset($stranger);
     }
 

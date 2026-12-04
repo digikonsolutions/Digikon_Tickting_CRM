@@ -37,7 +37,7 @@ function Departments({ person }) {
 export function TeamPeoplePage() {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
-  const [filters, setFilters] = useState({ department: '', role: '', discipline: '' })
+  const [filters, setFilters] = useState({ department: '', role: '', discipline: '', sort: 'name' })
   const [page, setPage] = useState(1)
   // Typing waits a moment so a search of a thousand people does not ask the server for every letter.
   useEffect(() => {
@@ -83,6 +83,10 @@ export function TeamPeoplePage() {
             <select className="ui-select" aria-label="Discipline" value={filters.discipline} onChange={change('discipline')}>
               <option value="">All disciplines</option>
               {options.disciplines.map((value) => <option key={value} value={value}>{DISCIPLINE[value] ?? value}</option>)}
+            </select>
+            <select className="ui-select" aria-label="Sort by" value={filters.sort} onChange={change('sort')}>
+              <option value="name">Sort: name</option>
+              <option value="open">Sort: most open tasks</option>
             </select>
           </div>
           {isLoading && !data && <Skeleton />}

@@ -315,6 +315,8 @@ describe('the team sections', () => {
     expect(within(screen.getByRole('table')).getByText('Lead')).toBeInTheDocument()
     expect(screen.getByText('111%')).toBeInTheDocument()
     expect(screen.getByText('+3')).toBeInTheDocument()
+    await userEvent.setup().selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'open')
+    await waitFor(() => expect(api.getTeamEmployees).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'open' })))
     view.unmount()
     api.getTeamEmployees.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }))
     render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)

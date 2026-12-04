@@ -33,6 +33,7 @@ class TeamEmployeeController extends Controller
             'department' => ['nullable', 'integer'],
             'discipline' => ['nullable', 'string', 'in:'.implode(',', EmployeeProfile::DEPARTMENTS)],
             'role' => ['nullable', 'in:admin,lead,member'],
+            'sort' => ['nullable', 'in:name,open'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PER_PAGE],
         ]);
@@ -61,6 +62,11 @@ class TeamEmployeeController extends Controller
             default => null,
         };
 
+        if (($data['sort'] ?? 'name') === 'open') {
+            // Most open work first, counted the way the table counts it: tasks, not subtasks, in departments in use.
+            $query->orderByRaw('(select count(*) from team_task_assignees a join team_tasks t on t.id = a.team_task_id join team_lists l on l.id = t.team_list_id
+                where a.user_id = users.id and t.deleted_at is null and t.parent_id is null and l.archived_at is null and t.status != ?'.($admin ? '' : ' and l.team_space_id in ('.implode(',', array_map('intval', $led)).')').') desc', ['done']);
+        }
         $page = $query->orderBy('name')->orderBy('id')->paginate((int) ($data['per_page'] ?? 50), ['id', 'name', 'email', 'role'], 'page', (int) ($data['page'] ?? 1));
         $ids = $page->pluck('id')->all();
 
