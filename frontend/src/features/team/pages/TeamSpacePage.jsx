@@ -361,10 +361,26 @@ function Space({ id }) {
       ) : view === 'people' ? (
         <DepartmentPeople spaceId={space.id} />
       ) : openLists.length === 0 && !chosen ? (
-        <EmptyState title="No lists yet">
-          {space.permissions.create_list ? 'A list is a project or stream of work, such as a campaign. Create one, then add tasks to it.' : 'A team lead creates the lists tasks are added to.'}
-          {space.permissions.create_list && <div className="team-actions"><Button type="button" onClick={() => setListEditing(null)}>New list</Button></div>}
-        </EmptyState>
+        <section className="tstart" aria-label="Get this department started">
+          <h2>Get {space.name} started</h2>
+          <p>{space.permissions.create_list ? 'Three steps and the team can start working.' : 'A team lead creates the lists tasks are added to.'}</p>
+          <ol>
+            <li className={space.members.length > 0 ? 'is-done' : ''}>
+              <span className="tstart-no">{space.members.length > 0 ? '✓' : 1}</span>
+              <div><b>Add the people</b><span>{space.members.length > 0 ? `${space.members.length} on the team.` : 'Choose who works here and who leads.'}</span></div>
+              {space.members.length === 0 && space.permissions.manage && <Button type="button" variant="secondary" size="sm" onClick={() => setManaging(true)}>Add members</Button>}
+            </li>
+            <li>
+              <span className="tstart-no">2</span>
+              <div><b>Create a list</b><span>A list is a project or stream of work, such as a campaign.</span></div>
+              {space.permissions.create_list && <Button type="button" size="sm" onClick={() => setListEditing(null)}>New list</Button>}
+            </li>
+            <li>
+              <span className="tstart-no">3</span>
+              <div><b>Add tasks and assign them</b><span>Give each person a role on the task, such as Designer or QA tester.</span></div>
+            </li>
+          </ol>
+        </section>
       ) : chosen?.archived ? (
         <EmptyState title="This list is archived">Restore it to see its tasks.</EmptyState>
       ) : view === 'calendar' ? (
