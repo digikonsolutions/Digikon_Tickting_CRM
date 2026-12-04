@@ -5,6 +5,7 @@ import { useAuth } from '../../../auth/useAuth'
 import { ROLES } from '../../../auth/roles'
 import { useAsync } from '../../../hooks/useAsync'
 import { Avatar } from '../../../components/ui'
+import { BrandMark } from '../../../branding/BrandMark'
 import { NotificationBell } from '../../notifications'
 import { TimerPill } from '../../time'
 import { useHeartbeat } from '../../activity'
@@ -128,8 +129,8 @@ export function TeamShell() {
     <div className={`tshell${isNavOpen ? ' is-nav-open' : ''}`}>
       <aside className="tshell-side" aria-label="Team Management">
         <div className="tshell-brand">
-          <span className="tshell-logo" aria-hidden="true">T</span>
-          <div><strong>Team Management</strong><span>Internal team</span></div>
+          <Link className="brand" to="/team"><BrandMark /></Link>
+          <span className="tshell-area">Team Management</span>
         </div>
         <nav className="tshell-nav" aria-label="Team sections">
           {sections.map((section) => (

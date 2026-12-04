@@ -1,33 +1,36 @@
-/* The Team Management frame: a dark sidebar with the sections and the department tree, and a plain content area. */
-.tshell { --tshell-side: #151a26; --tshell-ink: #cfd5e4; --tshell-mute: #8a93ab; --tshell-hover: #212840; --tshell-on: #2c3558; display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; background: var(--color-surface-sunken); }
-.tshell-side { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; gap: .75rem; height: 100vh; padding: .9rem .7rem; overflow-y: auto; background: var(--tshell-side); color: var(--tshell-ink); }
-.tshell-brand { display: flex; align-items: center; gap: .6rem; padding: 0 .4rem .4rem; }
-.tshell-brand strong { display: block; color: #fff; font-size: var(--text-md); line-height: 1.2; }
-.tshell-brand span:not(.tshell-logo) { display: block; color: var(--tshell-mute); font-size: var(--text-sm); }
-.tshell-logo { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .6rem; background: var(--color-primary-600); color: #fff; font-weight: 700; }
+/* The Team Management frame, in the Digikon Solutions look of the main app: a light sidebar with the brand mark, the
+   brand ink for the active item and the green accent for what is chosen. */
+.tshell { --tshell-ink: var(--color-text); --tshell-mute: var(--color-muted); --tshell-hover: var(--color-surface-hover); --tshell-on: var(--brand-soft); display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; background: var(--color-page); }
+.tshell-side { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; gap: .75rem; height: 100vh; padding: 1.1rem .8rem; overflow-y: auto; border-right: 1px solid var(--color-border); background: var(--color-card); color: var(--tshell-ink); }
+.tshell-brand { display: flex; flex-direction: column; gap: .35rem; padding: 0 .4rem .6rem; border-bottom: 1px solid var(--color-border-soft); }
+.tshell-brand .brand { color: var(--color-heading); }
+.tshell-area { display: inline-flex; align-items: center; gap: .4rem; color: var(--tshell-mute); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.tshell-area::before { content: ''; width: .45rem; height: .45rem; border-radius: 50%; background: var(--color-accent-600); }
 .tshell-nav { display: flex; flex-direction: column; gap: .1rem; }
-.tshell-link { display: flex; align-items: center; gap: .55rem; min-width: 0; padding: .42rem .55rem; border-radius: .5rem; color: var(--tshell-ink); font-size: var(--text-sm); text-decoration: none; }
-.tshell-link:hover { background: var(--tshell-hover); color: #fff; }
-.tshell-link.is-active { background: var(--tshell-on); color: #fff; font-weight: 600; }
+.tshell-link { position: relative; display: flex; align-items: center; gap: .55rem; min-width: 0; padding: .45rem .6rem; border-radius: .55rem; color: var(--tshell-ink); font-size: var(--text-sm); text-decoration: none; }
+.tshell-link:hover { background: var(--tshell-hover); color: var(--color-heading); }
+.tshell-link.is-active { background: var(--tshell-on); color: var(--brand); font-weight: 700; }
+.tshell-link.is-active::before { content: ''; position: absolute; left: -.8rem; top: .3rem; bottom: .3rem; width: .25rem; border-radius: 0 .25rem .25rem 0; background: var(--color-accent-600); }
 .tshell-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tshell-tree { display: flex; flex-direction: column; gap: .35rem; flex: 1 1 auto; min-height: 0; }
-.tshell-group { display: flex; align-items: center; gap: .4rem; padding: .35rem .55rem; border: 0; background: none; color: var(--tshell-mute); font: inherit; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
-.tshell-group:hover { color: #fff; }
-.tshell-total { margin-left: auto; padding: 0 .4rem; border-radius: 99px; background: var(--tshell-hover); font-weight: 600; letter-spacing: 0; }
-.tshell-filter { margin: 0 .3rem; padding: .35rem .6rem; border: 1px solid #2f3752; border-radius: .5rem; background: #0f131d; color: #fff; font: inherit; font-size: var(--text-sm); }
+.tshell-group { display: flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border: 0; background: none; color: var(--tshell-mute); font: inherit; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.tshell-group:hover { color: var(--color-heading); }
+.tshell-total { margin-left: auto; padding: 0 .45rem; border-radius: 99px; background: var(--color-surface-sunken); font-weight: 600; letter-spacing: 0; }
+.tshell-filter { margin: 0 .3rem; padding: .4rem .65rem; border: 1px solid var(--color-border); border-radius: .55rem; background: var(--color-surface-sunken); color: var(--color-text); font: inherit; font-size: var(--text-sm); }
 .tshell-filter::placeholder { color: var(--tshell-mute); }
-.tshell-sub { margin: .5rem .55rem .15rem; color: var(--tshell-mute); font-size: .7rem; }
+.tshell-sub { margin: .5rem .6rem .15rem; color: var(--tshell-mute); font-size: .7rem; }
 .tshell-list { margin: 0; padding: 0; list-style: none; }
 .tshell-dept { position: relative; display: flex; align-items: center; }
 .tshell-dept .tshell-link { flex: 1 1 auto; padding-right: 1.9rem; }
-.tshell-tile { display: grid; place-items: center; flex: 0 0 1.35rem; width: 1.35rem; height: 1.35rem; border-radius: .4rem; background: #2f3752; color: #fff; font-size: .7rem; font-weight: 700; }
-.tshell-count { padding: 0 .4rem; border-radius: 99px; background: var(--tshell-hover); color: var(--tshell-mute); font-size: .7rem; }
+.tshell-tile { display: grid; place-items: center; flex: 0 0 1.4rem; width: 1.4rem; height: 1.4rem; border-radius: .45rem; background: var(--brand-soft); color: var(--brand); font-size: .7rem; font-weight: 800; }
+.tshell-link.is-active .tshell-tile { background: var(--brand); color: #fff; }
+.tshell-count { padding: 0 .45rem; border-radius: 99px; background: var(--color-surface-sunken); color: var(--tshell-mute); font-size: .7rem; font-weight: 600; }
 .tshell-pin { position: absolute; right: .35rem; padding: .1rem .25rem; border: 0; background: none; color: transparent; font-size: .8rem; cursor: pointer; }
-.tshell-dept:hover .tshell-pin, .tshell-pin:focus-visible, .tshell-pin.is-pinned { color: #f5b942; }
+.tshell-dept:hover .tshell-pin, .tshell-pin:focus-visible, .tshell-pin.is-pinned { color: #d99a1b; }
 .tshell-dept:hover .tshell-pin:not(.is-pinned) { color: var(--tshell-mute); }
-.tshell-empty { margin: .25rem .55rem; color: var(--tshell-mute); font-size: var(--text-sm); }
-.tshell-more { margin: .25rem .55rem; padding: .3rem 0; border: 0; background: none; color: #a5b4fc; font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
-.tshell-foot { margin-top: auto; padding-top: .5rem; border-top: 1px solid #262d45; }
+.tshell-empty { margin: .25rem .6rem; color: var(--tshell-mute); font-size: var(--text-sm); }
+.tshell-more { margin: .25rem .6rem; padding: .3rem 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: var(--text-sm); font-weight: 600; text-align: left; cursor: pointer; }
+.tshell-foot { margin-top: auto; padding-top: .5rem; border-top: 1px solid var(--color-border-soft); }
 .tshell-body { display: flex; flex-direction: column; min-width: 0; }
 .tshell-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .75rem; padding: .55rem 1.25rem; border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
 .tshell-back { color: var(--color-muted); font-size: var(--text-sm); text-decoration: none; }
