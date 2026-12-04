@@ -15,6 +15,8 @@ import '../teamShell.css'
 
 /** Departments shown before the rest wait behind "Show all": a 50-department tree stays short. */
 const SHOWN = 25
+/** How many recently opened departments are remembered. */
+const RECENT = 5
 const read = (key, fallback) => {
   try {
     return JSON.parse(window.localStorage.getItem(key)) ?? fallback
@@ -64,16 +66,16 @@ function DepartmentLists({ departmentId, version }) {
   )
 }
 
-function DepartmentLink({ department, pinned, onPin }) {
+function DepartmentLink({ department, pinned, onPin, compact = false }) {
   const { pathname } = useLocation()
   const active = pathname === `/team/spaces/${department.id}`
-  const [expanded, setExpanded] = useState(active)
-  // Going to a department opens it in the tree.
-  useEffect(() => { if (active) setExpanded(true) }, [active])
+  const [expanded, setExpanded] = useState(active && !compact)
+  // Going to a department opens it in the tree (once, in its own section, not again under Recent).
+  useEffect(() => { if (active && !compact) setExpanded(true) }, [active, compact])
   return (
     <li className="tshell-dept">
       <div className="tshell-deptrow">
-        <button type="button" className="tshell-chevron" aria-expanded={expanded} aria-label={`${expanded ? 'Hide' : 'Show'} the lists of ${department.name}`} onClick={() => setExpanded((value) => !value)}>{expanded ? '▾' : '▸'}</button>
+        {compact ? <span className="tshell-chevron" aria-hidden="true" /> : <button type="button" className="tshell-chevron" aria-expanded={expanded} aria-label={`${expanded ? 'Hide' : 'Show'} the lists of ${department.name}`} onClick={() => setExpanded((value) => !value)}>{expanded ? '▾' : '▸'}</button>}
         <NavLink to={`/team/spaces/${department.id}`} end className={({ isActive }) => `tshell-link${isActive ? ' is-active' : ''}`}>
           <span className="tshell-tile" aria-hidden="true">{department.name.slice(0, 1).toUpperCase()}</span>
           <span className="tshell-name">{department.name}</span>
@@ -88,6 +90,19 @@ function DepartmentLink({ department, pinned, onPin }) {
 
 /** The sidebar's departments: pinned first, then the person's own, then the rest, with a filter for a long list. */
 function DepartmentTree({ departments }) {
+  const { pathname } = useLocation()
+  const [recent, setRecent] = useState(() => read('team:recent', []))
+  // Opening a department puts it first in "Recent"; the last few are kept.
+  const visitedId = Number(pathname.match(/^\/team\/spaces\/(\d+)/)?.[1]) || null
+  useEffect(() => {
+    if (!visitedId) return
+    setRecent((current) => {
+      if (current[0] === visitedId) return current
+      const next = [visitedId, ...current.filter((id) => id !== visitedId)].slice(0, RECENT)
+      write('team:recent', next)
+      return next
+    })
+  }, [visitedId])
   const [filter, setFilter] = useState('')
   const [open, setOpen] = useState(() => read('team:tree-open', true))
   const [showAll, setShowAll] = useState(false)
@@ -107,12 +122,15 @@ function DepartmentTree({ departments }) {
   const limit = showAll || query ? Infinity : SHOWN
   let budget = limit
   const take = (list) => { const part = list.slice(0, Math.max(0, budget)); budget -= part.length; return part }
+  // Recent shows where you have just been; those departments also stay in their own section below.
+  const recents = query ? [] : recent.map((id) => matches.find((department) => department.id === id)).filter(Boolean).slice(0, 3)
   const sections = [
-    ['Pinned', take(pinned), pinned.length],
+    ['Recent', recents, recents.length, true],
+    ['Starred', take(pinned), pinned.length],
     ['My departments', take(mine), mine.length],
     [mine.length > 0 || pinned.length > 0 ? 'Other departments' : 'Departments', take(others), others.length],
   ]
-  const hidden = matches.length - sections.reduce((sum, [, shown]) => sum + shown.length, 0)
+  const hidden = matches.length - sections.reduce((sum, [, shown, , duplicate]) => sum + (duplicate ? 0 : shown.length), 0)
 
   return (
     <div className="tshell-tree">
@@ -124,11 +142,11 @@ function DepartmentTree({ departments }) {
           {departments.length > 8 && (
             <input className="tshell-filter" type="search" placeholder="Find a department" aria-label="Find a department" value={filter} onChange={(event) => setFilter(event.target.value)} />
           )}
-          {sections.map(([label, shown, total]) => total > 0 && (
+          {sections.map(([label, shown, total, duplicate]) => total > 0 && (
             <div key={label}>
               <p className="tshell-sub">{label}</p>
               <ul className="tshell-list">
-                {shown.map((department) => <DepartmentLink key={department.id} department={department} pinned={pins.includes(department.id)} onPin={togglePin} />)}
+                {shown.map((department) => <DepartmentLink key={department.id} department={department} pinned={pins.includes(department.id)} onPin={togglePin} compact={duplicate} />)}
               </ul>
             </div>
           ))}
