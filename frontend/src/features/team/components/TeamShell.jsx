@@ -40,7 +40,7 @@ export function announceDepartmentsChanged() {
 
 /** Each department keeps one colour wherever it appears, so it is recognised by sight. */
 const TINTS = [['#e3f2e9', '#1f7a4d'], ['#e3ecfb', '#2457b8'], ['#efe6fb', '#6a3fc2'], ['#fdeadb', '#b85a17'], ['#fbe4ef', '#b02a68'], ['#e1f3f3', '#17787a'], ['#fbf1d6', '#8f6a0c'], ['#e8ebf0', '#3f4b5f']]
-const tint = (id) => { const [soft, strong] = TINTS[id % TINTS.length]; return { background: soft, color: strong } }
+export const tint = (id) => { const [soft, strong] = TINTS[id % TINTS.length]; return { background: soft, color: strong } }
 
 /** The lists of one department, fetched only when the department is opened in the tree. */
 function DepartmentLists({ departmentId, version }) {
