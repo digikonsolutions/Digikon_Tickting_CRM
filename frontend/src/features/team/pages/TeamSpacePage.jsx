@@ -13,6 +13,7 @@ import { DepartmentHero } from '../components/DepartmentHero'
 import { DepartmentPeople } from '../components/DepartmentPeople'
 import { GroupedTasks } from '../components/GroupedTasks'
 import { SpaceModal } from '../components/SpaceModal'
+import { TeamSummary } from '../components/TeamSummary'
 import { TrashModal } from '../components/TrashModal'
 import { SpaceSetupModal } from '../components/SpaceSetupModal'
 import { StatusSelect } from '../components/StatusSelect'
@@ -28,6 +29,14 @@ import '../team.css'
 
 const PAGE_SIZE = 200
 
+/** The Summary tab: fetched on its own so the task list does not wait for it. */
+function DepartmentSummary({ spaceId }) {
+  const { data, error, isLoading } = useAsync(useCallback(() => authService.getTeamSummary(spaceId), [spaceId]))
+  if (isLoading) return <Skeleton />
+  if (error) return <ApiErrorMessage error={error} />
+  return data ? <TeamSummary summary={data} /> : null
+}
+
 /** One space: its tasks as a list, with filters, adding in place and the task panel. */
 export function TeamSpacePage() {
   const { id } = useParams()
@@ -39,7 +48,9 @@ function Space({ id }) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
-  const view = ['board', 'calendar', 'timeline', 'people'].includes(params.get('view')) ? params.get('view') : 'list'
+  const view = ['board', 'calendar', 'timeline', 'people', 'summary'].includes(params.get('view')) ? params.get('view') : 'list'
+  // People and Summary are whole pictures of the department, not views of its task list.
+  const isPanel = view === 'people' || view === 'summary'
   // A big department loads its newest tasks first and the rest on request, so the page opens fast whatever its size.
   const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id, { limit: PAGE_SIZE }), [id]))
   const [more, setMore] = useState({ source: null, tasks: [], cursor: null })
@@ -244,12 +255,12 @@ function Space({ id }) {
       )}
       <div className="team-controls">
       <div className="team-actions team-segment" role="group" aria-label="View">
-        {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline'], ['people', 'People']].map(([key, label]) => (
+        {[['summary', 'Summary'], ['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline'], ['people', 'People']].map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
         ))}
       </div>
 
-      {lists.length > 0 && view !== 'people' && (
+      {lists.length > 0 && !isPanel && (
       <div className="team-actions" role="group" aria-label="Quick filters">
         {(view === 'list' || view === 'board') && quickFilters.map(([key, label, changes]) => (
           <Button key={key} type="button" size="sm" variant={isQuick(changes) ? 'primary' : 'secondary'} aria-pressed={isQuick(changes)} onClick={() => setFilters(isQuick(changes) ? { ...filters, ...resetOf(changes) } : { ...filters, ...changes })}>{label}</Button>
@@ -259,10 +270,10 @@ function Space({ id }) {
       )}
       </div>
 
-      {view !== 'people' && lists.length > 0 && (
+      {!isPanel && lists.length > 0 && (
         <ListStrip lists={lists} tasks={tasks} value={filters.list} onChange={chooseList} onNew={space.permissions.create_list ? () => setListEditing(null) : null} />
       )}
-      {view !== 'people' && chosen && (
+      {!isPanel && chosen && (
         <ListBanner
           list={chosen} tasks={tasks} members={space.members} busy={busy}
           canEdit={space.permissions.create_list} canArchive={space.permissions.manage}
@@ -270,7 +281,7 @@ function Space({ id }) {
         />
       )}
 
-      {lists.length > 0 && view !== 'people' && <>
+      {lists.length > 0 && !isPanel && <>
       <div className="team-filters team-toolbar">
         {view === 'list' && (
           <Select label="Status" value={filters.status} onChange={set('status')}>
@@ -318,7 +329,7 @@ function Space({ id }) {
       </div>
       </>}
 
-      {view !== 'people' && addTo && !space.archived && (
+      {!isPanel && addTo && !space.archived && (
         <form className="team-inline team-add" onSubmit={addTask}>
           <Input aria-label="New task" placeholder="Add a task" maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
           {!chosen && openLists.length > 1 && (
@@ -330,7 +341,7 @@ function Space({ id }) {
         </form>
       )}
 
-      {view !== 'people' && addTo && !space.archived && setup.templates.length > 0 && (
+      {!isPanel && addTo && !space.archived && setup.templates.length > 0 && (
         <div className="team-inline">
           <Select aria-label="Template" value={template} onChange={(event) => setTemplate(event.target.value)}>
             <option value="">Start from a template</option>
@@ -342,7 +353,9 @@ function Space({ id }) {
 
       <ApiErrorMessage error={failure ?? error} />
 
-      {view === 'people' ? (
+      {view === 'summary' ? (
+        <DepartmentSummary spaceId={space.id} />
+      ) : view === 'people' ? (
         <DepartmentPeople spaceId={space.id} />
       ) : openLists.length === 0 && !chosen ? (
         <EmptyState title="No lists yet">

@@ -264,3 +264,36 @@ a.torg-person:hover { background: var(--color-page); }
 .torg-members { display: grid; gap: 2px; margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--color-border-soft); }
 .torg-members button { padding: 4px 8px; border: 0; background: none; color: var(--color-accent-600); font: inherit; font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; }
 .torg-nolead { margin: 0; color: var(--color-danger-700); font-size: 12px; }
+
+/* Summary and Analytics */
+.tsum { display: grid; gap: 16px; }
+.tsum-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0; }
+.tsum-cards > div { display: flex; flex-direction: column-reverse; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); }
+.tsum-cards dd { margin: 0; font-size: 1.9rem; font-weight: 700; color: var(--color-heading); line-height: 1.1; }
+.tsum-cards dt { font-weight: 600; }
+.tsum-cards dt small { display: block; color: var(--color-muted); font-weight: 400; font-size: 12px; }
+.tsum-cards .is-warn dd { color: #c2410c; }
+.tsum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.tsum-panel { padding: 16px 18px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); }
+.tsum-panel h3 { margin: 0 0 2px; font-size: var(--text-md, 1rem); }
+.tsum-split { display: flex; align-items: center; gap: 24px; margin-top: 8px; flex-wrap: wrap; }
+.tsum-donut { width: 160px; height: 160px; flex: none; }
+.tsum-donut-total { font-size: 28px; font-weight: 700; fill: var(--color-heading); }
+.tsum-donut-label { font-size: 11px; fill: var(--color-muted); }
+.tsum-legend { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; font-size: var(--text-sm); }
+.tsum-legend li { display: flex; align-items: center; gap: 8px; }
+.tsum-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.tsum-legend b { margin-left: auto; padding-left: 16px; }
+.tsum .is-late { color: var(--color-danger-700); }
+.tsum-bars { list-style: none; display: grid; gap: 8px; margin: 10px 0 0; padding: 0; font-size: var(--text-sm); }
+.tsum-bars li { display: grid; grid-template-columns: 110px 1fr 32px; align-items: center; gap: 10px; }
+.tsum-bars li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsum-track { height: 10px; border-radius: 999px; background: var(--color-border-soft); overflow: hidden; }
+.tsum-track b { display: block; height: 100%; border-radius: 999px; }
+.tsum-bars em { font-style: normal; font-weight: 700; text-align: right; }
+.tsum-activity { list-style: none; display: grid; gap: 10px; margin: 10px 0 0; padding: 0; max-height: 330px; overflow: auto; font-size: var(--text-sm); }
+.tsum-activity li { padding-bottom: 10px; border-bottom: 1px solid var(--color-border-soft); }
+.tsum-activity small { display: block; color: var(--color-muted); }
+.tsum-depts { list-style: none; display: grid; gap: 8px; margin: 10px 0 0; padding: 0; font-size: var(--text-sm); }
+.tsum-depts li { display: flex; gap: 12px; align-items: baseline; }
+.tsum-depts li a { flex: 1; font-weight: 600; text-decoration: none; color: var(--color-heading); }

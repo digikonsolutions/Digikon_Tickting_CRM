@@ -1,3 +1,4 @@
+export { TeamAnalyticsPage } from './pages/TeamAnalyticsPage'
 export { TeamDashboardPage } from './pages/TeamDashboardPage'
 export { TeamHoursPage } from './pages/TeamHoursPage'
 export { TeamMyWorkPage } from './pages/TeamMyWorkPage'

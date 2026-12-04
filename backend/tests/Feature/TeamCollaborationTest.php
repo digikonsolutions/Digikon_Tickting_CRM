@@ -93,6 +93,22 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->admin)->getJson('/api/team/org')->assertOk()->assertJsonFragment(['id' => $other, 'name' => 'Elsewhere']);
     }
 
+    public function test_a_department_summary_counts_the_week_and_the_work_without_loading_tasks(): void
+    {
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$this->task->id}", ['priority' => 'urgent', 'assignee_ids' => [$this->member->id]])->assertOk();
+
+        $this->actingAs($this->member)->getJson("/api/team/spaces/{$this->spaceId}/summary")->assertOk()
+            ->assertJsonPath('week.created', 1)->assertJsonPath('total', 1)->assertJsonPath('priorities.0.count', 1)
+            ->assertJsonPath('statuses.0.count', 1)->assertJsonPath('load.0.name', 'Mo')->assertJsonPath('activity.0.task', 'Fix checkout');
+        $this->actingAs($this->makeEmployee('Stranger'))->getJson("/api/team/spaces/{$this->spaceId}/summary")->assertNotFound();
+        // The administrator owns the account: every department opens for them, and they can shape lists and tasks in it.
+        $this->actingAs($this->admin)->getJson("/api/team/spaces/{$this->spaceId}/summary")->assertOk();
+        $adminList = $this->actingAs($this->admin)->postJson("/api/team/spaces/{$this->spaceId}/lists", ['name' => 'Owner list', 'owner_id' => $this->member->id])->assertCreated()->json('list.id');
+        $this->actingAs($this->admin)->postJson("/api/team/lists/{$adminList}/tasks", ['title' => 'Owner task'])->assertCreated();
+        $this->actingAs($this->admin)->patchJson("/api/team/lists/{$adminList}", ['archived' => true])->assertOk();
+        $this->actingAs($this->admin)->getJson('/api/team/analytics')->assertOk()->assertJsonFragment(['name' => 'QA space', 'open' => 1]);
+    }
+
     private function say(User $who, string $body)
     {
         return $this->actingAs($who)->postJson("/api/team/tasks/{$this->task->id}/comments", ['body' => $body]);

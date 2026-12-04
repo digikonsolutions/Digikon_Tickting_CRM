@@ -12,6 +12,7 @@ use App\Models\TeamTask;
 use App\Models\User;
 use App\Services\Team\TeamAccess;
 use App\Services\Team\TeamPresenter;
+use App\Services\Team\TeamSummary;
 use App\Services\Team\TeamTaskExport;
 use App\Services\Team\TeamTasks;
 use App\Services\TimeTracker;
@@ -65,6 +66,32 @@ class TeamSpaceController extends Controller
             ])->all(),
             'can_manage' => $this->access->isAdmin($user),
             'leads' => $this->access->ledSpaceIds($user) !== [],
+        ]);
+    }
+
+    /** The summary of one department: the last week, where the work stands, who carries it, what happened. */
+    public function summary(Request $request, TeamSpace $space, TeamSummary $summary): JsonResponse
+    {
+        $this->access->enterSpace($request->user(), $space);
+
+        return response()->json($summary->for([$space->id]));
+    }
+
+    /** The same picture across every department the person can open, with one row per department. */
+    public function analytics(Request $request, TeamSummary $summary): JsonResponse
+    {
+        $spaces = $this->access->visibleSpaces($request->user())->whereNull('archived_at')->orderBy('name')->get(['id', 'name']);
+        $ids = $spaces->modelKeys();
+        $today = now(config('app.timezone'))->toDateString();
+        $rows = DB::table('team_tasks as t')->join('team_lists as l', 'l.id', '=', 't.team_list_id')->whereIn('l.team_space_id', $ids)->whereNull('l.archived_at')->whereNull('t.deleted_at')->whereNull('t.parent_id')
+            ->groupBy('l.team_space_id')->selectRaw("l.team_space_id as id, sum(t.status != 'done') as open, sum(t.status = 'done') as done, sum(t.status = 'blocked') as blocked, sum(t.status != 'done' and t.due_date < ?) as overdue", [$today])->get()->keyBy('id');
+
+        return response()->json([
+            ...$summary->for($ids),
+            'departments' => $spaces->map(fn (TeamSpace $s): array => [
+                'id' => $s->id, 'name' => $s->name, 'open' => (int) ($rows[$s->id]->open ?? 0), 'done' => (int) ($rows[$s->id]->done ?? 0),
+                'blocked' => (int) ($rows[$s->id]->blocked ?? 0), 'overdue' => (int) ($rows[$s->id]->overdue ?? 0),
+            ])->sortByDesc('open')->values()->all(),
         ]);
     }
 

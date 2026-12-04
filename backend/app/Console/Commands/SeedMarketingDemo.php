@@ -127,7 +127,8 @@ class SeedMarketingDemo extends Command
         }
         $plan = $this->plan();
         if (DB::table('team_lists')->where('team_space_id', $space->id)->where('name', $plan[0]['name'])->exists()) {
-            $this->components->info('The Marketing demo data is already there.');
+            $added = $this->backfillHistory($space->id);
+            $this->components->info('The Marketing demo data is already there.'.($added ? " Added {$added} history entries." : ''));
 
             return self::SUCCESS;
         }
@@ -184,8 +185,30 @@ class SeedMarketingDemo extends Command
             }
         });
 
+        $this->backfillHistory($space->id);
         $this->components->info("Added {$lists} lists and {$tasks} tasks to {$space->name}.");
 
         return self::SUCCESS;
+    }
+
+    /** Gives tasks that have no history a "created" entry and, once they moved on, a status change: the activity feed. */
+    private function backfillHistory(int $spaceId): int
+    {
+        $names = ['todo' => 'To do', 'in_progress' => 'In progress', 'in_review' => 'In review', 'blocked' => 'Blocked', 'done' => 'Done'];
+        $tasks = DB::table('team_tasks as t')->join('team_lists as l', 'l.id', '=', 't.team_list_id')->where('l.team_space_id', $spaceId)->whereNull('t.parent_id')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('team_task_events as e')->whereColumn('e.team_task_id', 't.id'))->get(['t.id', 't.status', 't.created_by_id']);
+        $assignee = fn (int $id) => DB::table('team_task_assignees')->where('team_task_id', $id)->value('user_id');
+        $rows = [];
+        foreach ($tasks as $position => $task) {
+            $rows[] = ['team_task_id' => $task->id, 'user_id' => $task->created_by_id, 'action' => 'created', 'changes' => null, 'created_at' => now()->subDays(6)->subMinutes($position * 37)];
+            if ($task->status !== 'todo') {
+                $rows[] = ['team_task_id' => $task->id, 'user_id' => $assignee($task->id) ?? $task->created_by_id, 'action' => 'changed', 'changes' => json_encode([['field' => 'Status', 'from' => 'To do', 'to' => $names[$task->status] ?? $task->status]]), 'created_at' => now()->subDays(mt_rand(0, 5))->subMinutes($position * 23)];
+            }
+        }
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DB::table('team_task_events')->insert($chunk);
+        }
+
+        return count($rows);
     }
 }

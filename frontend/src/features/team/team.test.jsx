@@ -60,6 +60,7 @@ const { TeamHoursPage } = await import('./pages/TeamHoursPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { TeamSearch } = await import('./components/TeamSearch')
 const { TeamOrgPage } = await import('./pages/TeamOrgPage')
+const { TeamSummary } = await import('./components/TeamSummary')
 const { ListModal } = await import('./components/ListModal')
 const { SpaceModal } = await import('./components/SpaceModal')
 const { MoveTask } = await import('./components/TaskPlanning')
@@ -591,6 +592,23 @@ describe('creating a list', () => {
     expect(screen.getByRole('button', { name: /^Company website/ })).toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: /^Company website/ }))
     expect(await screen.findByText('Rebuild the marketing site')).toBeInTheDocument()
+  })
+})
+
+describe('the summary', () => {
+  it('shows the week, the status ring and the latest activity', () => {
+    const summary = {
+      week: { completed: 2, updated: 5, created: 3, due_soon: 1 }, total: 4, overdue: 1,
+      statuses: [{ key: 'todo', count: 3 }, { key: 'in_progress', count: 1 }, { key: 'in_review', count: 0 }, { key: 'blocked', count: 0 }, { key: 'done', count: 0 }],
+      priorities: [{ key: 'urgent', count: 1 }, { key: 'high', count: 0 }, { key: 'normal', count: 3 }, { key: 'low', count: 0 }],
+      kinds: [{ name: 'Ads', count: 4 }], load: [{ id: 2, name: 'Mo Member', open: 4 }],
+      activity: [{ id: 1, actor: 'Lena Lead', what: 'created', task: 'Fix checkout', task_id: 9, space_id: 3, at: new Date().toISOString() }],
+    }
+    render(<MemoryRouter><TeamSummary summary={summary} /></MemoryRouter>)
+    expect(screen.getByRole('img', { name: '4 tasks' })).toBeInTheDocument()
+    expect(screen.getByText('Fix checkout')).toHaveAttribute('href', '/team/spaces/3?task=9')
+    expect(screen.getByText('Mo Member')).toBeInTheDocument()
+    expect(screen.getByLabelText('The last 7 days')).toHaveTextContent('Completed')
   })
 })
 

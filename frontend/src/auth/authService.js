@@ -1627,6 +1627,14 @@ export const authService = {
     return request(`/team/search?q=${encodeURIComponent(q)}`)
   },
 
+  async getTeamSummary(spaceId) {
+    if (AUTH_MODE === 'mock') return { week: {}, statuses: [], priorities: [], kinds: [], load: [], activity: [] }
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/summary`)
+  },
+  async getTeamAnalytics() {
+    if (AUTH_MODE === 'mock') return { week: {}, statuses: [], priorities: [], kinds: [], load: [], activity: [], departments: [] }
+    return request('/team/analytics')
+  },
   async getTeamOrg() {
     if (AUTH_MODE === 'mock') return { administrators: [], departments: [] }
     return request('/team/org')
