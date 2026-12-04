@@ -4,7 +4,7 @@ import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Avatar, Badge, Button, DropdownMenu, DueText, EmptyState, Input, PriorityBadge, Select, Skeleton, useToast } from '../../../components/ui'
+import { Avatar, Badge, Button, DropdownMenu, DueText, EmptyState, Icon, Input, PriorityBadge, Select, Skeleton, useToast } from '../../../components/ui'
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
 import { ListBanner, ListStrip } from '../components/ListStrip'
@@ -330,14 +330,15 @@ function Space({ id }) {
       </>}
 
       {!isPanel && addTo && !space.archived && (
-        <form className="team-inline team-add" onSubmit={addTask}>
-          <Input aria-label="New task" placeholder="Add a task" maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
+        <form className="tadd" onSubmit={addTask}>
+          <Icon name="plus" size={18} className="tadd-plus" />
+          <input className="tadd-input" aria-label="New task" placeholder={`Add a task${chosen ? ` to ${chosen.name}` : ''} and press Enter`} maxLength={160} autoComplete="off" value={title} onChange={(event) => setTitle(event.target.value)} />
           {!chosen && openLists.length > 1 && (
-            <Select aria-label="Add to list" value={String(addTo.id)} onChange={(event) => setTarget(event.target.value)}>
+            <select className="tadd-list" aria-label="Add to list" value={String(addTo.id)} onChange={(event) => setTarget(event.target.value)}>
               {openLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
-            </Select>
+            </select>
           )}
-          <Button type="submit" loading={busy} disabled={!title.trim()}>Add task</Button>
+          <button type="submit" className="tadd-submit" disabled={busy || !title.trim()}>{busy ? 'Adding…' : 'Add task'}</button>
         </form>
       )}
 

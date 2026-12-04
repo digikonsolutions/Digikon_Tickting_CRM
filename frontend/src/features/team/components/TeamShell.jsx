@@ -4,7 +4,7 @@ import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { ROLES } from '../../../auth/roles'
 import { useAsync } from '../../../hooks/useAsync'
-import { Avatar } from '../../../components/ui'
+import { Avatar, Icon } from '../../../components/ui'
 import { BrandMark } from '../../../branding/BrandMark'
 import { TeamSearch, useSearchShortcut } from './TeamSearch'
 import { TeamUserMenu, useTeamLook } from './TeamUserMenu'
@@ -180,12 +180,12 @@ export function TeamShell() {
   const departments = data?.departments ?? []
   const canSeePeople = Boolean(data?.can_manage || data?.leads || user.role === ROLES.ADMIN)
   const sections = [
-    { to: '/team', label: 'Home', end: true },
-    { to: '/team/my-work', label: 'My tasks' },
-    ...(canSeePeople ? [{ to: '/team/people', label: 'Employees' }] : []),
-    { to: '/team/org', label: 'Org chart' },
-    { to: '/team/analytics', label: 'Analytics' },
-    { to: '/team/hours', label: 'Hours' },
+    { to: '/team', label: 'Home', icon: 'dashboard', end: true },
+    { to: '/team/my-work', label: 'My tasks', icon: 'check' },
+    ...(canSeePeople ? [{ to: '/team/people', label: 'Employees', icon: 'users' }] : []),
+    { to: '/team/org', label: 'Org chart', icon: 'building' },
+    { to: '/team/analytics', label: 'Analytics', icon: 'chart' },
+    { to: '/team/hours', label: 'Hours', icon: 'clock' },
   ]
 
   return (
@@ -198,14 +198,14 @@ export function TeamShell() {
         <nav className="tshell-nav" aria-label="Team sections">
           {sections.map((section) => (
             <NavLink key={section.to} to={section.to} end={section.end} className={({ isActive }) => `tshell-link${isActive ? ' is-active' : ''}`}>
+              <Icon name={section.icon} size={18} className="tshell-icon" />
               <span className="tshell-name">{section.label}</span>
             </NavLink>
           ))}
         </nav>
         <DepartmentTree departments={departments} />
         <div className="tshell-foot">
-          {data?.can_manage && <Link className="tshell-link" to="/team/spaces"><span className="tshell-name">＋ Manage departments</span></Link>}
-          {!data?.can_manage && <Link className="tshell-link" to="/team/spaces"><span className="tshell-name">All departments</span></Link>}
+          <Link className="tshell-link" to="/team/spaces"><Icon name={data?.can_manage ? 'settings' : 'building'} size={18} className="tshell-icon" /><span className="tshell-name">{data?.can_manage ? 'Manage departments' : 'All departments'}</span></Link>
         </div>
       </aside>
       <div className="tshell-body">
