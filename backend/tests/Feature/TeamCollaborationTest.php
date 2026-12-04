@@ -75,6 +75,13 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->member)->getJson("/api/team/spaces/{$this->spaceId}")->assertOk()->assertJsonFragment(['name' => 'Meta Ads – Spring Sale', 'color' => '#2b6cb0']);
     }
 
+    public function test_the_sidebar_can_list_a_departments_lists_with_open_counts(): void
+    {
+        $this->actingAs($this->member)->getJson("/api/team/spaces/{$this->spaceId}/lists")->assertOk()
+            ->assertJsonPath('lists.0.name', 'Website')->assertJsonPath('lists.0.open_tasks', 1);
+        $this->actingAs($this->makeEmployee('Stranger'))->getJson("/api/team/spaces/{$this->spaceId}/lists")->assertNotFound();
+    }
+
     private function say(User $who, string $body)
     {
         return $this->actingAs($who)->postJson("/api/team/tasks/{$this->task->id}/comments", ['body' => $body]);

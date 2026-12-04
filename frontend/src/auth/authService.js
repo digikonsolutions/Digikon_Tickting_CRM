@@ -1675,6 +1675,10 @@ export const authService = {
     const query = params.toString()
     return request(`/team/spaces/${encodeURIComponent(id)}${query ? `?${query}` : ''}`)
   },
+  async getTeamSpaceLists(spaceId) {
+    if (AUTH_MODE === 'mock') return { lists: [] }
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`)
+  },
   async createTeamList(spaceId, details) {
     const body = typeof details === 'string' ? { name: details } : details
     return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`, { method: 'POST', body: JSON.stringify(body) })

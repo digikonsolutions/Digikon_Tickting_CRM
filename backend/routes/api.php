@@ -319,6 +319,7 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::post('/spaces', [TeamSpaceController::class, 'store']);
     Route::get('/spaces/{space}', [TeamSpaceController::class, 'show'])->whereNumber('space');
     Route::get('/spaces/{space}/people', [TeamSpaceController::class, 'roster'])->whereNumber('space');
+    Route::get('/spaces/{space}/lists', [TeamSpaceController::class, 'listsOf'])->whereNumber('space');
     Route::patch('/spaces/{space}', [TeamSpaceController::class, 'update'])->whereNumber('space');
     Route::get('/spaces/{space}/export', [TeamSpaceController::class, 'export'])->whereNumber('space');
     Route::post('/spaces/{space}/lists', [TeamSpaceController::class, 'storeList'])->whereNumber('space');

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
@@ -59,6 +59,9 @@ function Space({ id }) {
   const [template, setTemplate] = useState('')
   const [moreFilters, setMoreFilters] = useState(false)
   useTimerChanged(reload)
+  // The sidebar links to a department's list as ?list=: opening one picks that list here.
+  const listParam = params.get('list')
+  useEffect(() => { if (listParam) setFilters((current) => ({ ...current, list: listParam })) }, [listParam])
 
   if (!data) {
     return (
@@ -107,7 +110,15 @@ function Space({ id }) {
   // A filter that is set is never tucked away.
   const hiddenSet = ['priority', 'kind', 'tag', 'due'].filter((key) => filters[key] !== NO_FILTERS[key]).length
   const showMore = moreFilters || hiddenSet > 0
-  const address = (nextView, taskId) => setParams({ ...(nextView !== 'list' ? { view: nextView } : {}), ...(taskId ? { task: String(taskId) } : {}) }, { replace: true })
+  const address = (nextView, taskId) => setParams({ ...(nextView !== 'list' ? { view: nextView } : {}), ...(taskId ? { task: String(taskId) } : {}), ...(filters.list !== 'all' ? { list: filters.list } : {}) }, { replace: true })
+  // The chosen list is kept in the address too, so the sidebar can show where you are.
+  const chooseList = (list) => {
+    setFilters({ ...filters, list })
+    const next = new URLSearchParams(params)
+    if (list === 'all') next.delete('list')
+    else next.set('list', list)
+    setParams(next, { replace: true })
+  }
   const openTask = (taskId) => address(view, taskId)
 
   async function run(action) {
@@ -249,7 +260,7 @@ function Space({ id }) {
       </div>
 
       {view !== 'people' && lists.length > 0 && (
-        <ListStrip lists={lists} tasks={tasks} value={filters.list} onChange={(list) => setFilters({ ...filters, list })} onNew={space.permissions.create_list ? () => setListEditing(null) : null} />
+        <ListStrip lists={lists} tasks={tasks} value={filters.list} onChange={chooseList} onNew={space.permissions.create_list ? () => setListEditing(null) : null} />
       )}
       {view !== 'people' && chosen && (
         <ListBanner

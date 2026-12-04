@@ -38,8 +38,8 @@ class TeamPresenter
             'description' => $space->description,
             'archived' => $space->archived_at !== null,
             'standing' => $standing,
-            'members' => $space->members->map(fn (User $person): array => [
-                'id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl(),
+            'members' => $space->members->loadMissing('employeeProfile')->map(fn (User $person): array => [
+                'id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl(), 'headline' => $person->employeeProfile?->headline,
                 'is_lead' => (bool) $person->pivot->is_lead, 'is_active' => (bool) $person->is_active,
             ])->values()->all(),
             'permissions' => [

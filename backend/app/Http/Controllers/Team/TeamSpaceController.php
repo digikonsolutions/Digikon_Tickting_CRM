@@ -231,6 +231,16 @@ class TeamSpaceController extends Controller
         ]);
     }
 
+    /** The department's lists with their open-task counts: what the sidebar shows under a department when it opens. */
+    public function listsOf(Request $request, TeamSpace $space): JsonResponse
+    {
+        $this->access->enterSpace($request->user(), $space);
+        $open = DB::table('team_tasks')->whereNull('deleted_at')->whereNull('parent_id')->where('status', '!=', 'done')->groupBy('team_list_id')->pluck(DB::raw('count(*)'), 'team_list_id');
+
+        return response()->json(['lists' => $space->lists()->whereNull('archived_at')->orderBy('name')->get()
+            ->map(fn (TeamList $list): array => ['id' => $list->id, 'name' => $list->name, 'color' => $list->color, 'open_tasks' => (int) ($open[$list->id] ?? 0)])->all()]);
+    }
+
     public function storeList(Request $request, TeamSpace $space): JsonResponse
     {
         $standing = $this->access->enterSpace($request->user(), $space);

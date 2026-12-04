@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { ROLES } from '../../../auth/roles'
@@ -34,15 +34,53 @@ export function announceDepartmentsChanged() {
   window.dispatchEvent(new Event('team:departments-changed'))
 }
 
+/** The lists of one department, fetched only when the department is opened in the tree. */
+function DepartmentLists({ departmentId, version }) {
+  const [lists, setLists] = useState(null)
+  const [params] = useSearchParams()
+  const { pathname } = useLocation()
+  const here = pathname === `/team/spaces/${departmentId}` ? params.get('list') : null
+  useEffect(() => {
+    let current = true
+    authService.getTeamSpaceLists(departmentId).then((result) => { if (current) setLists(result.lists) }).catch(() => { if (current) setLists([]) })
+    return () => { current = false }
+  }, [departmentId, version])
+  if (lists === null) return <p className="tshell-sublist-note">Loading…</p>
+  if (lists.length === 0) return <p className="tshell-sublist-note">No lists yet.</p>
+
+  return (
+    <ul className="tshell-sublist">
+      {lists.map((list) => (
+        <li key={list.id}>
+          <Link to={`/team/spaces/${departmentId}?list=${list.id}`} className={`tshell-sublink${String(list.id) === here ? ' is-active' : ''}`}>
+            <i style={{ background: list.color ?? '#9aa7ab' }} aria-hidden="true" />
+            <span>{list.name}</span>
+            {list.open_tasks > 0 && <small>{list.open_tasks}</small>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function DepartmentLink({ department, pinned, onPin }) {
+  const { pathname } = useLocation()
+  const active = pathname === `/team/spaces/${department.id}`
+  const [expanded, setExpanded] = useState(active)
+  // Going to a department opens it in the tree.
+  useEffect(() => { if (active) setExpanded(true) }, [active])
   return (
     <li className="tshell-dept">
-      <NavLink to={`/team/spaces/${department.id}`} className={({ isActive }) => `tshell-link${isActive ? ' is-active' : ''}`}>
-        <span className="tshell-tile" aria-hidden="true">{department.name.slice(0, 1).toUpperCase()}</span>
-        <span className="tshell-name">{department.name}</span>
-        {department.open_tasks > 0 && <span className="tshell-count">{department.open_tasks}</span>}
-      </NavLink>
-      <button type="button" className={`tshell-pin${pinned ? ' is-pinned' : ''}`} aria-pressed={pinned} aria-label={`${pinned ? 'Unpin' : 'Pin'} ${department.name}`} onClick={() => onPin(department.id)}>★</button>
+      <div className="tshell-deptrow">
+        <button type="button" className="tshell-chevron" aria-expanded={expanded} aria-label={`${expanded ? 'Hide' : 'Show'} the lists of ${department.name}`} onClick={() => setExpanded((value) => !value)}>{expanded ? '▾' : '▸'}</button>
+        <NavLink to={`/team/spaces/${department.id}`} end className={({ isActive }) => `tshell-link${isActive ? ' is-active' : ''}`}>
+          <span className="tshell-tile" aria-hidden="true">{department.name.slice(0, 1).toUpperCase()}</span>
+          <span className="tshell-name">{department.name}</span>
+          {department.open_tasks > 0 && <span className="tshell-count">{department.open_tasks}</span>}
+        </NavLink>
+        <button type="button" className={`tshell-pin${pinned ? ' is-pinned' : ''}`} aria-pressed={pinned} aria-label={`${pinned ? 'Unpin' : 'Pin'} ${department.name}`} onClick={() => onPin(department.id)}>★</button>
+      </div>
+      {expanded && <DepartmentLists departmentId={department.id} version={department.open_tasks} />}
     </li>
   )
 }
