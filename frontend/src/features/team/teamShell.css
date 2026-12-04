@@ -333,3 +333,14 @@ a.torg-person:hover { background: var(--color-page); }
 .tadd-submit { flex: none; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
 .tadd-submit:disabled { background: var(--color-border-soft); color: var(--color-muted); cursor: default; }
 @media (max-width: 560px) { .tadd { flex-wrap: wrap; } .tadd-input { flex-basis: 70%; } .tadd-list { max-width: none; flex: 1; } }
+
+/* The More menu: every area as a tile. */
+.tmore { position: relative; }
+.tmore-button { width: 100%; border: 0; background: none; font: inherit; font-size: var(--text-sm); cursor: pointer; text-align: left; }
+.tmore-menu { z-index: 60; width: 300px; padding: 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-card); box-shadow: 0 14px 34px rgba(15,23,42,.18); }
+.tmore-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tmore-tile { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border: 0; border-radius: 10px; background: none; color: var(--color-heading); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
+.tmore-tile:hover, .tmore-tile:focus-visible { background: var(--color-page); }
+.tmore-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 10px; background: var(--color-accent-50); color: var(--color-accent-600); }
+.tmore-tile b { font-size: 12px; }
+.tmore-tile small { color: var(--color-muted); font-size: 10.5px; line-height: 1.2; }

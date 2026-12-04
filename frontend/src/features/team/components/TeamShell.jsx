@@ -6,6 +6,7 @@ import { ROLES } from '../../../auth/roles'
 import { useAsync } from '../../../hooks/useAsync'
 import { Avatar, Icon } from '../../../components/ui'
 import { BrandMark } from '../../../branding/BrandMark'
+import { TeamMoreMenu } from './TeamMoreMenu'
 import { TeamSearch, useSearchShortcut } from './TeamSearch'
 import { TeamUserMenu, useTeamLook } from './TeamUserMenu'
 import { NotificationBell } from '../../notifications'
@@ -202,6 +203,7 @@ export function TeamShell() {
               <span className="tshell-name">{section.label}</span>
             </NavLink>
           ))}
+          <TeamMoreMenu canSeePeople={canSeePeople} canManage={Boolean(data?.can_manage)} onSearch={() => setSearching(true)} />
         </nav>
         <DepartmentTree departments={departments} />
         <div className="tshell-foot">
