@@ -1635,6 +1635,37 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { unread: 0 }
     return request('/team/inbox/read-all', { method: 'POST' })
   },
+  async getTeamPlanning(spaceId) {
+    if (AUTH_MODE === 'mock') return { sprints: [], goals: [], can_plan: false }
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/planning`)
+  },
+  async createTeamSprint(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/sprints`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async updateTeamSprint(id, changes) {
+    return request(`/team/sprints/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async startTeamSprint(id) {
+    return request(`/team/sprints/${encodeURIComponent(id)}/start`, { method: 'POST' })
+  },
+  async completeTeamSprint(id, moveTo = null) {
+    return request(`/team/sprints/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify({ move_to: moveTo }) })
+  },
+  async deleteTeamSprint(id) {
+    return request(`/team/sprints/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async createTeamGoal(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/goals`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async updateTeamGoal(id, changes) {
+    return request(`/team/goals/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async deleteTeamGoal(id) {
+    return request(`/team/goals/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async setTeamTaskPlanning(taskId, changes) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/planning`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
   async getTeamSummary(spaceId) {
     if (AUTH_MODE === 'mock') return { week: {}, statuses: [], priorities: [], kinds: [], load: [], activity: [] }
     return request(`/team/spaces/${encodeURIComponent(spaceId)}/summary`)

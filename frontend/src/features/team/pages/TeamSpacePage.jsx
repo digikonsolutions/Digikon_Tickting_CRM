@@ -18,6 +18,7 @@ import { TeamSummary } from '../components/TeamSummary'
 import { TrashModal } from '../components/TrashModal'
 import { SpaceSetupModal } from '../components/SpaceSetupModal'
 import { SavedViews } from '../components/SavedViews'
+import { DepartmentGoals, DepartmentSprints } from '../components/DepartmentPlanning'
 import { StatusSelect } from '../components/StatusSelect'
 import { StatusModal } from '../components/StatusModal'
 import { TaskPanel } from '../components/TaskPanel'
@@ -50,9 +51,9 @@ function Space({ id }) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
-  const view = ['board', 'calendar', 'timeline', 'people', 'summary'].includes(params.get('view')) ? params.get('view') : 'list'
+  const view = ['board', 'calendar', 'timeline', 'people', 'summary', 'sprints', 'goals'].includes(params.get('view')) ? params.get('view') : 'list'
   // People and Summary are whole pictures of the department, not views of its task list.
-  const isPanel = view === 'people' || view === 'summary'
+  const isPanel = ['people', 'summary', 'sprints', 'goals'].includes(view)
   // A big department loads its newest tasks first and the rest on request, so the page opens fast whatever its size.
   const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id, { limit: PAGE_SIZE }), [id]))
   const [more, setMore] = useState({ source: null, tasks: [], cursor: null })
@@ -260,7 +261,7 @@ function Space({ id }) {
       )}
       <div className="team-controls">
       <div className="team-actions team-segment" role="group" aria-label="View">
-        {[['summary', 'Summary'], ['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline'], ['people', 'People']].map(([key, label]) => (
+        {[['summary', 'Summary'], ['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline'], ['sprints', 'Sprints'], ['goals', 'Goals'], ['people', 'People']].map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
         ))}
       </div>
@@ -362,6 +363,10 @@ function Space({ id }) {
 
       {view === 'summary' ? (
         <DepartmentSummary spaceId={space.id} />
+      ) : view === 'sprints' ? (
+        <DepartmentSprints space={space} tasks={tasks} onOpen={openTask} onChanged={reload} />
+      ) : view === 'goals' ? (
+        <DepartmentGoals space={space} tasks={tasks} onOpen={openTask} onChanged={reload} />
       ) : view === 'people' ? (
         <DepartmentPeople spaceId={space.id} />
       ) : openLists.length === 0 && !chosen ? (

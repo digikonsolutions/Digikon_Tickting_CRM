@@ -309,6 +309,16 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/', [TeamSpaceController::class, 'index']);
     Route::get('/sidebar', [TeamSpaceController::class, 'sidebar']);
     Route::get('/org', [TeamSpaceController::class, 'org']);
+    Route::get('/spaces/{space}/planning', [\App\Http\Controllers\Team\TeamPlanningController::class, 'index'])->whereNumber('space');
+    Route::post('/spaces/{space}/sprints', [\App\Http\Controllers\Team\TeamPlanningController::class, 'storeSprint'])->whereNumber('space');
+    Route::patch('/sprints/{sprint}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'updateSprint'])->whereNumber('sprint');
+    Route::post('/sprints/{sprint}/start', [\App\Http\Controllers\Team\TeamPlanningController::class, 'startSprint'])->whereNumber('sprint');
+    Route::post('/sprints/{sprint}/complete', [\App\Http\Controllers\Team\TeamPlanningController::class, 'completeSprint'])->whereNumber('sprint');
+    Route::delete('/sprints/{sprint}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'destroySprint'])->whereNumber('sprint');
+    Route::post('/spaces/{space}/goals', [\App\Http\Controllers\Team\TeamPlanningController::class, 'storeGoal'])->whereNumber('space');
+    Route::patch('/goals/{goal}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'updateGoal'])->whereNumber('goal');
+    Route::delete('/goals/{goal}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'destroyGoal'])->whereNumber('goal');
+    Route::patch('/tasks/{task}/planning', [\App\Http\Controllers\Team\TeamPlanningController::class, 'setPlanning'])->whereNumber('task');
     Route::get('/inbox', [\App\Http\Controllers\Team\TeamInboxController::class, 'index']);
     Route::post('/inbox/read-all', [\App\Http\Controllers\Team\TeamInboxController::class, 'readAll']);
     Route::get('/analytics', [TeamSpaceController::class, 'analytics']);

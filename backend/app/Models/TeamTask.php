@@ -26,7 +26,7 @@ class TeamTask extends Model
     protected $fillable = [
         'team_list_id', 'parent_id', 'title', 'description', 'team_kind_id', 'status', 'priority', 'start_date',
         'due_date', 'estimate_hours', 'blocked_reason', 'created_by_id', 'completed_at',
-        'repeat_every', 'repeat_day', 'team_status_id',
+        'repeat_every', 'repeat_day', 'team_status_id', 'team_sprint_id', 'team_goal_id',
     ];
 
     protected $attributes = ['status' => 'todo', 'priority' => 'normal'];

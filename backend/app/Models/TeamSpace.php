@@ -27,6 +27,16 @@ class TeamSpace extends Model
         return $this->hasMany(TeamList::class)->orderBy('name');
     }
 
+    public function sprints(): HasMany
+    {
+        return $this->hasMany(TeamSprint::class);
+    }
+
+    public function goals(): HasMany
+    {
+        return $this->hasMany(TeamGoal::class);
+    }
+
     public function tasks(): HasManyThrough
     {
         return $this->hasManyThrough(TeamTask::class, TeamList::class);

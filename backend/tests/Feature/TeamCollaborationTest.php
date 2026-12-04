@@ -59,6 +59,38 @@ class TeamCollaborationTest extends TestCase
         return TeamTask::findOrFail($id);
     }
 
+    public function test_a_lead_plans_sprints_and_goals_and_finishing_a_sprint_moves_what_is_left(): void
+    {
+        $sprint = $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/sprints", ['name' => 'Sprint 1', 'goal' => 'Ship the form', 'start_date' => '2026-12-01', 'end_date' => '2026-12-14'])->assertCreated()->json('sprint');
+        $next = $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/sprints", ['name' => 'Sprint 2', 'start_date' => '2026-12-15', 'end_date' => '2026-12-28'])->assertCreated()->json('sprint');
+        $goal = $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/goals", ['title' => 'Launch the site', 'owner_id' => $this->member->id])->assertCreated()->json('goal');
+
+        $done = $this->task(['title' => 'Done one']);
+        $left = $this->task(['title' => 'Left over']);
+        foreach ([$done, $left] as $task) {
+            $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$task->id}/planning", ['sprint_id' => $sprint['id'], 'goal_id' => $goal['id']])->assertOk();
+        }
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$done->id}", ['status' => 'done'])->assertOk();
+
+        $this->actingAs($this->lead)->postJson("/api/team/sprints/{$sprint['id']}/start")->assertOk();
+        $this->actingAs($this->lead)->postJson("/api/team/sprints/{$next['id']}/start")->assertUnprocessable();
+        $planning = $this->actingAs($this->member)->getJson("/api/team/spaces/{$this->spaceId}/planning")->assertOk()->json();
+        $this->assertFalse($planning['can_plan']);
+        $this->assertSame([1, 2], [$planning['goals'][0]['done'], $planning['goals'][0]['total']]);
+
+        $this->actingAs($this->lead)->postJson("/api/team/sprints/{$sprint['id']}/complete", ['move_to' => $next['id']])->assertOk();
+        $this->assertSame($next['id'], $left->fresh()->team_sprint_id);
+        $this->assertSame($sprint['id'], $done->fresh()->team_sprint_id);
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$left->id}/planning", ['sprint_id' => $sprint['id']])->assertUnprocessable();
+    }
+
+    public function test_a_member_cannot_plan_sprints_or_goals(): void
+    {
+        $this->actingAs($this->member)->postJson("/api/team/spaces/{$this->spaceId}/sprints", ['name' => 'Mine', 'start_date' => '2026-12-01', 'end_date' => '2026-12-14'])->assertForbidden();
+        $this->actingAs($this->member)->postJson("/api/team/spaces/{$this->spaceId}/goals", ['title' => 'Mine'])->assertForbidden();
+        $this->actingAs($this->admin)->postJson("/api/team/spaces/{$this->spaceId}/goals", ['title' => 'Admin goal'])->assertCreated();
+    }
+
     public function test_an_assignee_has_a_role_on_the_task_and_a_member_may_only_set_their_own(): void
     {
         $task = $this->task(['assignee_ids' => [$this->member->id, $this->mate->id], 'assignee_roles' => [$this->member->id => 'Frontend developer']]);

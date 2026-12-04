@@ -8,6 +8,7 @@ import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { StatusSelect } from './StatusSelect'
 import { PersonPicker } from './PersonPicker'
+import { TaskPlanningFields } from './DepartmentPlanning'
 import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
 import { ROLE_SUGGESTIONS, baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, stepsFor, taskRecordsLink, toDraft } from '../teamTasks'
@@ -174,6 +175,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
               ))}
             </div>
           )}
+          <TaskPlanningFields spaceId={space.id} task={task} onChanged={onChanged} />
           <Textarea label="Description" rows={3} maxLength={10000} value={draft.description} onChange={set('description')} />
           <div className="team-actions">
             <Button type="button" variant="secondary" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>

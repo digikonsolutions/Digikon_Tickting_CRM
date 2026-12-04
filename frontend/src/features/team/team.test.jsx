@@ -62,6 +62,7 @@ const { TeamSearch } = await import('./components/TeamSearch')
 const { TeamOrgPage } = await import('./pages/TeamOrgPage')
 const { TeamInboxPage } = await import('./pages/TeamInboxPage')
 const { TeamWorkloadPage } = await import('./pages/TeamWorkloadPage')
+const { DepartmentSprints } = await import('./components/DepartmentPlanning')
 const { TeamSummary } = await import('./components/TeamSummary')
 const { ListStatusesModal } = await import('./components/ListStatusesModal')
 const { stepsFor } = await import('./teamTasks')
@@ -649,6 +650,30 @@ describe('the org chart', () => {
     expect(within(branch).queryByText('Member 9')).not.toBeInTheDocument()
     await user.click(within(branch).getByRole('button', { name: 'Show all 9' }))
     expect(within(branch).getByText('Member 9')).toBeInTheDocument()
+  })
+
+  it('shows the running sprint with its progress and lets a lead finish it, moving what is left on', async () => {
+    const user = userEvent.setup()
+    const task = (id, title, status, sprint) => row({ id, title, status, sprint_id: sprint, assignees: [] })
+    api.getTeamPlanning = vi.fn(async () => ({
+      can_plan: true,
+      goals: [],
+      sprints: [
+        { id: 1, name: 'Sprint 1', goal: 'Ship the form', status: 'active', start_date: '2026-12-01', end_date: '2026-12-14', total: 2, done: 1, hours: 4 },
+        { id: 2, name: 'Sprint 2', goal: null, status: 'planned', start_date: '2026-12-15', end_date: '2026-12-28', total: 0, done: 0, hours: 0 },
+      ],
+    }))
+    api.completeTeamSprint = vi.fn(async () => ({}))
+    const space = { id: 3, name: 'Web', members: [] }
+    render(<MemoryRouter><DepartmentSprints space={space} tasks={[task(1, 'Done one', 'done', 1), task(2, 'Left over', 'todo', 1), task(3, 'In backlog', 'todo', null)]} onOpen={() => {}} onChanged={() => {}} /></MemoryRouter>)
+    const running = await screen.findByRole('article', { name: 'Running sprint Sprint 1' })
+    expect(within(running).getByText('1 of 2 done · 50%')).toBeInTheDocument()
+    expect(within(running).getByText('Ship the form')).toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: 'Backlog' })).getByText('In backlog')).toBeInTheDocument()
+    await user.click(within(running).getByRole('button', { name: 'Finish sprint' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Finish sprint' }))
+    expect(api.completeTeamSprint).toHaveBeenCalledWith(1, 2)
   })
 
   it('ranks people by how full their week is, over-planned first', async () => {

@@ -87,6 +87,8 @@ class TeamPresenter
         return [
             'id' => $task->id,
             'list_id' => $task->team_list_id,
+            'sprint_id' => $task->team_sprint_id,
+            'goal_id' => $task->team_goal_id,
             'parent_id' => $task->parent_id,
             'title' => $task->title,
             'status' => $task->status,
