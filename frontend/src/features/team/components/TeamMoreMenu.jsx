@@ -10,7 +10,7 @@ function place(anchor) {
 }
 
 /** Every area of Team Management as a tile, so none is more than two clicks away. */
-export function TeamMoreMenu({ canSeePeople, canManage, onSearch }) {
+export function TeamMoreMenu({ canManage, onSearch }) {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
   useEffect(() => {
@@ -23,11 +23,9 @@ export function TeamMoreMenu({ canSeePeople, canManage, onSearch }) {
 
   const tiles = [
     { label: 'Departments', icon: 'building', to: '/team/spaces', note: canManage ? 'Create and manage' : 'All of them' },
-    ...(canSeePeople ? [{ label: 'Employees', icon: 'users', to: '/team/people', note: 'Directory and load' }] : []),
     { label: 'Org chart', icon: 'briefcase', to: '/team/org', note: 'Who leads whom' },
     { label: 'Analytics', icon: 'chart', to: '/team/analytics', note: 'Work across teams' },
     { label: 'Hours', icon: 'clock', to: '/team/hours', note: 'Time logged' },
-    { label: 'My tasks', icon: 'check', to: '/team/my-work', note: 'Assigned to me' },
     { label: 'Search', icon: 'search', onClick: onSearch, note: 'Ctrl K' },
   ]
 

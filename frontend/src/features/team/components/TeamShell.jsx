@@ -188,9 +188,6 @@ export function TeamShell() {
     { to: '/team', label: 'Home', icon: 'dashboard', end: true },
     { to: '/team/my-work', label: 'My tasks', icon: 'check' },
     ...(canSeePeople ? [{ to: '/team/people', label: 'Employees', icon: 'users' }] : []),
-    { to: '/team/org', label: 'Org chart', icon: 'building' },
-    { to: '/team/analytics', label: 'Analytics', icon: 'chart' },
-    { to: '/team/hours', label: 'Hours', icon: 'clock' },
   ]
 
   return (
@@ -207,7 +204,7 @@ export function TeamShell() {
               <span className="tshell-name">{section.label}</span>
             </NavLink>
           ))}
-          <TeamMoreMenu canSeePeople={canSeePeople} canManage={Boolean(data?.can_manage)} onSearch={() => setSearching(true)} />
+          <TeamMoreMenu canManage={Boolean(data?.can_manage)} onSearch={() => setSearching(true)} />
         </nav>
         <DepartmentTree departments={departments} />
         <div className="tshell-foot">
