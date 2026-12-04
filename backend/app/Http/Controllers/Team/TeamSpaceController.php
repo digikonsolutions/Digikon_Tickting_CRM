@@ -51,8 +51,19 @@ class TeamSpaceController extends Controller
     {
         $this->requireAdmin($request);
 
+        // Type-ahead contract: `q` matches name or email; `limit` caps the list (default 50, at most 200). The first
+        // call without either keeps returning everyone, so existing screens work until they move to search.
+        $query = $this->eligible()->orderBy('name');
+        if (($q = trim((string) $request->query('q', ''))) !== '') {
+            $like = '%'.addcslashes($q, '%_\\').'%';
+            $query->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('email', 'like', $like));
+        }
+        if ($request->has('limit')) {
+            $query->limit(max(1, min(200, (int) $request->query('limit', 50))));
+        }
+
         return response()->json([
-            'people' => $this->eligible()->orderBy('name')->get()->map(fn (User $person): array => [
+            'people' => $query->get()->map(fn (User $person): array => [
                 'id' => $person->id, 'name' => $person->name, 'role' => $person->role->value,
             ])->all(),
         ]);
