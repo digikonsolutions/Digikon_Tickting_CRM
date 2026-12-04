@@ -343,7 +343,7 @@ describe('a person’s page', () => {
 
   it('offers snapshots and activity to the admin only', async () => {
     const lead = open()
-    expect(await screen.findByText('Open tasks')).toBeInTheDocument()
+    expect(await screen.findByText('Next tasks')).toBeInTheDocument()
     expect(screen.queryByText('Snapshots and activity')).not.toBeInTheDocument()
     lead.unmount()
 
@@ -351,6 +351,22 @@ describe('a person’s page', () => {
     open()
     expect(await screen.findByRole('link', { name: 'Open their team task records for this period' })).toHaveAttribute('href', '/admin/history?team_person=4&from=2026-11-30&to=2026-12-06')
     signedIn.user = me
+  })
+
+  it('shows who the person is and their departments, with the tasks on their own tab', async () => {
+    const user = userEvent.setup()
+    api.getTeamPerson.mockResolvedValueOnce({
+      person: { id: 4, name: 'Mia Mate' }, period: { key: 'week', from: '2026-11-30', to: '2026-12-06' }, tasks: [], entries: [], total_minutes: 0,
+      profile: { email: 'mia@x.test', role: 'lead', code: 'E-4', headline: 'Designer', discipline: 'design', capacity_hours: 36, timezone: 'Asia/Karachi', availability: 'available', reports_to: { id: 1, name: 'Ada Admin' }, departments: [{ id: 3, name: 'Web', lead: true }, { id: 5, name: 'Ads', lead: false }] },
+    })
+    open()
+    expect((await screen.findAllByText('Team lead')).length).toBeGreaterThan(0)
+    expect(screen.getByText('Designer')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ada Admin' })).toHaveAttribute('href', '/team/people/1')
+    await user.click(screen.getByRole('button', { name: 'Departments' }))
+    expect(screen.getByRole('link', { name: /Web/ })).toHaveAttribute('href', '/team/spaces/3')
+    await user.click(screen.getByRole('button', { name: 'Tasks' }))
+    expect(screen.getByText('No open tasks')).toBeInTheDocument()
   })
 })
 

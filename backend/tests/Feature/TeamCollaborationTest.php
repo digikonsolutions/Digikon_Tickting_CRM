@@ -123,6 +123,14 @@ class TeamCollaborationTest extends TestCase
         unset($stranger);
     }
 
+    public function test_the_person_page_says_who_they_are_and_where_they_work(): void
+    {
+        $this->actingAs($this->lead)->getJson("/api/team/people/{$this->member->id}")->assertOk()
+            ->assertJsonPath('profile.role', 'member')->assertJsonPath('profile.email', $this->member->email)
+            ->assertJsonPath('profile.departments.0.name', 'QA space')->assertJsonPath('profile.departments.0.lead', false);
+        $this->actingAs($this->admin)->getJson("/api/team/people/{$this->lead->id}")->assertJsonPath('profile.role', 'lead')->assertJsonPath('profile.departments.0.lead', true);
+    }
+
     public function test_a_big_department_page_loads_tasks_in_pages(): void
     {
         foreach (range(2, 5) as $n) {

@@ -75,6 +75,7 @@ class TeamDashboard
 
         return [
             'person' => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl()],
+            'profile' => $this->profile($person, $this->access->isAdmin($viewer) ? null : $shared),
             'period' => $this->describe($period, $from, $to),
             'tasks' => $tasks->map(fn (TeamTask $t): array => [
                 ...$this->row($viewer, $t, $standings),
@@ -85,6 +86,33 @@ class TeamDashboard
                 'task' => ['id' => $e->team_task_id, 'title' => $e->teamTask->title, 'space_id' => $e->teamTask->list->team_space_id, 'space' => $e->teamTask->list->space->name],
             ])->all(),
             'total_minutes' => (int) $entries->sum('minutes'),
+        ];
+    }
+
+    /**
+     * Who the person is on the team: role, departments, discipline, capacity and whom they report to. Departments are
+     * the ones the viewer can see (all for the administrator, the led ones for a lead).
+     *
+     * @param  list<int>|null  $only
+     * @return array<string, mixed>
+     */
+    private function profile(User $person, ?array $only): array
+    {
+        $profile = \App\Models\EmployeeProfile::query()->where('user_id', $person->id)->first();
+        $memberships = DB::table('team_space_members')->join('team_spaces', 'team_spaces.id', '=', 'team_space_members.team_space_id')
+            ->where('team_space_members.user_id', $person->id)->whereNull('team_spaces.archived_at')
+            ->when($only !== null, fn ($q) => $q->whereIn('team_spaces.id', $only))->orderBy('team_spaces.name')
+            ->get(['team_spaces.id', 'team_spaces.name', 'team_space_members.is_lead']);
+        $leads = $person->role !== Role::Admin && DB::table('team_space_members')->where('user_id', $person->id)->where('is_lead', true)->exists();
+        $boss = $profile?->team_lead_id ? User::query()->find($profile->team_lead_id, ['id', 'name']) : null;
+
+        return [
+            'email' => $person->email,
+            'role' => $person->role === Role::Admin ? 'admin' : ($leads ? 'lead' : 'member'),
+            'code' => $profile?->employee_code, 'headline' => $profile?->headline, 'discipline' => $profile?->department,
+            'capacity_hours' => (float) ($profile?->weekly_capacity_hours ?? 36), 'timezone' => $profile?->timezone, 'availability' => $profile?->availability,
+            'reports_to' => $boss ? ['id' => $boss->id, 'name' => $boss->name] : null,
+            'departments' => $memberships->map(fn ($m): array => ['id' => (int) $m->id, 'name' => $m->name, 'lead' => (bool) $m->is_lead])->all(),
         ];
     }
 
