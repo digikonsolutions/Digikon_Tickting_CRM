@@ -7,6 +7,7 @@ import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton,
 import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { StatusSelect } from './StatusSelect'
+import { PersonPicker } from './PersonPicker'
 import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
 import { baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
@@ -139,17 +140,19 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
             <Input label="Due date" type="date" min={draft.start_date || undefined} value={draft.due_date} onChange={set('due_date')} />
           </div>
           {baseOf(draft.status) === 'blocked' && <Input label="Blocked by" required maxLength={500} disabled={!canStatus} value={draft.blocked_reason} onChange={set('blocked_reason')} />}
-          <fieldset className="team-members">
-            <legend>Assigned to</legend>
-            {others.length > 0 && <p className="team-meta">Also: {others.map((person) => person.name).join(', ')}</p>}
-            <div className="team-assignees">{choosable.map((person) => (
-              <label key={person.id} className="team-assignee">
-                <input type="checkbox" checked={draft.assignee_ids.includes(person.id)} disabled={!person.is_active && !draft.assignee_ids.includes(person.id)} onChange={(event) => toggleAssignee(person.id, event.target.checked)} />
-                {person.id === userId ? `${person.name} (me)` : person.name}
-              </label>
-            ))}</div>
+          <PersonPicker
+            label="Assigned to"
+            chosen={[...choosable, ...others].filter((person) => draft.assignee_ids.includes(person.id))}
+            options={choosable}
+            nameOf={(person) => (person.id === userId ? `${person.name} (me)` : person.name)}
+            canRemove={(person) => choosable.some((member) => member.id === person.id)}
+            onAdd={(person) => toggleAssignee(person.id, true)}
+            onRemove={(person) => toggleAssignee(person.id, false)}
+            placeholder={space.permissions.assign_others ? 'Add a person' : 'Add yourself'}
+            emptyText={space.permissions.assign_others ? 'No one else in this department.' : 'You can only assign yourself.'}
+          >
             {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This department has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
-          </fieldset>
+          </PersonPicker>
           <Textarea label="Description" rows={3} maxLength={10000} value={draft.description} onChange={set('description')} />
           <div className="team-actions">
             <Button type="button" variant="secondary" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>

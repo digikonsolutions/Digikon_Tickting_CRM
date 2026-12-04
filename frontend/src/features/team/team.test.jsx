@@ -133,8 +133,14 @@ describe('a team space', () => {
 
   it('opens the task named in the address and lets a member assign only themselves', async () => {
     show('/team/spaces/3?task=10')
-    expect(await screen.findByRole('checkbox', { name: 'Mo Member (me)' })).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: 'Lena Lead' })).not.toBeInTheDocument()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: 'Assigned to: find a person' })
+    expect(box).toHaveAttribute('placeholder', 'Add yourself')
+    await user.click(box)
+    const offered = within(screen.getByRole('listbox', { name: 'Assigned to: matches' })).queryAllByRole('option').map((option) => option.textContent)
+    // Only the person themselves can be offered, whether or not they are already on the task.
+    expect(offered.every((name) => name === 'Mo Member (me)')).toBe(true)
+    expect(screen.queryByText('Lena Lead', { selector: 'button' })).not.toBeInTheDocument()
   })
 })
 
@@ -466,9 +472,9 @@ describe('taking someone out of a space', () => {
     const space = { ...payload().space, members: [{ id: 1, name: 'Lena Lead', is_lead: true }, { id: 2, name: 'Mo Member', is_lead: false }] }
     render(<SpaceModal space={space} onClose={() => {}} onSaved={() => {}} />)
 
-    await screen.findByLabelText('Mo Member')
+    await screen.findByLabelText('Mo Member is team lead')
     expect(screen.queryByLabelText(/Give the open tasks/)).not.toBeInTheDocument()
-    await user.click(screen.getByLabelText('Mo Member'))
+    await user.click(screen.getByRole('button', { name: 'Remove Mo Member' }))
     await user.selectOptions(screen.getByLabelText(/Give the open tasks of Mo Member to/), '1')
     await user.click(screen.getByRole('button', { name: 'Save department' }))
 
@@ -549,22 +555,26 @@ describe('the space dialog', () => {
 
   it('counts members and leads, warns when nobody leads, and finds a person', async () => {
     const user = userEvent.setup()
-    api.getTeamPeople.mockResolvedValue({ people: ['Ann', 'Ben', 'Cy', 'Di', 'Ed', 'Flo', 'Gus'].map((name, index) => ({ id: index + 10, name })) })
+    const everyone = ['Ann', 'Ben', 'Cy', 'Di', 'Ed', 'Flo', 'Gus'].map((name, index) => ({ id: index + 10, name }))
+    // The server does the searching: only the matches come back.
+    api.getTeamPeople.mockImplementation(async ({ q } = {}) => ({ people: everyone.filter((person) => person.name.toLowerCase().includes((q ?? '').toLowerCase())) }))
     render(<SpaceModal onClose={() => {}} onSaved={() => {}} />)
 
-    await screen.findByLabelText('Ann')
     expect(screen.getByText(/0 members, 0 team leads/)).toBeInTheDocument()
     expect(screen.queryByText(/Nobody leads this department yet/)).not.toBeInTheDocument()
-    await user.click(screen.getByLabelText('Ann'))
+    const box = screen.getByRole('combobox', { name: 'Add people: find a person' })
+    await user.type(box, 'an')
+    await user.click(await screen.findByRole('button', { name: 'Ann' }))
     expect(screen.getByText(/1 member, 0 team leads/)).toBeInTheDocument()
     expect(screen.getByText(/Nobody leads this department yet/)).toBeInTheDocument()
     await user.click(screen.getByLabelText('Ann is team lead'))
     expect(screen.queryByText(/Nobody leads this department yet/)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Find a person'), 'gu')
-    expect(screen.getByLabelText('Gus')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Ben')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Ann'), 'a chosen person stays visible while searching').toBeInTheDocument()
+    await user.type(box, 'gu')
+    expect(await screen.findByRole('button', { name: 'Gus' })).toBeInTheDocument()
+    expect(api.getTeamPeople).toHaveBeenLastCalledWith({ q: 'gu', limit: 20 })
+    expect(screen.queryByRole('button', { name: 'Ben' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Ann is team lead'), 'a chosen person stays listed while searching').toBeInTheDocument()
   })
 })
 

@@ -1643,9 +1643,13 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { spaces: [], can_manage: false, kinds: [] }
     return request('/team')
   },
-  async getTeamPeople() {
+  async getTeamPeople({ q, limit } = {}) {
     if (AUTH_MODE === 'mock') return { people: [] }
-    return request('/team/people')
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    if (limit) params.set('limit', limit)
+    const query = params.toString()
+    return request(query ? `/team/people?${query}` : '/team/people')
   },
   async createTeamSpace(space) {
     return request('/team/spaces', { method: 'POST', body: JSON.stringify(space) })
