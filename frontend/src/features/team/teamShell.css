@@ -39,6 +39,8 @@
 .tshell-search { display: inline-flex; align-items: center; gap: var(--space-2, 8px); min-width: 220px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface, #fff); color: var(--color-muted); font-size: var(--text-sm); cursor: pointer; }
 .tshell-search:hover { border-color: var(--color-accent-400); color: var(--color-heading); }
 .tshell-search kbd { margin-left: auto; padding: 1px 6px; border: 1px solid var(--color-border); border-radius: 4px; font-size: 11px; }
+.team-groupby { display: flex; justify-content: flex-end; margin-bottom: 8px; font-size: var(--text-sm); color: var(--color-muted); }
+.team-groupby select { margin-left: 6px; padding: 3px 8px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface, #fff); font: inherit; color: var(--color-heading); }
 .tsearch { display: grid; gap: 12px; min-width: min(520px, 80vw); }
 .tsearch-results { display: grid; gap: 12px; max-height: 50vh; overflow: auto; }
 .tsearch-results h3 { margin: 0 0 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-muted); }

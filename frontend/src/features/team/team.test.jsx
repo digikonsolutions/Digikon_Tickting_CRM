@@ -552,6 +552,20 @@ describe('a big department', () => {
   })
 })
 
+describe('grouping the list', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('regroups the tasks by who holds them', async () => {
+    const user = userEvent.setup()
+    show()
+    await screen.findByText('Fix the checkout page')
+    expect(screen.getByRole('button', { name: /^To do,/ })).toBeInTheDocument()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'assignee')
+    expect(screen.queryByRole('button', { name: /^To do,/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Unassigned,|^Mo Member,|^Lena Lead,/ })).toBeInTheDocument()
+  })
+})
+
 describe('the search box', () => {
   beforeEach(() => vi.clearAllMocks())
 
