@@ -1627,6 +1627,11 @@ export const authService = {
     return request(`/team/search?q=${encodeURIComponent(q)}`)
   },
 
+  async getTeamOrg() {
+    if (AUTH_MODE === 'mock') return { administrators: [], departments: [] }
+    return request('/team/org')
+  },
+
   async getTeamSidebar() {
     if (AUTH_MODE === 'mock') return { departments: [], can_manage: false }
     return request('/team/sidebar')

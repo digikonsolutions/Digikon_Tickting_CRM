@@ -165,6 +165,7 @@ export function TeamShell() {
     { to: '/team', label: 'Home', end: true },
     { to: '/team/my-work', label: 'My tasks' },
     ...(canSeePeople ? [{ to: '/team/people', label: 'Employees' }] : []),
+    { to: '/team/org', label: 'Org chart' },
     { to: '/team/hours', label: 'Hours' },
   ]
 

@@ -82,6 +82,17 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->makeEmployee('Stranger'))->getJson("/api/team/spaces/{$this->spaceId}/lists")->assertNotFound();
     }
 
+    public function test_the_org_chart_shows_each_visible_department_with_its_lead_first(): void
+    {
+        $other = $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Elsewhere', 'members' => [['user_id' => $this->mate->id, 'is_lead' => true]]])->json('space.id');
+
+        $this->actingAs($this->member)->getJson('/api/team/org')->assertOk()
+            ->assertJsonCount(1, 'departments')->assertJsonPath('departments.0.name', 'QA space')
+            ->assertJsonPath('departments.0.people.0.name', 'Lena Lead')->assertJsonPath('departments.0.people.0.is_lead', true)
+            ->assertJsonFragment(['name' => 'Ada Admin']);
+        $this->actingAs($this->admin)->getJson('/api/team/org')->assertOk()->assertJsonFragment(['id' => $other, 'name' => 'Elsewhere']);
+    }
+
     private function say(User $who, string $body)
     {
         return $this->actingAs($who)->postJson("/api/team/tasks/{$this->task->id}/comments", ['body' => $body]);

@@ -68,6 +68,24 @@ class TeamSpaceController extends Controller
         ]);
     }
 
+    /** The organisation as a tree: each department the person can open, its lead(s) and its members with their roles. */
+    public function org(Request $request): JsonResponse
+    {
+        $spaces = $this->access->visibleSpaces($request->user())->whereNull('archived_at')->with(['members' => fn ($q) => $q->where('users.is_active', true)->orderBy('users.name'), 'members.employeeProfile'])->orderBy('name')->get();
+        $admins = User::query()->where('role', Role::Admin)->where('is_active', true)->orderBy('name')->get(['id', 'name']);
+
+        return response()->json([
+            'administrators' => $admins->map(fn (User $a): array => ['id' => $a->id, 'name' => $a->name])->all(),
+            'departments' => $spaces->map(fn (TeamSpace $space): array => [
+                'id' => $space->id, 'name' => $space->name, 'description' => $space->description,
+                'people' => $space->members->map(fn (User $p): array => [
+                    'id' => $p->id, 'name' => $p->name, 'is_lead' => (bool) $p->pivot->is_lead, 'headline' => $p->employeeProfile?->headline,
+                    'discipline' => $p->employeeProfile?->department,
+                ])->sortByDesc('is_lead')->values()->all(),
+            ])->all(),
+        ]);
+    }
+
     /** Everyone who can be put into a space. */
     public function people(Request $request): JsonResponse
     {

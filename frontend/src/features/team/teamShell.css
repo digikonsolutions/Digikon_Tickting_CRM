@@ -241,3 +241,26 @@ a.temp-dept:hover { background: var(--color-primary-50); color: var(--color-prim
 .tuser-note { margin: 8px 0 0; color: var(--color-muted); font-size: 12px; }
 .tuser-out { width: 100%; margin-top: 14px; padding: 8px; border: 1px solid var(--color-border); border-radius: 8px; background: none; color: var(--color-heading); font: inherit; font-weight: 600; cursor: pointer; }
 .tuser-out:hover { background: var(--color-page); }
+
+/* Org chart */
+.torg-root { display: grid; justify-items: center; gap: 0; }
+.torg-top { display: grid; justify-items: center; gap: 2px; padding: 14px 28px; border-radius: 12px; background: var(--brand); color: #fff; text-align: center; }
+.torg-top b { font-size: var(--text-lg); }
+.torg-top small, .torg-admins { color: rgba(255,255,255,.75); font-size: 12px; }
+.torg-branches { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; width: 100%; margin-top: 28px; padding-top: 14px; border-top: 2px solid var(--color-border); }
+.torg-top { position: relative; }
+.torg-top::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 28px; background: var(--color-border); }
+.torg-branch { position: relative; display: grid; align-content: start; gap: 8px; padding: 14px; border: 1px solid var(--color-border); border-top: 3px solid var(--color-accent-600); border-radius: 12px; background: var(--color-card); }
+.torg-branch::before { content: ''; position: absolute; left: 50%; top: -17px; width: 2px; height: 14px; background: var(--color-border); }
+.torg-branch header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.torg-branch header a { color: var(--color-heading); font-weight: 700; text-decoration: none; }
+.torg-branch header span { color: var(--color-muted); font-size: 12px; }
+.torg-person { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; color: inherit; text-decoration: none; }
+.torg-person > span { display: grid; line-height: 1.25; }
+.torg-person small { color: var(--color-muted); font-size: 11px; }
+a.torg-person:hover { background: var(--color-page); }
+.torg-person.is-lead { border: 1px solid var(--color-accent-400); background: var(--color-accent-50); }
+.torg-person.is-lead small { color: var(--color-accent-600); font-weight: 700; }
+.torg-members { display: grid; gap: 2px; margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--color-border-soft); }
+.torg-members button { padding: 4px 8px; border: 0; background: none; color: var(--color-accent-600); font: inherit; font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; }
+.torg-nolead { margin: 0; color: var(--color-danger-700); font-size: 12px; }
