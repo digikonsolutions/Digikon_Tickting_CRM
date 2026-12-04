@@ -49,7 +49,7 @@ export function TeamBoard({ tasks, steps, archived, busy, onOpen, onMove }) {
                     onDragEnd={() => { setDragged(null); setOver(null) }}
                   >
                     <button type="button" className="team-link team-title" onClick={() => onOpen(task.id)}>{task.title}</button>
-                    <span className="team-meta">{task.assignees.length ? task.assignees.map((person) => person.name).join(', ') : 'Nobody'}</span>
+                    <span className="team-meta">{task.assignees.length ? task.assignees.map((person) => (person.role ? `${person.name} · ${person.role}` : person.name)).join(', ') : 'Nobody'}</span>
                     {counts && <span className="team-meta">{counts}</span>}
                     {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
                     <TaskTags tags={task.tags} />

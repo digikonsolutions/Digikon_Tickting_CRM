@@ -68,7 +68,7 @@ class TeamTask extends Model
 
     public function assignees(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'team_task_assignees')->withTimestamps()->orderBy('name');
+        return $this->belongsToMany(User::class, 'team_task_assignees')->withPivot('role')->withTimestamps()->orderBy('name');
     }
 
     public function timeEntries(): HasMany

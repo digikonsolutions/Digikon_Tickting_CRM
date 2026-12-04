@@ -47,9 +47,9 @@ export function TeamCalendar({ tasks, onOpen }) {
               {items.length > 0 && (
                 <ul>
                   {items.map((task) => (
-                    <li key={task.id} className={`team-due${task.status === 'done' ? ' is-done' : ''}${isOverdue(task) ? ' is-overdue' : ''}`}>
+                    <li key={task.id} className={`team-due${task.status === 'done' ? ' is-done' : ''}${isOverdue(task) ? ' is-overdue' : ''}`} data-status={isOverdue(task) ? 'overdue' : task.status}>
                       <button type="button" className="team-link" onClick={() => onOpen(task.id)}>{task.title}</button>
-                      <span className="team-meta">{isOverdue(task) ? 'Overdue · ' : ''}{statusLabel(task.status)}{task.assignees.length > 0 && ` · ${task.assignees.map((person) => person.name).join(', ')}`}</span>
+                      <span className="team-meta">{isOverdue(task) ? 'Overdue · ' : ''}{statusLabel(task.status)}{task.assignees.length > 0 && ` · ${task.assignees.map((person) => person.name.split(' ')[0]).join(', ')}`}</span>
                     </li>
                   ))}
                 </ul>

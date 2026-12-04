@@ -104,7 +104,7 @@ class TeamPresenter
             'progress' => $task->progress(),
             'subtasks_total' => $task->subtasks->count(),
             'subtasks_done' => $task->subtasks->where('status', 'done')->count(),
-            'assignees' => $task->assignees->map(fn (User $person): array => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl()])->values()->all(),
+            'assignees' => $task->assignees->map(fn (User $person): array => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl(), 'role' => $person->pivot->role ?? null])->values()->all(),
             'created_by_id' => $task->created_by_id,
             'tags' => $task->tags->pluck('name')->values()->all(),
             'checklist_total' => $task->checklist->count(),

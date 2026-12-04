@@ -97,7 +97,7 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .team-timeline h3 { margin: 0; margin-right: auto; font-size: var(--text-md); }
 .team-timeline ul { margin: 0; padding: 0; list-style: none; }
 .team-weeks, .team-bar-row { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: .75rem; }
-.team-weeks > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); color: var(--color-muted); font-size: var(--text-sm); }
+.team-weeks > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); color: var(--color-muted); font-size: var(--text-sm); }
 .team-bar-row { align-items: center; padding: .5rem 0; border-top: 1px solid var(--color-border-soft); }
 .team-bar-row > div:first-child { display: flex; flex-direction: column; align-items: flex-start; overflow-wrap: anywhere; }
 .team-bar-row .team-link { text-align: left; }

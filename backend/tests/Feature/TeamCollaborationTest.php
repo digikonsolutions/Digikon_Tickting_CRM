@@ -59,6 +59,21 @@ class TeamCollaborationTest extends TestCase
         return TeamTask::findOrFail($id);
     }
 
+    public function test_an_assignee_has_a_role_on_the_task_and_a_member_may_only_set_their_own(): void
+    {
+        $task = $this->task(['assignee_ids' => [$this->member->id, $this->mate->id], 'assignee_roles' => [$this->member->id => 'Frontend developer']]);
+        $roles = fn () => collect($this->actingAs($this->lead)->getJson("/api/team/tasks/{$task->id}")->json('task.assignees'))->pluck('role', 'id')->all();
+        $this->assertSame('Frontend developer', $roles()[$this->member->id]);
+        $this->assertNull($roles()[$this->mate->id]);
+
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$task->id}", ['assignee_roles' => [$this->member->id => 'QA tester', $this->mate->id => 'Designer']])->assertOk();
+        $this->assertSame(['QA tester', 'Designer'], [$roles()[$this->member->id], $roles()[$this->mate->id]]);
+
+        $this->actingAs($this->member)->patchJson("/api/team/tasks/{$task->id}", ['assignee_roles' => [$this->mate->id => 'Boss']])->assertForbidden();
+        $this->actingAs($this->member)->patchJson("/api/team/tasks/{$task->id}", ['assignee_roles' => [$this->member->id => '']])->assertOk();
+        $this->assertNull($roles()[$this->member->id]);
+    }
+
     public function test_a_list_carries_its_purpose_owner_colour_and_target_date(): void
     {
         $outsider = $this->makeEmployee('Olga Outside');

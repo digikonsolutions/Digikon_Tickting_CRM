@@ -46,6 +46,7 @@ class TeamTasks
                 'created_by_id' => $actor->id,
             ]);
             $task->assignees()->sync($ids);
+            $this->setRoles($task, $data['assignee_roles'] ?? []);
             $this->setTags($task, $list->team_space_id, $data['tags'] ?? []);
             $this->extras->saveFields($task, $list->team_space_id, $data['fields'] ?? []);
             $task->events()->create(['user_id' => $actor->id, 'action' => 'created']);
@@ -65,6 +66,32 @@ class TeamTasks
         return $task;
     }
 
+    /**
+     * What each assignee is on this task, by user id. Only people on the task are touched; an empty text clears the role.
+     *
+     * @param  array<int|string, mixed>  $roles
+     * @return array{from: string, to: string}|null the change, or null when nothing changed
+     */
+    private function setRoles(TeamTask $task, array $roles): ?array
+    {
+        $task->unsetRelation('assignees')->load('assignees');
+        $from = [];
+        $to = [];
+        foreach ($task->assignees as $person) {
+            if (! array_key_exists($person->id, $roles) && ! array_key_exists((string) $person->id, $roles)) {
+                continue;
+            }
+            $new = trim((string) ($roles[$person->id] ?? $roles[(string) $person->id])) ?: null;
+            if ($new === $person->pivot->role) {
+                continue;
+            }
+            $task->assignees()->updateExistingPivot($person->id, ['role' => $new]);
+            $from[] = $person->name.': '.($person->pivot->role ?? 'none');
+            $to[] = $person->name.': '.($new ?? 'none');
+        }
+
+        return $from === [] ? null : ['from' => implode(', ', $from), 'to' => implode(', ', $to)];
+    }
     /** @param array<string, mixed> $data only the fields being changed */
     public function update(User $actor, TeamTask $task, string $standing, array $data): TeamTask
     {
@@ -72,6 +99,9 @@ class TeamTasks
         $before = $task->assignees->pluck('id')->all();
         $after = array_key_exists('assignee_ids', $data) ? $this->ids($data['assignee_ids']) : $before;
         $this->checkAssignees($actor, $task->list, $standing, $before, $after);
+        if (! $this->access->leads($standing) && array_key_exists('assignee_roles', $data)) {
+            abort_if(array_diff(array_map('intval', array_keys($data['assignee_roles'])), [$actor->id]) !== [], 403, 'You can only set your own role on a task.');
+        }
 
         $data = $this->extras->resolveStep($data, $task->list->team_space_id, (int) ($data['team_list_id'] ?? $task->team_list_id));
         $statusMoves = (isset($data['status']) && $data['status'] !== $task->status)
@@ -106,6 +136,9 @@ class TeamTasks
             if (array_diff($before, $after) !== [] || array_diff($after, $before) !== []) {
                 $changes[] = ['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)];
                 $task->assignees()->sync($after);
+            }
+            if (array_key_exists('assignee_roles', $data) && ($role = $this->setRoles($task, $data['assignee_roles'])) !== null) {
+                $changes[] = ['field' => 'Roles', ...$role];
             }
             if (array_key_exists('tags', $data)) {
                 $tags = $this->setTags($task, $task->list->team_space_id, $data['tags']);

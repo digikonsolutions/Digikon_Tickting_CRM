@@ -212,9 +212,9 @@ function Space({ id }) {
     },
     {
       key: 'assignees', label: 'Assigned to', width: 'minmax(8rem, 1.2fr)', render: (people) => (people.length ? (
-        <span className="team-assigned" title={people.map((person) => person.name).join(', ')}>
+        <span className="team-assigned" title={people.map((person) => (person.role ? `${person.name} (${person.role})` : person.name)).join(', ')}>
           <span className="team-avatars">{people.slice(0, 3).map((person) => <Avatar key={person.id} name={person.name} size="sm" />)}</span>
-          <span>{people.length === 1 ? people[0].name : `${people[0].name.split(' ')[0]} +${people.length - 1}`}</span>
+          <span>{people.length === 1 ? people[0].name : `${people[0].name.split(' ')[0]} +${people.length - 1}`}{people.length === 1 && people[0].role && <small className="trole-tag">{people[0].role}</small>}</span>
         </span>
       ) : <span className="team-meta">Nobody</span>),
     },

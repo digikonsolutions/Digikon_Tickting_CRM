@@ -112,6 +112,7 @@ export function toDraft(task) {
     estimate_hours: text(task.estimate_hours),
     tags: (task.tags ?? []).join(', '),
     assignee_ids: task.assignees.map((person) => person.id).sort((a, b) => a - b),
+    assignee_roles: Object.fromEntries(task.assignees.map((person) => [person.id, person.role ?? ''])),
   }
 }
 
@@ -121,6 +122,10 @@ export function draftChanges(before, after) {
   for (const [key, value] of Object.entries(after)) {
     if (JSON.stringify(value) === JSON.stringify(before[key])) continue
     if (key === 'assignee_ids' || key === 'title' || key === 'status' || key === 'priority') changes[key] = value
+    else if (key === 'assignee_roles') {
+      const moved = Object.entries(value).filter(([id, role]) => (role ?? '') !== (before.assignee_roles?.[id] ?? '') && (before.assignee_ids ?? []).concat(after.assignee_ids ?? []).includes(Number(id)))
+      if (moved.length > 0) changes[key] = Object.fromEntries(moved)
+    }
     else if (key === 'tags') changes[key] = words(value)
     else if (key === 'fields') {
       const ids = new Set([...Object.keys(before.fields ?? {}), ...Object.keys(value)])
@@ -139,3 +144,6 @@ export function draftChanges(before, after) {
   }
   return changes
 }
+
+/** Roles worth suggesting; anything can be typed. */
+export const ROLE_SUGGESTIONS = ['Frontend developer', 'Backend developer', 'Full-stack developer', 'UI/UX designer', 'Graphic designer', 'QA tester', 'Project manager', 'Content writer', 'Ads specialist', 'SEO specialist', 'GoHighLevel specialist', 'Reviewer']

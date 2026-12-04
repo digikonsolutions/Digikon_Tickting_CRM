@@ -166,6 +166,8 @@ class TeamTaskController extends Controller
             'repeat_every' => ['sometimes', 'nullable', Rule::in(array_keys(TeamTask::REPEATS))],
             'assignee_ids' => ['sometimes', 'array', 'max:50'],
             'assignee_ids.*' => ['integer'],
+            'assignee_roles' => ['sometimes', 'array', 'max:50'],
+            'assignee_roles.*' => ['nullable', 'string', 'max:60'],
             'tags' => ['sometimes', 'array', 'max:10'],
             'tags.*' => ['nullable', 'string', 'max:30'],
             'team_status_id' => ['sometimes', 'nullable', 'integer'],

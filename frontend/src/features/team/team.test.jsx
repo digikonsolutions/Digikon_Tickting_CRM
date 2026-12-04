@@ -650,6 +650,12 @@ describe('the org chart', () => {
     expect(within(branch).getByText('Member 9')).toBeInTheDocument()
   })
 
+  it('sends only the roles that changed on a task', () => {
+    const before = { status: 'todo', assignee_ids: [2, 3], assignee_roles: { 2: 'Designer', 3: '' } }
+    expect(draftChanges(before, { ...before, assignee_roles: { 2: 'Designer', 3: 'QA tester' } }).assignee_roles).toEqual({ 3: 'QA tester' })
+    expect(draftChanges(before, { ...before, assignee_roles: { 2: 'Designer', 3: '' } }).assignee_roles).toBeUndefined()
+  })
+
   it('lists inbox items, marks one read when opened and can mark everything read', async () => {
     const user = userEvent.setup()
     const items = [

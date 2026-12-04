@@ -10,7 +10,7 @@ import { StatusSelect } from './StatusSelect'
 import { PersonPicker } from './PersonPicker'
 import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
-import { baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, stepsFor, taskRecordsLink, toDraft } from '../teamTasks'
+import { ROLE_SUGGESTIONS, baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, stepsFor, taskRecordsLink, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
 export function TaskPanel({ taskId, space, lists, kinds, tags, setup, tasks, userId, onOpen, onClose, onChanged }) {
@@ -153,6 +153,27 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
           >
             {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This department has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
           </PersonPicker>
+          {draft.assignee_ids.length > 0 && (
+            <div className="trole" role="group" aria-label="Role on this task">
+              <p className="trole-head"><b>Role on this task</b><span className="team-meta">What each person does here, for example Frontend developer.</span></p>
+              <datalist id="trole-suggestions">{ROLE_SUGGESTIONS.map((role) => <option key={role} value={role} />)}</datalist>
+              {[...choosable, ...others].filter((person) => draft.assignee_ids.includes(person.id)).map((person) => (
+                <label key={person.id} className="trole-row">
+                  <span>{person.id === userId ? `${person.name} (me)` : person.name}</span>
+                  <input
+                    className="ui-input"
+                    list="trole-suggestions"
+                    maxLength={60}
+                    placeholder="Add a role"
+                    aria-label={`Role of ${person.name}`}
+                    disabled={!choosable.some((member) => member.id === person.id)}
+                    value={draft.assignee_roles?.[person.id] ?? ''}
+                    onChange={(event) => setDraft({ ...draft, assignee_roles: { ...draft.assignee_roles, [person.id]: event.target.value } })}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
           <Textarea label="Description" rows={3} maxLength={10000} value={draft.description} onChange={set('description')} />
           <div className="team-actions">
             <Button type="button" variant="secondary" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>
