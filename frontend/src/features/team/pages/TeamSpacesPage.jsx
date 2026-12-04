@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
@@ -79,7 +79,8 @@ export function TeamSpacesPage() {
   const [editing, setEditing] = useState(undefined)
   const [isKindsOpen, setKindsOpen] = useState(false)
   const [kinds, setKinds] = useState(null)
-  const [filter, setFilter] = useState('all')
+  const [params] = useSearchParams()
+  const [filter, setFilter] = useState(params.get('show') === 'attention' ? 'attention' : 'all')
   const [search, setSearch] = useState('')
   const spaces = useMemo(() => data?.spaces ?? [], [data])
   const canManage = Boolean(data?.can_manage)

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../auth/useAuth'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Alert, Avatar, Badge, Card, DueText, EmptyState, KpiCard, RelativeTime, Skeleton } from '../../../components/ui'
+import { Avatar, Badge, Card, DueText, EmptyState, Icon, KpiCard, RelativeTime, Skeleton } from '../../../components/ui'
 import { formatMinutes } from '../../time/timeEvents'
 import { ReviewQueue } from '../components/ReviewQueue'
 import { TeamHeader } from '../components/TeamHeader'
@@ -36,6 +36,32 @@ function DepartmentRow({ row, most }) {
   )
 }
 
+/** What only the owner can fix, as a short checklist with a link to the place that fixes it. Hidden when all is well. */
+function NeedsYou({ data }) {
+  const needs = data.needs_you
+  if (!needs) return null
+  const names = (rows) => rows.slice(0, 3).map((row) => row.name).join(', ') + (rows.length > 3 ? ` and ${rows.length - 3} more` : '')
+  const rows = [
+    data.spaces_without_lead?.length > 0 && { key: 'lead', icon: 'user', title: `${data.spaces_without_lead.length} ${data.spaces_without_lead.length === 1 ? 'department has' : 'departments have'} no team lead`, body: `${names(data.spaces_without_lead)}: nobody plans or approves work there.`, to: '/team/spaces?show=attention', action: 'Choose leads' },
+    needs.empty_spaces.length > 0 && { key: 'empty', icon: 'users', title: `${needs.empty_spaces.length} ${needs.empty_spaces.length === 1 ? 'department has' : 'departments have'} no members`, body: names(needs.empty_spaces), to: '/team/spaces?show=attention', action: 'Add members' },
+    needs.unassigned_tasks > 0 && { key: 'unassigned', icon: 'alert', title: `${needs.unassigned_tasks} open ${needs.unassigned_tasks === 1 ? 'task has' : 'tasks have'} nobody assigned`, body: 'Work nobody holds tends to slip.', to: '/team/spaces', action: 'Open departments' },
+    needs.overloaded.length > 0 && { key: 'load', icon: 'clock', title: `${needs.overloaded.length} ${needs.overloaded.length === 1 ? 'person is' : 'people are'} planned beyond their week`, body: needs.overloaded.map((row) => `${row.name} ${row.hours} h of ${row.capacity} h`).join(' · '), to: '/team/people', action: 'See employees' },
+  ].filter(Boolean)
+  if (rows.length === 0) return null
+  return (
+    <Card title="Needs you" className="tneeds">
+      <ul className="tneeds-list">
+        {rows.map((row) => (
+          <li key={row.key}>
+            <span className="tneeds-icon" aria-hidden="true"><Icon name={row.icon} size={18} /></span>
+            <div><b>{row.title}</b><span>{row.body}</span></div>
+            <Link className="ui-button ui-button-secondary ui-button-sm" to={row.to}>{row.action}</Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
 /** The Team home: what needs a decision or attention now. Everything else lives one tab away. */
 export function TeamDashboardPage() {
   const { user } = useAuth()
@@ -66,11 +92,7 @@ export function TeamDashboardPage() {
             </div>
           )}
 
-          {data.spaces_without_lead?.length > 0 && (
-            <Alert variant="warning" title="Departments without a team lead">
-              {data.spaces_without_lead.map((space) => space.name).join(', ')}: nobody plans or approves work there yet. <Link to="/team/spaces">Choose a lead under Manage.</Link>
-            </Alert>
-          )}
+          <NeedsYou data={data} />
 
           <div className="team-split">
             <div className="team-split-main">

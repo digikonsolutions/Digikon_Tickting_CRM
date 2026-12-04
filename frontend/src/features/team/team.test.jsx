@@ -227,6 +227,7 @@ describe('the team dashboard', () => {
       summary: { open: 9, blocked: 1, overdue: 2, due_today: 3, timing_now: 1 },
       attention: { blocked: [task], overdue: [] },
       spaces_without_lead: [{ id: 4, name: 'Ads' }],
+      needs_you: { empty_spaces: [{ id: 4, name: 'Ads' }], unassigned_tasks: 2, overloaded: [{ id: 5, name: 'Eli Employee', hours: 50, capacity: 36 }] },
       my_tasks: { overdue: [], today: [], week: [], later: [], none: [] },
     }))
     render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
@@ -235,7 +236,9 @@ describe('the team dashboard', () => {
     expect(summary).toHaveTextContent('9')
     expect(screen.getByRole('link', { name: 'Stuck task' })).toHaveAttribute('href', '/team/spaces/3?task=12')
     expect(screen.getByText('Blocked by: Waiting for the logo')).toBeInTheDocument()
-    expect(screen.getByText('Departments without a team lead')).toBeInTheDocument()
+    expect(screen.getByText('1 department has no team lead')).toBeInTheDocument()
+    expect(screen.getByText('2 open tasks have nobody assigned')).toBeInTheDocument()
+    expect(screen.getByText(/Eli Employee 50 h of 36 h/)).toBeInTheDocument()
   })
 
   it('lets a lead approve a task waiting for review, or send it back with a note', async () => {

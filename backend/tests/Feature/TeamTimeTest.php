@@ -312,6 +312,14 @@ class TeamTimeTest extends TestCase
         $this->assertSame([], $this->actingAs($this->lead)->getJson('/api/team/dashboard')->json('spaces_without_lead'));
     }
 
+    public function test_the_admin_is_shown_empty_departments_and_unassigned_work_but_a_lead_is_not(): void
+    {
+        $needs = $this->actingAs($this->admin)->getJson('/api/team/dashboard')->json('needs_you');
+        $this->assertContains('Ads', array_column($needs['empty_spaces'], 'name'));
+        $this->assertArrayHasKey('unassigned_tasks', $needs);
+        $this->assertIsArray($needs['overloaded']);
+        $this->assertNull($this->actingAs($this->lead)->getJson('/api/team/dashboard')->json('needs_you'));
+    }
 
     public function test_a_task_on_the_dashboard_carries_its_spaces_own_steps(): void
     {

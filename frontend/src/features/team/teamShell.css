@@ -430,3 +430,15 @@ a.torg-person:hover { background: var(--color-page); }
 .tdept-more { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; background: var(--color-border-soft); color: var(--color-muted); font-size: 12px; font-weight: 700; }
 .tdept-issue { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff4e0; color: #9a5b00; font-size: var(--text-sm); }
 .tdept-card > footer { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--color-border-soft); }
+
+/* Top bar must cover what scrolls under it */
+.tshell-top { z-index: 15; background: var(--color-card); }
+
+/* Needs you */
+.tneeds { margin-bottom: 16px; border-color: #f1c98a; }
+.tneeds-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tneeds-list li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; }
+.tneeds-list li + li { border-top: 1px solid var(--color-border-soft); }
+.tneeds-icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #fff4e0; color: #b45309; }
+.tneeds-list div { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.tneeds-list div span { color: var(--color-muted); font-size: var(--text-sm); }
