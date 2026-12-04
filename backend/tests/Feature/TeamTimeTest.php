@@ -318,6 +318,10 @@ class TeamTimeTest extends TestCase
         $this->assertContains('Ads', array_column($needs['empty_spaces'], 'name'));
         $this->assertArrayHasKey('unassigned_tasks', $needs);
         $this->assertIsArray($needs['overloaded']);
+        $this->assertSame($needs['unassigned_tasks'], array_sum(array_column($needs['unassigned_by_space'], 'count')));
+        $workload = $this->actingAs($this->admin)->getJson('/api/team/dashboard')->json('workload');
+        $this->assertNotEmpty($workload);
+        $this->assertArrayHasKey('capacity_hours', $workload[0]);
         $this->assertNull($this->actingAs($this->lead)->getJson('/api/team/dashboard')->json('needs_you'));
     }
 

@@ -61,6 +61,7 @@ const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { TeamSearch } = await import('./components/TeamSearch')
 const { TeamOrgPage } = await import('./pages/TeamOrgPage')
 const { TeamInboxPage } = await import('./pages/TeamInboxPage')
+const { TeamWorkloadPage } = await import('./pages/TeamWorkloadPage')
 const { TeamSummary } = await import('./components/TeamSummary')
 const { ListStatusesModal } = await import('./components/ListStatusesModal')
 const { stepsFor } = await import('./teamTasks')
@@ -648,6 +649,34 @@ describe('the org chart', () => {
     expect(within(branch).queryByText('Member 9')).not.toBeInTheDocument()
     await user.click(within(branch).getByRole('button', { name: 'Show all 9' }))
     expect(within(branch).getByText('Member 9')).toBeInTheDocument()
+  })
+
+  it('ranks people by how full their week is, over-planned first', async () => {
+    api.getTeamDashboard.mockResolvedValueOnce(dashboard({
+      sees_team: true,
+      workload: [
+        { user: { id: 2, name: 'Calm Person' }, open_tasks: 1, estimated_hours: 9, unestimated: 0, capacity_hours: 36 },
+        { user: { id: 3, name: 'Busy Person' }, open_tasks: 6, estimated_hours: 50, unestimated: 2, capacity_hours: 36 },
+      ],
+    }))
+    render(<MemoryRouter><TeamWorkloadPage /></MemoryRouter>)
+    const bars = await screen.findAllByRole('progressbar')
+    expect(bars[0]).toHaveAttribute('aria-label', 'Busy Person load')
+    expect(bars[0]).toHaveAttribute('aria-valuenow', '139')
+    expect(screen.getByText(/2 without an estimate/)).toBeInTheDocument()
+  })
+
+  it('sends the role chosen on a new task with the assignee', async () => {
+    const user = userEvent.setup()
+    api.createTeamTask.mockResolvedValue({ task: { id: 99 } })
+    const here = [{ id: 5, name: 'Website' }]
+    const crew = [{ id: 1, name: 'Lena Lead' }, { id: 2, name: 'Mo Member' }]
+    render(<NewTaskModal lists={here} defaultListId={5} people={crew} userId={1} canAssignOthers kinds={[]} onClose={() => {}} onCreated={() => {}} />)
+    await user.type(screen.getByLabelText(/Title/), 'Build the form')
+    await user.selectOptions(screen.getByLabelText('Assign to'), '2')
+    await user.type(screen.getByLabelText('Their role on this task'), 'Frontend developer')
+    await user.click(screen.getByRole('button', { name: 'Create task' }))
+    expect(api.createTeamTask).toHaveBeenLastCalledWith(5, expect.objectContaining({ assignee_ids: [2], assignee_roles: { 2: 'Frontend developer' } }))
   })
 
   it('sends only the roles that changed on a task', () => {

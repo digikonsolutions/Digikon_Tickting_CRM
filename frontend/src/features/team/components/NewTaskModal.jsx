@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { authService } from '../../../auth/authService'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Button, Input, Modal, Select, Textarea } from '../../../components/ui'
-import { PRIORITIES } from '../teamTasks'
+import { PRIORITIES, ROLE_SUGGESTIONS } from '../teamTasks'
 
 /**
  * A task with the details that matter at the start, in one place: where it goes, who does it, how urgent it is and
@@ -11,7 +11,7 @@ import { PRIORITIES } from '../teamTasks'
 export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOthers, kinds = [], onClose, onCreated }) {
   const [form, setForm] = useState({
     title: '', listId: String(defaultListId ?? lists[0]?.id ?? ''), assignee: canAssignOthers ? '' : String(userId), priority: 'normal',
-    start_date: '', due_date: '', team_kind_id: '', estimate_hours: '', description: '',
+    start_date: '', due_date: '', team_kind_id: '', estimate_hours: '', description: '', role: '',
   })
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
@@ -32,6 +32,7 @@ export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOt
     try {
       const body = { title: form.title.trim(), priority: form.priority }
       if (form.assignee) body.assignee_ids = [Number(form.assignee)]
+      if (form.assignee && form.role.trim()) body.assignee_roles = { [form.assignee]: form.role.trim() }
       for (const key of ['start_date', 'due_date', 'team_kind_id', 'estimate_hours']) {
         if (form[key] !== '') body[key] = key === 'team_kind_id' ? Number(form[key]) : form[key]
       }
@@ -58,6 +59,12 @@ export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOt
             {canAssignOthers && <option value="">Nobody yet</option>}
             {choosable.map((person) => <option key={person.id} value={person.id}>{person.id === userId ? `${person.name} (me)` : person.name}</option>)}
           </Select>
+          {form.assignee && (
+            <>
+              <datalist id="tnew-roles">{ROLE_SUGGESTIONS.map((role) => <option key={role} value={role} />)}</datalist>
+              <Input label="Their role on this task" list="tnew-roles" maxLength={60} placeholder="For example Frontend developer" value={form.role} onChange={set('role')} />
+            </>
+          )}
           <Select label="Priority" value={form.priority} onChange={set('priority')}>
             {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </Select>

@@ -17,6 +17,7 @@ import { SpaceModal } from '../components/SpaceModal'
 import { TeamSummary } from '../components/TeamSummary'
 import { TrashModal } from '../components/TrashModal'
 import { SpaceSetupModal } from '../components/SpaceSetupModal'
+import { SavedViews } from '../components/SavedViews'
 import { StatusSelect } from '../components/StatusSelect'
 import { StatusModal } from '../components/StatusModal'
 import { TaskPanel } from '../components/TaskPanel'
@@ -75,6 +76,8 @@ function Space({ id }) {
   // The sidebar links to a department's list as ?list=: opening one picks that list here.
   const listParam = params.get('list')
   useEffect(() => { if (listParam) setFilters((current) => ({ ...current, list: listParam })) }, [listParam])
+  const assigneeParam = params.get('assignee')
+  useEffect(() => { if (assigneeParam) setFilters((current) => ({ ...current, assignee: assigneeParam, status: 'open' })) }, [assigneeParam])
 
   if (!data) {
     return (
@@ -268,6 +271,7 @@ function Space({ id }) {
           <Button key={key} type="button" size="sm" variant={isQuick(changes) ? 'primary' : 'secondary'} aria-pressed={isQuick(changes)} onClick={() => setFilters(isQuick(changes) ? { ...filters, ...resetOf(changes) } : { ...filters, ...changes })}>{label}</Button>
         ))}
         {isFiltered && <Button type="button" variant="ghost" size="sm" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>}
+        <SavedViews spaceId={space.id} filters={filters} view={view} canSave={isFiltered} onApply={(saved, savedView) => { setFilters({ ...NO_FILTERS, ...saved }); address(savedView, null) }} />
       </div>
       )}
       </div>

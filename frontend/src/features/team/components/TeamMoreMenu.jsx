@@ -25,6 +25,7 @@ export function TeamMoreMenu({ canManage, onSearch }) {
     { label: 'Departments', icon: 'building', to: '/team/spaces', note: canManage ? 'Create and manage' : 'All of them' },
     { label: 'Org chart', icon: 'briefcase', to: '/team/org', note: 'Who leads whom' },
     { label: 'Analytics', icon: 'chart', to: '/team/analytics', note: 'Work across teams' },
+  { label: 'Workload', icon: 'clock', to: '/team/workload', note: 'Who has room' },
     { label: 'Hours', icon: 'clock', to: '/team/hours', note: 'Time logged' },
     { label: 'Search', icon: 'search', onClick: onSearch, note: 'Ctrl K' },
   ]

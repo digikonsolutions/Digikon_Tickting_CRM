@@ -362,7 +362,10 @@ class TeamDashboard
     /** What only the owner can fix: empty departments, work nobody holds, people planned beyond their week. @param Collection<int, TeamSpace> $spaces @param list<int> $ids @return array<string, mixed> */
     private function needsYou(Collection $spaces, array $ids): array
     {
-        $unassigned = $this->unfinished($ids)->toBase()->whereNotExists(fn ($q) => $q->selectRaw('1')->from('team_task_assignees as a')->whereColumn('a.team_task_id', 'team_tasks.id'))->count();
+        $perSpace = $this->unfinished($ids)->toBase()->join('team_lists as l', 'l.id', '=', 'team_tasks.team_list_id')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('team_task_assignees as a')->whereColumn('a.team_task_id', 'team_tasks.id'))
+            ->groupBy('l.team_space_id')->selectRaw('l.team_space_id as space_id, count(*) as n')->pluck('n', 'space_id');
+        $unassigned = (int) $perSpace->sum();
         $hours = $this->unfinished($ids)->toBase()
             ->join('team_task_assignees as a', 'a.team_task_id', '=', 'team_tasks.id')->groupBy('a.user_id')
             ->selectRaw('a.user_id, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours')
@@ -374,6 +377,7 @@ class TeamDashboard
         return [
             'empty_spaces' => $spaces->filter(fn (TeamSpace $s): bool => $s->members->where('is_active', true)->isEmpty())->map(fn (TeamSpace $s): array => ['id' => $s->id, 'name' => $s->name])->values()->all(),
             'unassigned_tasks' => $unassigned,
+            'unassigned_by_space' => $perSpace->map(fn ($n, $id): array => ['id' => (int) $id, 'name' => $spaces[$id]->name ?? null, 'count' => (int) $n])->filter(fn (array $row): bool => $row['name'] !== null)->sortByDesc('count')->values()->all(),
             'overloaded' => $over->map(fn ($h, $id): array => ['id' => (int) $id, 'name' => $names[$id] ?? null, 'hours' => round((float) $h, 1), 'capacity' => (float) ($capacity[$id] ?? 36)])->filter(fn (array $row): bool => $row['name'] !== null)->sortByDesc('hours')->take(5)->values()->all(),
         ];
     }
@@ -454,11 +458,14 @@ class TeamDashboard
                 'a.user_id, count(*) as open_tasks, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours, sum(team_tasks.estimate_hours is null) as unestimated',
             )->get()->keyBy('user_id');
 
+        $capacities = DB::table('employee_profiles')->whereIn('user_id', $people->pluck('id'))->pluck('weekly_capacity_hours', 'user_id');
+
         return $people->map(fn (User $person): array => [
             'user' => ['id' => $person->id, 'name' => $person->name],
             'open_tasks' => (int) ($totals[$person->id]->open_tasks ?? 0),
             'estimated_hours' => round((float) ($totals[$person->id]->hours ?? 0), 2),
             'unestimated' => (int) ($totals[$person->id]->unestimated ?? 0),
+            'capacity_hours' => (float) ($capacities[$person->id] ?? 36),
         ])->values()->all();
     }
 
