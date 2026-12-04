@@ -24,6 +24,8 @@ import { TaskTimerButton } from '../components/TaskTimerButton'
 import { baseOf, filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, repeatLabel, statusChange, statusLabel, STATUSES, statusValue } from '../teamTasks'
 import '../team.css'
 
+const PAGE_SIZE = 200
+
 /** One space: its tasks as a list, with filters, adding in place and the task panel. */
 export function TeamSpacePage() {
   const { id } = useParams()
@@ -36,7 +38,10 @@ function Space({ id }) {
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
   const view = ['board', 'calendar', 'timeline'].includes(params.get('view')) ? params.get('view') : 'list'
-  const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id), [id]))
+  // A big department loads its newest tasks first and the rest on request, so the page opens fast whatever its size.
+  const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id, { limit: PAGE_SIZE }), [id]))
+  const [more, setMore] = useState({ source: null, tasks: [], cursor: null })
+  const [loadingMore, setLoadingMore] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
   const [title, setTitle] = useState('')
   const [target, setTarget] = useState('')
@@ -62,7 +67,22 @@ function Space({ id }) {
     )
   }
 
-  const { space, lists, tasks, kinds, tags = [], setup = { statuses: [], fields: [], templates: [], automations: [] } } = data
+  // Extra pages belong to the load they were fetched after; a reload starts again from the first page.
+  const extra = more.source === data ? more : { tasks: [], cursor: data.next_cursor ?? null }
+  const nextCursor = extra.tasks.length > 0 ? extra.cursor : data.next_cursor ?? null
+  const loadMore = async () => {
+    setLoadingMore(true)
+    try {
+      const page = await authService.getTeamSpace(id, { limit: PAGE_SIZE, cursor: nextCursor })
+      setMore({ source: data, tasks: [...extra.tasks, ...page.tasks], cursor: page.next_cursor ?? null })
+    } catch (reason) {
+      setFailure(reason)
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+  const { space, lists, kinds, tags = [], setup = { statuses: [], fields: [], templates: [], automations: [] } } = data
+  const tasks = extra.tasks.length > 0 ? [...data.tasks, ...extra.tasks] : data.tasks
   const openLists = lists.filter((list) => !list.archived)
   const chosen = lists.find((list) => String(list.id) === filters.list) ?? null
   const addTo = chosen ? (chosen.archived ? null : chosen) : openLists.find((list) => String(list.id) === target) ?? openLists[0] ?? null
@@ -204,6 +224,12 @@ function Space({ id }) {
           </div>
         )}
       />
+      {nextCursor && (
+        <div className="team-paging" role="status">
+          <span>Showing the newest {tasks.length} of {data.tasks_total} tasks. The counts above cover these.</span>
+          <Button type="button" variant="secondary" size="sm" loading={loadingMore} onClick={loadMore}>Load more</Button>
+        </div>
+      )}
       <div className="team-controls">
       <div className="team-actions team-segment" role="group" aria-label="View">
         {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([key, label]) => (

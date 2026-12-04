@@ -1657,8 +1657,13 @@ export const authService = {
   async updateTeamSpace(id, changes) {
     return request(`/team/spaces/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
   },
-  async getTeamSpace(id) {
-    return request(`/team/spaces/${encodeURIComponent(id)}`)
+  // With a limit the tasks come in pages, newest first: pass the `next_cursor` of one page to get the next.
+  async getTeamSpace(id, { limit, cursor } = {}) {
+    const params = new URLSearchParams()
+    if (limit) params.set('limit', limit)
+    if (cursor) params.set('cursor', cursor)
+    const query = params.toString()
+    return request(`/team/spaces/${encodeURIComponent(id)}${query ? `?${query}` : ''}`)
   },
   async createTeamList(spaceId, name) {
     return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`, { method: 'POST', body: JSON.stringify({ name }) })

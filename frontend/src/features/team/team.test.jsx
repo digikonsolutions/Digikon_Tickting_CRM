@@ -464,6 +464,24 @@ describe('a space\'s own setup', () => {
   })
 })
 
+describe('a big department', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('opens with the newest tasks and loads the rest on request', async () => {
+    const user = userEvent.setup()
+    api.getTeamSpace.mockResolvedValueOnce({ ...payload(), tasks: [row({ id: 30, title: 'Newest one' })], tasks_total: 2, next_cursor: 30 })
+    api.getTeamSpace.mockResolvedValueOnce({ ...payload(), tasks: [row({ id: 20, title: 'Older one' })], tasks_total: 2, next_cursor: null })
+    show()
+    expect(await screen.findByText('Newest one')).toBeInTheDocument()
+    expect(screen.getByText(/Showing the newest 1 of 2 tasks/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText('Older one')).toBeInTheDocument()
+    expect(api.getTeamSpace).toHaveBeenLastCalledWith('3', { limit: 200, cursor: 30 })
+    expect(screen.queryByText(/Showing the newest/)).not.toBeInTheDocument()
+    expect(screen.getByText('Newest one')).toBeInTheDocument()
+  })
+})
+
 describe('taking someone out of a space', () => {
   beforeEach(() => vi.clearAllMocks())
 
