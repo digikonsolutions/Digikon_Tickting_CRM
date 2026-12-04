@@ -6,6 +6,7 @@ import { ROLES } from '../../../auth/roles'
 import { useAsync } from '../../../hooks/useAsync'
 import { Avatar } from '../../../components/ui'
 import { BrandMark } from '../../../branding/BrandMark'
+import { TeamSearch, useSearchShortcut } from './TeamSearch'
 import { NotificationBell } from '../../notifications'
 import { TimerPill } from '../../time'
 import { useHeartbeat } from '../../activity'
@@ -108,6 +109,8 @@ export function TeamShell() {
   const { user } = useAuth()
   const location = useLocation()
   const [isNavOpen, setNavOpen] = useState(false)
+  const [isSearching, setSearching] = useState(false)
+  useSearchShortcut(useCallback(() => setSearching((value) => !value), []))
   // The silent presence signal of employees keeps running here, as everywhere else they work.
   useHeartbeat(user.role === ROLES.EMPLOYEE)
   const { data, reload } = useAsync(useCallback(() => authService.getTeamSidebar(), []))
@@ -149,12 +152,15 @@ export function TeamShell() {
         <header className="tshell-top">
           <button type="button" className="tshell-burger" aria-label="Open the Team menu" aria-expanded={isNavOpen} onClick={() => setNavOpen((value) => !value)}>☰</button>
           <Link className="tshell-back" to={user.role === ROLES.ADMIN ? '/admin/dashboard' : '/my-work'}>← Back to workspace</Link>
-          <span className="tshell-spacer" />
-          <TimerPill />
+          <button type="button" className="tshell-search" onClick={() => setSearching(true)} aria-label="Search the team">
+            <span aria-hidden="true">⌕</span> Search <kbd>Ctrl K</kbd>
+          </button>
+          <span className="tshell-spacer" />          <TimerPill />
           <NotificationBell />
           <span className="tshell-user"><Avatar name={user.name} size="sm" /><span>{user.name}</span></span>
         </header>
         <main className="tshell-main"><Outlet /></main>
+        <TeamSearch open={isSearching} onClose={() => setSearching(false)} />
       </div>
       {isNavOpen && <button type="button" className="tshell-scrim" aria-label="Close the Team menu" onClick={() => setNavOpen(false)} />}
     </div>

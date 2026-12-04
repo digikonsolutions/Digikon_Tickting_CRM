@@ -309,6 +309,7 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/', [TeamSpaceController::class, 'index']);
     Route::get('/sidebar', [TeamSpaceController::class, 'sidebar']);
     Route::get('/employees', [\App\Http\Controllers\Team\TeamEmployeeController::class, 'index']);
+    Route::get('/search', [\App\Http\Controllers\Team\TeamSearchController::class, 'index']);
     Route::get('/people', [TeamSpaceController::class, 'people']);
     Route::get('/dashboard', [TeamDashboardController::class, 'show']);
     Route::get('/hours/export', [TeamDashboardController::class, 'export']);

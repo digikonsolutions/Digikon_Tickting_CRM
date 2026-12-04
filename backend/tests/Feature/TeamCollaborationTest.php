@@ -134,6 +134,22 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->admin)->getJson("/api/team/people/{$this->lead->id}")->assertJsonPath('profile.role', 'lead')->assertJsonPath('profile.departments.0.lead', true);
     }
 
+    public function test_the_search_box_finds_only_what_the_person_can_open(): void
+    {
+        $this->task(['title' => 'Fix checkout bug']);
+        $this->actingAs($this->admin)->postJson('/api/team/spaces', ['name' => 'Secret checkout space', 'members' => []])->assertCreated();
+
+        $member = $this->actingAs($this->member)->getJson('/api/team/search?q=check')->assertOk();
+        // Newest first; the set-up also made a task called "Fix checkout".
+        $this->assertSame(['Fix checkout bug', 'Fix checkout'], array_column($member->json('tasks'), 'title'));
+        $this->assertSame([], $member->json('departments'), 'a department the person is not in stays hidden');
+        $this->assertSame([], $member->json('people'), 'a member does not search for people');
+
+        $this->actingAs($this->lead)->getJson('/api/team/search?q=Mo')->assertOk()->assertJsonPath('people.0.name', 'Mo');
+        $this->assertContains('Secret checkout space', array_column($this->actingAs($this->admin)->getJson('/api/team/search?q=secret')->json('departments'), 'name'));
+        $this->actingAs($this->member)->getJson('/api/team/search?q=c')->assertOk()->assertJsonPath('tasks', []);
+    }
+
     public function test_the_person_page_reports_progress_over_eight_weeks(): void
     {
         $id = $this->task(['title' => 'Shipped', 'assignee_ids' => [$this->member->id], 'due_date' => now()->addDay()->toDateString()])->id;

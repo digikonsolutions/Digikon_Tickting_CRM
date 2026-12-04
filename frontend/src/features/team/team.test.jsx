@@ -58,6 +58,7 @@ const { TeamMyWorkPage } = await import('./pages/TeamMyWorkPage')
 const { TeamPeoplePage } = await import('./pages/TeamPeoplePage')
 const { TeamHoursPage } = await import('./pages/TeamHoursPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
+const { TeamSearch } = await import('./components/TeamSearch')
 const { SpaceModal } = await import('./components/SpaceModal')
 const { MoveTask } = await import('./components/TaskPlanning')
 const { NewTaskModal } = await import('./components/NewTaskModal')
@@ -548,6 +549,26 @@ describe('a big department', () => {
     expect(api.getTeamSpace).toHaveBeenLastCalledWith('3', { limit: 200, cursor: 30 })
     expect(screen.queryByText(/Showing the newest/)).not.toBeInTheDocument()
     expect(screen.getByText('Newest one')).toBeInTheDocument()
+  })
+})
+
+describe('the search box', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('finds departments, people and tasks once two letters are typed', async () => {
+    const user = userEvent.setup()
+    api.searchTeam = vi.fn(async () => ({
+      departments: [{ id: 3, name: 'Web' }],
+      people: [{ id: 4, name: 'Mia Mate', email: 'mia@example.test' }],
+      tasks: [{ id: 9, title: 'Fix checkout', space_id: 3, space: 'Web', status: 'todo' }],
+    }))
+    render(<MemoryRouter><TeamSearch open onClose={() => {}} /></MemoryRouter>)
+    expect(screen.getByText('Type at least two letters.')).toBeInTheDocument()
+    await user.type(screen.getByRole('searchbox'), 'we')
+    expect(await screen.findByText('Fix checkout')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Web' })).toHaveAttribute('href', '/team/spaces/3')
+    expect(screen.getByRole('link', { name: /Mia Mate/ })).toHaveAttribute('href', '/team/people/4')
+    expect(api.searchTeam).toHaveBeenCalledWith('we')
   })
 })
 
