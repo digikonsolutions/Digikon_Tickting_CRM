@@ -59,6 +59,22 @@ class TeamCollaborationTest extends TestCase
         return TeamTask::findOrFail($id);
     }
 
+    public function test_a_list_carries_its_purpose_owner_colour_and_target_date(): void
+    {
+        $outsider = $this->makeEmployee('Olga Outside');
+        $details = ['name' => 'Meta Ads – Spring Sale', 'description' => 'Prospecting and retargeting.', 'color' => '#2b6cb0', 'owner_id' => $this->member->id, 'due_date' => '2027-03-01'];
+
+        $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/lists", [...$details, 'owner_id' => $outsider->id])->assertUnprocessable()->assertJsonValidationErrors('owner_id');
+        $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/lists", [...$details, 'color' => 'blue'])->assertUnprocessable()->assertJsonValidationErrors('color');
+
+        $id = $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/lists", $details)->assertCreated()
+            ->assertJsonPath('list.owner_id', $this->member->id)->assertJsonPath('list.due_date', '2027-03-01')->json('list.id');
+
+        $this->actingAs($this->lead)->patchJson("/api/team/lists/{$id}", ['description' => null, 'owner_id' => null])->assertOk()
+            ->assertJsonPath('list.description', null)->assertJsonPath('list.owner_id', null)->assertJsonPath('list.color', '#2b6cb0');
+        $this->actingAs($this->member)->getJson("/api/team/spaces/{$this->spaceId}")->assertOk()->assertJsonFragment(['name' => 'Meta Ads – Spring Sale', 'color' => '#2b6cb0']);
+    }
+
     private function say(User $who, string $body)
     {
         return $this->actingAs($who)->postJson("/api/team/tasks/{$this->task->id}/comments", ['body' => $body]);

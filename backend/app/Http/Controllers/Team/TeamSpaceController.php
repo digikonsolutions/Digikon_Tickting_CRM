@@ -17,6 +17,7 @@ use App\Services\Team\TeamTasks;
 use App\Services\TimeTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -235,10 +236,24 @@ class TeamSpaceController extends Controller
         $standing = $this->access->enterSpace($request->user(), $space);
         abort_unless($this->access->leads($standing), 403, 'Only a team lead or the administrator can create lists.');
         abort_if($space->archived_at !== null, 422, 'This is archived. Restore it before changing it.');
-        $data = $request->validate(['name' => ['required', 'string', 'max:120', Rule::unique('team_lists', 'name')->where('team_space_id', $space->id)]]);
-        $list = $space->lists()->create(['name' => $data['name'], 'created_by_id' => $request->user()->id]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120', Rule::unique('team_lists', 'name')->where('team_space_id', $space->id)],
+            ...$this->listDetails($space->id),
+        ]);
+        $list = $space->lists()->create([...Arr::only($data, ['name', 'description', 'color', 'owner_id', 'due_date']), 'created_by_id' => $request->user()->id]);
 
         return response()->json(['list' => $this->presenter->list($list)], 201);
+    }
+
+    /** The optional details of a list; its owner has to belong to the department. @return array<string, mixed> */
+    private function listDetails(int $spaceId): array
+    {
+        return [
+            'description' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'owner_id' => ['sometimes', 'nullable', 'integer', Rule::exists('team_space_members', 'user_id')->where('team_space_id', $spaceId)],
+            'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+        ];
     }
 
     public function updateList(Request $request, TeamList $list): JsonResponse
@@ -248,12 +263,13 @@ class TeamSpaceController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120', Rule::unique('team_lists', 'name')->where('team_space_id', $list->team_space_id)->ignore($list->id)],
             'archived' => ['sometimes', 'boolean'],
+            ...$this->listDetails($list->team_space_id),
         ]);
         if (array_key_exists('archived', $data)) {
             abort_unless($standing === 'admin', 403, 'Only the administrator can archive or restore a list.');
             $list->archived_at = $data['archived'] ? ($list->archived_at ?? now()) : null;
         }
-        $list->fill(collect($data)->only('name')->all())->save();
+        $list->fill(Arr::only($data, ['name', 'description', 'color', 'owner_id', 'due_date']))->save();
         if ($list->archived_at !== null) {
             app(TimeTracker::class)->stopForTeamTasks($list->tasks()->pluck('id'), 'task_archived');
         }

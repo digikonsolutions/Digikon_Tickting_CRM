@@ -59,6 +59,7 @@ const { TeamPeoplePage } = await import('./pages/TeamPeoplePage')
 const { TeamHoursPage } = await import('./pages/TeamHoursPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { TeamSearch } = await import('./components/TeamSearch')
+const { ListModal } = await import('./components/ListModal')
 const { SpaceModal } = await import('./components/SpaceModal')
 const { MoveTask } = await import('./components/TaskPlanning')
 const { NewTaskModal } = await import('./components/NewTaskModal')
@@ -563,6 +564,32 @@ describe('grouping the list', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'assignee')
     expect(screen.queryByRole('button', { name: /^To do,/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Unassigned,|^Mo Member,|^Lena Lead,/ })).toBeInTheDocument()
+  })
+})
+
+describe('creating a list', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('asks for purpose, owner and target date as well as a name', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(async () => {})
+    render(<ListModal members={[{ id: 2, name: 'Mo Member', is_active: true }]} onSubmit={onSubmit} onClose={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Create list' })).toBeDisabled()
+    await user.type(screen.getByLabelText(/List name/), 'Meta Ads')
+    await user.type(screen.getByLabelText('What is this list for?'), 'Spring sale campaigns')
+    await user.selectOptions(screen.getByLabelText('Owner'), '2')
+    await user.click(screen.getByRole('radio', { name: '#6b46c1' }))
+    await user.click(screen.getByRole('button', { name: 'Create list' }))
+    expect(onSubmit).toHaveBeenCalledWith({ name: 'Meta Ads', description: 'Spring sale campaigns', color: '#6b46c1', owner_id: 2, due_date: null })
+  })
+
+  it('shows the lists as tabs with what the chosen one is for', async () => {
+    api.getTeamSpace.mockResolvedValueOnce({ ...payload(), lists: [{ id: 5, name: 'Company website', archived: false, description: 'Rebuild the marketing site', color: '#2b6cb0', owner_id: 1, due_date: '2026-12-31' }] })
+    show()
+    await screen.findByText('Fix the checkout page')
+    expect(screen.getByRole('button', { name: /^Company website/ })).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Company website/ }))
+    expect(await screen.findByText('Rebuild the marketing site')).toBeInTheDocument()
   })
 })
 

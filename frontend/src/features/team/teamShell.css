@@ -140,3 +140,45 @@ a.temp-dept:hover { background: var(--color-primary-50); color: var(--color-prim
 .tprog-bar i { display: block; width: 100%; min-height: 2px; background: var(--color-accent-600); }
 .tprog-label { color: var(--color-muted); font-size: .7rem; white-space: nowrap; }
 .tprog-month { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+
+/* Lists as tabs, and the banner that says what the chosen list is for. */
+.tlists { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 0; }
+.tlists-tab, .tlists-new { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 7px 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-card, #fff); color: var(--color-body, inherit); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tlists-tab:hover, .tlists-new:hover { border-color: var(--color-accent-400); }
+.tlists-tab i { width: 9px; height: 9px; border-radius: 50%; }
+.tlists-tab small { padding: 0 7px; border-radius: 999px; background: var(--color-border-soft); color: var(--color-muted); font-size: 11px; font-weight: 700; }
+.tlists-tab em { color: var(--color-muted); font-size: 11px; }
+.tlists-tab.is-active { border-color: var(--brand); background: var(--brand); color: #fff; }
+.tlists-tab.is-active small { background: rgba(255,255,255,.2); color: #fff; }
+.tlists-new { border-style: dashed; color: var(--color-muted); background: transparent; }
+.tlist-banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 28px; padding: 16px 18px; border: 1px solid var(--color-border); border-left: 5px solid var(--list-color); border-radius: 12px; background: var(--color-card, #fff); }
+.tlist-banner h2 { margin: 0 0 4px; font-size: var(--text-lg); }
+.tlist-banner p { margin: 0; color: var(--color-muted); max-width: 70ch; }
+.tlist-banner-facts { display: flex; gap: 28px; margin: 0; align-items: flex-start; }
+.tlist-banner-facts dt { margin-bottom: 4px; color: var(--color-muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.tlist-banner-facts dd { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.tlist-banner-facts .is-late { color: var(--color-danger-700); }
+.tlist-progress dd { flex-direction: column; align-items: flex-start; gap: 4px; min-width: 150px; font-weight: 500; color: var(--color-muted); }
+.tlist-bar { display: block; width: 100%; height: 6px; border-radius: 999px; background: var(--color-border-soft); overflow: hidden; }
+.tlist-bar b { display: block; height: 100%; background: var(--color-accent-600); border-radius: 999px; }
+.tlist-banner { grid-template-columns: minmax(0, 1fr) auto auto; }
+.tlist-banner .team-actions { align-self: start; flex-direction: column; align-items: stretch; }
+.team-toolbar { padding: 8px 12px; }
+.team-toolbar > .ui-field { flex: 0 1 11rem; }
+.tlist-form .tlist-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tlist-colors { border: 0; margin: 0; padding: 0; }
+.tlist-colors legend { margin-bottom: 6px; font-size: var(--text-sm); font-weight: 600; }
+.tlist-colors div { display: flex; gap: 8px; }
+.tlist-colors button { width: 28px; height: 28px; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
+.tlist-colors button.is-picked { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--brand); }
+@media (max-width: 960px) { .tlist-banner { grid-template-columns: 1fr; } .tlist-banner .team-actions { flex-direction: row; } }
+@media (max-width: 720px) { .tlist-banner { grid-template-columns: 1fr; } .tlist-banner-facts { flex-wrap: wrap; gap: 16px; } .tlist-form .tlist-row { grid-template-columns: 1fr; } }
+
+/* The task table: quieter header, roomier rows, calm status blocks. */
+.team-tasklist { border-radius: 12px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+.team-tasklist-head { background: transparent; }
+.team-status-group h3 { padding: 10px 16px; background: var(--color-page); }
+.team-taskrow { padding-top: 12px; padding-bottom: 12px; }
+.team-taskcell .team-title { font-weight: 600; text-align: left; }
+.team-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.team-chips span { padding: 1px 8px; border-radius: 999px; background: var(--color-page); color: var(--color-muted); font-size: 11px; }

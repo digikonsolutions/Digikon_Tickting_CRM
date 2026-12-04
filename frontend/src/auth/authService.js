@@ -1675,8 +1675,9 @@ export const authService = {
     const query = params.toString()
     return request(`/team/spaces/${encodeURIComponent(id)}${query ? `?${query}` : ''}`)
   },
-  async createTeamList(spaceId, name) {
-    return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`, { method: 'POST', body: JSON.stringify({ name }) })
+  async createTeamList(spaceId, details) {
+    const body = typeof details === 'string' ? { name: details } : details
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`, { method: 'POST', body: JSON.stringify(body) })
   },
   async updateTeamList(id, changes) {
     return request(`/team/lists/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })

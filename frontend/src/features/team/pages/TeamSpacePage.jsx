@@ -7,6 +7,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, Badge, Button, DropdownMenu, DueText, EmptyState, Input, PriorityBadge, Select, Skeleton, useToast } from '../../../components/ui'
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
+import { ListBanner, ListStrip } from '../components/ListStrip'
 import { NewTaskModal } from '../components/NewTaskModal'
 import { DepartmentHero } from '../components/DepartmentHero'
 import { DepartmentPeople } from '../components/DepartmentPeople'
@@ -155,10 +156,10 @@ function Space({ id }) {
     openTask(task.id)
   })
 
-  async function saveList(name) {
-    if (listEditing) await authService.updateTeamList(listEditing.id, { name })
+  async function saveList(details) {
+    if (listEditing) await authService.updateTeamList(listEditing.id, details)
     else {
-      const { list } = await authService.createTeamList(space.id, name)
+      const { list } = await authService.createTeamList(space.id, details)
       setFilters({ ...filters, list: String(list.id) })
     }
     setListEditing(undefined)
@@ -220,7 +221,6 @@ function Space({ id }) {
         actions={(
           <div className="team-actions">
             {addTo && !space.archived && <Button type="button" onClick={() => setCreating(true)}>New task</Button>}
-            {space.permissions.create_list && <Button type="button" variant="secondary" onClick={() => setListEditing(null)}>New list</Button>}
             {moreActions.length > 0 && <DropdownMenu label="More actions" items={moreActions} />}
           </div>
         )}
@@ -248,12 +248,19 @@ function Space({ id }) {
       )}
       </div>
 
+      {view !== 'people' && lists.length > 0 && (
+        <ListStrip lists={lists} tasks={tasks} value={filters.list} onChange={(list) => setFilters({ ...filters, list })} onNew={space.permissions.create_list ? () => setListEditing(null) : null} />
+      )}
+      {view !== 'people' && chosen && (
+        <ListBanner
+          list={chosen} tasks={tasks} members={space.members} busy={busy}
+          canEdit={space.permissions.create_list} canArchive={space.permissions.manage}
+          onEdit={() => setListEditing(chosen)} onArchive={() => run(() => authService.updateTeamList(chosen.id, { archived: !chosen.archived }))}
+        />
+      )}
+
       {lists.length > 0 && view !== 'people' && <>
       <div className="team-filters team-toolbar">
-        <Select label="List" value={filters.list} onChange={set('list')}>
-          <option value="all">All lists</option>
-          {lists.map((list) => <option key={list.id} value={list.id}>{list.name}{list.archived ? ' (archived)' : ''}</option>)}
-        </Select>
         {view === 'list' && (
           <Select label="Status" value={filters.status} onChange={set('status')}>
             <option value="open">Not done</option>
@@ -300,17 +307,6 @@ function Space({ id }) {
       </div>
       </>}
 
-      {chosen && (
-        <div className="team-actions">
-          {space.permissions.create_list && !chosen.archived && <Button type="button" variant="ghost" size="sm" onClick={() => setListEditing(chosen)}>Rename list</Button>}
-          {space.permissions.manage && (
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => run(() => authService.updateTeamList(chosen.id, { archived: !chosen.archived }))}>
-              {chosen.archived ? 'Restore list' : 'Archive list'}
-            </Button>
-          )}
-        </div>
-      )}
-
       {view !== 'people' && addTo && !space.archived && (
         <form className="team-inline team-add" onSubmit={addTask}>
           <Input aria-label="New task" placeholder="Add a task" maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -338,7 +334,10 @@ function Space({ id }) {
       {view === 'people' ? (
         <DepartmentPeople spaceId={space.id} />
       ) : openLists.length === 0 && !chosen ? (
-        <EmptyState title="No lists yet">{space.permissions.create_list ? 'Create a list, then add tasks to it.' : 'A team lead creates the lists tasks are added to.'}</EmptyState>
+        <EmptyState title="No lists yet">
+          {space.permissions.create_list ? 'A list is a project or stream of work, such as a campaign. Create one, then add tasks to it.' : 'A team lead creates the lists tasks are added to.'}
+          {space.permissions.create_list && <div className="team-actions"><Button type="button" onClick={() => setListEditing(null)}>New list</Button></div>}
+        </EmptyState>
       ) : chosen?.archived ? (
         <EmptyState title="This list is archived">Restore it to see its tasks.</EmptyState>
       ) : view === 'calendar' ? (
@@ -352,7 +351,7 @@ function Space({ id }) {
       )}
 
       {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}
-      {listEditing !== undefined && <ListModal list={listEditing} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
+      {listEditing !== undefined && <ListModal list={listEditing} members={space.members} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
       {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Department saved.'); reload() }} />}
       {isCreating && addTo && (
         <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} kinds={kinds}

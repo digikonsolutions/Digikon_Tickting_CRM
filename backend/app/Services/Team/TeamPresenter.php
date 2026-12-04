@@ -69,7 +69,11 @@ class TeamPresenter
     /** @return array<string, mixed> */
     public function list(TeamList $list): array
     {
-        return ['id' => $list->id, 'name' => $list->name, 'archived' => $list->archived_at !== null];
+        return [
+            'id' => $list->id, 'name' => $list->name, 'archived' => $list->archived_at !== null,
+            'description' => $list->description, 'color' => $list->color, 'owner_id' => $list->owner_id,
+            'due_date' => $list->due_date?->toDateString(),
+        ];
     }
 
     /** One task row. Needs self::ROW loaded. @return array<string, mixed> */
