@@ -234,7 +234,7 @@ class TeamTimeTest extends TestCase
 
         foreach ([$this->lead, $this->admin] as $viewer) {
             $all = $this->actingAs($viewer)->getJson('/api/team/dashboard')->assertOk()->json();
-            $this->assertSame(['open' => 4, 'blocked' => 1, 'overdue' => 1, 'due_today' => 1, 'timing_now' => 1], $all['summary']);
+            $this->assertSame(['open' => 4, 'in_review' => 0, 'blocked' => 1, 'overdue' => 1, 'due_today' => 1, 'timing_now' => 1, 'over_capacity' => 0], $all['summary']);
             $this->assertSame(['Stuck'], array_column($all['attention']['blocked'], 'title'));
             $this->assertSame(['Late'], array_column($all['attention']['overdue'], 'title'));
         }

@@ -16,16 +16,16 @@ function greeting(name) {
   return `Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}, ${name.split(' ')[0]}`
 }
 
-/** One list's progress as a bar: how much is done, and what is stuck. */
-function ProgressRow({ row }) {
-  const percent = row.total > 0 ? Math.round((row.done / row.total) * 100) : 0
+/** One department's open work as a bar next to the busiest one, with what is stuck. */
+function DepartmentRow({ row, most }) {
+  const percent = most > 0 ? Math.round((row.open / most) * 100) : 0
   return (
     <li className="team-progress">
       <div className="team-progress-head">
-        <Link to={`/team/spaces/${row.space_id}`}><strong>{row.list}</strong><span className="team-meta">{row.space}</span></Link>
-        <span className="team-progress-count"><strong>{percent}%</strong> {row.done}/{row.total}</span>
+        <Link to={`/team/spaces/${row.id}`}><strong>{row.name}</strong><span className="team-meta">{row.members} {row.members === 1 ? 'member' : 'members'}</span></Link>
+        <span className="team-progress-count"><strong>{row.open}</strong> open</span>
       </div>
-      <div className="team-bar-track" role="progressbar" aria-label={`${row.list} progress`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }} /></div>
+      <div className="team-bar-track" role="progressbar" aria-label={`${row.name} open tasks`} aria-valuenow={row.open} aria-valuemin={0} aria-valuemax={most}><span style={{ width: `${percent}%` }} /></div>
       {(row.blocked > 0 || row.overdue > 0) && (
         <p className="team-progress-flags">
           {row.blocked > 0 && <Badge variant="danger">{row.blocked} blocked</Badge>}
@@ -54,10 +54,10 @@ export function TeamDashboardPage() {
           {data.summary ? (
             <div className="team-summary" aria-label="Team summary">
               <KpiCard title="Open tasks" value={data.summary.open} icon="check" />
+              <KpiCard title="In review" value={data.summary.in_review ?? 0} icon="check" tone={data.summary.in_review > 0 ? 'warning' : 'teal'} />
               <KpiCard title="Blocked" value={data.summary.blocked} icon="alert" tone={data.summary.blocked > 0 ? 'danger' : 'teal'} />
               <KpiCard title="Overdue" value={data.summary.overdue} icon="calendar" tone={data.summary.overdue > 0 ? 'danger' : 'teal'} />
-              <KpiCard title="Due today" value={data.summary.due_today} icon="clock" tone={data.summary.due_today > 0 ? 'warning' : 'teal'} />
-              <KpiCard title="Timing now" value={data.summary.timing_now} icon="clock" />
+              <KpiCard title="Over capacity" value={data.summary.over_capacity ?? 0} subtext="people" icon="clock" tone={data.summary.over_capacity > 0 ? 'warning' : 'teal'} />
             </div>
           ) : data.me && (
             <div className="team-cards">
@@ -139,8 +139,12 @@ export function TeamDashboardPage() {
                   )}
                 </Card>
               )}
-              <Card title="Progress by list">
-                {data.progress.length === 0 ? <p className="team-meta">Lists with tasks appear here.</p> : <ul className="team-progress-list">{data.progress.map((row) => <ProgressRow key={row.list_id} row={row} />)}</ul>}
+              <Card title="Busiest departments" footer={<Link to="/team/spaces">All {data.departments?.total ?? 0} departments</Link>}>
+                {(data.departments?.top ?? []).length === 0 ? <p className="team-meta">Departments with open tasks appear here.</p> : (
+                  <ul className="team-progress-list">
+                    {data.departments.top.map((row) => <DepartmentRow key={row.id} row={row} most={data.departments.top[0].open} />)}
+                  </ul>
+                )}
               </Card>
             </aside>
           </div>
