@@ -464,6 +464,32 @@ describe('a space\'s own setup', () => {
   })
 })
 
+describe('a department’s people', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows each member with their role, work and, for an administrator, today’s attendance', async () => {
+    api.getTeamRoster = vi.fn(async () => ({
+      space: { id: 3, name: 'Web' }, can_see_load: true, can_see_attendance: true, today: '2026-12-04',
+      people: [
+        { id: 1, name: 'Lena Lead', email: 'l@x.test', role: 'lead', headline: 'Head of web', discipline: 'web', open_tasks: 4, overdue: 1, done_30: 9, other_departments: 2, estimated_hours: 40, capacity_hours: 36, load: 111, attendance_today: 'present' },
+        { id: 2, name: 'Mo Member', email: 'm@x.test', role: 'member', headline: null, discipline: 'design', open_tasks: 0, overdue: 0, done_30: 3, other_departments: 0, estimated_hours: 0, capacity_hours: 36, load: 0, attendance_today: null },
+      ],
+    }))
+    const user = userEvent.setup()
+    show('/team/spaces/3?view=people')
+    expect(await screen.findByText('2 people, 1 team lead, 4 open tasks between them.')).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('Team lead')).toBeInTheDocument()
+    expect(within(table).getByText('+2 more departments', { exact: false })).toBeInTheDocument()
+    expect(within(table).getByText('111%')).toBeInTheDocument()
+    expect(within(table).getByText('At work')).toBeInTheDocument()
+    expect(within(table).getByText('Not in yet')).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: /Lena Lead/ })).toHaveAttribute('href', '/team/people/1')
+    await user.click(screen.getByRole('button', { name: 'List' }))
+    expect(await screen.findByRole('group', { name: 'Quick filters' })).toBeInTheDocument()
+  })
+})
+
 describe('a big department', () => {
   beforeEach(() => vi.clearAllMocks())
 

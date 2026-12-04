@@ -114,3 +114,7 @@ a.temp-dept:hover { background: var(--color-primary-50); color: var(--color-prim
 .team-member-list .team-member-row { display: flex; align-items: center; gap: .75rem; padding: .3rem .1rem; border-bottom: 1px solid var(--color-border-soft); }
 .team-member-list .team-member-row > span { flex: 1 1 auto; min-width: 0; }
 .team-paging { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem .85rem; border: 1px solid var(--color-border); border-radius: .6rem; background: var(--color-surface); font-size: var(--text-sm); color: var(--color-muted); }
+.tdp { display: grid; gap: .6rem; }
+.temp-person-link { color: inherit; text-decoration: none; }
+.temp-person-link:hover strong { color: var(--brand); text-decoration: underline; }
+.tdp-more { display: block; white-space: nowrap; }

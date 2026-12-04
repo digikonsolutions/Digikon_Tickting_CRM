@@ -9,6 +9,7 @@ import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time
 import { ListModal } from '../components/ListModal'
 import { NewTaskModal } from '../components/NewTaskModal'
 import { DepartmentHero } from '../components/DepartmentHero'
+import { DepartmentPeople } from '../components/DepartmentPeople'
 import { GroupedTasks } from '../components/GroupedTasks'
 import { SpaceModal } from '../components/SpaceModal'
 import { TrashModal } from '../components/TrashModal'
@@ -37,7 +38,7 @@ function Space({ id }) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const [params, setParams] = useSearchParams()
-  const view = ['board', 'calendar', 'timeline'].includes(params.get('view')) ? params.get('view') : 'list'
+  const view = ['board', 'calendar', 'timeline', 'people'].includes(params.get('view')) ? params.get('view') : 'list'
   // A big department loads its newest tasks first and the rest on request, so the page opens fast whatever its size.
   const { data, error, isLoading, reload } = useAsync(useCallback(() => authService.getTeamSpace(id, { limit: PAGE_SIZE }), [id]))
   const [more, setMore] = useState({ source: null, tasks: [], cursor: null })
@@ -232,12 +233,12 @@ function Space({ id }) {
       )}
       <div className="team-controls">
       <div className="team-actions team-segment" role="group" aria-label="View">
-        {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([key, label]) => (
+        {[['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline'], ['people', 'People']].map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={view === key ? 'primary' : 'secondary'} aria-pressed={view === key} onClick={() => address(key, openTaskId)}>{label}</Button>
         ))}
       </div>
 
-      {lists.length > 0 && (
+      {lists.length > 0 && view !== 'people' && (
       <div className="team-actions" role="group" aria-label="Quick filters">
         {(view === 'list' || view === 'board') && quickFilters.map(([key, label, changes]) => (
           <Button key={key} type="button" size="sm" variant={isQuick(changes) ? 'primary' : 'secondary'} aria-pressed={isQuick(changes)} onClick={() => setFilters(isQuick(changes) ? { ...filters, ...resetOf(changes) } : { ...filters, ...changes })}>{label}</Button>
@@ -247,7 +248,7 @@ function Space({ id }) {
       )}
       </div>
 
-      {lists.length > 0 && <>
+      {lists.length > 0 && view !== 'people' && <>
       <div className="team-filters team-toolbar">
         <Select label="List" value={filters.list} onChange={set('list')}>
           <option value="all">All lists</option>
@@ -310,7 +311,7 @@ function Space({ id }) {
         </div>
       )}
 
-      {addTo && !space.archived && (
+      {view !== 'people' && addTo && !space.archived && (
         <form className="team-inline team-add" onSubmit={addTask}>
           <Input aria-label="New task" placeholder="Add a task" maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
           {!chosen && openLists.length > 1 && (
@@ -322,7 +323,7 @@ function Space({ id }) {
         </form>
       )}
 
-      {addTo && !space.archived && setup.templates.length > 0 && (
+      {view !== 'people' && addTo && !space.archived && setup.templates.length > 0 && (
         <div className="team-inline">
           <Select aria-label="Template" value={template} onChange={(event) => setTemplate(event.target.value)}>
             <option value="">Start from a template</option>
@@ -334,7 +335,9 @@ function Space({ id }) {
 
       <ApiErrorMessage error={failure ?? error} />
 
-      {openLists.length === 0 && !chosen ? (
+      {view === 'people' ? (
+        <DepartmentPeople spaceId={space.id} />
+      ) : openLists.length === 0 && !chosen ? (
         <EmptyState title="No lists yet">{space.permissions.create_list ? 'Create a list, then add tasks to it.' : 'A team lead creates the lists tasks are added to.'}</EmptyState>
       ) : chosen?.archived ? (
         <EmptyState title="This list is archived">Restore it to see its tasks.</EmptyState>

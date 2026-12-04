@@ -1657,6 +1657,10 @@ export const authService = {
   async updateTeamSpace(id, changes) {
     return request(`/team/spaces/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
   },
+  async getTeamRoster(id) {
+    if (AUTH_MODE === 'mock') return { space: { id, name: '' }, people: [], can_see_load: false, can_see_attendance: false }
+    return request(`/team/spaces/${encodeURIComponent(id)}/people`)
+  },
   // With a limit the tasks come in pages, newest first: pass the `next_cursor` of one page to get the next.
   async getTeamSpace(id, { limit, cursor } = {}) {
     const params = new URLSearchParams()

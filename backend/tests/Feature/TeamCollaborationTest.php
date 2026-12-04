@@ -131,6 +131,28 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->admin)->getJson("/api/team/people/{$this->lead->id}")->assertJsonPath('profile.role', 'lead')->assertJsonPath('profile.departments.0.lead', true);
     }
 
+    public function test_a_department_roster_shows_roles_and_work_and_keeps_attendance_for_the_admin(): void
+    {
+        $this->task(['title' => 'Mine', 'assignee_ids' => [$this->member->id]]);
+        $url = "/api/team/spaces/{$this->spaceId}/people";
+
+        $asMember = $this->actingAs($this->member)->getJson($url)->assertOk()->assertJsonCount(3, 'people')
+            ->assertJsonPath('can_see_load', false)->assertJsonPath('can_see_attendance', false);
+        $mo = collect($asMember->json('people'))->firstWhere('name', 'Mo');
+        $this->assertSame('member', $mo['role']);
+        $this->assertSame(1, $mo['open_tasks']);
+        $this->assertArrayNotHasKey('load', $mo);
+        $this->assertArrayNotHasKey('attendance_today', $mo);
+        $this->assertSame('lead', collect($asMember->json('people'))->firstWhere('name', 'Lena Lead')['role']);
+
+        $asLead = $this->actingAs($this->lead)->getJson($url)->assertOk()->assertJsonPath('can_see_load', true);
+        $this->assertArrayHasKey('load', $asLead->json('people.0'));
+        $this->assertArrayNotHasKey('attendance_today', $asLead->json('people.0'));
+
+        $this->actingAs($this->admin)->getJson($url)->assertOk()->assertJsonPath('can_see_attendance', true)->assertJsonPath('people.0.attendance_today', null);
+        $this->actingAs($this->makeEmployee('Outsider'))->getJson($url)->assertNotFound();
+    }
+
     public function test_a_big_department_page_loads_tasks_in_pages(): void
     {
         foreach (range(2, 5) as $n) {

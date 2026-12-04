@@ -179,6 +179,57 @@ class TeamSpaceController extends Controller
         ]);
     }
 
+    /**
+     * Who belongs to a department, in what part, and how their work here is going. Everyone in the department sees the
+     * roster and the task counts; a lead and the administrator also see planned hours against capacity, and only the
+     * administrator sees whether each person is at work today (attendance is theirs alone).
+     */
+    public function roster(Request $request, TeamSpace $space): JsonResponse
+    {
+        $standing = $this->access->enterSpace($request->user(), $space);
+        $leads = $this->access->leads($standing);
+        $admin = $standing === 'admin';
+        $members = $space->members()->with('employeeProfile')->orderBy('users.name')->get();
+        $ids = $members->modelKeys();
+        $today = now(config('app.timezone'))->toDateString();
+        $since = now(config('app.timezone'))->subDays(30)->toDateString();
+
+        $open = DB::table('team_task_assignees as a')->join('team_tasks as t', 't.id', '=', 'a.team_task_id')->join('team_lists as l', 'l.id', '=', 't.team_list_id')
+            ->where('l.team_space_id', $space->id)->whereIn('a.user_id', $ids)->whereNull('t.deleted_at')->whereNull('t.parent_id')
+            ->groupBy('a.user_id')->selectRaw(
+                "a.user_id,
+                 sum(t.status != 'done' and l.archived_at is null) as open_tasks,
+                 sum(t.status != 'done' and l.archived_at is null and t.due_date is not null and t.due_date < ?) as overdue,
+                 sum(t.status = 'done' and t.completed_at >= ?) as done_30,
+                 sum(case when t.status != 'done' and l.archived_at is null then coalesce(t.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = t.id) else 0 end) as hours",
+                [$today, $since],
+            )->get()->keyBy('user_id');
+        $elsewhere = DB::table('team_space_members')->join('team_spaces', 'team_spaces.id', '=', 'team_space_members.team_space_id')
+            ->whereIn('user_id', $ids)->where('team_space_id', '!=', $space->id)->whereNull('team_spaces.archived_at')->groupBy('user_id')->pluck(DB::raw('count(*)'), 'user_id');
+        $attendance = $admin ? DB::table('attendance_records')->whereIn('user_id', $ids)->where('work_date', $today)->pluck('status', 'user_id') : collect();
+
+        return response()->json([
+            'space' => ['id' => $space->id, 'name' => $space->name],
+            'can_see_load' => $leads, 'can_see_attendance' => $admin, 'today' => $today,
+            'people' => $members->map(function (User $person) use ($open, $elsewhere, $attendance, $leads, $admin): array {
+                $row = $open[$person->id] ?? null;
+                $profile = $person->employeeProfile;
+                $capacity = (float) ($profile?->weekly_capacity_hours ?? 36);
+                $hours = round((float) ($row->hours ?? 0), 1);
+
+                return [
+                    'id' => $person->id, 'name' => $person->name, 'email' => $person->email, 'photo_url' => $person->photoUrl(), 'is_active' => (bool) $person->is_active,
+                    'role' => $person->role === Role::Admin ? 'admin' : ($person->pivot->is_lead ? 'lead' : 'member'),
+                    'headline' => $profile?->headline, 'discipline' => $profile?->department,
+                    'open_tasks' => (int) ($row->open_tasks ?? 0), 'overdue' => (int) ($row->overdue ?? 0), 'done_30' => (int) ($row->done_30 ?? 0),
+                    'other_departments' => (int) ($elsewhere[$person->id] ?? 0),
+                    ...($leads ? ['estimated_hours' => $hours, 'capacity_hours' => $capacity, 'load' => $capacity > 0 ? (int) round($hours / $capacity * 100) : null] : []),
+                    ...($admin ? ['attendance_today' => $attendance[$person->id] ?? null] : []),
+                ];
+            })->values()->all(),
+        ]);
+    }
+
     public function storeList(Request $request, TeamSpace $space): JsonResponse
     {
         $standing = $this->access->enterSpace($request->user(), $space);
