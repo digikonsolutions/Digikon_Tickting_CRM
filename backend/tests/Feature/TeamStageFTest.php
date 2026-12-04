@@ -82,6 +82,20 @@ class TeamStageFTest extends TestCase
         $this->assertSame(['in_review', null], [$task->fresh()->status, $task->fresh()->team_status_id]);
     }
 
+    public function test_a_step_of_one_list_is_only_for_that_lists_tasks(): void
+    {
+        $other = $this->actingAs($this->lead)->postJson("/api/team/spaces/{$this->spaceId}/lists", ['name' => 'Ads'])->json('list.id');
+        $this->add('statuses', ['name' => 'Creative review', 'base' => 'in_review', 'team_list_id' => 999999])->assertStatus(422);
+        $step = $this->add('statuses', ['name' => 'Creative review', 'base' => 'in_review', 'team_list_id' => $this->listId])->assertCreated()
+            ->assertJsonPath('setup.statuses.0.team_list_id', $this->listId)->json('setup.statuses.0.id');
+
+        $mine = $this->task(['assignee_ids' => [$this->member->id]]);
+        $this->change($this->member, $mine, ['team_status_id' => $step])->assertOk()->assertJsonPath('task.step.name', 'Creative review');
+
+        $elsewhere = TeamTask::findOrFail($this->actingAs($this->lead)->postJson("/api/team/lists/{$other}/tasks", ['title' => 'Other', 'assignee_ids' => [$this->member->id]])->json('task.id'));
+        $this->change($this->member, $elsewhere, ['team_status_id' => $step])->assertStatus(422);
+    }
+
     public function test_fields_are_checked_by_their_type(): void
     {
         $this->add('fields', ['name' => 'Platform', 'type' => 'choice', 'options' => ['One']])->assertStatus(422);

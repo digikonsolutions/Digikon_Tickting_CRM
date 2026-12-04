@@ -352,3 +352,14 @@ a.torg-person:hover { background: var(--color-page); }
 .tshell-chevron svg { transition: transform .15s; }
 .tshell-chevron svg.is-open { transform: rotate(90deg); }
 .tshell-chevron { color: var(--tshell-mute); }
+
+/* A list's own statuses */
+.tstat { display: grid; gap: 14px; min-width: min(520px, 80vw); }
+.tstat-flow { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tstat-flow li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--color-border-soft); border-radius: 10px; background: var(--color-page); }
+.tstat-flow b { flex: 0 0 100px; font-size: 12px; }
+.tstat-flow span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: var(--color-border-soft); color: var(--color-muted); font-size: 12px; }
+.tstat-flow span.is-own { background: var(--color-accent-50); color: var(--color-accent-600); font-weight: 700; }
+.tstat-flow span button { border: 0; background: none; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.tstat-add { display: grid; grid-template-columns: 1fr 160px auto; gap: 10px; align-items: end; }
+@media (max-width: 600px) { .tstat-add { grid-template-columns: 1fr; } }

@@ -4,7 +4,7 @@ import { authService } from '../../../auth/authService'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Button, Card, DueText, EmptyState, Input, PriorityBadge, Select, useToast } from '../../../components/ui'
 import { announceTimerChanged } from '../../time/timeEvents'
-import { baseOf, openSubtasks, statusChange, statusLabel, statusValue, taskLink } from '../teamTasks'
+import { baseOf, openSubtasks, statusChange, statusLabel, statusValue, stepsFor, taskLink } from '../teamTasks'
 import { StatusModal } from './StatusModal'
 import { StatusSelect } from './StatusSelect'
 import { TaskTimerButton } from './TaskTimerButton'
@@ -103,7 +103,7 @@ export function MyTasks({ groups, onChanged }) {
                   <PriorityBadge priority={task.priority} />
                   {task.due_date && <DueText dueDate={task.due_date} status={task.status} />}
                   <TaskTimerButton task={task} />
-                  <StatusSelect steps={task.space.steps} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)} />
+                  <StatusSelect steps={stepsFor(task.space.steps, task.list_id)} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)} />
                 </div>
               </li>
             ))}

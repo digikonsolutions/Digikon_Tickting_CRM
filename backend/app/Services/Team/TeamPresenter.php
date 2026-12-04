@@ -59,7 +59,7 @@ class TeamPresenter
         $of = fn (string $model) => $model::query()->where('team_space_id', $space->id)->orderBy('id')->get();
 
         return [
-            'statuses' => $of(TeamStatus::class)->map(fn (TeamStatus $s): array => $s->only(['id', 'name', 'base']))->all(),
+            'statuses' => $of(TeamStatus::class)->map(fn (TeamStatus $s): array => $s->only(['id', 'name', 'base', 'team_list_id']))->all(),
             'fields' => $of(TeamField::class)->map(fn (TeamField $f): array => [...$f->only(['id', 'name', 'type']), 'options' => $f->options ?? []])->all(),
             'templates' => $of(TeamTemplate::class)->map(fn (TeamTemplate $t): array => $t->only(['id', 'name']))->all(),
             'automations' => $of(TeamAutomation::class)->map(fn (TeamAutomation $a): array => $a->only(['id', 'trigger', 'action', 'action_value']))->all(),

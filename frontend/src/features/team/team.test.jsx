@@ -61,6 +61,8 @@ const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { TeamSearch } = await import('./components/TeamSearch')
 const { TeamOrgPage } = await import('./pages/TeamOrgPage')
 const { TeamSummary } = await import('./components/TeamSummary')
+const { ListStatusesModal } = await import('./components/ListStatusesModal')
+const { stepsFor } = await import('./teamTasks')
 const { ListModal } = await import('./components/ListModal')
 const { SpaceModal } = await import('./components/SpaceModal')
 const { MoveTask } = await import('./components/TaskPlanning')
@@ -592,6 +594,24 @@ describe('creating a list', () => {
     expect(screen.getByRole('button', { name: /^Company website/ })).toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: /^Company website/ }))
     expect(await screen.findByText('Rebuild the marketing site')).toBeInTheDocument()
+  })
+})
+
+describe('a list\'s own statuses', () => {
+  it('offers a list-only step to that list\'s tasks and not to others', () => {
+    const steps = [{ id: 1, name: 'Client approval', base: 'in_review', team_list_id: null }, { id: 2, name: 'Creative review', base: 'in_review', team_list_id: 5 }]
+    expect(stepsFor(steps, 5).map((step) => step.name)).toEqual(['Client approval', 'Creative review'])
+    expect(stepsFor(steps, 6).map((step) => step.name)).toEqual(['Client approval'])
+  })
+
+  it('adds a status to the chosen list', async () => {
+    const user = userEvent.setup()
+    api.addTeamStatus = vi.fn(async () => ({}))
+    render(<ListStatusesModal list={{ id: 5, name: 'Company website' }} spaceId={3} steps={[]} onChanged={() => {}} onClose={() => {}} />)
+    await user.type(screen.getByLabelText(/New status/), 'Creative review')
+    await user.selectOptions(screen.getByLabelText('Counts as'), 'in_review')
+    await user.click(screen.getByRole('button', { name: 'Add status' }))
+    expect(api.addTeamStatus).toHaveBeenCalledWith(3, { name: 'Creative review', base: 'in_review', team_list_id: 5 })
   })
 })
 

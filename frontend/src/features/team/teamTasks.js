@@ -21,6 +21,8 @@ export function ruleText(rule, members) {
 export const baseOf = (value) => value.split(':')[0]
 export const statusValue = (task) => (task.step ? `${task.status}:${task.step.id}` : task.status)
 export const statusChange = (value) => (value.includes(':') ? { team_status_id: Number(value.split(':')[1]) } : { status: value })
+/** The steps a task may use: the department's own, and those of its list. */
+export const stepsFor = (steps = [], listId) => steps.filter((step) => !step.team_list_id || step.team_list_id === listId)
 export const statusOptions = (steps = []) => STATUSES.flatMap(([key, label]) => [[key, label], ...steps.filter((step) => step.base === key).map((step) => [`${key}:${step.id}`, step.name])])
 
 export const STANDINGS = { admin: 'Admin', lead: 'Team lead', member: 'Member' }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DueText, PriorityBadge } from '../../../components/ui'
-import { repeatLabel, STATUSES, statusValue } from '../teamTasks'
+import { repeatLabel, STATUSES, statusValue, stepsFor } from '../teamTasks'
 import { StatusSelect } from './StatusSelect'
 import { TaskTags } from './TaskTags'
 import { TaskTimerButton } from './TaskTimerButton'
@@ -59,7 +59,7 @@ export function TeamBoard({ tasks, steps, archived, busy, onOpen, onMove }) {
                       {!archived && <TaskTimerButton task={task} />}
                     </div>
                     {movable && (
-                      <StatusSelect steps={steps} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => onMove(task, event.target.value)} />
+                      <StatusSelect steps={stepsFor(steps, task.list_id)} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => onMove(task, event.target.value)} />
                     )}
                   </li>
                 )

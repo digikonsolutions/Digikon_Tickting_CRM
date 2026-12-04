@@ -27,7 +27,7 @@ export function ListStrip({ lists, tasks, value, onChange, onNew }) {
 }
 
 /** What the chosen list is for: its purpose, owner, target date and how far along it is. */
-export function ListBanner({ list, tasks, members, canEdit, canArchive, busy, onEdit, onArchive }) {
+export function ListBanner({ list, tasks, members, canEdit, canArchive, busy, onEdit, onArchive, onStatuses }) {
   const own = tasks.filter((task) => task.list_id === list.id && !task.parent_id)
   const done = own.filter((task) => task.status === 'done').length
   const percent = own.length ? Math.round((done / own.length) * 100) : 0
@@ -49,6 +49,7 @@ export function ListBanner({ list, tasks, members, canEdit, canArchive, busy, on
       {(canEdit || canArchive) && (
         <div className="team-actions">
           {canEdit && !list.archived && <Button type="button" variant="secondary" size="sm" onClick={onEdit}>Edit list</Button>}
+          {canEdit && !list.archived && onStatuses && <Button type="button" variant="secondary" size="sm" onClick={onStatuses}>Statuses</Button>}
           {canArchive && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onArchive}>{list.archived ? 'Restore list' : 'Archive list'}</Button>}
         </div>
       )}

@@ -10,7 +10,7 @@ import { StatusSelect } from './StatusSelect'
 import { PersonPicker } from './PersonPicker'
 import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
-import { baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
+import { baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, stepsFor, taskRecordsLink, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
 export function TaskPanel({ taskId, space, lists, kinds, tags, setup, tasks, userId, onOpen, onClose, onChanged }) {
@@ -133,7 +133,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         <fieldset className="team-fields" disabled={closed}>
           <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />
           <div className="team-form-grid3">
-            <StatusSelect label="Status" steps={setup?.statuses} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'} />
+            <StatusSelect label="Status" steps={stepsFor(setup?.statuses, task.list_id ?? task.list?.id)} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'} />
             <Select label="Priority" value={draft.priority} onChange={set('priority')}>
               {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>

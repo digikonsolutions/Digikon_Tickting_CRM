@@ -204,7 +204,7 @@ class TeamDashboard
     private function steps(int $spaceId): array
     {
         return $this->stepsBySpace[$spaceId] ??= \App\Models\TeamStatus::query()->where('team_space_id', $spaceId)->orderBy('id')->get()
-            ->map(fn (\App\Models\TeamStatus $s): array => $s->only(['id', 'name', 'base']))->all();
+            ->map(fn (\App\Models\TeamStatus $s): array => $s->only(['id', 'name', 'base', 'team_list_id']))->all();
     }
 
     /**

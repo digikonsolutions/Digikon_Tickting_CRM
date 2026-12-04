@@ -33,6 +33,7 @@ class TeamSetupController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:30', Rule::unique('team_statuses', 'name')->where('team_space_id', $space->id), Rule::notIn(array_values(TeamTask::STATUSES))],
             'base' => ['required', Rule::in(array_keys(TeamTask::STATUSES))],
+            'team_list_id' => ['sometimes', 'nullable', 'integer', Rule::exists('team_lists', 'id')->where('team_space_id', $space->id)],
         ]);
         $this->room(TeamStatus::class, $space);
         TeamStatus::create([...$data, 'team_space_id' => $space->id]);

@@ -34,7 +34,7 @@ class TeamTasks
         $this->checkAssignees($actor, $list, $standing, [], $ids);
         $new = new TeamTask(['parent_id' => $parent?->id]);
         $this->checkRepeat($new, $standing, $data);
-        $data = $this->settle($new, $this->extras->resolveStep($data, $list->team_space_id));
+        $data = $this->settle($new, $this->extras->resolveStep($data, $list->team_space_id, $list->id));
 
         $task = DB::transaction(function () use ($actor, $list, $data, $ids, $parent): TeamTask {
             $task = TeamTask::create([
@@ -73,7 +73,7 @@ class TeamTasks
         $after = array_key_exists('assignee_ids', $data) ? $this->ids($data['assignee_ids']) : $before;
         $this->checkAssignees($actor, $task->list, $standing, $before, $after);
 
-        $data = $this->extras->resolveStep($data, $task->list->team_space_id);
+        $data = $this->extras->resolveStep($data, $task->list->team_space_id, (int) ($data['team_list_id'] ?? $task->team_list_id));
         $statusMoves = (isset($data['status']) && $data['status'] !== $task->status)
             || (array_key_exists('team_status_id', $data) && $data['team_status_id'] !== $task->team_status_id);
         $reasonMoves = array_key_exists('blocked_reason', $data) && trim((string) $data['blocked_reason']) !== (string) $task->blocked_reason;

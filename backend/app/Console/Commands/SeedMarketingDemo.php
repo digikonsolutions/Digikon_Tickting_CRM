@@ -127,6 +127,7 @@ class SeedMarketingDemo extends Command
         }
         $plan = $this->plan();
         if (DB::table('team_lists')->where('team_space_id', $space->id)->where('name', $plan[0]['name'])->exists()) {
+            $this->addListSteps($space->id);
             $added = $this->backfillHistory($space->id);
             $this->components->info('The Marketing demo data is already there.'.($added ? " Added {$added} history entries." : ''));
 
@@ -185,10 +186,28 @@ class SeedMarketingDemo extends Command
             }
         });
 
+        $this->addListSteps($space->id);
         $this->backfillHistory($space->id);
         $this->components->info("Added {$lists} lists and {$tasks} tasks to {$space->name}.");
 
         return self::SUCCESS;
+    }
+
+    /** The Meta Ads list works in its own stages; tasks waiting for review sit in the matching one. */
+    private function addListSteps(int $spaceId): void
+    {
+        $list = DB::table('team_lists')->where('team_space_id', $spaceId)->where('name', $this->plan()[0]['name'])->first();
+        if (! $list) {
+            return;
+        }
+        $now = now();
+        $ids = [];
+        foreach ([['Creative review', 'in_review'], ['Client approval', 'in_review'], ['Live', 'in_progress']] as [$name, $base]) {
+            $exists = DB::table('team_statuses')->where('team_space_id', $spaceId)->where('name', $name)->first();
+            $ids[$name] = $exists->id ?? DB::table('team_statuses')->insertGetId(['team_space_id' => $spaceId, 'team_list_id' => $list->id, 'name' => $name, 'base' => $base, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        DB::table('team_tasks')->where('team_list_id', $list->id)->whereNull('parent_id')->whereNull('team_status_id')->where('status', 'in_review')->update(['team_status_id' => $ids['Creative review']]);
+        DB::table('team_tasks')->where('team_list_id', $list->id)->whereNull('parent_id')->whereNull('team_status_id')->where('status', 'blocked')->update(['team_status_id' => $ids['Client approval']]);
     }
 
     /** Gives tasks that have no history a "created" entry and, once they moved on, a status change: the activity feed. */

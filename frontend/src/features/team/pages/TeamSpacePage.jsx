@@ -8,6 +8,7 @@ import { Avatar, Badge, Button, DropdownMenu, DueText, EmptyState, Icon, Input, 
 import { announceTimerChanged, formatMinutes, useTimerChanged } from '../../time/timeEvents'
 import { ListModal } from '../components/ListModal'
 import { ListBanner, ListStrip } from '../components/ListStrip'
+import { ListStatusesModal } from '../components/ListStatusesModal'
 import { NewTaskModal } from '../components/NewTaskModal'
 import { DepartmentHero } from '../components/DepartmentHero'
 import { DepartmentPeople } from '../components/DepartmentPeople'
@@ -24,7 +25,7 @@ import { TeamBoard } from '../components/TeamBoard'
 import { TeamCalendar } from '../components/TeamCalendar'
 import { TeamTimeline } from '../components/TeamTimeline'
 import { TaskTimerButton } from '../components/TaskTimerButton'
-import { baseOf, filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, repeatLabel, statusChange, statusLabel, STATUSES, statusValue } from '../teamTasks'
+import { baseOf, filterTasks, NO_FILTERS, openSubtasks, PRIORITIES, repeatLabel, statusChange, statusLabel, STATUSES, statusValue, stepsFor } from '../teamTasks'
 import '../team.css'
 
 const PAGE_SIZE = 200
@@ -64,6 +65,7 @@ function Space({ id }) {
   // undefined: closed; null: a new list; a list: renaming it.
   const [listEditing, setListEditing] = useState(undefined)
   const [isManaging, setManaging] = useState(false)
+  const [isStatusing, setStatusing] = useState(false)
   const [isSettingUp, setSettingUp] = useState(false)
   const [isTrashing, setTrashing] = useState(false)
   const [isCreating, setCreating] = useState(false)
@@ -229,7 +231,7 @@ function Space({ id }) {
     {
       key: 'status', label: 'Status', width: '10rem', render: (status, task) => (
         task.permissions.change_status && !space.archived ? (
-          <StatusSelect steps={setup.statuses} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)} />
+          <StatusSelect steps={stepsFor(setup.statuses, task.list_id)} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => changeStatus(task, event.target.value)} />
         ) : <Badge status={status}>{task.step?.name ?? statusLabel(status)}</Badge>
       ),
     },
@@ -277,7 +279,7 @@ function Space({ id }) {
         <ListBanner
           list={chosen} tasks={tasks} members={space.members} busy={busy}
           canEdit={space.permissions.create_list} canArchive={space.permissions.manage}
-          onEdit={() => setListEditing(chosen)} onArchive={() => run(() => authService.updateTeamList(chosen.id, { archived: !chosen.archived }))}
+          onEdit={() => setListEditing(chosen)} onStatuses={space.permissions.setup ? () => setStatusing(true) : null} onArchive={() => run(() => authService.updateTeamList(chosen.id, { archived: !chosen.archived }))}
         />
       )}
 
@@ -377,6 +379,7 @@ function Space({ id }) {
 
       {pending && <StatusModal task={pending.task} status={pending.status} busy={busy} onClose={() => setPending(null)} onConfirm={({ blocked_reason }) => apply(pending.task, { ...statusChange(pending.value), ...(blocked_reason ? { blocked_reason } : {}) })} />}
       {listEditing !== undefined && <ListModal list={listEditing} members={space.members} onSubmit={saveList} onClose={() => setListEditing(undefined)} />}
+      {isStatusing && chosen && <ListStatusesModal list={chosen} spaceId={space.id} steps={setup.statuses} onChanged={reload} onClose={() => setStatusing(false)} />}
       {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Department saved.'); reload() }} />}
       {isCreating && addTo && (
         <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} kinds={kinds}
