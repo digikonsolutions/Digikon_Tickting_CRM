@@ -77,6 +77,7 @@ class TeamDashboard
         return [
             'person' => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl()],
             'profile' => $this->profile($person, $this->access->isAdmin($viewer) ? null : $shared),
+            'progress' => $this->progressOf($person, $shared),
             'period' => $this->describe($period, $from, $to),
             'tasks' => $tasks->map(fn (TeamTask $t): array => [
                 ...$this->row($viewer, $t, $standings),
@@ -114,6 +115,47 @@ class TeamDashboard
             'capacity_hours' => (float) ($profile?->weekly_capacity_hours ?? 36), 'timezone' => $profile?->timezone, 'availability' => $profile?->availability,
             'reports_to' => $boss ? ['id' => $boss->id, 'name' => $boss->name] : null,
             'departments' => $memberships->map(fn ($m): array => ['id' => (int) $m->id, 'name' => $m->name, 'lead' => (bool) $m->is_lead])->all(),
+        ];
+    }
+
+    /**
+     * How a person's work has gone over the last eight weeks, in the departments the viewer can see: tasks finished per
+     * week, how many were finished by their due date, and what they finished most recently. Subtasks are not counted.
+     *
+     * @param  list<int>  $spaceIds
+     * @return array<string, mixed>
+     */
+    private function progressOf(User $person, array $spaceIds): array
+    {
+        $weeks = 8;
+        $start = $this->today()->startOfWeek(CarbonImmutable::MONDAY)->subWeeks($weeks - 1);
+        $done = $this->scope($spaceIds, false)->whereNull('parent_id')->where('status', 'done')->whereNotNull('completed_at')
+            ->where('completed_at', '>=', $start->toDateTimeString())
+            ->whereIn('id', fn ($q) => $q->select('team_task_id')->from('team_task_assignees')->where('user_id', $person->id))
+            ->with('list.space')->orderByDesc('completed_at')->get();
+
+        $perWeek = [];
+        for ($i = 0; $i < $weeks; $i++) {
+            $from = $start->addWeeks($i);
+            $perWeek[] = [
+                'week_start' => $from->toDateString(),
+                'done' => $done->filter(fn (TeamTask $t): bool => $t->completed_at->toDateString() >= $from->toDateString() && $t->completed_at->toDateString() <= $from->addDays(6)->toDateString())->count(),
+            ];
+        }
+        $dated = $done->filter(fn (TeamTask $t): bool => $t->due_date !== null);
+        $onTime = $dated->filter(fn (TeamTask $t): bool => $t->completed_at->toDateString() <= $t->due_date->toDateString())->count();
+
+        return [
+            'weeks' => $perWeek,
+            'done_total' => $done->count(),
+            'with_due_date' => $dated->count(),
+            'on_time' => $onTime,
+            'on_time_rate' => $dated->count() > 0 ? (int) round($onTime / $dated->count() * 100) : null,
+            'recent' => $done->take(8)->map(fn (TeamTask $t): array => [
+                'id' => $t->id, 'title' => $t->title, 'space_id' => $t->list->team_space_id, 'space' => $t->list->space->name,
+                'completed_at' => $t->completed_at->toDateString(), 'due_date' => $t->due_date?->toDateString(),
+                'on_time' => $t->due_date === null ? null : $t->completed_at->toDateString() <= $t->due_date->toDateString(),
+            ])->values()->all(),
         ];
     }
 

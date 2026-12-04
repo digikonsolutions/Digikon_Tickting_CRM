@@ -464,6 +464,47 @@ describe('a space\'s own setup', () => {
   })
 })
 
+describe('an employee’s progress and attendance', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const person = (extra = {}) => ({
+    person: { id: 4, name: 'Mia Mate' }, period: { key: 'week', from: '2026-11-30', to: '2026-12-06' }, tasks: [], entries: [], total_minutes: 0,
+    profile: { email: 'mia@x.test', role: 'member', discipline: 'design', capacity_hours: 36, departments: [] },
+    progress: { weeks: Array.from({ length: 8 }, (_, index) => ({ week_start: `2026-10-${String(12 + index).padStart(2, '0')}`, done: index })), done_total: 28, with_due_date: 4, on_time: 3, on_time_rate: 75, recent: [{ id: 9, title: 'Shipped the footer', space_id: 3, space: 'Web', completed_at: '2026-12-01', due_date: '2026-12-02', on_time: true }] },
+    ...extra,
+  })
+  const open = () => render(<MemoryRouter initialEntries={['/team/people/4']}><Routes><Route path="/team/people/:id" element={<TeamPersonPage />} /></Routes></MemoryRouter>)
+
+  it('shows finished work and the on-time rate to a lead, but no attendance or record tabs', async () => {
+    const user = userEvent.setup()
+    api.getTeamPerson.mockResolvedValueOnce(person())
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Progress' }))
+    expect(screen.getByText('75%')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Shipped the footer' })).toHaveAttribute('href', '/team/spaces/3?task=9')
+    expect(screen.queryByRole('button', { name: 'Attendance' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument()
+  })
+
+  it('gives the administrator the month of attendance and a link to the employee record', async () => {
+    const user = userEvent.setup()
+    signedIn.user = { id: 1, name: 'Admin', role: 'admin' }
+    api.getTeamPerson.mockResolvedValueOnce(person())
+    const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+    api.getAdminAttendanceMonth = vi.fn(async () => ({
+      month, employee: { id: 4, name: 'Mia Mate' },
+      summary: { present: 12, scheduled_days: 14, late: 2, absent: 1, on_leave: 1, normal_minutes: 5400, target_minutes: 6048 },
+      days: [{ date: `${month}-02`, status: 'late', is_future: false, tracked_minutes: 120, record: { check_in_at: '2026-12-02T09:20:00Z', check_out_at: '2026-12-02T17:00:00Z', worked_minutes: 440 } }],
+    }))
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Attendance' }))
+    expect(await screen.findByText('Late', { selector: '.ui-badge' })).toBeInTheDocument()
+    expect(api.getAdminAttendanceMonth).toHaveBeenCalledWith(4, month)
+    await user.click(screen.getByRole('button', { name: 'Record' }))
+    expect(screen.getByRole('link', { name: 'Open the full employee record' })).toHaveAttribute('href', '/admin/employees/4')
+    signedIn.user = me
+  })
+})
+
 describe('a department’s people', () => {
   beforeEach(() => vi.clearAllMocks())
 

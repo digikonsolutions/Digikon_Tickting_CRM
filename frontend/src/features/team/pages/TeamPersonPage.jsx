@@ -7,13 +7,16 @@ import { Avatar, Badge, Card, DueText, EmptyState, KpiCard, PriorityBadge, Skele
 import { formatDate } from '../../../lib/format'
 import { formatMinutes } from '../../time/timeEvents'
 import { PeriodPicker } from '../components/PeriodPicker'
+import { PersonAttendance, PersonProgress } from '../components/PersonRecords'
 import { isOverdue, personRecordsLink, statusLabel, taskLink, today } from '../teamTasks'
 import '../team.css'
 
 const ROLE = { admin: ['Admin', 'violet'], lead: ['Team lead', 'info'], member: ['Member', 'slate'] }
 const DISCIPLINE = { ghl: 'GHL', web: 'Web', ads: 'Ads', software: 'Software', design: 'Design', qa: 'QA', other: 'Other' }
 const AVAILABILITY = { available: 'Available', partial: 'Partly available', unavailable: 'Unavailable' }
-const TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['hours', 'Hours'], ['departments', 'Departments']]
+const TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['progress', 'Progress'], ['hours', 'Hours'], ['departments', 'Departments']]
+// Attendance and the HR record are the administrator's alone, as everywhere else in the app.
+const ADMIN_TABS = [['attendance', 'Attendance'], ['record', 'Record']]
 
 function taskColumns() {
   return [
@@ -77,7 +80,7 @@ export function TeamPersonPage() {
       </header>
 
       <nav className="tperson-tabs" aria-label="Employee sections">
-        {TABS.map(([key, label]) => (
+        {[...TABS, ...(user.role === 'admin' ? ADMIN_TABS : [])].map(([key, label]) => (
           <button key={key} type="button" className={`tperson-tab${tab === key ? ' is-active' : ''}`} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>{label}</button>
         ))}
       </nav>
@@ -115,6 +118,25 @@ export function TeamPersonPage() {
       {tab === 'tasks' && (
         <Card title="Open tasks" description={unestimated > 0 ? `${unestimated} without an estimate.` : undefined}>
           <Table emptyTitle="No open tasks" emptyText="Nothing is assigned to this person right now." rows={open} columns={taskColumns()} />
+        </Card>
+      )}
+
+      {tab === 'progress' && <PersonProgress progress={shown.progress} />}
+
+      {tab === 'attendance' && user.role === 'admin' && <PersonAttendance personId={shown.person.id} />}
+
+      {tab === 'record' && user.role === 'admin' && (
+        <Card title="Record" description="What the team knows about this person. The full HR file, documents and pay are in the employee record.">
+          <dl className="tperson-facts">
+            <div><dt>Email</dt><dd>{profile.email}</dd></div>
+            <div><dt>Employee code</dt><dd>{profile.code ?? '-'}</dd></div>
+            <div><dt>Role in the team</dt><dd>{role[0]}</dd></div>
+            <div><dt>Discipline</dt><dd>{DISCIPLINE[profile.discipline] ?? '-'}</dd></div>
+            <div><dt>Timezone</dt><dd>{profile.timezone ?? '-'}</dd></div>
+            <div><dt>Reports to</dt><dd>{profile.reports_to?.name ?? '-'}</dd></div>
+            <div><dt>Capacity</dt><dd>{profile.capacity_hours} h a week</dd></div>
+          </dl>
+          <p><Link className="ui-button ui-button-secondary ui-button-md" to={`/admin/employees/${shown.person.id}`}>Open the full employee record</Link></p>
         </Card>
       )}
 

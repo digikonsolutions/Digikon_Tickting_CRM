@@ -118,3 +118,12 @@ a.temp-dept:hover { background: var(--color-primary-50); color: var(--color-prim
 .temp-person-link { color: inherit; text-decoration: none; }
 .temp-person-link:hover strong { color: var(--brand); text-decoration: underline; }
 .tdp-more { display: block; white-space: nowrap; }
+
+/* Employee progress and attendance */
+.tprog-bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.tprog-bars li { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+.tprog-count { font-size: var(--text-sm); font-weight: 700; color: var(--color-heading); }
+.tprog-bar { display: flex; align-items: flex-end; width: 100%; max-width: 2.6rem; height: 6rem; border-radius: .4rem; background: var(--color-surface-sunken); overflow: hidden; }
+.tprog-bar i { display: block; width: 100%; min-height: 2px; background: var(--color-accent-600); }
+.tprog-label { color: var(--color-muted); font-size: .7rem; white-space: nowrap; }
+.tprog-month { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }

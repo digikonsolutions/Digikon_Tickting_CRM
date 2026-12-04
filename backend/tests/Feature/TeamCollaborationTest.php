@@ -131,6 +131,18 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->admin)->getJson("/api/team/people/{$this->lead->id}")->assertJsonPath('profile.role', 'lead')->assertJsonPath('profile.departments.0.lead', true);
     }
 
+    public function test_the_person_page_reports_progress_over_eight_weeks(): void
+    {
+        $id = $this->task(['title' => 'Shipped', 'assignee_ids' => [$this->member->id], 'due_date' => now()->addDay()->toDateString()])->id;
+        $this->actingAs($this->member)->patchJson("/api/team/tasks/{$id}", ['status' => 'done'])->assertOk();
+        $progress = $this->actingAs($this->lead)->getJson("/api/team/people/{$this->member->id}")->assertOk()->json('progress');
+        $this->assertCount(8, $progress['weeks']);
+        $this->assertSame(1, $progress['done_total']);
+        $this->assertSame(1, end($progress['weeks'])['done']);
+        $this->assertSame(100, $progress['on_time_rate']);
+        $this->assertSame('Shipped', $progress['recent'][0]['title']);
+    }
+
     public function test_a_department_roster_shows_roles_and_work_and_keeps_attendance_for_the_admin(): void
     {
         $this->task(['title' => 'Mine', 'assignee_ids' => [$this->member->id]]);
