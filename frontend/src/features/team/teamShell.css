@@ -363,3 +363,32 @@ a.torg-person:hover { background: var(--color-page); }
 .tstat-flow span button { border: 0; background: none; color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
 .tstat-add { display: grid; grid-template-columns: 1fr 160px auto; gap: 10px; align-items: end; }
 @media (max-width: 600px) { .tstat-add { grid-template-columns: 1fr; } }
+
+/* Inbox */
+.tshell-badge { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--color-accent-600); color: #fff; font-size: 11px; font-weight: 700; text-align: center; }
+.tinbox-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tinbox-head h1 { margin: 0; }
+.tinbox-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); overflow: hidden; }
+.tinbox-list li + li { border-top: 1px solid var(--color-border-soft); }
+.tinbox-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tinbox-item:hover { background: var(--color-page); }
+.tinbox-item.is-unread { background: var(--color-accent-50); }
+.tinbox-icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--color-border-soft); color: var(--color-muted); }
+.tinbox-icon.is-mention { background: #efe6fb; color: #6a3fc2; }
+.tinbox-icon.is-assigned { background: #e3ecfb; color: #2457b8; }
+.tinbox-icon.is-blocked { background: #fde4e4; color: #b42318; }
+.tinbox-icon.is-review { background: #fbf1d6; color: #8f6a0c; }
+.tinbox-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.tinbox-text > span { color: var(--color-text); }
+.tinbox-text small { color: var(--color-muted); }
+.tinbox-dot { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--color-accent-600); }
+
+.tshell-side { z-index: 10; }
+@media (max-width: 960px) { .tshell-side { z-index: 30; } }
+.tshell-user-role { color: var(--color-muted); }
+
+/* Employees filters: one calm control row */
+.temp-filters { align-items: center; padding: 8px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); }
+.temp-filters .ui-input, .temp-filters .ui-select { height: 38px; border-color: var(--color-border-soft); border-radius: 8px; background-color: var(--color-page); font-size: var(--text-sm); }
+.temp-filters .ui-select { min-width: 9.5rem; font-weight: 600; cursor: pointer; }
+.temp-filters .ui-input:focus, .temp-filters .ui-select:focus { border-color: var(--color-accent-600); box-shadow: 0 0 0 3px var(--color-accent-50); outline: none; }

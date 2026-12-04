@@ -109,6 +109,23 @@ class TeamCollaborationTest extends TestCase
         $this->actingAs($this->admin)->getJson('/api/team/analytics')->assertOk()->assertJsonFragment(['name' => 'QA space', 'open' => 1]);
     }
 
+    public function test_the_team_inbox_collects_mentions_and_assignments_for_the_person_only(): void
+    {
+        Notification::swap(new \Illuminate\Notifications\ChannelManager($this->app));
+        $this->actingAs($this->lead)->patchJson("/api/team/tasks/{$this->task->id}", ['assignee_ids' => [$this->member->id]])->assertOk();
+        $this->say($this->lead, 'Please look @Mo')->assertCreated();
+
+        $inbox = $this->actingAs($this->member)->getJson('/api/team/inbox')->assertOk();
+        $kinds = collect($inbox->json('items'))->pluck('kind')->all();
+        $this->assertContains('assigned', $kinds);
+        $this->assertGreaterThanOrEqual(1, $inbox->json('unread'));
+        $this->actingAs($this->member)->getJson('/api/team/inbox?filter=mentions')->assertOk()->assertJsonMissing(['kind' => 'assigned']);
+        $this->actingAs($this->mate)->getJson('/api/team/inbox')->assertOk()->assertJsonCount(0, 'items');
+
+        $this->actingAs($this->member)->postJson('/api/team/inbox/read-all')->assertOk()->assertJsonPath('unread', 0);
+        $this->actingAs($this->member)->getJson('/api/team/sidebar')->assertJsonPath('inbox_unread', 0);
+    }
+
     private function say(User $who, string $body)
     {
         return $this->actingAs($who)->postJson("/api/team/tasks/{$this->task->id}/comments", ['body' => $body]);

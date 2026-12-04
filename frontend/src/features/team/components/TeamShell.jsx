@@ -94,7 +94,7 @@ function DepartmentLink({ department, pinned, onPin, compact = false }) {
 }
 
 /** The sidebar's departments: pinned first, then the person's own, then the rest, with a filter for a long list. */
-function DepartmentTree({ departments }) {
+function DepartmentTree({ departments, isAdmin = false }) {
   const { pathname } = useLocation()
   const [recent, setRecent] = useState(() => read('team:recent', []))
   // Opening a department puts it first in "Recent"; the last few are kept.
@@ -122,8 +122,9 @@ function DepartmentTree({ departments }) {
   const matches = useMemo(() => departments.filter((department) => !department.archived && department.name.toLowerCase().includes(query)), [departments, query])
   const pinned = matches.filter((department) => pins.includes(department.id))
   const rest = matches.filter((department) => !pins.includes(department.id))
-  const mine = rest.filter((department) => department.mine)
-  const others = rest.filter((department) => !department.mine)
+  // The administrator owns the account and runs every department, so no split into mine/other.
+  const mine = isAdmin ? [] : rest.filter((department) => department.mine)
+  const others = isAdmin ? rest : rest.filter((department) => !department.mine)
   const limit = showAll || query ? Infinity : SHOWN
   let budget = limit
   const take = (list) => { const part = list.slice(0, Math.max(0, budget)); budget -= part.length; return part }
@@ -133,7 +134,7 @@ function DepartmentTree({ departments }) {
     ['Recent', recents, recents.length, true],
     ['Starred', take(pinned), pinned.length],
     ['My departments', take(mine), mine.length],
-    [mine.length > 0 || pinned.length > 0 ? 'Other departments' : 'Departments', take(others), others.length],
+    [isAdmin ? 'All departments' : mine.length > 0 || pinned.length > 0 ? 'Other departments' : 'Departments', take(others), others.length],
   ]
   const hidden = matches.length - sections.reduce((sum, [, shown, , duplicate]) => sum + (duplicate ? 0 : shown.length), 0)
 
@@ -186,6 +187,7 @@ export function TeamShell() {
   const canSeePeople = Boolean(data?.can_manage || data?.leads || user.role === ROLES.ADMIN)
   const sections = [
     { to: '/team', label: 'Home', icon: 'dashboard', end: true },
+    { to: '/team/inbox', label: 'Inbox', icon: 'inbox', badge: data?.inbox_unread },
     { to: '/team/my-work', label: 'My tasks', icon: 'check' },
     ...(canSeePeople ? [{ to: '/team/people', label: 'Employees', icon: 'users' }] : []),
   ]
@@ -202,11 +204,12 @@ export function TeamShell() {
             <NavLink key={section.to} to={section.to} end={section.end} className={({ isActive }) => `tshell-link${isActive ? ' is-active' : ''}`}>
               <Icon name={section.icon} size={18} className="tshell-icon" />
               <span className="tshell-name">{section.label}</span>
+              {section.badge > 0 && <span className="tshell-badge" aria-label={`${section.badge} unread`}>{section.badge > 99 ? '99+' : section.badge}</span>}
             </NavLink>
           ))}
           <TeamMoreMenu canManage={Boolean(data?.can_manage)} onSearch={() => setSearching(true)} />
         </nav>
-        <DepartmentTree departments={departments} />
+        <DepartmentTree departments={departments} isAdmin={user.role === ROLES.ADMIN} />
         <div className="tshell-foot">
           <Link className="tshell-link" to="/team/spaces"><Icon name={data?.can_manage ? 'settings' : 'building'} size={18} className="tshell-icon" /><span className="tshell-name">{data?.can_manage ? 'Manage departments' : 'All departments'}</span></Link>
         </div>

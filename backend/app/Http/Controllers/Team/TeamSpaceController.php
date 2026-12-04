@@ -66,6 +66,7 @@ class TeamSpaceController extends Controller
             ])->all(),
             'can_manage' => $this->access->isAdmin($user),
             'leads' => $this->access->ledSpaceIds($user) !== [],
+            'inbox_unread' => $user->notifications()->where('data', 'like', '%"type":"team_task"%')->whereNull('read_at')->count(),
         ]);
     }
 

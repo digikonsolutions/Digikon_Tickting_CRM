@@ -60,6 +60,7 @@ const { TeamHoursPage } = await import('./pages/TeamHoursPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
 const { TeamSearch } = await import('./components/TeamSearch')
 const { TeamOrgPage } = await import('./pages/TeamOrgPage')
+const { TeamInboxPage } = await import('./pages/TeamInboxPage')
 const { TeamSummary } = await import('./components/TeamSummary')
 const { ListStatusesModal } = await import('./components/ListStatusesModal')
 const { stepsFor } = await import('./teamTasks')
@@ -644,6 +645,25 @@ describe('the org chart', () => {
     expect(within(branch).queryByText('Member 9')).not.toBeInTheDocument()
     await user.click(within(branch).getByRole('button', { name: 'Show all 9' }))
     expect(within(branch).getByText('Member 9')).toBeInTheDocument()
+  })
+
+  it('lists inbox items, marks one read when opened and can mark everything read', async () => {
+    const user = userEvent.setup()
+    const items = [
+      { id: 'a1', kind: 'mention', title: 'Ali mentioned you', body: 'Please check the copy', actor: 'Ali', url: '/team/spaces/3', read: false, at: new Date().toISOString() },
+      { id: 'b2', kind: 'assigned', title: 'You were assigned a task', body: 'Design homepage', actor: 'Admin', url: '/team/spaces/3', read: true, at: new Date().toISOString() },
+    ]
+    api.getTeamInbox = vi.fn(async () => ({ items, unread: 1 }))
+    api.markNotificationRead = vi.fn(async () => ({}))
+    api.readAllTeamInbox = vi.fn(async () => ({ unread: 0 }))
+    render(<MemoryRouter><TeamInboxPage /></MemoryRouter>)
+    expect(await screen.findByText('Ali mentioned you')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Ali mentioned you/ }))
+    expect(api.markNotificationRead).toHaveBeenCalledWith('a1')
+    await user.click(screen.getByRole('button', { name: 'Mentions' }))
+    expect(api.getTeamInbox).toHaveBeenCalledWith('mentions')
+    await user.click(screen.getByRole('button', { name: /Mark all as read/ }))
+    expect(api.readAllTeamInbox).toHaveBeenCalled()
   })
 })
 
