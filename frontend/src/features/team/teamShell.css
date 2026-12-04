@@ -344,3 +344,11 @@ a.torg-person:hover { background: var(--color-page); }
 .tmore-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 10px; background: var(--color-accent-50); color: var(--color-accent-600); }
 .tmore-tile b { font-size: 12px; }
 .tmore-tile small { color: var(--color-muted); font-size: 10.5px; line-height: 1.2; }
+
+/* Department icons: coloured tiles and a drawn chevron. */
+.tshell-tile { flex: 0 0 1.65rem; width: 1.65rem; height: 1.65rem; border-radius: .5rem; font-size: .78rem; font-weight: 800; box-shadow: inset 0 0 0 1px rgba(15,23,42,.06); }
+.tshell-link.is-active .tshell-tile { background: var(--brand) !important; color: #fff !important; box-shadow: none; }
+.tshell-dept .tshell-link { gap: .6rem; padding-top: .3rem; padding-bottom: .3rem; }
+.tshell-chevron svg { transition: transform .15s; }
+.tshell-chevron svg.is-open { transform: rotate(90deg); }
+.tshell-chevron { color: var(--tshell-mute); }
