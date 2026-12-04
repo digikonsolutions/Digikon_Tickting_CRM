@@ -1627,6 +1627,18 @@ export const authService = {
     return request('/team/sidebar')
   },
 
+  async getTeamEmployees({ q, department, discipline, role, page, perPage } = {}) {
+    if (AUTH_MODE === 'mock') return { employees: [], meta: { total: 0, page: 1, per_page: 50, last_page: 1 }, filters: { departments: [], disciplines: [] } }
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    if (department) params.set('department', department)
+    if (discipline) params.set('discipline', discipline)
+    if (role) params.set('role', role)
+    if (page > 1) params.set('page', page)
+    if (perPage) params.set('per_page', perPage)
+    return request(`/team/employees?${params.toString()}`)
+  },
+
   async getTeamSpaces() {
     if (AUTH_MODE === 'mock') return { spaces: [], can_manage: false, kinds: [] }
     return request('/team')

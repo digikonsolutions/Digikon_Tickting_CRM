@@ -101,6 +101,28 @@ class TeamCollaborationTest extends TestCase
         $this->assertContains('QA space', $names);
     }
 
+    public function test_the_employee_directory_is_paged_searchable_and_limited_to_who_a_lead_looks_after(): void
+    {
+        $this->task(['title' => 'Mine', 'assignee_ids' => [$this->member->id]]);
+        $stranger = $this->makeEmployee('Zed Stranger');
+
+        $this->actingAs($this->member)->getJson('/api/team/employees')->assertForbidden();
+
+        $asLead = $this->actingAs($this->lead)->getJson('/api/team/employees')->assertOk();
+        $names = array_column($asLead->json('employees'), 'name');
+        $this->assertContains('Mo', $names);
+        $this->assertNotContains('Zed Stranger', $names);
+        $this->assertSame('lead', collect($asLead->json('employees'))->firstWhere('name', 'Lena Lead')['role']);
+
+        $all = $this->actingAs($this->admin)->getJson('/api/team/employees?per_page=2')->assertOk()->assertJsonCount(2, 'employees');
+        $this->assertGreaterThanOrEqual(5, $all->json('meta.total'));
+        $this->assertContains('Zed Stranger', array_column($this->actingAs($this->admin)->getJson('/api/team/employees?q=Stranger')->json('employees'), 'name'));
+        $this->actingAs($this->admin)->getJson('/api/team/employees?role=lead')->assertJsonPath('employees.0.name', 'Lena Lead');
+        $this->actingAs($this->admin)->getJson("/api/team/employees?department={$this->spaceId}")->assertJsonCount(3, 'employees');
+        $this->actingAs($this->admin)->getJson('/api/team/employees?per_page=101')->assertUnprocessable();
+        unset($stranger);
+    }
+
     public function test_a_big_department_page_loads_tasks_in_pages(): void
     {
         foreach (range(2, 5) as $n) {

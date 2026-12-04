@@ -27,6 +27,7 @@ const api = {
   getTeamPeople: vi.fn(async () => ({ people: [{ id: 1, name: 'Lena Lead' }, { id: 2, name: 'Mo Member' }, { id: 4, name: 'Mia Mate' }] })),
   updateTeamSpace: vi.fn(async () => ({})),
   getTeamSpaces: vi.fn(async () => ({ spaces: [] })),
+  getTeamEmployees: vi.fn(async () => ({ employees: [], meta: { total: 0, page: 1, per_page: 50, last_page: 1 }, filters: { departments: [], disciplines: [] } })),
   getTeamTrash: vi.fn(async () => ({ tasks: [], keep_days: 30 })),
   restoreTeamTask: vi.fn(async () => ({})),
   moveTeamTask: vi.fn(async () => ({})),
@@ -289,21 +290,27 @@ describe('the team sections', () => {
     expect(within(nav).queryByRole('link', { name: 'People' })).not.toBeInTheDocument()
   })
 
-  it('shows a lead the workload per person on the People page and the hours by person on Hours', async () => {
+  it('shows a lead the hours by person on Hours', async () => {
     const lead = { sees_team: true, summary: { open: 1, blocked: 0, overdue: 0, due_today: 0, timing_now: 0 }, attention: { blocked: [], overdue: [] }, spaces_without_lead: [], workload: [{ user: { id: 4, name: 'Mia Mate' }, open_tasks: 3, estimated_hours: 5, unestimated: 1 }] }
     api.getTeamDashboard.mockResolvedValue(dashboard({ ...lead, hours: { key: 'week', from: '2026-11-30', to: '2026-12-06', total_minutes: 120, people: [{ user: { id: 4, name: 'Mia Mate' }, minutes: 120 }], lists: [] } }))
-    const view = render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)
-    expect(await screen.findByRole('link', { name: 'Mia Mate' })).toHaveAttribute('href', '/team/people/4')
-    expect(screen.getByText('5 h (1 without an estimate)')).toBeInTheDocument()
-    view.unmount()
     render(<MemoryRouter><TeamHoursPage /></MemoryRouter>)
     expect(await screen.findByText('By person')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Mia Mate' })).toBeInTheDocument()
     api.getTeamDashboard.mockImplementation(async () => dashboard())
   })
 
-  it('tells a member the People page is for team leads', async () => {
-    api.getTeamDashboard.mockImplementation(async () => dashboard())
+  it('lists employees with role, departments and load, and tells a member the page is for leads', async () => {
+    api.getTeamEmployees.mockResolvedValueOnce({
+      employees: [{ id: 4, name: 'Mia Mate', email: 'mia@x.test', role: 'lead', code: null, headline: 'Designer', discipline: 'design', reports_to: 'Ada Admin', departments: [{ id: 3, name: 'Web', lead: true }], department_count: 4, open_tasks: 3, estimated_hours: 40, capacity_hours: 36, load: 111 }],
+      meta: { total: 1, page: 1, per_page: 50, last_page: 1 }, filters: { departments: [{ id: 3, name: 'Web' }], disciplines: ['design'] },
+    })
+    const view = render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: /Mia Mate/ })).toHaveAttribute('href', '/team/people/4')
+    expect(within(screen.getByRole('table')).getByText('Lead')).toBeInTheDocument()
+    expect(screen.getByText('111%')).toBeInTheDocument()
+    expect(screen.getByText('+3')).toBeInTheDocument()
+    view.unmount()
+    api.getTeamEmployees.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }))
     render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)
     expect(await screen.findByText('Only for team leads')).toBeInTheDocument()
   })
