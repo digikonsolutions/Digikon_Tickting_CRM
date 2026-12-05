@@ -134,7 +134,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         <fieldset className="team-fields" disabled={closed}>
           <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />
           <div className="team-form-grid3">
-            <StatusSelect label="Status" steps={stepsFor(setup?.statuses, task.list_id ?? task.list?.id)} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'} />
+            <StatusSelect label="Status" steps={stepsFor(setup?.statuses, task.list_id ?? task.list?.id)} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a department lead can change it.'} />
             <Select label="Priority" value={draft.priority} onChange={set('priority')}>
               {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
@@ -189,7 +189,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
               {REPEATS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
           )}
-          {!task.permissions.set_repeat && task.repeat_every && <p className="team-meta">Repeats: {repeatLabel(task.repeat_every)}. A team lead changes this.</p>}
+          {!task.permissions.set_repeat && task.repeat_every && <p className="team-meta">Repeats: {repeatLabel(task.repeat_every)}. A department lead changes this.</p>}
           <FieldRow>
             <Select label="Kind of work" value={draft.team_kind_id} onChange={set('team_kind_id')}>
               <option value="">None</option>
@@ -282,7 +282,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         <div className="team-actions team-panel-foot">
           {isDeleting ? (
             <>
-              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? {task.repeat_every && 'It will not repeat any more. '}A team lead can bring it back from Deleted tasks within 30 days.</span>
+              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? {task.repeat_every && 'It will not repeat any more. '}A department lead can bring it back from Deleted tasks within 30 days.</span>
               <Button type="button" variant="danger" size="sm" loading={busy} onClick={remove}>Delete</Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(false)}>Keep it</Button>
             </>

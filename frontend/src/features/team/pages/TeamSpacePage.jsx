@@ -372,7 +372,7 @@ function Space({ id }) {
       ) : openLists.length === 0 && !chosen ? (
         <section className="tstart" aria-label="Get this department started">
           <h2>Get {space.name} started</h2>
-          <p>{space.permissions.create_list ? 'Three steps and the team can start working.' : 'A team lead creates the lists tasks are added to.'}</p>
+          <p>{space.permissions.create_list ? 'Three steps and the team can start working.' : 'A department lead creates the lists tasks are added to.'}</p>
           <ol>
             <li className={space.members.length > 0 ? 'is-done' : ''}>
               <span className="tstart-no">{space.members.length > 0 ? '✓' : 1}</span>

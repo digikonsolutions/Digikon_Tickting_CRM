@@ -22,7 +22,7 @@ export function TeamWorkloadPage() {
       <TeamHeader title="Workload" subtitle="Hours planned on open tasks against each person's week. Estimates shared by several people are split between them." />
       <ApiErrorMessage error={error} />
       {isLoading && !data && <Skeleton />}
-      {data && !data.sees_team && <EmptyState title="Only for team leads">Leads see the people in their departments. The administrator sees everyone.</EmptyState>}
+      {data && !data.sees_team && <EmptyState title="Only for department leads">Leads see the people in their departments. The administrator sees everyone.</EmptyState>}
       {data?.sees_team && rows.length === 0 && <EmptyState title="Nobody to show yet">Add members to a department and give their tasks estimates.</EmptyState>}
       {rows.length > 0 && (
         <>

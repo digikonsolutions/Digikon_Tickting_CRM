@@ -12,7 +12,7 @@ export function ruleText(rule, members) {
     priority: `set the priority to ${PRIORITIES.find(([key]) => key === value)?.[1] ?? value}`,
     tag: `add the tag ${value}`,
     checklist: `add “${value}” to the checklist`,
-    tell_leads: 'tell the team leads',
+    tell_leads: 'tell the department leads',
   }[rule.action]
   return `When ${TRIGGERS.find(([key]) => key === rule.trigger)?.[1] ?? rule.trigger}, ${then}`
 }
@@ -25,7 +25,7 @@ export const statusChange = (value) => (value.includes(':') ? { team_status_id: 
 export const stepsFor = (steps = [], listId) => steps.filter((step) => !step.team_list_id || step.team_list_id === listId)
 export const statusOptions = (steps = []) => STATUSES.flatMap(([key, label]) => [[key, label], ...steps.filter((step) => step.base === key).map((step) => [`${key}:${step.id}`, step.name])])
 
-export const STANDINGS = { admin: 'Admin', lead: 'Team lead', member: 'Member' }
+export const STANDINGS = { admin: 'Admin', lead: 'Department lead', member: 'Member' }
 
 export const taskLink = (spaceId, taskId) => `/team/spaces/${spaceId}?task=${taskId}`
 // Snapshots and browser activity, on the administrator's history screen.

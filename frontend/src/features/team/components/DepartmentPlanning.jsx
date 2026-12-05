@@ -136,7 +136,7 @@ export function DepartmentSprints({ space, tasks, onOpen, onChanged }) {
       <ApiErrorMessage error={failure ?? error} />
       {isLoading && !data && <Skeleton />}
       {data && sprints.length === 0 && (
-        <EmptyState title="No sprints yet">{canPlan ? 'Create a sprint, move tasks into it from the backlog, then start it.' : 'A team lead plans the sprints.'}</EmptyState>
+        <EmptyState title="No sprints yet">{canPlan ? 'Create a sprint, move tasks into it from the backlog, then start it.' : 'A department lead plans the sprints.'}</EmptyState>
       )}
 
       {active && (
@@ -290,7 +290,7 @@ export function DepartmentGoals({ space, tasks, onOpen, onChanged }) {
       </div>
       <ApiErrorMessage error={failure ?? error} />
       {isLoading && !data && <Skeleton />}
-      {data && goals.length === 0 && <EmptyState title="No goals yet">{canPlan ? 'Add a goal, then link the tasks that move it forward.' : 'A team lead sets the goals.'}</EmptyState>}
+      {data && goals.length === 0 && <EmptyState title="No goals yet">{canPlan ? 'Add a goal, then link the tasks that move it forward.' : 'A department lead sets the goals.'}</EmptyState>}
       <div className="tplan-goals">
         {goals.map((goal) => {
           const [label, variant] = GOAL_STATUS[goal.status] ?? GOAL_STATUS.active

@@ -59,7 +59,7 @@ export function PersonProgress({ progress }) {
   )
 }
 
-/** A month of attendance for one employee. Only the administrator has it: attendance is not shown to team leads. */
+/** A month of attendance for one employee. Only the administrator has it: attendance is not shown to department leads. */
 export function PersonAttendance({ personId }) {
   const [month, setMonth] = useState(() => monthOf(new Date()))
   const { data, error, isLoading } = useAsync(useCallback(() => authService.getAdminAttendanceMonth(personId, month), [personId, month]))

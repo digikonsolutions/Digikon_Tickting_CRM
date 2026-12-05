@@ -10,7 +10,7 @@ export function SpaceModal({ space, onClose, onSaved }) {
   const search = useCallback(async (q) => (await authService.getTeamPeople({ q, limit: 20 })).people, [])
   const [name, setName] = useState(space?.name ?? '')
   const [description, setDescription] = useState(space?.description ?? '')
-  // user id -> is team lead
+  // user id -> is department lead
   const [members, setMembers] = useState(() => Object.fromEntries((space?.members ?? []).map((person) => [person.id, person.is_lead])))
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
@@ -65,10 +65,10 @@ export function SpaceModal({ space, onClose, onSaved }) {
         <Input label="Name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         <Textarea label="What it is for" rows={2} maxLength={500} placeholder="The team or area of work this department holds" value={description} onChange={(event) => setDescription(event.target.value)} />
         <fieldset className="team-members">
-          <legend>Members and team leads</legend>
-          <p className="team-meta">{memberCount} {memberCount === 1 ? 'member' : 'members'}, {leadCount} {leadCount === 1 ? 'team lead' : 'team leads'}. A team lead plans the work, assigns it to others and approves it.</p>
-          <p className="team-meta">A team lead is separate from an agency manager, who looks after client agencies and their tickets (set under Managers). One person can be both.</p>
-          {memberCount > 0 && leadCount === 0 && <Alert variant="warning">Nobody leads this department yet. Choose at least one team lead, or only you can plan and approve work in it.</Alert>}
+          <legend>Members and department leads</legend>
+          <p className="team-meta">{memberCount} {memberCount === 1 ? 'member' : 'members'}, {leadCount} {leadCount === 1 ? 'department lead' : 'department leads'}. A department lead plans the work, assigns it to others and approves it.</p>
+          <p className="team-meta">A department lead is separate from an agency manager, who looks after client agencies and their tickets (set under Managers). One person can be both.</p>
+          {memberCount > 0 && leadCount === 0 && <Alert variant="warning">Nobody leads this department yet. Choose at least one department lead, or only you can plan and approve work in it.</Alert>}
           <PersonPicker
             label="Add people" hideChips chosen={everyone.filter((person) => person.id in members)} search={search}
             onAdd={add} onRemove={(person) => remove(person.id)} placeholder="Find a person by name or email" emptyText="Nobody else matches."
@@ -79,7 +79,7 @@ export function SpaceModal({ space, onClose, onSaved }) {
               <div key={person.id} className="team-member-row">
                 <span>{person.name}{person.is_active === false && <span className="team-meta"> (deactivated)</span>}</span>
                 {person.is_active !== false && (
-                  <label className="team-lead-box"><input type="checkbox" aria-label={`${person.name} is team lead`} checked={members[person.id]} onChange={(event) => setMembers({ ...members, [person.id]: event.target.checked })} /> Team lead</label>
+                  <label className="team-lead-box"><input type="checkbox" aria-label={`${person.name} is department lead`} checked={members[person.id]} onChange={(event) => setMembers({ ...members, [person.id]: event.target.checked })} /> Department lead</label>
                 )}
                 <Button type="button" variant="ghost" size="sm" aria-label={`Remove ${person.name}`} onClick={() => remove(person.id)}>Remove</Button>
               </div>

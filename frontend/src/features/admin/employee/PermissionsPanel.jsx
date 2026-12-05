@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button } from '../../../components/ui'
@@ -12,6 +13,35 @@ const PERMISSIONS = [
   { key: 'finance', label: 'Finance', help: 'Sends and manages quotes.' },
   { key: 'agency_manager', label: 'Agency manager', help: 'Sees the day and the monthly salary of the people in the agencies they are account manager of. Not a support permission.' },
 ]
+
+/**
+ * The two jobs of looking after others, side by side: agency manager (client agencies) and department lead (internal
+ * departments). Neither is changed here; each links to where the admin sets it.
+ */
+function Responsibilities({ work, isManager }) {
+  const agencies = work.managed_agencies ?? []
+  const led = (work.team_spaces ?? []).filter((space) => space.is_lead && !space.archived)
+  return (
+    <section className="emp-roles" aria-label="What they look after">
+      <h3>What they look after</h3>
+      <div>
+        <h4>Client agencies they manage</h4>
+        {agencies.length === 0 ? <p className="ui-field-help">None.{isManager && ' They have the Agency manager permission but no agency yet, so their Managed team screen is empty.'}</p> : (
+          <ul>{agencies.map((agency) => <li key={agency.id}><Link to={`/admin/agencies/${agency.id}`}>{agency.name}</Link></li>)}</ul>
+        )}
+        {agencies.length > 0 && !isManager && <Alert variant="warning">They are account manager here but the Agency manager permission is off, so they cannot open the Managed team screen.</Alert>}
+        <p className="ui-field-help">Change it on the agency: <Link to="/admin/agencies">Agencies</Link>, Edit agency, Account manager.</p>
+      </div>
+      <div>
+        <h4>Internal departments they lead</h4>
+        {led.length === 0 ? <p className="ui-field-help">None.</p> : (
+          <ul>{led.map((space) => <li key={space.id}><Link to={`/team/spaces/${space.id}`}>{space.name}</Link></li>)}</ul>
+        )}
+        <p className="ui-field-help">Change it in the department: <Link to="/team/spaces">Departments</Link>, open one, Members, tick Department lead.</p>
+      </div>
+    </section>
+  )
+}
 
 /** Which support permissions this employee holds. Saved on its own, apart from the rest of the profile. */
 export function PermissionsPanel({ employee, onSaved }) {
@@ -58,6 +88,7 @@ export function PermissionsPanel({ employee, onSaved }) {
       )}
       <ApiErrorMessage error={error} />
       <div><Button type="button" onClick={save} loading={saving} disabled={!changed || saving}>Save permissions</Button></div>
+      {employee.work && <Responsibilities work={employee.work} isManager={saved.includes('agency_manager')} />}
     </div>
   )
 }

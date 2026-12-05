@@ -30,11 +30,11 @@ export function DepartmentHero({ space, tasks, actions }) {
                 {[...space.members].filter((person) => person.is_active !== false).sort((a, b) => Number(b.is_lead) - Number(a.is_lead)).slice(0, SHOWN).map((person) => (
                   <span key={person.id} className={`team-person${person.is_lead ? ' is-lead' : ''}`}>
                     <Avatar name={person.name} size="sm" />
-                    <span><b>{person.name}</b><small>{person.is_lead ? 'Team lead' : person.headline || 'Member'}</small></span>
+                    <span><b>{person.name}</b><small>{person.is_lead ? 'Department lead' : person.headline || 'Member'}</small></span>
                   </span>
                 ))}
                 {space.members.length > SHOWN && <span className="team-person-more">+{space.members.length - SHOWN} more</span>}
-                {leads.length === 0 && <Badge variant="warning">No team lead</Badge>}
+                {leads.length === 0 && <Badge variant="warning">No department lead</Badge>}
                 {space.archived && <Badge>Archived</Badge>}
               </>
             )}

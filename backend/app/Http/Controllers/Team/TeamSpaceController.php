@@ -181,7 +181,7 @@ class TeamSpaceController extends Controller
     public function export(Request $request, TeamSpace $space, TeamTaskExport $export): StreamedResponse
     {
         $standing = $this->access->enterSpace($request->user(), $space);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can export the tasks.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can export the tasks.');
 
         return $export->download($space, $standing);
     }
@@ -290,7 +290,7 @@ class TeamSpaceController extends Controller
     public function storeList(Request $request, TeamSpace $space): JsonResponse
     {
         $standing = $this->access->enterSpace($request->user(), $space);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the administrator can create lists.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the administrator can create lists.');
         abort_if($space->archived_at !== null, 422, 'This is archived. Restore it before changing it.');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('team_lists', 'name')->where('team_space_id', $space->id)],
@@ -315,7 +315,7 @@ class TeamSpaceController extends Controller
     public function updateList(Request $request, TeamList $list): JsonResponse
     {
         $standing = $this->access->enterList($request->user(), $list);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the administrator can change lists.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the administrator can change lists.');
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120', Rule::unique('team_lists', 'name')->where('team_space_id', $list->team_space_id)->ignore($list->id)],
             'archived' => ['sometimes', 'boolean'],

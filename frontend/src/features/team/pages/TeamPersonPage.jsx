@@ -11,7 +11,7 @@ import { PersonAttendance, PersonProgress } from '../components/PersonRecords'
 import { isOverdue, personRecordsLink, statusLabel, taskLink, today } from '../teamTasks'
 import '../team.css'
 
-const ROLE = { admin: ['Admin', 'violet'], lead: ['Team lead', 'info'], member: ['Member', 'slate'] }
+const ROLE = { admin: ['Admin', 'violet'], lead: ['Department lead', 'info'], member: ['Member', 'slate'] }
 const DISCIPLINE = { ghl: 'GHL', web: 'Web', ads: 'Ads', software: 'Software', design: 'Design', qa: 'QA', other: 'Other' }
 const AVAILABILITY = { available: 'Available', partial: 'Partly available', unavailable: 'Unavailable' }
 const TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['progress', 'Progress'], ['hours', 'Hours'], ['departments', 'Departments']]
@@ -29,7 +29,7 @@ function taskColumns() {
   ]
 }
 
-/** One employee: who they are on the team, what they have on, and their hours. For their team lead or the administrator. */
+/** One employee: who they are on the team, what they have on, and their hours. For their department lead or the administrator. */
 export function TeamPersonPage() {
   const { id } = useParams()
   const { user } = useAuth()
@@ -165,7 +165,7 @@ export function TeamPersonPage() {
             {profile.departments.map((department) => (
               <li key={department.id}>
                 <Link to={`/team/spaces/${department.id}`}><span className="tshell-tile tperson-tile" aria-hidden="true">{department.name.slice(0, 1).toUpperCase()}</span>{department.name}</Link>
-                <Badge variant={department.lead ? 'info' : 'slate'}>{department.lead ? 'Team lead' : 'Member'}</Badge>
+                <Badge variant={department.lead ? 'info' : 'slate'}>{department.lead ? 'Department lead' : 'Member'}</Badge>
               </li>
             ))}
           </ul>

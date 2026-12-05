@@ -71,7 +71,7 @@ class TeamAutomations
             case 'tell_leads':
                 $tell($task, $space->members()->wherePivot('is_lead', true)->get(), 'A rule wants your attention', "\"{$task->title}\": ".(TeamAutomation::TRIGGERS[$rule->trigger] ?? $rule->trigger).'.');
 
-                return 'told the team leads';
+                return 'told the department leads';
         }
 
         return null;

@@ -13,7 +13,7 @@ class TeamAutomation extends Model
         'blocked' => 'a task is blocked', 'done' => 'a task is done',
     ];
 
-    public const ACTIONS = ['assign' => 'assign a person', 'priority' => 'set the priority', 'tag' => 'add a tag', 'checklist' => 'add a checklist item', 'tell_leads' => 'tell the team leads'];
+    public const ACTIONS = ['assign' => 'assign a person', 'priority' => 'set the priority', 'tag' => 'add a tag', 'checklist' => 'add a checklist item', 'tell_leads' => 'tell the department leads'];
 
     protected $fillable = ['team_space_id', 'trigger', 'action', 'action_value'];
 }

@@ -134,7 +134,7 @@ class TeamPlanningController extends Controller
     private function plan(Request $request, TeamSpace $space): void
     {
         $standing = $this->access->enterSpace($request->user(), $space);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the administrator can plan sprints and goals.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the administrator can plan sprints and goals.');
         abort_if($space->archived_at !== null, 422, 'This is archived. Restore it before changing it.');
     }
 

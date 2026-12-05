@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What the Team tasks dashboard shows (docs/team-tasks-plan.md, section 5). A member sees their own tasks and hours;
- * a team lead also sees the people of the spaces they lead; the admin sees everything. Only team task time is ever
+ * a department lead also sees the people of the spaces they lead; the admin sees everything. Only team task time is ever
  * shown about other people: never their agency work, attendance or monitoring records.
  *
  * Built for 1000 people and 50 departments (docs/team-management-plan.md, section 16): totals are computed by the
@@ -55,7 +55,7 @@ class TeamDashboard
         ];
     }
 
-    /** One member's tasks and hours, for their team lead or the admin. @return array<string, mixed> */
+    /** One member's tasks and hours, for their department lead or the admin. @return array<string, mixed> */
     public function person(User $viewer, User $person, string $period, CarbonImmutable $date): array
     {
         $led = $this->access->ledSpaceIds($viewer);

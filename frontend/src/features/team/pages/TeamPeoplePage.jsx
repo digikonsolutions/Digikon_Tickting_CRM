@@ -64,7 +64,7 @@ export function TeamPeoplePage() {
           <p className="team-meta">Who is on the team, where they work and how full their week is.</p>
         </div>
       </header>
-      {forbidden && <EmptyState title="Only for team leads">Team leads and the administrator see the employees.</EmptyState>}
+      {forbidden && <EmptyState title="Only for department leads">Department leads and the administrator see the employees.</EmptyState>}
       {!forbidden && (
         <>
           <ApiErrorMessage error={error} />

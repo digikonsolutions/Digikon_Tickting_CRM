@@ -9,14 +9,14 @@ use Illuminate\Console\Command;
 use Illuminate\Notifications\DatabaseNotification;
 
 /**
- * Once each working morning, each assignee and team lead with team tasks due today or overdue gets one notice in the
+ * Once each working morning, each assignee and department lead with team tasks due today or overdue gets one notice in the
  * app. It carries a dedupe key, so running the command again never repeats it.
  */
 class SendTeamDailySummary extends Command
 {
     protected $signature = 'team:daily-summary {--dry-run : Show how many would be sent without sending}';
 
-    protected $description = 'Tell assignees and team leads about team tasks due today or overdue (in the app only)';
+    protected $description = 'Tell assignees and department leads about team tasks due today or overdue (in the app only)';
 
     public function handle(TeamDueSummary $summary, TeamRepeats $repeats): int
     {

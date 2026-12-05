@@ -189,7 +189,7 @@ class TeamTasks
         $to = $target->space;
         abort_if($task->parent_id !== null, 422, 'A subtask stays with its task.');
         abort_if($to->id === $from->id, 422, 'The task is already in this department. Choose a list of another department.');
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can move a task.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can move a task.');
         abort_unless($this->access->leads((string) $this->access->standing($actor, $to)), 403, 'You can move a task only to a department you lead.');
         abort_if($target->archived_at !== null || $to->archived_at !== null, 422, 'That list is archived.');
 
@@ -274,7 +274,7 @@ class TeamTasks
 
     /**
      * A deactivated person cannot do the work, so their open tasks lose them as an assignee (the history says so), and
-     * the team lead of each space, or the admin when it has none, hears how many tasks now need someone. Finished
+     * the department lead of each space, or the admin when it has none, hears how many tasks now need someone. Finished
      * tasks keep their people. The person stays a member of the space, so the record of who was there is kept.
      */
     public function releaseDeactivated(User $actor, User $person): void
@@ -389,7 +389,7 @@ class TeamTasks
         if (! array_key_exists('repeat_every', $data) || $data['repeat_every'] === $task->repeat_every) {
             return;
         }
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can change how a task repeats.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can change how a task repeats.');
         if ($data['repeat_every'] !== null && $task->parent_id !== null) {
             throw ValidationException::withMessages(['repeat_every' => 'A subtask repeats with its task.']);
         }

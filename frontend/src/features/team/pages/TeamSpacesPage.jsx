@@ -17,7 +17,7 @@ const FILTERS = [['all', 'All'], ['attention', 'Needs attention'], ['mine', 'Min
 const concern = (space) => {
   if (space.archived) return null
   if (space.members.length === 0) return 'No members yet'
-  if (!space.members.some((person) => person.is_lead)) return 'No team lead yet'
+  if (!space.members.some((person) => person.is_lead)) return 'No department lead yet'
   return null
 }
 
@@ -52,9 +52,9 @@ function DepartmentCard({ space, canManage, onManage }) {
         {leads.length > 0 ? (
           <>
             <Avatar name={leads[0].name} size="sm" />
-            <span><small>Team lead</small><b>{leads.map((person) => person.name).join(', ')}</b></span>
+            <span><small>Department lead</small><b>{leads.map((person) => person.name).join(', ')}</b></span>
           </>
-        ) : <span className="tdept-nolead"><small>Team lead</small><b>Not set</b></span>}
+        ) : <span className="tdept-nolead"><small>Department lead</small><b>Not set</b></span>}
         {space.members.length > 0 && (
           <span className="team-avatars" aria-label={`${space.members.length} members`}>
             {space.members.slice(0, 4).map((person) => <Avatar key={person.id} name={person.name} size="sm" />)}

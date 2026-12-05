@@ -14,7 +14,7 @@ function Person({ person, link }) {
   const inner = (
     <>
       <Avatar name={person.name} size="sm" />
-      <span><b>{person.name}</b><small>{person.is_lead ? 'Team lead' : person.headline || 'Member'}</small></span>
+      <span><b>{person.name}</b><small>{person.is_lead ? 'Department lead' : person.headline || 'Member'}</small></span>
     </>
   )
   return link ? <Link className={`torg-person${person.is_lead ? ' is-lead' : ''}`} to={`/team/people/${person.id}`}>{inner}</Link> : <span className={`torg-person${person.is_lead ? ' is-lead' : ''}`}>{inner}</span>
@@ -32,7 +32,7 @@ function Branch({ department, link }) {
         <Link to={`/team/spaces/${department.id}`}>{department.name}</Link>
         <span>{department.people.length} {department.people.length === 1 ? 'person' : 'people'}</span>
       </header>
-      {leads.length === 0 && <p className="torg-nolead">No team lead yet</p>}
+      {leads.length === 0 && <p className="torg-nolead">No department lead yet</p>}
       {leads.map((person) => <Person key={person.id} person={person} link={link} />)}
       {rest.length > 0 && (
         <div className="torg-members">

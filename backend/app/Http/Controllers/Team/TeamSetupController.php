@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** What a team lead (or the admin) sets up for a space, templates, and tasks that wait for other tasks. */
+/** What a department lead (or the admin) sets up for a space, templates, and tasks that wait for other tasks. */
 class TeamSetupController extends Controller
 {
     private const MAX = 20;
@@ -179,7 +179,7 @@ class TeamSetupController extends Controller
     private function requireLead(Request $request, TeamSpace $space): void
     {
         $standing = $this->access->enterSpace($request->user(), $space);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can set up a department.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can set up a department.');
         abort_if($space->archived_at !== null, 422, 'This is archived. Restore it before changing it.');
     }
 

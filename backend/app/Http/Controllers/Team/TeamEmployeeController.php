@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The Employees directory of the Team area: one page of people at a time, searchable and filterable, so it stays fast
- * at a thousand people. The administrator sees everyone; a team lead sees the people of the departments they lead.
+ * at a thousand people. The administrator sees everyone; a department lead sees the people of the departments they lead.
  */
 class TeamEmployeeController extends Controller
 {
@@ -26,7 +26,7 @@ class TeamEmployeeController extends Controller
     {
         $viewer = $request->user();
         $led = $this->access->ledSpaceIds($viewer);
-        abort_if($led === [], 403, 'Only team leads and the administrator see the employees.');
+        abort_if($led === [], 403, 'Only department leads and the administrator see the employees.');
         $admin = $this->access->isAdmin($viewer);
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:80'],

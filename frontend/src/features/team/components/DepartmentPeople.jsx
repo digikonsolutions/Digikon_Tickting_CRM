@@ -5,7 +5,7 @@ import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, Badge, EmptyState, Skeleton } from '../../../components/ui'
 
-const ROLE = { admin: ['Admin', 'violet'], lead: ['Team lead', 'info'], member: ['Member', 'slate'] }
+const ROLE = { admin: ['Admin', 'violet'], lead: ['Department lead', 'info'], member: ['Member', 'slate'] }
 const DISCIPLINE = { ghl: 'GHL', web: 'Web', ads: 'Ads', software: 'Software', design: 'Design', qa: 'QA', other: 'Other' }
 const ATTENDANCE = {
   present: ['At work', 'success'], late: ['Late', 'warning'], half_day: ['Half day', 'warning'], incomplete: ['Not checked out', 'warning'],
@@ -41,7 +41,7 @@ export function DepartmentPeople({ spaceId }) {
 
   return (
     <section className="tdp" aria-label="People in this department">
-      <p className="team-meta">{people.length} {people.length === 1 ? 'person' : 'people'}, {leads} {leads === 1 ? 'team lead' : 'team leads'}, {open} open {open === 1 ? 'task' : 'tasks'} between them.</p>
+      <p className="team-meta">{people.length} {people.length === 1 ? 'person' : 'people'}, {leads} {leads === 1 ? 'department lead' : 'department leads'}, {open} open {open === 1 ? 'task' : 'tasks'} between them.</p>
       <div className="temp-table-wrap">
         <table className="temp-table">
           <thead>

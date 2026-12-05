@@ -169,6 +169,13 @@ class ManagerDayTest extends TestCase
         $this->assertEquals([36, 3, 33], [$sara['totals']['day'], $sara['totals']['booked'], $sara['totals']['free']]);
     }
 
+    public function test_an_employee_profile_lists_the_agencies_they_manage(): void
+    {
+        $names = $this->actingAs($this->admin)->getJson("/api/admin/employees/{$this->manager->id}")->assertOk()->json('employee.work.managed_agencies.*.name');
+        $this->assertNotEmpty($names);
+        $this->actingAs($this->admin)->getJson("/api/admin/employees/{$this->sara->id}")->assertOk()->assertJsonPath('employee.work.managed_agencies', []);
+    }
+
     public function test_the_admin_sees_each_manager_and_agencies_nobody_manages(): void
     {
         $this->makeAgency('Nobody');

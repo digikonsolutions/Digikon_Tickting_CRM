@@ -99,7 +99,7 @@ class StaffAdsController extends Controller
         $list = TeamList::query()->findOrFail($data['list_id']);
         $standing = $this->access->enterList($request->user(), $list);
         $this->access->requireOpen($list);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can set up repeating tasks.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can set up repeating tasks.');
 
         return response()->json(['made' => $monthly->make($request->user(), $account, $list, $standing), 'account' => $this->payload($account->fresh())], 201);
     }
