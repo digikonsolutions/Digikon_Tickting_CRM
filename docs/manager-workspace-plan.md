@@ -1,6 +1,6 @@
 # Manager workspace and daily 6 hours: plan
 
-Status: phases 1 to 3 built on 2026-12-05 (not committed, not deployed). Phases 4 and 5 not started. Written 2026-12-05.
+Status: phases 1 to 3 built on 2026-12-05 (committed, not deployed). Phases 4 and 5 not started. Written 2026-12-05.
 
 Sources: the voice note of 2026-12-04, and the team management parts of the "Agency Operations Intelligence Platform" PRD.
 
