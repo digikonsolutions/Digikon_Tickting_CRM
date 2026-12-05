@@ -259,6 +259,14 @@ export const authService = {
   },
   // Employee profiles. Admin only, except getEmployeePublicProfile (agency owners and clients), which returns
   // a limited profile without contact details, CNIC, finance or documents.
+  // "Describe the new employee": whether it is offered, and values for the form from one description. Creates nobody.
+  async getEmployeeAssistantStatus() {
+    if (AUTH_MODE === 'mock') return { available: false }
+    return request('/admin/employee-assistant')
+  },
+  async askEmployeeAssistant(prompt) {
+    return request('/admin/employee-assistant', { method: 'POST', body: JSON.stringify({ prompt }) })
+  },
   async createEmployee(data) {
     if (AUTH_MODE === 'mock') return { employee: { id: 'demo-employee', name: data.name, email: data.email } }
     return request('/admin/employees', { method: 'POST', body: JSON.stringify(data) })
@@ -1745,6 +1753,14 @@ export const authService = {
   async getTeamSpaceLists(spaceId) {
     if (AUTH_MODE === 'mock') return { lists: [] }
     return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`)
+  },
+  // The department lead's assistant: whether it is offered (and where), and the steps for one instruction. Changes nothing.
+  async getTeamAssistantStatus() {
+    if (AUTH_MODE === 'mock') return { available: false, spaces: [] }
+    return request('/team/assistant')
+  },
+  async askTeamAssistant(spaceId, prompt) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/assistant`, { method: 'POST', body: JSON.stringify({ prompt }) })
   },
   async createTeamList(spaceId, details) {
     const body = typeof details === 'string' ? { name: details } : details

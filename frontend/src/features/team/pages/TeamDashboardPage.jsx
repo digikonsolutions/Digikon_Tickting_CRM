@@ -4,6 +4,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, Badge, Card, DueText, EmptyState, Icon, KpiCard, RelativeTime, Skeleton } from '../../../components/ui'
 import { formatMinutes } from '../../time/timeEvents'
 import { ReviewQueue } from '../components/ReviewQueue'
+import { TeamAssistant } from '../components/TeamAssistant'
 import { TeamHeader } from '../components/TeamHeader'
 import { taskLink } from '../teamTasks'
 import { useTeamDashboard } from '../useTeamDashboard'
@@ -91,6 +92,8 @@ export function TeamDashboardPage() {
               <KpiCard title="Logged this week" value={formatMinutes(data.me.week_minutes)} subtext={`${formatMinutes(data.me.week_team_minutes)} on team tasks`} icon="calendar" />
             </div>
           )}
+
+          {data.sees_team && <TeamAssistant onChanged={reload} />}
 
           <NeedsYou data={data} />
 

@@ -5,6 +5,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Card, FormActions, Modal, PageHeader, Tabs, useToast } from '../../../components/ui'
 import { AccountPanel, EmploymentPanel, PersonalPanel, ProfessionalPanel } from '../employee/EmployeeFormPanels'
 import { QueuedDocuments } from '../employee/DocumentsPanel'
+import { EmployeeAssistant } from '../employee/EmployeeAssistant'
 import { buildPayload, emptyForm, tabsWithErrors } from '../employee/employeeForm'
 import '../employee/employee.css'
 
@@ -29,6 +30,14 @@ export function AdminCreateEmployeePage() {
   const errorTabs = tabsWithErrors(errors)
   const errorCount = (id) => Object.keys(errors).filter((key) => tabsWithErrors({ [key]: errors[key] })[0] === id).length
   const index = TAB_IDS.indexOf(tab)
+
+  // The assistant's values replace only what it found; everything else stays as typed.
+  const useDraft = (fields) => {
+    setValues((current) => ({ ...current, ...fields, ...(fields.skills ? { skills: fields.skills.map((skill) => ({ ...skill, years_experience: '' })) } : {}) }))
+    setErrors({})
+    setApiError(null)
+    setTab('account')
+  }
 
   async function submit(event) {
     event.preventDefault()
@@ -84,6 +93,7 @@ export function AdminCreateEmployeePage() {
         title="Create employee"
         subtitle="Only the name and email are required. Add the rest now, or finish the profile later."
       />
+      <EmployeeAssistant onUse={useDraft} />
       <Card className="ui-form-card">
         <form className="ui-form" onSubmit={submit} noValidate={false}>
           <Tabs
