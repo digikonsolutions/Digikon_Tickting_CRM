@@ -22,6 +22,9 @@ class TicketMover
         if ($ticket->usesLifecycle()) {
             return 'This ticket is handled in the support area.';
         }
+        if ($ticket->helper_id !== null) {
+            return 'Another person is helping with this ticket.';
+        }
         if ($ticket->status !== 'todo') {
             return 'Only tickets that have not started can be given to another employee.';
         }

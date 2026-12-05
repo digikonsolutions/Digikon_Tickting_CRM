@@ -136,7 +136,7 @@ class TicketWorkflow
         $workItem = $ticket->workItem;
         abort_unless($workItem !== null, 404);
 
-        $this->ensureProjectAccess($actor, $workItem);
+        $this->ensureProjectAccess($actor, $workItem, $ticket);
 
         return DB::transaction(function () use ($ticket, $workItem, $action, $def, $commentBody, $actor, $options): Ticket {
             $this->lockActiveProjectAssignment($workItem);
@@ -266,7 +266,7 @@ class TicketWorkflow
         $workItem = $ticket->workItem;
 
         if ($def['who'] === 'employee') {
-            if ($user->role !== Role::Employee || $workItem->employee_id !== $user->id) {
+            if ($user->role !== Role::Employee || $ticket->workerId() !== $user->id) {
                 return false;
             }
             if ($user->agency_id !== null && $user->agency?->status !== 'active') {
@@ -279,7 +279,7 @@ class TicketWorkflow
         if ($def['who'] === 'client') {
             // Check fallback for employee approval if require_client_approval is false
             if ($action === 'approve' && ! $requireApproval) {
-                if ($user->role === Role::Employee && $workItem->employee_id === $user->id) {
+                if ($user->role === Role::Employee && $ticket->workerId() === $user->id) {
                     if ($user->agency_id === null || $user->agency?->status === 'active') {
                         return true;
                     }
@@ -299,7 +299,7 @@ class TicketWorkflow
         return false;
     }
 
-    private function ensureProjectAccess(User $user, WorkItem $workItem): void
+    private function ensureProjectAccess(User $user, WorkItem $workItem, Ticket $ticket): void
     {
         // Admin cannot transition tickets (read-only)
         if ($user->role === Role::Admin) {
@@ -307,7 +307,7 @@ class TicketWorkflow
         }
 
         if ($user->role === Role::Employee) {
-            abort_unless($workItem->employee_id === $user->id, 404);
+            abort_unless($ticket->workerId() === $user->id, 404);
             if ($user->agency_id !== null) {
                 abort_unless($user->agency?->status === 'active', 403);
             }

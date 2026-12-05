@@ -235,7 +235,10 @@ export function TicketPage() {
   const { ticket, project } = data
   const banner = describeBanner(ticket, user.role)
   const waitingLabel = getWaitingLabel(ticket.waiting_on, user.role)
-  const isAssignedEmployee = user.role === 'employee' && project.employee?.id === user.id
+  // Whoever works the ticket: the helper while it is lent, otherwise the project's employee.
+  const isAssignedEmployee = user.role === 'employee' && (ticket.helper ? ticket.helper.is_you : project.employee?.id === user.id)
+  // A helper is not on the project, so they have no project page to go back to.
+  const helping = user.role === 'employee' && Boolean(ticket.helper?.is_you)
   const isAgencyUser = user.role === 'agency_owner' || user.role === 'agency_client'
 
   async function runAction(action) {
@@ -282,7 +285,7 @@ export function TicketPage() {
   return (
     <section className="page ticket-page">
       <nav className="ticket-breadcrumb" aria-label="Breadcrumb">
-        <Link to={projectPath(user.role, project.id)}>{project.title}</Link>
+        {helping ? <span>Support for {project.agency_name} · {project.title}</span> : <Link to={projectPath(user.role, project.id)}>{project.title}</Link>}
         <span aria-hidden="true">/</span>
         <span>{ticket.key}</span>
       </nav>
@@ -304,13 +307,17 @@ export function TicketPage() {
         )}
       </header>
 
+      {ticket.helper && user.role === 'employee' && (
+        <Alert variant="info">{ticket.helper.is_you ? `Your manager asked you to help ${project.agency_name} with this ticket.` : `${ticket.helper.name} is helping with this ticket. You can still read and comment on it.`}</Alert>
+      )}
+
       {actionError && <Alert variant="error">{actionError.message}</Alert>}
 
       {user.role === 'admin' && (
         <p className="ticket-admin-links"><Link to={`/admin/history?ticket_id=${ticket.id}`}>Browser activity recorded while this ticket was in progress</Link></p>
       )}
 
-      {(isAssignedEmployee || user.role !== 'employee') && (
+      {(isAssignedEmployee || user.role !== 'employee') && !helping && (
         <HoursRequestPanel ticket={ticket} role={user.role} employeeName={project.employee?.name} onChanged={refresh} onMessage={showToast} />
       )}
 
@@ -348,7 +355,7 @@ export function TicketPage() {
             {tab === 'workorder' && (
               <div className="ticket-overview">
                 <WorkOrderBadges summary={ticket.details_summary} />
-                <WorkOrderPanel ghlWork={project.ghl_work !== false} ticket={ticket} projectEmployeeId={project.employee?.id} />
+                <WorkOrderPanel ghlWork={project.ghl_work !== false} ticket={ticket} projectEmployeeId={ticket.helper ? (ticket.helper.is_you ? user.id : null) : project.employee?.id} />
                 {project.ghl_brief && <details className="tk-context"><summary>Project brief</summary><GhlBriefView brief={project.ghl_brief} /></details>}
               </div>
             )}

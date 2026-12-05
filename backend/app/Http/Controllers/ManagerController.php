@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Manager\ManagerDay;
+use App\Services\Manager\ManagerFigures;
 use App\Services\Payroll\SalaryStatement;
 use App\Services\Support\StaffCapability;
 use Carbon\CarbonImmutable;
@@ -24,7 +25,7 @@ class ManagerController extends Controller
 
     public function week(Request $request): JsonResponse
     {
-        return response()->json($this->days->week($this->ownScreen($request), $this->date($request)));
+        return $this->weekOf($this->ownScreen($request), $this->date($request));
     }
 
     /** Salaries of the manager's own team, fetched only when asked for. Every look is recorded, person by person. */
@@ -51,7 +52,31 @@ class ManagerController extends Controller
 
     public function managerWeek(Request $request, int $manager): JsonResponse
     {
-        return response()->json($this->days->week($this->manager($manager), $this->date($request)));
+        return $this->weekOf($this->manager($manager), $this->date($request));
+    }
+
+    /** Every manager's figures for the week holding the date, side by side and unranked. */
+    public function figures(Request $request, ManagerFigures $figures): JsonResponse
+    {
+        $date = $this->date($request);
+        $monday = $date->startOfWeek(CarbonImmutable::MONDAY);
+        $managers = User::query()->whereIn('id', DB::table('agency_profiles')->whereNotNull('account_manager_id')->select('account_manager_id'))->orderBy('name')->get();
+
+        return response()->json([
+            'date' => $date->toDateString(),
+            'today' => $this->days->today()->toDateString(),
+            'from' => $monday->toDateString(),
+            'managers' => $managers->map(fn (User $manager): array => [
+                'manager' => ['id' => $manager->id, 'name' => $manager->name, 'photo_url' => $manager->photoUrl()],
+                'figures' => $figures->week($manager, $date),
+            ])->all(),
+        ]);
+    }
+
+    /** The days of the week, with how it went underneath. */
+    private function weekOf(User $manager, CarbonImmutable $date): JsonResponse
+    {
+        return response()->json([...$this->days->week($manager, $date), 'figures' => app(ManagerFigures::class)->week($manager, $date)]);
     }
 
     private function ownScreen(Request $request): User

@@ -56,7 +56,11 @@ export function describeTimelineItem(item, viewerRole) {
       return 'Note on the quote answer'
     case 'reassigned':
       return `${actor} reassigned this ticket`
+    case 'lent':
+      return 'Someone else was brought in to help with this ticket'
     case 'returned':
+      // Without hours it is a support ticket going back to the queue; with them, the end of a helper's turn.
+      if (payload.hours !== undefined) return 'This ticket went back to the project employee'
       return `${actor} sent this back as not theirs${payload.reason ? `: ${payload.reason}` : ''}`
     case 'status_detail':
       return 'Internal note on the status change'

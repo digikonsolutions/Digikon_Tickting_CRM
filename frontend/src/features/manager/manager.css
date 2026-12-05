@@ -67,3 +67,8 @@
   .mgr-row summary { grid-template-columns: 1fr; }
   .mgr-views { margin-left: 0; }
 }
+
+.mgr-link { display: block; padding: 0; border: 0; background: none; color: var(--color-primary-700); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+.mgr-lend-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mgr-figures dd.mgr-muted { font-size: 0.75rem; font-weight: 400; }
+.mgr-order small.mgr-warn { color: var(--color-warning-700, #b45309); font-weight: 600; }

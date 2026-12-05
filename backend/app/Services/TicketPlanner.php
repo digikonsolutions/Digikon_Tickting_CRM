@@ -33,6 +33,8 @@ class TicketPlanner
                 ->orderBy('id')
                 ->get();
 
+            // A lent ticket keeps the helper's days, and its hours are no longer part of the employee's pool.
+            $tickets = $tickets->whereNull('helper_id')->values();
             $replannableTickets = $tickets->where('status', '!=', 'done');
 
             $snapshots = [];
@@ -59,7 +61,7 @@ class TicketPlanner
                 return [];
             }
 
-            $projectUnits = (int) round($lockedWorkItem->scheduledHours() * 100);
+            $projectUnits = (int) round($lockedWorkItem->ownHours() * 100);
             $ticketUnits = $tickets->where('status', '!=', 'cancelled')->sum(
                 fn (Ticket $ticket): int => (int) round((float) $ticket->estimated_hours * 100)
             );
@@ -81,7 +83,7 @@ class TicketPlanner
                 return [];
             }
 
-            $pool = $lockedWorkItem->allocations()
+            $pool = $lockedWorkItem->ownAllocations()
                 ->orderBy('work_date')
                 ->get(['work_date', 'hours'])
                 ->map(fn ($allocation): array => [
@@ -99,6 +101,7 @@ class TicketPlanner
                 ->join('tickets', 'tickets.id', '=', 'ticket_allocations.ticket_id')
                 ->where('tickets.work_item_id', $lockedWorkItem->id)
                 ->where('tickets.status', 'done')
+                ->whereNull('tickets.helper_id')
                 ->selectRaw('ticket_allocations.work_date, SUM(ticket_allocations.hours) AS hours')
                 ->groupBy('ticket_allocations.work_date')
                 ->get();

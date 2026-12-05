@@ -68,7 +68,7 @@ class SendWorkReminders extends Command
 
     private function remindTicket(Ticket $ticket): void
     {
-        $employee = $ticket->workItem?->employee;
+        $employee = $ticket->worker();
         $label = "Ticket “{$ticket->title}”";
         $data = ['ticket_id' => $ticket->id, 'ticket_key' => $ticket->key, 'project_id' => $ticket->work_item_id, 'url_path' => $ticket->key ? "/tickets/{$ticket->key}" : '/my-work'];
         if ($ticket->status === 'todo' && $ticket->start_date !== null && $this->isToday($ticket->start_date)) {

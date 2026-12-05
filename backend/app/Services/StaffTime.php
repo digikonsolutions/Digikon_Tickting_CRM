@@ -80,7 +80,7 @@ class StaffTime
      */
     private function freeTime(User $person, CarbonImmutable $from, CarbonImmutable $to, Collection $leave): array
     {
-        $days = collect($this->scheduler->dailyAvailability($person, $from, $to));
+        $days = collect($this->scheduler->holdingLoans()->dailyAvailability($person, $from, $to));
         $daily = WorkItemScheduler::dailyCapacityUnits() / 100;
         $free = $days->sum(function (array $day) use ($leave, $daily): float {
             $away = $leave->first(fn (LeaveRequest $l): bool => $l->start_date->toDateString() <= $day['date'] && $l->end_date->toDateString() >= $day['date']);

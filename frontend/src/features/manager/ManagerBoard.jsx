@@ -6,6 +6,7 @@ import { Avatar, Badge, Button, EmptyState, Skeleton } from '../../components/ui
 import { useAsync } from '../../hooks/useAsync'
 import { TicketDrawer } from './ManagerTickets'
 import { NeedsYou } from './NeedsYou'
+import { WeekFigures } from './WeekFigures'
 import { AWAY, STATES, hours, longDate, shiftDate, shortDay } from './managerFormat'
 import './manager.css'
 
@@ -103,6 +104,7 @@ function PersonRow({ row, projectLinks, onTickets }) {
               {row.tickets.map((ticket) => (
                 <li key={ticket.id}>
                   <b>{ticket.key ?? `Ticket ${ticket.id}`}</b> {ticket.title}
+                  {ticket.support_for && <> <Badge variant="info">Support for {ticket.support_for}</Badge></>}
                   <small>{ticket.project.title} · {hours(ticket.hours)} · {ticket.status.replaceAll('_', ' ')}{ticket.blocked ? ' · blocked' : ''}</small>
                 </li>
               ))}
@@ -169,6 +171,7 @@ function WeekView({ data, own, go }) {
           </tbody>
         </table>
       </div>
+      {data.figures && <WeekFigures figures={data.figures} />}
     </>
   )
 }

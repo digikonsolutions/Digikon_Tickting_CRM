@@ -26,7 +26,7 @@ class QueuePresenter
         $items = $this->planner->openItems($employee);
         $pinned = $this->planner->pinnedIds($items);
 
-        $allocations = WorkItemAllocation::query()->whereIn('work_item_id', $items->pluck('id'))->get()->groupBy('work_item_id');
+        $allocations = WorkItemAllocation::query()->whereIn('work_item_id', $items->pluck('id'))->where('is_lent', false)->get()->groupBy('work_item_id');
         $items->load('client');
 
         $upNext = [];
@@ -43,14 +43,14 @@ class QueuePresenter
                 'client_name' => $item->client?->name,
                 'created_by_id' => $item->client_id,
                 'estimated_hours' => $item->estimated_hours,
-                'planned_hours' => $item->scheduledHours(),
+                'planned_hours' => $item->ownHours(),
                 'planned_start' => $rows->isEmpty() ? null : $rows->first()->work_date->toDateString(),
                 'planned_end' => $end,
                 'due_date' => $item->due_date->toDateString(),
                 'status' => $item->status,
                 'position' => $item->queue_position,
                 'awaiting_schedule' => $item->isAwaitingSchedule(),
-                'fits' => $item->isAwaitingSchedule() || $scheduled >= (int) round($item->scheduledHours() * 100) && ($end === null || $end <= $item->due_date->toDateString()),
+                'fits' => $item->isAwaitingSchedule() || $scheduled >= (int) round($item->ownHours() * 100) && ($end === null || $end <= $item->due_date->toDateString()),
             ];
         }
 
@@ -72,7 +72,7 @@ class QueuePresenter
         $ticket = Ticket::query()
             ->with(['agency', 'workItem'])
             ->withSum(['timeEntries as logged_minutes' => fn ($query) => $query->whereNotNull('minutes')], 'minutes')
-            ->whereIn('work_item_id', $items->pluck('id'))
+            ->workedBy($employee->id)
             ->where('status', 'in_progress')
             ->orderBy('started_at')
             ->orderBy('id')
@@ -125,7 +125,10 @@ class QueuePresenter
         $todayUnits = 0;
         $weekUnits = 0;
         $lastEnd = null;
-        foreach ($allocations->flatten() as $row) {
+        // Hours lent to other projects are this person's work too.
+        $lent = WorkItemAllocation::query()->where('employee_id', $employee->id)->where('is_lent', true)
+            ->whereHas('workItem', fn ($query) => $query->whereIn('status', ['scheduled', 'in_progress']))->get();
+        foreach ($allocations->flatten()->concat($lent) as $row) {
             $date = $row->work_date->toDateString();
             $units = (int) round((float) $row->hours * 100);
             if ($date === $today) {
@@ -141,7 +144,7 @@ class QueuePresenter
 
         // First working day from today that still has spare hours, by the scheduler's own rules.
         $free = null;
-        foreach ($this->scheduler->dailyAvailability($employee, $now, $now->addDays(120)) as $day) {
+        foreach ($this->scheduler->holdingLoans()->dailyAvailability($employee, $now, $now->addDays(120)) as $day) {
             if ($day['working_day'] && (float) $day['available_hours'] > 0) {
                 $free = ['date' => $day['date'], 'available_hours' => $day['available_hours']];
                 break;

@@ -48,7 +48,7 @@ class WorkContext
 
         $ticket = Ticket::query()->with(['agency', 'workItem'])
             ->where('status', 'in_progress')
-            ->whereHas('workItem', fn ($query) => $query->where('employee_id', $employee->id)->whereIn('status', ['scheduled', 'in_progress']))
+            ->workedBy($employee->id)->whereHas('workItem', fn ($query) => $query->whereIn('status', ['scheduled', 'in_progress']))
             ->orderByDesc('started_at')->orderByDesc('id')
             ->first();
         if ($ticket !== null) {
@@ -70,7 +70,7 @@ class WorkContext
     public function periods(User $employee, CarbonImmutable $from, CarbonImmutable $to): Collection
     {
         $tickets = Ticket::query()
-            ->whereHas('workItem', fn ($query) => $query->where('employee_id', $employee->id))
+            ->workedBy($employee->id)
             ->where(fn ($query) => $query->where('status', 'in_progress')->orWhereNotNull('started_at'))
             ->get(['id', 'work_item_id', 'status', 'started_at']);
 

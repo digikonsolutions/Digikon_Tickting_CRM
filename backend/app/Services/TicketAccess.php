@@ -23,7 +23,7 @@ class TicketAccess
             return true;
         }
 
-        if ($this->isAssignedEmployee($user, $ticket)) {
+        if ($this->isAssignedEmployee($user, $ticket) || $this->isLenderOfLent($user, $ticket)) {
             return $user->agency_id === null || $user->agency?->status === 'active';
         }
 
@@ -37,7 +37,7 @@ class TicketAccess
     /** Internal comments, internal events and attachments on internal comments. */
     public function canSeeInternal(User $user, Ticket $ticket): bool
     {
-        return $user->role === Role::Admin || $this->isAssignedEmployee($user, $ticket) || $this->isSupportStaff($user, $ticket);
+        return $user->role === Role::Admin || $this->isAssignedEmployee($user, $ticket) || $this->isLenderOfLent($user, $ticket) || $this->isSupportStaff($user, $ticket);
     }
 
     /** Staff on a support-module ticket: anyone holding a capability, or the person it is assigned to. */
@@ -48,7 +48,13 @@ class TicketAccess
 
     public function isAssignedEmployee(User $user, Ticket $ticket): bool
     {
-        return $user->role === Role::Employee && ($ticket->workItem?->employee_id === $user->id || ($ticket->work_item_id === null && $ticket->assigned_to_id === $user->id));
+        return $user->role === Role::Employee && ($ticket->workerId() === $user->id || ($ticket->work_item_id === null && $ticket->assigned_to_id === $user->id));
+    }
+
+    /** The project's own employee while a helper has the ticket: they still read and comment, but the work is not theirs. */
+    private function isLenderOfLent(User $user, Ticket $ticket): bool
+    {
+        return $user->role === Role::Employee && $ticket->helper_id !== null && $ticket->workItem?->employee_id === $user->id;
     }
 
     public function isAgencyParticipant(User $user, Ticket $ticket): bool

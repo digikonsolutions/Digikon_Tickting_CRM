@@ -5,6 +5,8 @@ import { ApiErrorMessage } from '../auth/components/ApiErrorMessage'
 import { Avatar, EmptyState, PageHeader, Skeleton } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { DateBar, ManagerBoard, useBoardAddress } from './ManagerBoard'
+import { ManagersWeek } from './WeekFigures'
+import { toDateStr } from '../../lib/format'
 import { hours, longDate } from './managerFormat'
 import './manager.css'
 
@@ -14,17 +16,56 @@ const ownDay = (own) => {
   return `${hours(own.booked)} of ${hours(own.day)} booked · ${hours(own.worked)} worked`
 }
 
-/** One line per manager: did they fill their team's day? */
+const SUBTITLE = {
+  day: "Each manager's agencies and team for one day, and who still has hours to fill.",
+  week: "Each manager's week side by side. Read the figures together: none of them is a score on its own.",
+}
+
+function Week({ date }) {
+  const loader = useCallback(() => authService.getAdminManagerFigures(date), [date])
+  const { data, error, isLoading } = useAsync(loader)
+  return (
+    <>
+      <ApiErrorMessage error={error} />
+      {isLoading && !data && <Skeleton />}
+      {data && (
+        <>
+          <h2 className="mgr-date">Week of {longDate(data.from)}</h2>
+          {data.managers.length === 0
+            ? <EmptyState title="No managers yet">Choose a manager on an agency first.</EmptyState>
+            : <ManagersWeek rows={data.managers} suffix={`?view=week&date=${data.from}`} />}
+        </>
+      )}
+    </>
+  )
+}
+
+/** One line per manager, for a day (did they fill their team's day?) or for a week. */
 export function AdminManagersPage() {
-  const { date, go } = useBoardAddress()
+  const { date, view, go } = useBoardAddress()
+  // Today in the viewer's own calendar, only to give the date field something to step from before a date is chosen.
+  const [thisDay] = useState(() => toDateStr(new Date()))
+  return (
+    <section className="mgr-page">
+      <PageHeader title="Managers" subtitle={SUBTITLE[view]} />
+      {view === 'week' ? (
+        <>
+          <DateBar shown={date || thisDay} view="week" go={go} />
+          <Week date={date} />
+        </>
+      ) : <Day date={date} go={go} />}
+    </section>
+  )
+}
+
+function Day({ date, go }) {
   const loader = useCallback(() => authService.getAdminManagers(date), [date])
   const { data, error, isLoading } = useAsync(loader)
   const suffix = date ? `?date=${date}` : ''
 
   return (
-    <section className="mgr-page">
-      <PageHeader title="Managers" subtitle="Each manager's agencies and team for one day, and who still has hours to fill." />
-      <DateBar shown={date || (data?.date ?? '')} view="day" go={go} weekly={false} />
+    <>
+      <DateBar shown={date || (data?.date ?? '')} view="day" go={go} />
       <ApiErrorMessage error={error} />
       {isLoading && !data && <Skeleton />}
       {data && (
@@ -69,7 +110,7 @@ export function AdminManagersPage() {
           )}
         </>
       )}
-    </section>
+    </>
   )
 }
 

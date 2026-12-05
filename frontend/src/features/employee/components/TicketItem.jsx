@@ -51,6 +51,7 @@ export function TicketItem({ ticket, showProject = true }) {
           <PriorityBadge priority={ticket.priority} />
           <WorkOrderBadges summary={ticket.details_summary} />
           {late && <Badge variant={late[1]}>{late[0]}</Badge>}
+          {ticket.helper && <Badge variant="info">{ticket.helper.is_you ? `Support for ${ticket.agency_name ?? 'another agency'}` : `With ${ticket.helper.name}`}</Badge>}
           {ticket.hours_request && <Badge variant="info">Asked for +{formatHours(ticket.hours_request.hours)}</Badge>}
           <DueText dueDate={ticket.due_date} status={ticket.status} today={clock.today} />
         </div>

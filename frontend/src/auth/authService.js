@@ -1008,6 +1008,10 @@ export const authService = {
   async getManagerProjects(employeeId, date) { return request(`/manager/projects?employee=${encodeURIComponent(employeeId)}${date ? `&date=${encodeURIComponent(date)}` : ''}`) },
   async addManagerTicket(projectId, ticket) { return request(`/manager/projects/${encodeURIComponent(projectId)}/tickets`, { method: 'POST', body: JSON.stringify(ticket) }) },
   async orderManagerTickets(projectId, ticketIds) { return request(`/manager/projects/${encodeURIComponent(projectId)}/tickets/reorder`, { method: 'PATCH', body: JSON.stringify({ ticket_ids: ticketIds.map(Number) }) }) },
+  async getLoanHelpers(ticketId, from) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/helpers${from ? `?from=${encodeURIComponent(from)}` : ''}`) },
+  async lendTicket(ticketId, loan) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/loan`, { method: 'POST', body: JSON.stringify(loan) }) },
+  async takeBackLoan(loanId) { return request(`/manager/loans/${encodeURIComponent(loanId)}`, { method: 'DELETE' }) },
+  async getAdminManagerFigures(date) { return request(`/admin/managers/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
   async getAdminManagers(date) { return request(`/admin/managers/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
   async getAdminManagerDay(id, date) { return request(`/admin/managers/${encodeURIComponent(id)}/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
   async getAdminManagerWeek(id, date) { return request(`/admin/managers/${encodeURIComponent(id)}/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },  // Admin: the Agencies list and one agency's detail (contract fields are null until contracts exist).

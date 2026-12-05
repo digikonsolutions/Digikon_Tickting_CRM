@@ -8,7 +8,7 @@ export const STATES = {
   off: ['Off', 'slate'],
 }
 
-export const AWAY = { holiday: 'Holiday', leave: 'On leave', half_leave: 'Half-day leave', day_off: 'Day off' }
+export const AWAY = { holiday: 'Holiday', leave: 'On leave', half_leave: 'Half-day leave', not_joined: 'Not in the team yet', day_off: 'Day off' }
 
 export const hours = (value) => `${Math.round(Number(value) * 100) / 100} h`
 

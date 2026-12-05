@@ -1,6 +1,6 @@
 # Manager workspace and daily 6 hours: plan
 
-Status: phases 1 to 3 built on 2026-12-05 (committed, not deployed). Phases 4 and 5 not started. Written 2026-12-05.
+Status: phases 1 to 3 built on 2026-12-05 (committed, not deployed). Phases 4 and 5 built on 2026-12-05 (committed, not deployed). Written 2026-12-05.
 
 Sources: the voice note of 2026-12-04, and the team management parts of the "Agency Operations Intelligence Platform" PRD.
 
@@ -161,3 +161,25 @@ The document also says not to use covert screenshots or hidden monitoring. Check
 - A new ticket takes the earliest booked time without a ticket. If earlier days were never covered, those fill first, so the form says how many hours reach the chosen day.
 - "Needs you" on the day view: booked beyond the day, blocked, overdue, booked without a ticket, free, in review.
 - The agency sees a manager as "{agency} Support": on the ticket, its history, the timeline, ticket day changes and the review notice. The admin sees the name.
+
+## 15. What was built (phase 4)
+
+- In "Add or order tickets", an unstarted ticket has "Lend to someone free". The manager picks a start day, a person from their own team (the list shows who has room in the next 14 days, and on which days) and a reason. "Take back" returns it while nothing has been started or timed. `GET /manager/tickets/{ticket}/helpers`, `POST /manager/tickets/{ticket}/loan`, `DELETE /manager/loans/{loan}`.
+- The ticket stays in its project. The days it needs move, inside the project's hours, from the project's employee to the helper (`work_item_allocations.is_lent`, `tickets.helper_id`, table `ticket_loans`). Project totals, plan hours and reports add up as before; the helper's day counts those hours as booked.
+- The helper starts, times, comments on, delivers and sends the ticket for review. To do that they also see the project brief shown on the ticket page, but no other ticket and no project page. The project's employee can still read and comment.
+- While a ticket is lent its hours cannot be edited and no extra hours can be asked for. Cancelling it, or deactivating the helper, returns its hours to the project's employee.
+- The borrowing agency sees the helper as "Name ({agency} Support)". Tests cover that neither agency sees the helper's browsing or snapshots from the lent ticket.
+- Both people get a notification with the manager's name and the reason.
+- Own work first (section 12): while nobody has started the lent ticket, the helper's own agency can book those hours, and sees them as free. Within five minutes the manager is told the loan needs moving, and the ticket shows it; "Lend to someone else" moves it in one step, or "Take back" returns it. Once started, the hours are held like any other booking. Nothing moves by itself.
+- Needs `php artisan migrate` (`2027_01_26_100000_create_ticket_loans`).
+
+## 16. What was built (phase 5)
+
+- `php artisan manager:remind midday|end|week`, run by the scheduler at 12:30, 17:30 and Mondays 09:15 in the app timezone (`config/manager.php`, `MANAGER_MIDDAY_AT`, `MANAGER_END_OF_DAY_AT`, `MANAGER_WEEKLY_AT`). Sundays and company holidays send nothing, and neither does a day with nothing to say.
+- Midday: who still has free hours, hours without a ticket, or bookings while away. End of day: the same, who logged no time, and hours worked of hours booked.
+- Monday: each manager gets last week's figures; administrators get one line per manager.
+- The notices use the "Work reminders" notification setting, so a manager can add email or turn them off.
+- The week view shows "How the week went": short days, worked of booked, due tickets on time, overdue now, work sent back in review, tickets lent, and the most and least booked person. No overall score. The admin's "Managers" page has a week view with every manager side by side (`GET /admin/managers/week`).
+- Hours and people are those the manager has now. Days before someone joined their agency are shown as "Not in the team yet" and are not counted as short, unless something was booked on them.
+- Needs the server's scheduler to be running, like the other reminders.
+

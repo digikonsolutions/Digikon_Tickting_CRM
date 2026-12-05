@@ -24,7 +24,7 @@ class TicketReviews
     public function submit(Ticket $ticket, User $employee, array $data): TicketSubmission
     {
         $workItem = $ticket->workItem;
-        abort_unless($workItem !== null && $workItem->employee_id === $employee->id && $employee->role === Role::Employee, 404);
+        abort_unless($workItem !== null && $ticket->workerId() === $employee->id && $employee->role === Role::Employee, 404);
 
         return DB::transaction(function () use ($ticket, $employee, $data): TicketSubmission {
             $locked = Ticket::query()->lockForUpdate()->findOrFail($ticket->id);

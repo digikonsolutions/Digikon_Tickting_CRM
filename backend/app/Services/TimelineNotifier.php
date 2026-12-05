@@ -87,7 +87,8 @@ class TimelineNotifier
         $parts[] = 'Hours: '.$this->hoursText($project, $forAgency);
         $parts[] = 'Dates: '.$project->start_date?->format('D j M Y').' to '.$project->due_date?->format('D j M Y');
         if ($withSchedule) {
-            $days = $project->allocations()->orderBy('work_date')->get()->map(fn ($a): string => CarbonImmutable::parse($a->work_date)->format('D j M').' '.rtrim(rtrim(number_format((float) $a->hours, 2, '.', ''), '0'), '.').' h')->implode(', ');
+            $days = $project->allocations()->orderBy('work_date')->get()->groupBy(fn ($a): string => CarbonImmutable::parse($a->work_date)->toDateString())
+                ->map(fn ($rows, string $date): string => CarbonImmutable::parse($date)->format('D j M').' '.rtrim(rtrim(number_format((float) $rows->sum(fn ($a): float => (float) $a->hours), 2, '.', ''), '0'), '.').' h')->implode(', ');
             $parts[] = ($forAgency ? 'Days' : 'Proposed days').": {$days}";
         }
 

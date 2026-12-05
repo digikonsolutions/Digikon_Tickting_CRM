@@ -158,6 +158,9 @@ class ManagerDayTest extends TestCase
 
     public function test_the_week_runs_monday_to_saturday(): void
     {
+        // In the team since before the week, so all six days are the manager's to fill.
+        DB::table('employee_assignments')->update(['started_at' => $this->monday->subWeek()]);
+
         $body = $this->actingAs($this->manager)->getJson('/api/manager/week?date=2026-12-04')->assertOk()->json();
 
         $this->assertSame(['2026-11-30', '2026-12-05'], [$body['from'], $body['to']]);

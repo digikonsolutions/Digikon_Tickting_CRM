@@ -3,6 +3,7 @@
 namespace App\Services\Manager;
 
 use App\Models\Ticket;
+use App\Models\TicketLoan;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Services\TimelineReview;
@@ -35,7 +36,7 @@ class ManagerProjects
             ->whereIn('agency_id', DB::table('agency_profiles as p')->join('agencies as g', 'g.id', '=', 'p.agency_id')
                 ->where('p.account_manager_id', $manager->id)->where('g.status', 'active')->select('p.agency_id'))
             ->whereHas('assignment', fn ($q) => $q->where('status', 'active')->where('employee_id', $employeeId))
-            ->with(['agency', 'allocations', 'tickets.allocations', 'tickets.agency'])
+            ->with(['agency', 'allocations', 'tickets.allocations', 'tickets.agency', 'tickets.helper'])
             ->orderBy('start_date')->orderBy('id')
             ->get()
             ->map(fn (WorkItem $project): array => $this->payload($project, $date->toDateString()))
@@ -47,6 +48,7 @@ class ManagerProjects
     {
         $tickets = $project->tickets->sortBy([['position', 'asc'], ['id', 'asc']])->values();
         $counted = $tickets->where('status', '!=', 'cancelled');
+        $loans = TicketLoan::query()->whereIn('ticket_id', $tickets->pluck('id'))->whereNull('ended_at')->get()->keyBy('ticket_id');
         $uncovered = $this->uncovered($project, $counted);
         $ticketed = (float) $counted->sum(fn (Ticket $t): float => (float) $t->estimated_hours);
 
@@ -62,6 +64,8 @@ class ManagerProjects
             // Hours a new ticket needs so that every booked hour up to the date has one.
             'to_cover' => round($uncovered->filter(fn (int $units, string $day): bool => $day <= $date)->sum() / 100, 2),
             'tickets' => $tickets->map(fn (Ticket $t): array => [
+                'lendable' => TicketLoans::blockedReason($t->setRelation('workItem', $project)) === null && $t->status === 'todo',
+                'loan' => ($loan = $loans->get($t->id)) === null ? null : ['id' => $loan->id, 'helper' => $t->helper?->name, 'reason' => $loan->reason, 'returnable' => $t->status === 'todo', 'conflicts' => app(TicketLoans::class)->conflicts($loan->setRelation('ticket', $t))],
                 'id' => $t->id,
                 'key' => $t->key,
                 'title' => $t->title,

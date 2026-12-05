@@ -34,6 +34,12 @@ Schedule::command('rush:expire-quotes')->everyFiveMinutes();
 Schedule::command('assignments:expire-temporary')->everyFiveMinutes();
 
 // Work starting today and deadlines (3 days, 1 day, today, overdue) reach employees as notifications, once each.
+// Managers hear about short days without having to look; Sundays and holidays are skipped by the command itself.
+Schedule::command('manager:remind loans')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('manager:remind midday')->dailyAt(config('manager.midday_at'))->timezone(config('app.timezone'))->withoutOverlapping();
+Schedule::command('manager:remind end')->dailyAt(config('manager.end_of_day_at'))->timezone(config('app.timezone'))->withoutOverlapping();
+Schedule::command('manager:remind week')->weeklyOn(1, config('manager.weekly_at'))->timezone(config('app.timezone'))->withoutOverlapping();
+
 Schedule::command('app:send-work-reminders')->everyThirtyMinutes()->withoutOverlapping()->timezone(config('app.timezone'));
 
 // The daily database copy, when it is switched on.

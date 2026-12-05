@@ -79,7 +79,7 @@ class TicketDetailsController extends Controller
     {
         $this->ensureActiveEmployeeAgency($user);
         $workItem = $ticket->workItem;
-        abort_unless($workItem instanceof WorkItem && $workItem->employee_id === $user->id, 404);
+        abort_unless($workItem instanceof WorkItem && $ticket->workerId() === $user->id, 404);
         $this->ensureOpenProject($workItem);
         $this->ensureActiveProjectAssignment($workItem);
         abort_if(in_array($ticket->status, ['done', 'cancelled'], true), 422, 'This ticket is already closed.');

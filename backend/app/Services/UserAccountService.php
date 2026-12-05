@@ -196,6 +196,9 @@ class UserAccountService
                         ->get()
                         ->each(fn (EmployeeAssignment $assignment) => $this->assignments->end($assignment));
 
+                    Ticket::query()->where('helper_id', $user->id)->whereNotIn('status', ['done', 'cancelled'])->get()
+                        ->each(fn (Ticket $lent) => app(\App\Services\Manager\TicketLoans::class)->release($lent, auth()->user(), replan: true));
+
                     $workItemIds = DB::table('work_items')
                         ->where('employee_id', $user->id)
                         ->where('status', '<>', 'completed')

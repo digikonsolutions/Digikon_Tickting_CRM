@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const api = { getManagerDay: vi.fn(), getManagerWeek: vi.fn(), getManagerSalaries: vi.fn(), getAdminManagers: vi.fn(), getManagerProjects: vi.fn(), addManagerTicket: vi.fn(), orderManagerTickets: vi.fn() }
+const api = { getManagerDay: vi.fn(), getManagerWeek: vi.fn(), getManagerSalaries: vi.fn(), getAdminManagers: vi.fn(), getManagerProjects: vi.fn(), addManagerTicket: vi.fn(), orderManagerTickets: vi.fn(), getLoanHelpers: vi.fn(), lendTicket: vi.fn(), takeBackLoan: vi.fn(), getAdminManagerFigures: vi.fn() }
 vi.mock('../../auth/authService', () => ({ authService: api }))
 vi.mock('../../auth/useAuth', () => ({ useAuth: () => ({ user: { role: 'employee' } }) }))
 
@@ -89,6 +89,63 @@ describe('manager screens', () => {
     await user.click(within(form).getByRole('button', { name: 'Add ticket' }))
     expect(api.addManagerTicket).toHaveBeenCalledWith(1, { title: 'Contact form', description: 'Build it', estimated_hours: '1', priority: 'normal' })
     expect(await within(panel).findByText(/AL-12 added/)).toBeInTheDocument()
+  })
+
+  it('lends an unstarted ticket to someone with time, and takes a lent one back', async () => {
+    const user = userEvent.setup()
+    api.getManagerDay.mockResolvedValue(day)
+    const ticket = (id, title, more) => ({ id, key: `AL-${id}`, title, hours: 3, status: 'todo', start_date: '2026-12-02', due_date: '2026-12-02', waiting_confirm: false, lendable: false, loan: null, ...more })
+    api.getManagerProjects.mockResolvedValue({ projects: [{ id: 1, title: 'Website', agency: { id: 1, name: 'Alpha' }, awaiting_schedule: false, hours: 6, room: 0, uncovered_from: null, to_cover: 0,
+      tickets: [ticket(9, 'Booking form', { lendable: true }), ticket(10, 'Footer', { loan: { id: 4, helper: 'Bilal', reason: 'Sara is full', returnable: true, conflicts: ['2026-12-02'] } })] }] })
+    api.getLoanHelpers.mockResolvedValue({ helpers: [{ employee: { id: 6, name: 'Max' }, agency: { id: 2, name: 'Beta' }, days: [{ date: '2026-12-02', hours: 3 }] }, { employee: { id: 7, name: 'Zed' }, agency: { id: 3, name: 'Gamma' }, days: null }] })
+    api.lendTicket.mockResolvedValue({})
+    api.takeBackLoan.mockResolvedValue({})
+    open(<ManagerDayPage />)
+
+    await user.click(within(await screen.findByRole('region', { name: 'Needs you' })).getByRole('button', { name: 'Add tickets for Sara' }))
+    const panel = await screen.findByRole('dialog')
+    expect(await within(panel).findByText('With Bilal')).toBeInTheDocument()
+    expect(within(panel).getByText(/Needs moving: Bilal no longer has the time/)).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Lend Footer to someone else' })).toBeInTheDocument()
+    await user.click(within(panel).getByRole('button', { name: 'Take back Footer' }))
+    expect(api.takeBackLoan).toHaveBeenCalledWith(4)
+
+    await user.click(await within(panel).findByRole('button', { name: 'Lend Booking form' }))
+    const form = within(panel).getByRole('form', { name: 'Lend Booking form' })
+    expect(await within(form).findByRole('option', { name: /Zed.*not enough free time/ })).toBeDisabled()
+    expect(within(form).getByRole('button', { name: 'Lend ticket' })).toBeDisabled()
+    await user.selectOptions(within(form).getByLabelText(/Who helps/), '6')
+    await user.type(within(form).getByLabelText(/Why/), 'Sara is full today')
+    await user.click(within(form).getByRole('button', { name: 'Lend ticket' }))
+    expect(api.lendTicket).toHaveBeenCalledWith(9, { helper_id: 6, from: '2026-12-02', reason: 'Sara is full today' })
+    expect(await within(panel).findByText(/AL-9 lent to Max/)).toBeInTheDocument()
+  })
+
+  const week = {
+    complete: true, to: '2026-11-28', hours: { day: 36, booked: 30, given: 24, worked: 20 }, short_days: { count: 3, of: 6 },
+    on_time: { count: 4, of: 5 }, overdue: 1, rework: { count: 0, of: 0 }, lent: 2, balance: { most: { name: 'Bilal', percent: 100 }, least: { name: 'Sara', percent: 50 } },
+  }
+
+  it('shows how the week went under the days, with what each figure counts and no score', async () => {
+    api.getManagerWeek.mockResolvedValue({ from: '2026-11-23', to: '2026-11-28', today: '2026-12-02', manager: { id: 2, name: 'Mona' }, agencies: [], own: null, totals: {}, figures: week,
+      people: [{ employee: { id: 5, name: 'Sara' }, agency: { id: 1, name: 'Alpha' }, totals: figures, days: [{ date: '2026-11-23', ...figures }] }] })
+    render(<MemoryRouter initialEntries={['/manager?view=week&date=2026-11-23']}><ManagerDayPage /></MemoryRouter>)
+
+    const part = await screen.findByRole('region', { name: 'How the week went' })
+    expect(part).toHaveTextContent('3 of 6')
+    expect(part).toHaveTextContent('4 of 5')
+    expect(part).toHaveTextContent('No reviews')
+    expect(part).toHaveTextContent('Bilal 100% booked, Sara 50%')
+    expect(api.getManagerWeek).toHaveBeenCalledWith('2026-11-23')
+  })
+
+  it("puts every manager's week side by side for the admin", async () => {
+    api.getAdminManagerFigures.mockResolvedValue({ date: '2026-11-23', today: '2026-12-02', from: '2026-11-23', managers: [{ manager: { id: 2, name: 'Mona' }, figures: week }] })
+    render(<MemoryRouter initialEntries={['/admin/managers?view=week&date=2026-11-23']}><AdminManagersPage /></MemoryRouter>)
+
+    expect(await screen.findByRole('link', { name: /Mona/ })).toHaveAttribute('href', '/admin/managers/2?view=week&date=2026-11-23')
+    expect(screen.getByRole('cell', { name: '20 h of 30 h' })).toBeInTheDocument()
+    expect(api.getAdminManagers).not.toHaveBeenCalled()
   })
 
   it('moves dates without slipping a day', () => {

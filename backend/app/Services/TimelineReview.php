@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\Role;
 use App\Models\Ticket;
+use App\Models\TicketLoan;
 use App\Models\TimelineEvent;
 use App\Models\User;
 use App\Models\WorkItem;
@@ -64,7 +65,7 @@ class TimelineReview
     /** @return list<array{date: string, hours: float}> */
     public function days(WorkItem $project): array
     {
-        return $project->allocations()->orderBy('work_date')->get()
+        return $project->ownAllocations()->orderBy('work_date')->get()
             ->map(fn ($a): array => ['date' => CarbonImmutable::parse($a->work_date)->toDateString(), 'hours' => round((float) $a->hours, 2)])->all();
     }
 
@@ -199,12 +200,12 @@ class TimelineReview
 
             // The days draw from the plan's pool for the month; a plan with no hours left refuses them.
             app(PlanHours::class)->guard((int) $locked->agency_id, $locked->id, 'days', function () use ($locked, $employee, $rows): void {
-                DB::table('work_item_allocations')->where('work_item_id', $locked->id)->delete();
+                DB::table('work_item_allocations')->where('work_item_id', $locked->id)->where('is_lent', false)->delete();
                 foreach ($rows as $row) {
                     DB::table('work_item_allocations')->insert(['work_item_id' => $locked->id, 'employee_id' => $employee->id, 'work_date' => $row['date'], 'hours' => WorkItemScheduler::unitsToHours($row['units'])]);
                 }
             });
-            $plannedUnits = array_sum(array_column($rows, 'units'));
+            $plannedUnits = array_sum(array_column($rows, 'units')) + (int) round($locked->lentHours() * 100);
             $differs = $plannedUnits !== (int) round((float) $locked->estimated_hours * 100);
             $cleanNote = $note !== null && trim($note) !== '' ? trim($note) : null;
             // estimated_hours is never touched: the agency's request stays as asked, the plan is stored next to it.
@@ -264,6 +265,11 @@ class TimelineReview
             if (abs($from - $to) < 0.005) {
                 continue;
             }
+            if ($ticket->helper_id !== null) {
+                $errors["tickets.{$i}.hours"] = 'A helper is working on this ticket. Its manager has to take it back before the hours can change.';
+
+                continue;
+            }
             if (in_array($ticket->status, ['done', 'cancelled'], true)) {
                 $errors["tickets.{$i}.hours"] = 'This ticket is closed, so its hours cannot change.';
 
@@ -310,9 +316,9 @@ class TimelineReview
     /** The tickets have to fit in the project's total; then their dates are laid out over the project's days again. */
     private function replan(WorkItem $project, User $actor, string $cause): void
     {
-        $open = $project->tickets()->where('status', '!=', 'cancelled')->get(['id', 'status', 'estimated_hours']);
+        $open = $project->tickets()->where('status', '!=', 'cancelled')->whereNull('helper_id')->get(['id', 'status', 'estimated_hours']);
         $inTickets = (int) $open->sum(fn (Ticket $t): int => (int) round((float) $t->estimated_hours * 100));
-        $total = (int) round($project->scheduledHours() * 100);
+        $total = (int) round($project->ownHours() * 100);
         if ($open->where('status', '!=', 'done')->isNotEmpty() && $inTickets > $total) {
             throw ValidationException::withMessages(['tickets' => $total === 0
                 ? 'Plan the project days first, then give hours to the tickets.'
@@ -465,11 +471,19 @@ class TimelineReview
     /** @return array<string, int> hundredths of an hour booked on the employee by every OTHER open project, per date */
     public function othersBooked(WorkItem $project, User $employee): array
     {
-        return DB::table('work_item_allocations')->join('work_items', 'work_items.id', '=', 'work_item_allocations.work_item_id')
+        $booked = DB::table('work_item_allocations')->join('work_items', 'work_items.id', '=', 'work_item_allocations.work_item_id')
             ->where('work_item_allocations.employee_id', $employee->id)->where('work_items.id', '<>', $project->id)
             ->whereNotIn('work_items.status', ['completed', 'cancelled'])
             ->selectRaw('DATE(work_item_allocations.work_date) AS d, SUM(work_item_allocations.hours) AS h')->groupByRaw('DATE(work_item_allocations.work_date)')
             ->pluck('h', 'd')->map(fn ($h): int => (int) round((float) $h * 100))->all();
+        // A lent ticket nobody has started gives way to the person's own projects.
+        foreach (TicketLoan::yieldingUnits($employee->id, '0000-00-00', '9999-12-31') as $date => $units) {
+            if (isset($booked[$date])) {
+                $booked[$date] = max(0, $booked[$date] - $units);
+            }
+        }
+
+        return $booked;
     }
 
     /** An admin confirms; everything still waiting in the project is confirmed with it. */

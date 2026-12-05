@@ -55,8 +55,59 @@ function AddTicket({ project, date, onAdded }) {
   )
 }
 
+const dayList = (days) => days.map((day) => `${shortDay(day.date)} ${hours(day.hours)}`).join(', ')
+
+/** Pass a ticket nobody has started to someone in the team who has the time. */
+function LendTicket({ ticket, date, onLent, onCancel }) {
+  const [from, setFrom] = useState(date)
+  const [helper, setHelper] = useState('')
+  const [reason, setReason] = useState('')
+  const [state, setState] = useState({ busy: false, error: null })
+  const loader = useCallback(() => authService.getLoanHelpers(ticket.id, from), [ticket.id, from])
+  const { data, error, isLoading } = useAsync(loader)
+  const helpers = data?.helpers ?? []
+  const chosen = helpers.find((row) => String(row.employee.id) === helper && row.days)
+  const errors = state.error?.errors ?? {}
+
+  async function submit(event) {
+    event.preventDefault()
+    setState({ busy: true, error: null })
+    try {
+      await authService.lendTicket(ticket.id, { helper_id: Number(helper), from, reason })
+      onLent(`${ticket.key ?? ticket.title} lent to ${chosen.employee.name}: ${dayList(chosen.days)}.`)
+    } catch (failure) {
+      setState({ busy: false, error: failure })
+    }
+  }
+
+  return (
+    <form className="mgr-add mgr-lend" onSubmit={submit} aria-label={`Lend ${ticket.title}`}>
+      <h4>Lend {ticket.key ?? ticket.title} ({hours(ticket.hours)})</h4>
+      <ApiErrorMessage error={error ?? state.error} />
+      <Input label="From" type="date" required value={from} onChange={(event) => { setFrom(event.target.value); setHelper('') }} />
+      {isLoading && !data ? <Skeleton /> : (
+        <Select label="Who helps" required value={helper} onChange={(event) => setHelper(event.target.value)} error={errors.helper_id?.[0]}>
+          <option value="">Choose a person</option>
+          {helpers.map((row) => (
+            <option key={row.employee.id} value={row.employee.id} disabled={!row.days}>
+              {row.employee.name} · {row.agency.name} · {row.days ? dayList(row.days) : 'not enough free time'}
+            </option>
+          ))}
+        </Select>
+      )}
+      <Textarea label="Why" required minLength={5} maxLength={500} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} error={errors.reason?.[0]} />
+      <p className="mgr-muted">The ticket's hours stay in this project. The helper sees only this ticket, and both people are told why.</p>
+      <div className="mgr-lend-actions">
+        <Button type="submit" loading={state.busy} disabled={state.busy || !chosen}>Lend ticket</Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>Close</Button>
+      </div>
+    </form>
+  )
+}
+
 function ProjectTickets({ project, date, onChanged }) {
   const [state, setState] = useState({ busy: false, error: null })
+  const [lending, setLending] = useState(null)
   const open = project.tickets.filter((ticket) => !CLOSED.includes(ticket.status))
 
   // Two open tickets swap places; finished and cancelled ones keep theirs, as the server wants every ticket listed.
@@ -70,6 +121,17 @@ function ProjectTickets({ project, date, onChanged }) {
       await authService.orderManagerTickets(project.id, ids)
       setState({ busy: false, error: null })
       onChanged('Order saved. Ticket days were planned again.')
+    } catch (error) {
+      setState({ busy: false, error })
+    }
+  }
+
+  async function takeBack(ticket) {
+    setState({ busy: true, error: null })
+    try {
+      await authService.takeBackLoan(ticket.loan.id)
+      setState({ busy: false, error: null })
+      onChanged(`${ticket.key ?? ticket.title} is back with its project employee.`)
     } catch (error) {
       setState({ busy: false, error })
     }
@@ -91,6 +153,12 @@ function ProjectTickets({ project, date, onChanged }) {
                 <b>{ticket.key}</b> {ticket.title}
                 <small>{hours(ticket.hours)} · {span(ticket)} · {ticket.status.replaceAll('_', ' ')}</small>
                 {ticket.waiting_confirm && <Badge variant="warning">Waiting for admin</Badge>}
+                {ticket.loan && <Badge variant="info">With {ticket.loan.helper}</Badge>}
+                {ticket.loan && <small>Lent because: {ticket.loan.reason}{!ticket.loan.returnable && ' · started, so it stays until done'}</small>}
+                {ticket.lendable && <button type="button" className="mgr-link" aria-label={`Lend ${ticket.title}`} onClick={() => setLending(ticket.id)}>Lend to someone free</button>}
+                {ticket.loan?.conflicts?.length > 0 && <small className="mgr-warn">Needs moving: {ticket.loan.helper} no longer has the time on {ticket.loan.conflicts.map(shortDay).join(', ')}.</small>}
+                {ticket.loan?.returnable && <button type="button" className="mgr-link" aria-label={`Lend ${ticket.title} to someone else`} onClick={() => setLending(ticket.id)}>Lend to someone else</button>}
+                {ticket.loan?.returnable && <button type="button" className="mgr-link" aria-label={`Take back ${ticket.title}`} disabled={state.busy} onClick={() => takeBack(ticket)}>Take back</button>}
               </span>
               <span className="mgr-moves">
                 <button type="button" aria-label={`Move ${ticket.title} up`} disabled={state.busy || index === 0} onClick={() => move(index, -1)}>↑</button>
@@ -100,6 +168,9 @@ function ProjectTickets({ project, date, onChanged }) {
           ))}
         </ol>
       )}
+      {open.filter((ticket) => ticket.id === lending && (ticket.lendable || ticket.loan?.returnable)).map((ticket) => (
+        <LendTicket key={ticket.id} ticket={ticket} date={date} onCancel={() => setLending(null)} onLent={(message) => { setLending(null); onChanged(message) }} />
+      ))}
       {project.room > 0
         ? <AddTicket key={`${project.room}-${project.to_cover}`} project={project} date={date} onAdded={onChanged} />
         : <p className="mgr-muted">Every project hour is on a ticket. More work needs more project hours, which the admin or the agency adds.</p>}

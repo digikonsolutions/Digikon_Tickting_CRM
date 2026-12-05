@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\TicketLoan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,20 @@ class WorkItemScheduler
             'working_days' => array_values(config('scheduling.working_days', [1, 2, 3, 4, 5, 6])),
             ...self::capacity(),
         ];
+    }
+
+    private bool $holdLoans = false;
+
+    /**
+     * A copy that counts every lent hour as booked. By default a loan nobody has started gives way, because the booking
+     * being made or looked at is the helper's own agency's; lending, and a person's own view of their time, do not.
+     */
+    public function holdingLoans(): static
+    {
+        $copy = clone $this;
+        $copy->holdLoans = true;
+
+        return $copy;
     }
 
     /**
@@ -183,7 +198,7 @@ class WorkItemScheduler
      */
     private function bookedUnitsByDate(User $employee, CarbonImmutable $start, CarbonImmutable $due): array
     {
-        return DB::table('work_item_allocations')
+        $booked = DB::table('work_item_allocations')
             ->join('work_items', 'work_items.id', '=', 'work_item_allocations.work_item_id')
             ->where('work_item_allocations.employee_id', $employee->id)
             ->whereDate('work_item_allocations.work_date', '>=', $start->toDateString())
@@ -194,6 +209,14 @@ class WorkItemScheduler
             ->pluck('booked_hours', 'work_date')
             ->map(fn ($hours): int => (int) round((float) $hours * 100))
             ->all();
+
+        if (! $this->holdLoans) {
+            foreach (TicketLoan::yieldingUnits($employee->id, $start->toDateString(), $due->toDateString()) as $date => $units) {
+                $booked[$date] = max(0, ($booked[$date] ?? 0) - $units);
+            }
+        }
+
+        return $booked;
     }
 
     public static function unitsToHours(int $units): string

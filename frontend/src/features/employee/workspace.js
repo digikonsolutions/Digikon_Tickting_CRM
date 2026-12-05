@@ -26,6 +26,7 @@ export function clockFrom(...payloads) {
 }
 
 export const isClosed = (ticket) => CLOSED.includes(ticket.status)
+export const isLentOut = (ticket) => Boolean(ticket.helper) && !ticket.helper.is_you
 const schedule = (item) => item.schedule ?? []
 
 /**
@@ -41,17 +42,20 @@ export function lateReason(ticket, today) {
 
 export function buildWorkspace(projects = [], tickets = [], today) {
   const projectsById = new Map(projects.map((project) => [project.id, project]))
-  const all = tickets.map((ticket) => {
-    const project = projectsById.get(ticket.work_item_id)
+  const all = tickets.map((raw) => {
+    const project = projectsById.get(raw.work_item_id)
+    // A ticket a helper has now stays visible in its project, but it is not on this person's days.
+    const lentOut = isLentOut(raw)
+    const ticket = lentOut ? { ...raw, schedule: [] } : raw
     return {
       ...ticket,
       project_title: ticket.project_title ?? project?.title ?? null,
       agency_name: ticket.agency_name ?? project?.agency_name ?? null,
       client_name: project?.client?.name ?? null,
-      late: lateReason(ticket, today),
+      late: lentOut ? null : lateReason(ticket, today),
     }
   })
-  const open = all.filter((ticket) => !isClosed(ticket))
+  const open = all.filter((ticket) => !isClosed(ticket) && !isLentOut(ticket))
 
   // Each ticket appears once on the Overview: attention first, then late, then today's plan.
   const attention = open.filter((ticket) => ATTENTION.includes(ticket.status))

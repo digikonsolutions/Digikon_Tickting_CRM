@@ -33,6 +33,9 @@ use Illuminate\Support\Facades\DB;
  */
 class ManagerDay
 {
+    /** Who a ticket's hours belong to: the helper while it is lent, otherwise the project's employee. */
+    private const WORKER = 'COALESCE(t.helper_id, w.employee_id)';
+
     private const NOTHING = ['tickets' => [], 'projects' => [], 'timer' => null, 'overdue' => 0, 'blocked' => 0, 'in_review' => 0];
 
     public function __construct(private WorkItemScheduler $scheduler, private TimeAway $away) {}
@@ -48,7 +51,7 @@ class ManagerDay
 
         $rows = $people->map(fn (EmployeeAssignment $a): array => [
             ...$this->who($a),
-            ...$figures[$a->employee_id][$date->toDateString()],
+            ...$this->sinceJoining($a, $date->toDateString(), $figures[$a->employee_id][$date->toDateString()]),
             ...$detail[$a->employee_id],
         ])->values();
 
@@ -74,13 +77,13 @@ class ManagerDay
         $saturday = $monday->addDays(5);
         $people = $this->team($manager->id);
         $figures = $this->figures($this->ids($people, $manager), $monday, $saturday);
-        $line = function (array $who, int $id) use ($figures): array {
-            $days = collect($figures[$id])->map(fn (array $day, string $date): array => ['date' => $date, ...$day])->values();
+        $line = function (array $who, int $id, ?EmployeeAssignment $member = null) use ($figures): array {
+            $days = collect($figures[$id])->map(fn (array $day, string $date): array => ['date' => $date, ...($member === null ? $day : $this->sinceJoining($member, $date, $day))])->values();
 
             return [...$who, 'days' => $days->all(), 'totals' => $this->sum($days)];
         };
 
-        $rows = $people->map(fn (EmployeeAssignment $a): array => $line($this->who($a), $a->employee_id))->values();
+        $rows = $people->map(fn (EmployeeAssignment $a): array => $line($this->who($a), $a->employee_id, $a))->values();
 
         return [
             'from' => $monday->toDateString(),
@@ -109,7 +112,7 @@ class ManagerDay
 
         $rows = $managers->map(function (User $manager) use ($agencyIds, $people, $figures, $date): array {
             $team = $people->whereIn('agency_id', $agencyIds[$manager->id])->where('employee_id', '!=', $manager->id)
-                ->map(fn (EmployeeAssignment $a): array => $figures[$a->employee_id][$date->toDateString()])->values();
+                ->map(fn (EmployeeAssignment $a): array => $this->sinceJoining($a, $date->toDateString(), $figures[$a->employee_id][$date->toDateString()]))->values();
 
             return [
                 'manager' => [...$this->person($manager), 'can_open_screen' => StaffCapability::managesAgencies($manager)],
@@ -139,6 +142,23 @@ class ManagerDay
             ...$this->who($a),
             'salary' => $statements->salaryOf($a->employee),
         ])->values()->all();
+    }
+
+    /**
+     * A day before someone joined the team was never the manager's to fill, so it is not counted as short. Anything
+     * that was booked on it all the same is left as it is.
+     *
+     * @param  array<string, mixed>  $day
+     * @return array<string, mixed>
+     */
+    public function sinceJoining(EmployeeAssignment $member, string $date, array $day): array
+    {
+        $joined = $member->started_at?->copy()->setTimezone(config('app.timezone'))->toDateString();
+        if ($joined === null || $date >= $joined || $day['booked'] > 0) {
+            return $day;
+        }
+
+        return [...$day, 'day' => 0, 'free' => 0, 'state' => 'off', 'away' => 'not_joined'];
     }
 
     /** The people a manager looks after. A manager is never in their own team: their work is shown apart. @return Collection<int, EmployeeAssignment> */
@@ -194,8 +214,8 @@ class ManagerDay
         ), 'a.employee_id', 'a.work_date', 'a.hours', $first, $last);
         $given = $this->byPersonAndDate($this->counted(
             DB::table('ticket_allocations as a')->join('tickets as t', 't.id', '=', 'a.ticket_id')->join('work_items as w', 'w.id', '=', 't.work_item_id')
-                ->whereIn('w.employee_id', $employeeIds)->where('t.status', '!=', 'cancelled'),
-        ), 'w.employee_id', 'a.work_date', 'a.hours', $first, $last);
+                ->whereIn(DB::raw(self::WORKER), $employeeIds)->where('t.status', '!=', 'cancelled'),
+        ), self::WORKER, 'a.work_date', 'a.hours', $first, $last);
         $timed = $this->byPersonAndDate(
             DB::table('time_entries as e')->whereIn('e.user_id', $employeeIds)->whereNull('e.deleted_at')->whereNotNull('e.minutes'),
             'e.user_id', 'e.entry_date', 'e.minutes', $first, $last,
@@ -285,15 +305,15 @@ class ManagerDay
         $tickets = $this->counted(
             DB::table('ticket_allocations as a')->join('tickets as t', 't.id', '=', 'a.ticket_id')->join('work_items as w', 'w.id', '=', 't.work_item_id')
                 ->join('agencies as g', 'g.id', '=', 'w.agency_id')->leftJoin('ticket_details as d', 'd.ticket_id', '=', 't.id')
-                ->whereIn('w.employee_id', $ids)->where('t.status', '!=', 'cancelled'),
+                ->whereIn(DB::raw(self::WORKER), $ids)->where('t.status', '!=', 'cancelled'),
         )->whereDate('a.work_date', $key)->orderBy('w.id')->orderBy('t.position')
-            ->get(['w.employee_id', 'w.agency_id', 'w.id as project_id', 'w.title as project', 't.id', 't.number', 't.title', 't.status', 'a.hours', 'g.ticket_prefix', 'd.blocked']);
+            ->get([DB::raw(self::WORKER.' as employee_id'), 'w.agency_id', 'w.id as project_id', 'w.title as project', 't.id', 't.number', 't.title', 't.status', 't.helper_id', 'g.name as agency', 'a.hours', 'g.ticket_prefix', 'd.blocked']);
         $projects = $this->counted(
             DB::table('work_item_allocations as a')->join('work_items as w', 'w.id', '=', 'a.work_item_id')->whereIn('a.employee_id', $ids),
         )->whereDate('a.work_date', $key)->orderBy('w.id')->get(['a.employee_id', 'w.agency_id', 'w.id', 'w.title', 'a.hours']);
         $open = DB::table('tickets as t')->join('work_items as w', 'w.id', '=', 't.work_item_id')->leftJoin('ticket_details as d', 'd.ticket_id', '=', 't.id')
-            ->whereIn('w.employee_id', $ids)->whereNotIn('t.status', ['done', 'cancelled'])->whereNotIn('w.status', ['completed', 'cancelled'])
-            ->get(['w.employee_id', 'w.agency_id', 't.status', 't.due_date', 'd.blocked']);
+            ->whereIn(DB::raw(self::WORKER), $ids)->whereNotIn('t.status', ['done', 'cancelled'])->whereNotIn('w.status', ['completed', 'cancelled'])
+            ->get([DB::raw(self::WORKER.' as employee_id'), 'w.agency_id', 't.helper_id', 't.status', 't.due_date', 'd.blocked']);
         $running = DB::table('time_entries as e')->leftJoin('tickets as t', 't.id', '=', 'e.ticket_id')->leftJoin('work_items as w', 'w.id', '=', 'e.work_item_id')
             ->whereIn('e.user_id', $ids)->where('e.source', 'timer')->whereNull('e.ended_at')->whereNull('e.deleted_at')
             ->get(['e.user_id', 'w.agency_id', 't.title'])->keyBy('user_id');
@@ -301,7 +321,9 @@ class ManagerDay
         $out = [];
         foreach ($ids as $id) {
             // Work of another agency (an earlier assignment) counts in the hours but is not named here.
-            $here = fn (object $row): bool => (int) $row->employee_id === $id && (int) $row->agency_id === (int) $agencyOf[$id];
+            // A ticket lent to them is named too, with the agency it is for.
+            $here = fn (object $row): bool => (int) $row->employee_id === $id
+                && ((int) $row->agency_id === (int) $agencyOf[$id] || (int) ($row->helper_id ?? 0) === $id);
             $mine = $open->filter($here);
             $timer = $running->get($id);
 
@@ -310,6 +332,7 @@ class ManagerDay
                     'id' => $t->id, 'key' => $t->ticket_prefix && $t->number ? "{$t->ticket_prefix}-{$t->number}" : null,
                     'title' => $t->title, 'project' => ['id' => $t->project_id, 'title' => $t->project],
                     'hours' => (float) $t->hours, 'status' => $t->status, 'blocked' => (bool) $t->blocked,
+                    'support_for' => $t->helper_id === null ? null : $t->agency,
                 ])->values()->all(),
                 'projects' => $projects->filter($here)->map(fn (object $p): array => ['id' => $p->id, 'title' => $p->title, 'hours' => (float) $p->hours])->values()->all(),
                 'timer' => $timer === null ? null : ['title' => (int) $timer->agency_id === (int) $agencyOf[$id] ? $timer->title : null],
