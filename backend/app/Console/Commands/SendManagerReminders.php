@@ -93,7 +93,7 @@ class SendManagerReminders extends Command
         $short = $people->map(fn (array $p): ?string => match ($p['state']) {
             'room' => "{$p['employee']['name']} {$this->hours($p['free'])} free",
             'no_tickets' => "{$p['employee']['name']} {$this->hours($p['without_ticket'])} without a ticket",
-            'clash' => "{$p['employee']['name']} booked while away",
+            'clash' => "{$p['employee']['name']} booked past their day",
             default => null,
         })->filter()->values();
         $silent = $moment === 'end'

@@ -4,7 +4,7 @@ export const STATES = {
   full: ['Full day', 'green'],
   room: ['Has room', 'amber'],
   no_tickets: ['Needs tickets', 'amber'],
-  clash: ['Booked while away', 'red'],
+  clash: ['Booked past their day', 'red'],
   off: ['Off', 'slate'],
 }
 

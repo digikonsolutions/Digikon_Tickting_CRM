@@ -90,7 +90,7 @@ function Day({ date, go }) {
                       <td className={totals.without_ticket > 0 ? 'is-warn' : undefined}>{hours(totals.without_ticket)}</td>
                       <td className={totals.free > 0 ? 'is-warn' : undefined}>{hours(totals.free)}</td>
                       <td>{hours(totals.worked)}</td>
-                      <td className={totals.short > 0 ? 'is-warn' : undefined}>{totals.short} of {totals.people}{totals.clashes > 0 && <small>{totals.clashes} booked while away</small>}</td>
+                      <td className={totals.short > 0 ? 'is-warn' : undefined}>{totals.short} of {totals.people}{totals.clashes > 0 && <small>{totals.clashes} booked past their day</small>}</td>
                       <td>{ownDay(own)}</td>
                     </tr>
                   ))}

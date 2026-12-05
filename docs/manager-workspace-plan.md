@@ -149,7 +149,7 @@ The document also says not to use covert screenshots or hidden monitoring. Check
 ## 13. What was built (phases 1 and 2)
 
 - Permission `agency_manager`; employees who hold it can be chosen as an agency's account manager.
-- Company holidays and approved leave now take hours away in the project scheduler, the queue planner and the admin day planner. Agencies see only "unavailable", never why. Days already saved before a leave approval stay until someone changes them, and show as "Booked while away".
+- Company holidays and approved leave now take hours away in the project scheduler, the queue planner and the admin day planner. Agencies see only "unavailable", never why. Days already saved before a leave approval stay until someone changes them, and show as "Booked past their day" (as does a day pushed over by a lent ticket).
 - `App\Services\Manager\ManagerDay`; `GET /manager/day|week|salaries`, `GET /admin/managers/day`, `GET /admin/managers/{id}/day|week`.
 - Screens `/manager` (employee menu "Managed team") and `/admin/managers`. Read only.
 - Not built yet: notifications and lending tickets.
