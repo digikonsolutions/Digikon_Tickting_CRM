@@ -67,6 +67,7 @@ export function SpaceModal({ space, onClose, onSaved }) {
         <fieldset className="team-members">
           <legend>Members and team leads</legend>
           <p className="team-meta">{memberCount} {memberCount === 1 ? 'member' : 'members'}, {leadCount} {leadCount === 1 ? 'team lead' : 'team leads'}. A team lead plans the work, assigns it to others and approves it.</p>
+          <p className="team-meta">A team lead is separate from an agency manager, who looks after client agencies and their tickets (set under Managers). One person can be both.</p>
           {memberCount > 0 && leadCount === 0 && <Alert variant="warning">Nobody leads this department yet. Choose at least one team lead, or only you can plan and approve work in it.</Alert>}
           <PersonPicker
             label="Add people" hideChips chosen={everyone.filter((person) => person.id in members)} search={search}

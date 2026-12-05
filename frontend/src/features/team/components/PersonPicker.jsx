@@ -35,7 +35,8 @@ export function PersonPicker({ label, chosen, options, search, onAdd, onRemove, 
 
   const pool = search ? found : (options ?? []).filter((person) => nameOf(person).toLowerCase().includes(query.trim().toLowerCase()))
   const matches = pool.filter((person) => !taken.has(person.id) && person.is_active !== false)
-  const shown = matches.slice(0, SHOWN)
+  // While a new search runs, the previous answer is not shown: it belongs to what was typed before.
+  const shown = search && busy ? [] : matches.slice(0, SHOWN)
   const add = (person) => { onAdd(person); setQuery(''); setOpen(false) }
 
   return (
@@ -72,7 +73,7 @@ export function PersonPicker({ label, chosen, options, search, onAdd, onRemove, 
               </li>
             ))}
             {shown.length === 0 && <li className="tpicker-empty">{busy ? 'Searching…' : emptyText}</li>}
-            {matches.length > SHOWN && <li className="tpicker-empty">{matches.length - SHOWN} more: keep typing to narrow it down.</li>}
+            {shown.length > 0 && matches.length > SHOWN && <li className="tpicker-empty">{matches.length - SHOWN} more: keep typing to narrow it down.</li>}
           </ul>
         )}
       </div>
