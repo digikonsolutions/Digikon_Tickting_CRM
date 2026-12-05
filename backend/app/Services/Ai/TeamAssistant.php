@@ -47,7 +47,7 @@ class TeamAssistant
 
         Dates are YYYY-MM-DD, worked out from "calendar" when said as a day. "me" in the prompt means the person in "you".
         Deleting, archiving, moving to another department and changing members cannot be done: say so in "questions".
-        "questions": at most 4 short sentences, in the language of the prompt.
+        "questions": only about something you left out or could not decide, at most 4 short sentences in the language of the prompt. Never remark on a step you did include: the lead checks every step. Otherwise an empty list.
         TEXT;
 
     public function __construct(private PromptHelper $helper, private TeamAccess $access, private SecretScanner $secrets) {}
