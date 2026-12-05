@@ -103,8 +103,10 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
     else onClose()
   })
 
-  // A member may only put themselves on or off a task; a lead chooses among all members of the space.
-  const choosable = space.permissions.assign_others ? space.members : space.members.filter((person) => person.id === userId)
+  // A lead chooses among all members of the department; others put on or off themselves and the people of teams they lead.
+  const assignable = space.assignable_ids ?? [userId]
+  const choosable = space.permissions.assign_others ? space.members : space.members.filter((person) => assignable.includes(person.id))
+  const leadsTeam = assignable.length > 1
   const others = task.assignees.filter((person) => !choosable.some((member) => member.id === person.id))
   const toggleAssignee = (id, on) => setDraft({ ...draft, assignee_ids: (on ? [...draft.assignee_ids, id] : draft.assignee_ids.filter((other) => other !== id)).sort((a, b) => a - b) })
 
@@ -149,8 +151,8 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
             canRemove={(person) => choosable.some((member) => member.id === person.id)}
             onAdd={(person) => toggleAssignee(person.id, true)}
             onRemove={(person) => toggleAssignee(person.id, false)}
-            placeholder={space.permissions.assign_others ? 'Add a person' : 'Add yourself'}
-            emptyText={space.permissions.assign_others ? 'No one else in this department.' : 'You can only assign yourself.'}
+            placeholder={space.permissions.assign_others || leadsTeam ? 'Add a person' : 'Add yourself'}
+            emptyText={space.permissions.assign_others ? 'No one else in this department.' : leadsTeam ? 'No one else in your team.' : 'You can only assign yourself.'}
           >
             {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This department has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
           </PersonPicker>

@@ -101,7 +101,7 @@ class TeamTasks
         $after = array_key_exists('assignee_ids', $data) ? $this->ids($data['assignee_ids']) : $before;
         $this->checkAssignees($actor, $task->list, $standing, $before, $after);
         if (! $this->access->leads($standing) && array_key_exists('assignee_roles', $data)) {
-            abort_if(array_diff(array_map('intval', array_keys($data['assignee_roles'])), [$actor->id]) !== [], 403, 'You can only set your own role on a task.');
+            abort_if(array_diff(array_map('intval', array_keys($data['assignee_roles'])), $this->access->assignableIds($actor, $task->list->space, $standing)) !== [], 403, 'You can only set your own role on a task, or that of someone in a team you lead.');
         }
 
         $data = $this->extras->resolveStep($data, $task->list->team_space_id, (int) ($data['team_list_id'] ?? $task->team_list_id));
@@ -128,7 +128,7 @@ class TeamTasks
             $this->extras->requireNothingOpen($task);
         }
 
-        $reviews = $this->access->leads($standing) || $task->reviewer_id === $actor->id;
+        $reviews = $this->access->leads($standing) || $task->reviewer_id === $actor->id || ($task->reviewer_id === null && $this->access->leadsAssignee($actor, $task));
 
         DB::transaction(function () use ($actor, $task, $data, $before, $after): void {
             $task->fill(collect($data)->only([...array_keys(self::LABELS), 'repeat_day'])->all());
@@ -453,7 +453,7 @@ class TeamTasks
         $added = array_values(array_diff($after, $before));
         $removed = array_values(array_diff($before, $after));
         if (! $this->access->leads($standing)) {
-            abort_if(array_diff([...$added, ...$removed], [$actor->id]) !== [], 403, 'You can only assign or unassign yourself.');
+            abort_if(array_diff([...$added, ...$removed], $this->access->assignableIds($actor, $list->space, $standing)) !== [], 403, 'You can only assign or unassign yourself and the people in a team you lead.');
         }
         if ($added === []) {
             return;
@@ -529,8 +529,18 @@ class TeamTasks
         } elseif ($task->status === 'in_review') {
             // A named reviewer is asked; without one the department leads are.
             $reviewer = $task->reviewer_id !== null ? User::query()->where('is_active', true)->whereKey($task->reviewer_id)->get() : collect();
-            $this->tell($actor, $task, $reviewer->isNotEmpty() ? $reviewer : $leads, 'A task is ready for review', "{$actor->name} moved \"{$task->title}\" to In review.");
+            $this->tell($actor, $task, $reviewer->isNotEmpty() ? $reviewer : $leads->concat($this->teamLeadsOf($task))->unique('id'), 'A task is ready for review', "{$actor->name} moved \"{$task->title}\" to In review.");
         }
+    }
+
+    /** The team leads of the people on a task, who review it first. @return Collection<int, User> */
+    private function teamLeadsOf(TeamTask $task): Collection
+    {
+        $ids = DB::table('team_groups as g')->join('team_group_members as m', 'm.team_group_id', '=', 'g.id')
+            ->where('g.team_space_id', $task->list->team_space_id)->whereIn('m.user_id', $task->assignees->pluck('id'))->whereNotNull('g.lead_id')
+            ->whereColumn('g.lead_id', '!=', 'm.user_id')->pluck('g.lead_id');
+
+        return User::query()->where('is_active', true)->whereIn('id', $ids)->get()->toBase();
     }
 
     /** Nobody hears about their own action, or about a space they can no longer open. @param Collection<int, User> $people */

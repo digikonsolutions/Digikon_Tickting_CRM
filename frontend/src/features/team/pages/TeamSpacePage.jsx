@@ -12,6 +12,7 @@ import { ListStatusesModal } from '../components/ListStatusesModal'
 import { NewTaskModal } from '../components/NewTaskModal'
 import { DepartmentHero } from '../components/DepartmentHero'
 import { DepartmentPeople } from '../components/DepartmentPeople'
+import { DepartmentTeams } from '../components/DepartmentTeams'
 import { GroupedTasks } from '../components/GroupedTasks'
 import { SpaceModal } from '../components/SpaceModal'
 import { TeamSummary } from '../components/TeamSummary'
@@ -370,7 +371,10 @@ function Space({ id }) {
       ) : view === 'goals' ? (
         <DepartmentGoals space={space} tasks={tasks} onOpen={openTask} onChanged={reload} />
       ) : view === 'people' ? (
-        <DepartmentPeople spaceId={space.id} />
+        <>
+          <DepartmentPeople spaceId={space.id} />
+          <DepartmentTeams spaceId={space.id} members={space.members} />
+        </>
       ) : openLists.length === 0 && !chosen ? (
         <section className="tstart" aria-label="Get this department started">
           <h2>Get {space.name} started</h2>
@@ -409,7 +413,7 @@ function Space({ id }) {
       {isStatusing && chosen && <ListStatusesModal list={chosen} spaceId={space.id} steps={setup.statuses} onChanged={reload} onClose={() => setStatusing(false)} />}
       {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Department saved.'); reload() }} />}
       {isCreating && addTo && (
-        <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} kinds={kinds}
+        <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} assignableIds={space.assignable_ids} kinds={kinds}
           onClose={() => setCreating(false)}
           onCreated={(task, name) => { setCreating(false); showToast(`“${name}” added.`); reload(); openTask(task.id) }} />
       )}

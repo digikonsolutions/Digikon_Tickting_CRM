@@ -8,7 +8,7 @@ import { PRIORITIES, ROLE_SUGGESTIONS } from '../teamTasks'
  * A task with the details that matter at the start, in one place: where it goes, who does it, how urgent it is and
  * when it is due. The quick add above the list stays for a title alone. A member can only give the task to themselves.
  */
-export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOthers, kinds = [], onClose, onCreated }) {
+export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOthers, assignableIds, kinds = [], onClose, onCreated }) {
   const [form, setForm] = useState({
     title: '', listId: String(defaultListId ?? lists[0]?.id ?? ''), assignee: canAssignOthers ? '' : String(userId), priority: 'normal',
     start_date: '', due_date: '', team_kind_id: '', estimate_hours: '', description: '', role: '', reviewer_id: '', acceptance_criteria: '',
@@ -22,7 +22,8 @@ export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOt
     return () => clearTimeout(timer)
   }, [])
   const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
-  const choosable = canAssignOthers ? people : people.filter((person) => person.id === userId)
+  // Without the department lead's rights: yourself, and the people of a team you lead.
+  const choosable = canAssignOthers ? people : people.filter((person) => (assignableIds ?? [userId]).includes(person.id))
   const datesInOrder = !form.start_date || !form.due_date || form.start_date <= form.due_date
 
   async function save(event) {

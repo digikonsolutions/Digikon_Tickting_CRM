@@ -348,8 +348,16 @@ class TeamDashboard
     /** Tasks that wait for this person's decision: in review, in a space they lead or naming them as reviewer, the longest waiting first. @param list<int> $spaceIds @param list<int> $led @param array<int, string> $standings @return list<array<string, mixed>> */
     private function review(User $viewer, array $spaceIds, array $led, array $standings): array
     {
-        $mine = fn ($q) => $q->where('reviewer_id', $viewer->id)
-            ->orWhereIn('team_list_id', fn ($lists) => $lists->select('id')->from('team_lists')->whereIn('team_space_id', $led));
+        // A team lead sees the unreviewed work of their people, in that department only.
+        $teams = collect($spaceIds)->mapWithKeys(fn (int $id): array => [$id => $this->access->teamMemberIds($viewer, $id)])->filter();
+        $lists = fn (array $spaces) => fn ($q) => $q->select('id')->from('team_lists')->whereIn('team_space_id', $spaces);
+        $mine = function ($q) use ($viewer, $led, $teams, $lists): void {
+            $q->where('reviewer_id', $viewer->id)->orWhereIn('team_list_id', $lists($led));
+            foreach ($teams as $spaceId => $people) {
+                $q->orWhere(fn ($w) => $w->whereNull('reviewer_id')->whereIn('team_list_id', $lists([$spaceId]))
+                    ->whereIn('id', fn ($a) => $a->select('team_task_id')->from('team_task_assignees')->whereIn('user_id', $people)));
+            }
+        };
 
         return $this->withRow($this->unfinished($spaceIds)->where('status', 'in_review')->where($mine)->orderBy('updated_at')->limit(20))->get()
             ->map(fn (TeamTask $t): array => $this->row($viewer, $t, $standings))->values()->all();

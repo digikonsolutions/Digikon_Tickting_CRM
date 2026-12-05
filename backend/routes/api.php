@@ -312,6 +312,10 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     // The department lead's assistant: it only prepares steps, which the browser then sends to the endpoints here.
     Route::get('/assistant', [\App\Http\Controllers\Team\TeamAssistantController::class, 'status']);
     Route::post('/spaces/{space}/assistant', [\App\Http\Controllers\Team\TeamAssistantController::class, 'prepare'])->whereNumber('space')->middleware('throttle:work-order');
+    Route::get('/spaces/{space}/teams', [\App\Http\Controllers\Team\TeamGroupController::class, 'index'])->whereNumber('space');
+    Route::post('/spaces/{space}/teams', [\App\Http\Controllers\Team\TeamGroupController::class, 'store'])->whereNumber('space');
+    Route::patch('/teams/{group}', [\App\Http\Controllers\Team\TeamGroupController::class, 'update'])->whereNumber('group');
+    Route::delete('/teams/{group}', [\App\Http\Controllers\Team\TeamGroupController::class, 'destroy'])->whereNumber('group');
     Route::get('/spaces/{space}/planning', [\App\Http\Controllers\Team\TeamPlanningController::class, 'index'])->whereNumber('space');
     Route::post('/spaces/{space}/sprints', [\App\Http\Controllers\Team\TeamPlanningController::class, 'storeSprint'])->whereNumber('space');
     Route::patch('/sprints/{sprint}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'updateSprint'])->whereNumber('sprint');

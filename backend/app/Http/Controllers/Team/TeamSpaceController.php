@@ -211,7 +211,7 @@ class TeamSpaceController extends Controller
 
         return response()->json([
             ...($paged ? ['tasks_total' => $total, 'next_cursor' => $more ? $tasks->last()->id : null] : []),
-            'space' => $this->presenter->space($space->load('members'), $standing),
+            'space' => [...$this->presenter->space($space->load('members'), $standing), 'assignable_ids' => $this->access->assignableIds($user, $space, $standing)],
             'lists' => $lists->map(fn (TeamList $list): array => $this->presenter->list($list))->all(),
             'tasks' => $tasks->map(fn (TeamTask $task): array => [
                 ...$this->presenter->task($user, $task, $standing),
@@ -400,7 +400,16 @@ class TeamSpaceController extends Controller
         }
 
         $space->members()->sync($wanted);
+        $this->leaveTeams($space->id, array_values(array_diff($current, array_keys($wanted))));
         app(TeamTasks::class)->release($actor, $space->id, array_values(array_diff($current, array_keys($wanted))), $handTo);
+    }
+
+    /** Someone who left the department is in none of its teams, and leads none. @param list<int> $userIds */
+    private function leaveTeams(int $spaceId, array $userIds): void
+    {
+        $teams = DB::table('team_groups')->where('team_space_id', $spaceId);
+        DB::table('team_group_members')->whereIn('team_group_id', (clone $teams)->select('id'))->whereIn('user_id', $userIds)->delete();
+        $teams->whereIn('lead_id', $userIds)->update(['lead_id' => null]);
     }
 
     /** @return list<array{id: int, name: string}> */
