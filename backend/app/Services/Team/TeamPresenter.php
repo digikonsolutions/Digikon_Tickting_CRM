@@ -23,8 +23,8 @@ class TeamPresenter
 {
     /** What a task row needs loaded. */
     public const ROW = [
-        'assignees', 'kind', 'tags', 'checklist', 'timeEntries', 'step', 'fieldValues', 'waitsFor',
-        'subtasks.assignees', 'subtasks.kind', 'subtasks.tags', 'subtasks.checklist', 'subtasks.timeEntries', 'subtasks.step', 'subtasks.fieldValues', 'subtasks.waitsFor', 'subtasks.subtasks',
+        'assignees', 'reviewer', 'kind', 'tags', 'checklist', 'timeEntries', 'step', 'fieldValues', 'waitsFor',
+        'subtasks.assignees', 'subtasks.reviewer', 'subtasks.kind', 'subtasks.tags', 'subtasks.checklist', 'subtasks.timeEntries', 'subtasks.step', 'subtasks.fieldValues', 'subtasks.waitsFor', 'subtasks.subtasks',
     ];
 
     public function __construct(private TeamAccess $access, private TimeTracker $time) {}
@@ -76,6 +76,14 @@ class TeamPresenter
         ];
     }
 
+    /** Who can be named as reviewer: the department's active members and the administrators. @return list<array{id: int, name: string}> */
+    public function reviewers(TeamSpace $space): array
+    {
+        return $space->members()->where('users.is_active', true)->get()
+            ->concat(User::query()->where('role', Role::Admin->value)->where('is_active', true)->get())
+            ->unique('id')->sortBy('name')->map(fn (User $person): array => ['id' => $person->id, 'name' => $person->name])->values()->all();
+    }
+
     /** One task row. Needs self::ROW loaded. @return array<string, mixed> */
     public function task(User $viewer, TeamTask $task, string $standing): array
     {
@@ -108,6 +116,7 @@ class TeamPresenter
             'subtasks_done' => $task->subtasks->where('status', 'done')->count(),
             'assignees' => $task->assignees->map(fn (User $person): array => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl(), 'role' => $person->pivot->role ?? null])->values()->all(),
             'created_by_id' => $task->created_by_id,
+            'reviewer' => $task->reviewer ? ['id' => $task->reviewer->id, 'name' => $task->reviewer->name] : null,
             'tags' => $task->tags->pluck('name')->values()->all(),
             'checklist_total' => $task->checklist->count(),
             'checklist_done' => $task->checklist->where('is_done', true)->count(),
@@ -117,6 +126,9 @@ class TeamPresenter
                 'log_time' => $mine,
                 'start_timer' => $mine && $task->status !== 'done',
                 'change_status' => $this->access->canChangeStatus($viewer, $task, $standing),
+                'approve' => $this->access->canApprove($viewer, $task, $standing),
+                'set_reviewer' => $this->access->leads($standing),
+                'edit_criteria' => $this->access->leads($standing) || $task->created_by_id === $viewer->id,
                 'delete' => $this->access->canDelete($viewer, $task, $standing),
                 'set_repeat' => $this->access->leads($standing) && $task->parent_id === null,
             ],
@@ -133,6 +145,9 @@ class TeamPresenter
         return [
             ...$this->task($viewer, $task, $standing),
             'description' => $task->description,
+            'acceptance_criteria' => $task->acceptance_criteria,
+            // An administrator can review without being a member.
+            'reviewer_choices' => $this->access->leads($standing) ? $this->reviewers($task->list->space) : [],
             'waits_for' => $task->waitsFor->map(fn (TeamTask $other): array => $other->only(['id', 'title', 'status']))->all(),
             'holds' => $task->holds()->get()->map(fn (TeamTask $other): array => $other->only(['id', 'title', 'status']))->all(),
             'space_id' => $task->list->team_space_id,

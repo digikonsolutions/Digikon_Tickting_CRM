@@ -75,7 +75,8 @@ class TeamRepeats
         $moved = fn (?\DateTimeInterface $date): ?string => $date === null ? null : CarbonImmutable::parse($date->format('Y-m-d'))->addDays($days)->toDateString();
 
         $copy = TeamTask::create([
-            ...$from->only(['team_list_id', 'title', 'description', 'team_kind_id', 'priority', 'estimate_hours', 'created_by_id']),
+            ...$from->only(['team_list_id', 'title', 'description', 'team_kind_id', 'priority', 'estimate_hours', 'created_by_id', 'acceptance_criteria']),
+            'reviewer_id' => in_array($from->reviewer_id, $members, true) || $from->reviewer?->role === \App\Enums\Role::Admin ? $from->reviewer_id : null,
             'parent_id' => $parent?->id,
             'status' => 'todo',
             'start_date' => $moved($from->start_date),

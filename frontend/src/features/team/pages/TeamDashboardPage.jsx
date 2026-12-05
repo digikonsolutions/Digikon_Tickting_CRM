@@ -99,7 +99,7 @@ export function TeamDashboardPage() {
 
           <div className="team-split">
             <div className="team-split-main">
-              {data.sees_team && <ReviewQueue tasks={data.review ?? []} onChanged={reload} />}
+              {(data.sees_team || data.review?.length > 0) && <ReviewQueue tasks={data.review ?? []} onChanged={reload} />}
 
               {data.sees_team && (data.attention.blocked.length > 0 || data.attention.overdue.length > 0) && (
                 <Card title="Needs attention">

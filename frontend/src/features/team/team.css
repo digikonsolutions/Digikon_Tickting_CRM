@@ -247,4 +247,4 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .team-space-stats dd { font-size: 1.1rem; }
 .team-space-people { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 1.9rem; }
 .team-space-actions { margin-top: auto; padding-top: .75rem; border-top: 1px solid var(--color-border-soft); }
-.team-space-actions .team-actions, .team-space-actions { justify-content: flex-start; }
+.team-space-actions .team-actions, .team-space-actions { justify-content: flex-start; }.team-criteria { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

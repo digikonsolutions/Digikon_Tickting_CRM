@@ -113,6 +113,8 @@ export function toDraft(task) {
     tags: (task.tags ?? []).join(', '),
     assignee_ids: task.assignees.map((person) => person.id).sort((a, b) => a - b),
     assignee_roles: Object.fromEntries(task.assignees.map((person) => [person.id, person.role ?? ''])),
+    reviewer_id: text(task.reviewer?.id),
+    acceptance_criteria: text(task.acceptance_criteria),
   }
 }
 
@@ -131,7 +133,7 @@ export function draftChanges(before, after) {
       const ids = new Set([...Object.keys(before.fields ?? {}), ...Object.keys(value)])
       changes.fields = Object.fromEntries([...ids].filter((id) => (value[id] ?? '') !== (before.fields?.[id] ?? '')).map((id) => [id, value[id] ?? '']))
     }
-    else if (key === 'team_kind_id' || key === 'team_list_id') changes[key] = value === '' ? null : Number(value)
+    else if (key === 'team_kind_id' || key === 'team_list_id' || key === 'reviewer_id') changes[key] = value === '' ? null : Number(value)
     else if (key === 'estimate_hours') changes[key] = value === '' ? null : Number(value)
     else changes[key] = value === '' ? null : value
   }

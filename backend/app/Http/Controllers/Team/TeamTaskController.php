@@ -156,6 +156,8 @@ class TeamTaskController extends Controller
     {
         return [
             'description' => ['sometimes', 'nullable', 'string', 'max:10000'],
+            'acceptance_criteria' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'reviewer_id' => ['sometimes', 'nullable', 'integer'],
             'team_kind_id' => ['sometimes', 'nullable', 'integer', Rule::exists('team_kinds', 'id')],
             'status' => ['sometimes', 'required', Rule::in(array_keys(TeamTask::STATUSES))],
             'priority' => ['sometimes', 'nullable', Rule::in(array_keys(TeamTask::PRIORITIES))],

@@ -84,7 +84,19 @@ class TeamAccess
     {
         return $this->leads($standing)
             || $task->created_by_id === $user->id
-            || $task->assignees->contains('id', $user->id);
+            || $task->assignees->contains('id', $user->id)
+            // The reviewer decides on a task that waits for them.
+            || ($task->reviewer_id === $user->id && $task->status === 'in_review');
+    }
+
+    /** Who may count a task as done. With a reviewer named, only the reviewer, a department lead or the admin. */
+    public function canApprove(User $user, TeamTask $task, string $standing): bool
+    {
+        if ($task->reviewer_id === null || $this->leads($standing)) {
+            return $this->canChangeStatus($user, $task, $standing);
+        }
+
+        return $task->reviewer_id === $user->id;
     }
 
     /** Whether time is logged (or running) on the task or on a subtask that would go with it. */

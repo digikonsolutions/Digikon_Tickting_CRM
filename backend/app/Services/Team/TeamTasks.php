@@ -22,7 +22,7 @@ class TeamTasks
     private const LABELS = [
         'title' => 'Title', 'description' => 'Description', 'team_kind_id' => 'Kind of work', 'status' => 'Status',
         'priority' => 'Priority', 'start_date' => 'Start date', 'due_date' => 'Due date', 'estimate_hours' => 'Estimate',
-        'blocked_reason' => 'Blocked reason', 'team_list_id' => 'List', 'repeat_every' => 'Repeats', 'team_status_id' => 'Step',
+        'blocked_reason' => 'Blocked reason', 'reviewer_id' => 'Reviewer', 'acceptance_criteria' => 'Acceptance criteria', 'team_list_id' => 'List', 'repeat_every' => 'Repeats', 'team_status_id' => 'Step',
     ];
 
     public function __construct(private TeamAccess $access, private TimeTracker $time, private TeamRepeats $repeats, private TeamExtras $extras, private TeamAutomations $automations) {}
@@ -32,7 +32,8 @@ class TeamTasks
     {
         $ids = $this->ids($data['assignee_ids'] ?? []);
         $this->checkAssignees($actor, $list, $standing, [], $ids);
-        $new = new TeamTask(['parent_id' => $parent?->id]);
+        $new = new TeamTask(['parent_id' => $parent?->id, 'created_by_id' => $actor->id]);
+        $this->checkReview($actor, $list, $standing, $new, $data, $ids);
         $this->checkRepeat($new, $standing, $data);
         $data = $this->settle($new, $this->extras->resolveStep($data, $list->team_space_id, $list->id));
 
@@ -117,12 +118,17 @@ class TeamTasks
             }
         }
 
+        $this->checkReview($actor, $task->list, $standing, $task, $data, $after);
         $this->checkRepeat($task, $standing, $data);
         $data = $this->settle($task, $data);
         $oldStatus = $task->status;
+        $approver = $this->access->canApprove($actor, $task, $standing);
+        abort_if($data['status'] === 'done' && $oldStatus !== 'done' && ! $approver, 403, 'This task has a reviewer. Move it to In review; the reviewer or a department lead approves it.');
         if ($data['status'] === 'done' && $oldStatus !== 'done') {
             $this->extras->requireNothingOpen($task);
         }
+
+        $reviews = $this->access->leads($standing) || $task->reviewer_id === $actor->id;
 
         DB::transaction(function () use ($actor, $task, $data, $before, $after): void {
             $task->fill(collect($data)->only([...array_keys(self::LABELS), 'repeat_day'])->all());
@@ -170,7 +176,7 @@ class TeamTasks
         $this->tellAssigned($actor, $task, array_values(array_diff($after, $before)));
         if ($task->status !== $oldStatus) {
             $this->tellStatus($actor, $task);
-            $this->tellReviewed($actor, $task, $oldStatus, $standing);
+            $this->tellReviewed($actor, $task, $oldStatus, $reviews);
             $this->automate($actor, $task, $task->status);
         }
 
@@ -201,6 +207,9 @@ class TeamTasks
                 $before = $item->assignees->pluck('id')->all();
                 $after = array_values(array_intersect($before, $members));
                 $item->forceFill(['team_list_id' => $target->id, 'team_status_id' => null])->save();
+                if ($item->reviewer_id !== null && ! in_array($item->reviewer_id, $members, true) && ! User::query()->whereKey($item->reviewer_id)->where('role', Role::Admin->value)->exists()) {
+                    $item->forceFill(['reviewer_id' => null])->save();
+                }
                 $item->fieldValues()->delete();
                 $this->setTags($item, $to->id, $names);
                 if ($after !== $before) {
@@ -222,10 +231,10 @@ class TeamTasks
         return $task;
     }
 
-    /** The people on a task hear when a lead or the admin decides on it: approved, or sent back (the reason is in a comment). */
-    private function tellReviewed(User $actor, TeamTask $task, string $oldStatus, string $standing): void
+    /** The people on a task hear when whoever reviews it decides: approved, or sent back (the reason is in a comment). */
+    private function tellReviewed(User $actor, TeamTask $task, string $oldStatus, bool $reviews): void
     {
-        if ($oldStatus !== 'in_review' || ! $this->access->leads($standing)) {
+        if ($oldStatus !== 'in_review' || ! $reviews) {
             return;
         }
         if ($task->status === 'done') {
@@ -246,6 +255,7 @@ class TeamTasks
         if ($userIds === []) {
             return;
         }
+        $this->dropReviewers($actor, TeamTask::query()->whereHas('list', fn ($q) => $q->where('team_space_id', $spaceId)), $userIds);
         $tasks = TeamTask::query()
             ->whereHas('list', fn ($q) => $q->where('team_space_id', $spaceId))
             ->whereHas('assignees', fn ($q) => $q->whereIn('users.id', $userIds))
@@ -279,6 +289,7 @@ class TeamTasks
      */
     public function releaseDeactivated(User $actor, User $person): void
     {
+        $this->dropReviewers($actor, TeamTask::query(), [$person->id]);
         $tasks = TeamTask::query()->where('status', '!=', 'done')
             ->whereHas('assignees', fn ($q) => $q->where('users.id', $person->id))
             ->with('assignees', 'list.space.members')->get();
@@ -299,6 +310,47 @@ class TeamTasks
             $this->tell($actor, $inSpace->first(), $who, 'Tasks need someone new', $count === 1
                 ? "{$person->name} was deactivated. \"{$inSpace->first()->title}\" in {$space->name} has nobody assigned now."
                 : "{$person->name} was deactivated. {$count} open tasks in {$space->name} have nobody assigned now, among them \"{$inSpace->first()->title}\".");
+        }
+    }
+
+    /** Someone who left cannot review any more; finished tasks keep who reviewed them. The admin stays able to. @param list<int> $userIds */
+    private function dropReviewers(User $actor, \Illuminate\Database\Eloquent\Builder $tasks, array $userIds): void
+    {
+        $stay = User::query()->whereIn('id', $userIds)->where('role', Role::Admin->value)->where('is_active', true)->pluck('id')->all();
+        foreach ($tasks->where('status', '!=', 'done')->whereIn('reviewer_id', array_diff($userIds, $stay))->with('reviewer')->get() as $task) {
+            $task->events()->create(['user_id' => $actor->id, 'action' => 'changed', 'changes' => [['field' => 'Reviewer', 'from' => $task->reviewer?->name, 'to' => null]]]);
+            $task->forceFill(['reviewer_id' => null])->save();
+        }
+    }
+
+    /**
+     * Naming the reviewer is a lead's decision; what "done" means is also its creator's. The reviewer belongs to the
+     * department (or is an administrator) and is not one of the people doing the work.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<int>  $assignees  the people on the task once this change is made
+     */
+    private function checkReview(User $actor, TeamList $list, string $standing, TeamTask $task, array $data, array $assignees): void
+    {
+        $reviewer = array_key_exists('reviewer_id', $data) ? ($data['reviewer_id'] === null ? null : (int) $data['reviewer_id']) : $task->reviewer_id;
+        $changed = $reviewer !== $task->reviewer_id;
+        abort_if($changed && ! $this->access->leads($standing), 403, 'Only a department lead or the admin names the reviewer.');
+        if (array_key_exists('acceptance_criteria', $data) && trim((string) $data['acceptance_criteria']) !== trim((string) $task->acceptance_criteria)) {
+            abort_unless($this->access->leads($standing) || $task->created_by_id === $actor->id, 403, 'Only a department lead or whoever created the task changes its acceptance criteria.');
+        }
+        if ($reviewer === null) {
+            return;
+        }
+        if ($changed) {
+            $allowed = $list->space->members()->where('users.id', $reviewer)->where('users.is_active', true)->exists()
+                || User::query()->whereKey($reviewer)->where('role', Role::Admin->value)->where('is_active', true)->exists();
+            if (! $allowed) {
+                throw ValidationException::withMessages(['reviewer_id' => 'Choose a member of this department or an administrator.']);
+            }
+        }
+        // Checked when either side changes, so an old task is never stuck.
+        if (($changed || array_key_exists('assignee_ids', $data)) && in_array($reviewer, $assignees, true)) {
+            throw ValidationException::withMessages(['reviewer_id' => 'The reviewer cannot also be one of the people doing the task.']);
         }
     }
 
@@ -422,7 +474,7 @@ class TeamTasks
                 continue;
             }
             // The description is long text: the history says that it changed, not both versions.
-            $changes[$label] = $key === 'description'
+            $changes[$label] = in_array($key, ['description', 'acceptance_criteria'], true)
                 ? ['field' => $label]
                 : ['field' => $label, 'from' => $this->shown($key, $task->getOriginal($key)), 'to' => $this->shown($key, $task->getAttribute($key))];
         }
@@ -440,6 +492,7 @@ class TeamTasks
             'status' => TeamTask::STATUSES[$value] ?? (string) $value,
             'repeat_every' => TeamTask::REPEATS[$value] ?? (string) $value,
             'priority' => TeamTask::PRIORITIES[$value] ?? (string) $value,
+            'reviewer_id' => User::find($value)?->name,
             'team_kind_id' => TeamKind::find($value)?->name,
             'team_list_id' => TeamList::find($value)?->name,
             'team_status_id' => \App\Models\TeamStatus::find($value)?->name,
@@ -474,7 +527,9 @@ class TeamTasks
             $people = $leads->concat($task->creator ? [$task->creator] : [])->unique('id');
             $this->tell($actor, $task, $people, 'A task is blocked', "{$actor->name} marked \"{$task->title}\" as blocked: {$task->blocked_reason}");
         } elseif ($task->status === 'in_review') {
-            $this->tell($actor, $task, $leads, 'A task is ready for review', "{$actor->name} moved \"{$task->title}\" to In review.");
+            // A named reviewer is asked; without one the department leads are.
+            $reviewer = $task->reviewer_id !== null ? User::query()->where('is_active', true)->whereKey($task->reviewer_id)->get() : collect();
+            $this->tell($actor, $task, $reviewer->isNotEmpty() ? $reviewer : $leads, 'A task is ready for review', "{$actor->name} moved \"{$task->title}\" to In review.");
         }
     }
 

@@ -45,7 +45,7 @@ class TeamDashboard
             'working_now' => $led === [] ? [] : $this->workingNow($led),
             'summary' => $led === [] ? null : [...$this->summary($ids, $led), 'over_capacity' => $this->overCapacity($spaces, $led)],
             'attention' => $led === [] ? ['blocked' => [], 'overdue' => []] : $this->attention($viewer, $led, $standings),
-            'review' => $led === [] ? [] : $this->review($viewer, $led, $standings),
+            'review' => $this->review($viewer, $ids, $led, $standings),
             'spaces_without_lead' => $this->access->isAdmin($viewer) ? $this->spacesWithoutLead($spaces) : [],
             'needs_you' => $this->access->isAdmin($viewer) ? $this->needsYou($spaces, $ids) : null,
             'progress' => $this->progress($ids),
@@ -345,10 +345,13 @@ class TeamDashboard
         ];
     }
 
-    /** Tasks that wait for a lead's decision: in review, in a space this person leads, the longest waiting first. @param list<int> $led @param array<int, string> $standings @return list<array<string, mixed>> */
-    private function review(User $viewer, array $led, array $standings): array
+    /** Tasks that wait for this person's decision: in review, in a space they lead or naming them as reviewer, the longest waiting first. @param list<int> $spaceIds @param list<int> $led @param array<int, string> $standings @return list<array<string, mixed>> */
+    private function review(User $viewer, array $spaceIds, array $led, array $standings): array
     {
-        return $this->withRow($this->unfinished($led)->where('status', 'in_review')->orderBy('updated_at')->limit(20))->get()
+        $mine = fn ($q) => $q->where('reviewer_id', $viewer->id)
+            ->orWhereIn('team_list_id', fn ($lists) => $lists->select('id')->from('team_lists')->whereIn('team_space_id', $led));
+
+        return $this->withRow($this->unfinished($spaceIds)->where('status', 'in_review')->where($mine)->orderBy('updated_at')->limit(20))->get()
             ->map(fn (TeamTask $t): array => $this->row($viewer, $t, $standings))->values()->all();
     }
 

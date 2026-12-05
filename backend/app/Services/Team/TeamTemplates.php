@@ -48,7 +48,7 @@ class TeamTemplates
     private function snapshot(TeamTask $task): array
     {
         return [
-            ...$task->only(['title', 'description', 'team_kind_id', 'priority', 'estimate_hours']),
+            ...$task->only(['title', 'description', 'acceptance_criteria', 'team_kind_id', 'priority', 'estimate_hours']),
             'checklist' => $task->checklist->pluck('title')->all(),
         ];
     }
@@ -60,6 +60,7 @@ class TeamTemplates
 
         return [
             'description' => $row['description'] ?? null,
+            'acceptance_criteria' => $row['acceptance_criteria'] ?? null,
             // A kind of work removed since the template was saved is simply left out.
             'team_kind_id' => $kind !== null && \App\Models\TeamKind::query()->whereKey($kind)->exists() ? $kind : null,
             'priority' => $row['priority'] ?? 'normal',

@@ -11,7 +11,7 @@ import { PRIORITIES, ROLE_SUGGESTIONS } from '../teamTasks'
 export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOthers, kinds = [], onClose, onCreated }) {
   const [form, setForm] = useState({
     title: '', listId: String(defaultListId ?? lists[0]?.id ?? ''), assignee: canAssignOthers ? '' : String(userId), priority: 'normal',
-    start_date: '', due_date: '', team_kind_id: '', estimate_hours: '', description: '', role: '',
+    start_date: '', due_date: '', team_kind_id: '', estimate_hours: '', description: '', role: '', reviewer_id: '', acceptance_criteria: '',
   })
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
@@ -37,6 +37,8 @@ export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOt
         if (form[key] !== '') body[key] = key === 'team_kind_id' ? Number(form[key]) : form[key]
       }
       if (form.description.trim()) body.description = form.description.trim()
+      if (form.acceptance_criteria.trim()) body.acceptance_criteria = form.acceptance_criteria.trim()
+      if (form.reviewer_id && form.reviewer_id !== form.assignee) body.reviewer_id = Number(form.reviewer_id)
       const { task } = await authService.createTeamTask(Number(form.listId), body)
       onCreated(task, form.title.trim())
     } catch (reason) {
@@ -65,6 +67,12 @@ export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOt
               <Input label="Their role on this task" list="tnew-roles" maxLength={60} placeholder="For example Frontend developer" value={form.role} onChange={set('role')} />
             </>
           )}
+          {canAssignOthers && (
+            <Select label="Reviewer" value={form.reviewer_id === form.assignee ? '' : form.reviewer_id} onChange={set('reviewer_id')}>
+              <option value="">No named reviewer</option>
+              {people.filter((person) => String(person.id) !== form.assignee).map((person) => <option key={person.id} value={person.id}>{person.id === userId ? `${person.name} (me)` : person.name}</option>)}
+            </Select>
+          )}
           <Select label="Priority" value={form.priority} onChange={set('priority')}>
             {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </Select>
@@ -79,6 +87,7 @@ export function NewTaskModal({ lists, defaultListId, people, userId, canAssignOt
           <Input label="Estimate (hours)" type="number" min="0" step="0.25" value={form.estimate_hours} onChange={set('estimate_hours')} />
         </div>
         <Textarea label="Description" rows={4} maxLength={10000} placeholder="Anything the person doing it needs to know" value={form.description} onChange={set('description')} />
+        <Textarea label="Acceptance criteria" rows={2} maxLength={5000} placeholder="What has to be true for this to count as done" value={form.acceptance_criteria} onChange={set('acceptance_criteria')} />
         <ApiErrorMessage error={failure} />
         <div className="team-actions">
           <Button type="submit" loading={busy} disabled={!form.title.trim() || !form.listId || !datesInOrder}>Create task</Button>
