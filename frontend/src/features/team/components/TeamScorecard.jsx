@@ -10,7 +10,7 @@ const none = <span className="team-meta">No data yet</span>
 
 const MEASURES = [
   ['Finished on time', (d) => (d.on_time.rate === null ? none : <><b>{d.on_time.rate}%</b><small>{d.on_time.on_time} of {d.on_time.with_due_date} with a due date</small></>), 'Tasks finished in the period on or before their due date, out of those finished that had one.'],
-  ['Overdue now', (d) => <><b>{d.overdue.count}</b>{d.overdue.count > 0 && <small>{d.overdue.average_days} days late on average, oldest {d.overdue.oldest_days}</small>}</>, 'Open tasks past their due date today, and how many days past.'],
+  ['Overdue now', (d) => <><b>{d.overdue.count}</b>{d.overdue.count > 0 && <small>days late: {d.overdue.average_days} on average, {d.overdue.oldest_days} at most</small>}</>, 'Open tasks past their due date today, and how many days past.'],
   ['Sent back after review', (d) => (d.rework.rate === null ? none : <><b>{d.rework.rate}%</b><small>{d.rework.sent_back} of {d.rework.reviewed} decisions</small></>), 'Times a task left In review for anything but Done, out of all times one left In review in the period.'],
   ['Time in review', (d) => (d.review_hours === null ? none : <b>{days(d.review_hours)}</b>), 'Average clock time a task waited in In review before a decision, nights and weekends included.'],
   ['Blocked', (d) => <><b>{d.blocked.now} now</b>{d.blocked.cleared > 0 && <small>{d.blocked.cleared} cleared{d.blocked.average_hours !== null && `, after ${days(d.blocked.average_hours)} on average`}</small>}</>, 'Tasks blocked today, and how long the blocks cleared in the period had lasted.'],
