@@ -25,7 +25,7 @@ class TeamTask extends Model
 
     protected $fillable = [
         'team_list_id', 'parent_id', 'title', 'description', 'team_kind_id', 'status', 'priority', 'start_date',
-        'due_date', 'estimate_hours', 'blocked_reason', 'created_by_id', 'completed_at',
+        'due_date', 'estimate_hours', 'blocked_reason', 'created_by_id', 'completed_at', 'reviewer_id', 'acceptance_criteria', 'required_skills',
         'repeat_every', 'repeat_day', 'team_status_id', 'team_sprint_id', 'team_goal_id',
     ];
 
@@ -33,7 +33,7 @@ class TeamTask extends Model
 
     protected function casts(): array
     {
-        return ['start_date' => 'date:Y-m-d', 'due_date' => 'date:Y-m-d', 'estimate_hours' => 'float', 'completed_at' => 'datetime'];
+        return ['start_date' => 'date:Y-m-d', 'due_date' => 'date:Y-m-d', 'estimate_hours' => 'float', 'completed_at' => 'datetime', 'reviewer_id' => 'integer', 'required_skills' => 'array'];
     }
 
     public function list(): BelongsTo
@@ -64,6 +64,11 @@ class TeamTask extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewer_id');
     }
 
     public function assignees(): BelongsToMany

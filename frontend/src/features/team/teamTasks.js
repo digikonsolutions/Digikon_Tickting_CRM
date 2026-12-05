@@ -88,7 +88,7 @@ export function filterTasks(tasks, filters, userId) {
 
 const text = (value) => (value === null || value === undefined ? '' : String(value))
 
-const words = (value) => value.split(',').map((word) => word.trim()).filter(Boolean)
+export const words = (value) => value.split(',').map((word) => word.trim()).filter(Boolean)
 
 export function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`
@@ -113,6 +113,9 @@ export function toDraft(task) {
     tags: (task.tags ?? []).join(', '),
     assignee_ids: task.assignees.map((person) => person.id).sort((a, b) => a - b),
     assignee_roles: Object.fromEntries(task.assignees.map((person) => [person.id, person.role ?? ''])),
+    reviewer_id: text(task.reviewer?.id),
+    acceptance_criteria: text(task.acceptance_criteria),
+    required_skills: (task.required_skills ?? []).join(', '),
   }
 }
 
@@ -126,12 +129,12 @@ export function draftChanges(before, after) {
       const moved = Object.entries(value).filter(([id, role]) => (role ?? '') !== (before.assignee_roles?.[id] ?? '') && (before.assignee_ids ?? []).concat(after.assignee_ids ?? []).includes(Number(id)))
       if (moved.length > 0) changes[key] = Object.fromEntries(moved)
     }
-    else if (key === 'tags') changes[key] = words(value)
+    else if (key === 'tags' || key === 'required_skills') changes[key] = words(value)
     else if (key === 'fields') {
       const ids = new Set([...Object.keys(before.fields ?? {}), ...Object.keys(value)])
       changes.fields = Object.fromEntries([...ids].filter((id) => (value[id] ?? '') !== (before.fields?.[id] ?? '')).map((id) => [id, value[id] ?? '']))
     }
-    else if (key === 'team_kind_id' || key === 'team_list_id') changes[key] = value === '' ? null : Number(value)
+    else if (key === 'team_kind_id' || key === 'team_list_id' || key === 'reviewer_id') changes[key] = value === '' ? null : Number(value)
     else if (key === 'estimate_hours') changes[key] = value === '' ? null : Number(value)
     else changes[key] = value === '' ? null : value
   }
@@ -144,6 +147,9 @@ export function draftChanges(before, after) {
   }
   return changes
 }
+
+/** Days off (approved leave or a company holiday) that lowered what someone can take on in the next 7 days. */
+export const awayText = (days) => (days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} off in the next 7` : '')
 
 /** Roles worth suggesting; anything can be typed. */
 export const ROLE_SUGGESTIONS = ['Frontend developer', 'Backend developer', 'Full-stack developer', 'UI/UX designer', 'Graphic designer', 'QA tester', 'Project manager', 'Content writer', 'Ads specialist', 'SEO specialist', 'GoHighLevel specialist', 'Reviewer']

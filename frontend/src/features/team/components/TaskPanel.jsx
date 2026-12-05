@@ -8,6 +8,7 @@ import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { StatusSelect } from './StatusSelect'
 import { PersonPicker } from './PersonPicker'
+import { AssignmentWarnings } from './AssignmentWarnings'
 import { TaskPlanningFields } from './DepartmentPlanning'
 import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
@@ -103,8 +104,10 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
     else onClose()
   })
 
-  // A member may only put themselves on or off a task; a lead chooses among all members of the space.
-  const choosable = space.permissions.assign_others ? space.members : space.members.filter((person) => person.id === userId)
+  // A lead chooses among all members of the department; others put on or off themselves and the people of teams they lead.
+  const assignable = space.assignable_ids ?? [userId]
+  const choosable = space.permissions.assign_others ? space.members : space.members.filter((person) => assignable.includes(person.id))
+  const leadsTeam = assignable.length > 1
   const others = task.assignees.filter((person) => !choosable.some((member) => member.id === person.id))
   const toggleAssignee = (id, on) => setDraft({ ...draft, assignee_ids: (on ? [...draft.assignee_ids, id] : draft.assignee_ids.filter((other) => other !== id)).sort((a, b) => a - b) })
 
@@ -134,7 +137,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         <fieldset className="team-fields" disabled={closed}>
           <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />
           <div className="team-form-grid3">
-            <StatusSelect label="Status" steps={stepsFor(setup?.statuses, task.list_id ?? task.list?.id)} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a department lead can change it.'} />
+            <StatusSelect label="Status" steps={stepsFor(setup?.statuses, task.list_id ?? task.list?.id)} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={closed ? undefined : !canStatus ? 'Only the people on this task, its creator or a department lead can change it.' : task.permissions.approve === false ? `${task.reviewer.name} or a department lead approves it as done.` : undefined} />
             <Select label="Priority" value={draft.priority} onChange={set('priority')}>
               {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
@@ -149,8 +152,8 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
             canRemove={(person) => choosable.some((member) => member.id === person.id)}
             onAdd={(person) => toggleAssignee(person.id, true)}
             onRemove={(person) => toggleAssignee(person.id, false)}
-            placeholder={space.permissions.assign_others ? 'Add a person' : 'Add yourself'}
-            emptyText={space.permissions.assign_others ? 'No one else in this department.' : 'You can only assign yourself.'}
+            placeholder={space.permissions.assign_others || leadsTeam ? 'Add a person' : 'Add yourself'}
+            emptyText={space.permissions.assign_others ? 'No one else in this department.' : leadsTeam ? 'No one else in your team.' : 'You can only assign yourself.'}
           >
             {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This department has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
           </PersonPicker>
@@ -175,8 +178,22 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
               ))}
             </div>
           )}
+          {task.permissions.set_reviewer ? (
+            <Select label="Reviewer" value={draft.reviewer_id} onChange={set('reviewer_id')} helperText={draft.reviewer_id ? 'Asked when the task moves to In review. Only they or a department lead can mark it done.' : 'Without one, the department leads review it.'}>
+              <option value="">No named reviewer</option>
+              {(task.reviewer_choices ?? []).filter((person) => !draft.assignee_ids.includes(person.id) || String(person.id) === draft.reviewer_id).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+            </Select>
+          ) : task.reviewer && <p className="team-meta">Reviewer: {task.reviewer.id === userId ? `${task.reviewer.name} (me)` : task.reviewer.name}</p>}
+          <Input label="Skills needed" maxLength={300} value={draft.required_skills} onChange={set('required_skills')} placeholder="For example Figma, Webflow" helperText="Separate with commas. You are told when someone on the task does not list one." />
+          {!closed && (
+            <AssignmentWarnings spaceId={space.id} taskId={task.id} skills={draft.required_skills} estimate={draft.estimate_hours}
+              assigneeIds={task.status === 'done' ? [] : draft.assignee_ids} />
+          )}
           <TaskPlanningFields spaceId={space.id} task={task} onChanged={onChanged} />
           <Textarea label="Description" rows={3} maxLength={10000} value={draft.description} onChange={set('description')} />
+          {task.permissions.edit_criteria
+            ? <Textarea label="Acceptance criteria" rows={2} maxLength={5000} placeholder="What has to be true for this to count as done" value={draft.acceptance_criteria} onChange={set('acceptance_criteria')} />
+            : task.acceptance_criteria && <div><b>Acceptance criteria</b><p className="team-criteria">{task.acceptance_criteria}</p></div>}
           <div className="team-actions">
             <Button type="button" variant="secondary" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>
             {!showDetails && <span className="team-meta">{detailsSummary}</span>}
@@ -242,7 +259,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
           <ul className="team-subtasks">
             {task.subtasks.map((sub) => (
               <li key={sub.id}>
-                <input type="checkbox" aria-label={`${sub.title} is done`} checked={sub.status === 'done'} disabled={closed || busy || !sub.permissions.change_status} onChange={(event) => finishSubtask(sub, event.target.checked)} />
+                <input type="checkbox" aria-label={`${sub.title} is done`} checked={sub.status === 'done'} disabled={closed || busy || !sub.permissions.change_status || (sub.status !== 'done' && sub.permissions.approve === false)} onChange={(event) => finishSubtask(sub, event.target.checked)} />
                 <button type="button" className="team-link" onClick={() => onOpen(sub.id)}>{sub.title}</button>
                 <span className="team-meta">{STATUSES.find(([key]) => key === sub.status)?.[1]}{sub.assignees.length > 0 && ` · ${sub.assignees.map((person) => person.name).join(', ')}`}</span>
               </li>

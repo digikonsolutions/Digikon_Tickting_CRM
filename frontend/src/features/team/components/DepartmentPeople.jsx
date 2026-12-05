@@ -4,6 +4,7 @@ import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, Badge, EmptyState, Skeleton } from '../../../components/ui'
+import { awayText } from '../teamTasks'
 
 const ROLE = { admin: ['Admin', 'violet'], lead: ['Department lead', 'info'], member: ['Member', 'slate'] }
 const DISCIPLINE = { ghl: 'GHL', web: 'Web', ads: 'Ads', software: 'Software', design: 'Design', qa: 'QA', other: 'Other' }
@@ -12,12 +13,13 @@ const ATTENDANCE = {
 }
 
 function Load({ person }) {
-  if (person.load == null) return <span className="team-meta">-</span>
+  if (person.load == null) return <span className="team-meta">{person.days_off > 0 ? 'Away' : '-'}</span>
   const tone = person.load > 100 ? 'danger' : person.load >= 60 ? 'success' : 'slate'
   return (
-    <span className="temp-load" title={`${person.estimated_hours} h planned of ${person.capacity_hours} h a week in this department`}>
+    <span className="temp-load" title={`${person.estimated_hours} h planned of ${person.capacity_hours} h in this department${person.days_off > 0 ? `, ${awayText(person.days_off)}` : ''}`}>
       <span className="temp-load-bar"><i className={`is-${tone}`} style={{ width: `${Math.min(100, person.load)}%` }} /></span>
       <Badge variant={tone}>{person.load}%</Badge>
+      {person.days_off > 0 && <small className="team-meta">{awayText(person.days_off)}</small>}
     </span>
   )
 }

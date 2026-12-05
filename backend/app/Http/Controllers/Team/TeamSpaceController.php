@@ -211,7 +211,7 @@ class TeamSpaceController extends Controller
 
         return response()->json([
             ...($paged ? ['tasks_total' => $total, 'next_cursor' => $more ? $tasks->last()->id : null] : []),
-            'space' => $this->presenter->space($space->load('members'), $standing),
+            'space' => [...$this->presenter->space($space->load('members'), $standing), 'assignable_ids' => $this->access->assignableIds($user, $space, $standing)],
             'lists' => $lists->map(fn (TeamList $list): array => $this->presenter->list($list))->all(),
             'tasks' => $tasks->map(fn (TeamTask $task): array => [
                 ...$this->presenter->task($user, $task, $standing),
@@ -255,13 +255,15 @@ class TeamSpaceController extends Controller
             ->whereIn('user_id', $ids)->where('team_space_id', '!=', $space->id)->whereNull('team_spaces.archived_at')->groupBy('user_id')->pluck(DB::raw('count(*)'), 'user_id');
         $attendance = $admin ? DB::table('attendance_records')->whereIn('user_id', $ids)->where('work_date', $today)->pluck('status', 'user_id') : collect();
 
+        $capacities = $leads ? app(\App\Services\Team\TeamCapacity::class)->for($ids) : [];
+
         return response()->json([
             'space' => ['id' => $space->id, 'name' => $space->name],
             'can_see_load' => $leads, 'can_see_attendance' => $admin, 'today' => $today,
-            'people' => $members->map(function (User $person) use ($open, $elsewhere, $attendance, $leads, $admin): array {
+            'people' => $members->map(function (User $person) use ($open, $elsewhere, $attendance, $leads, $admin, $capacities): array {
                 $row = $open[$person->id] ?? null;
                 $profile = $person->employeeProfile;
-                $capacity = (float) ($profile?->weekly_capacity_hours ?? 36);
+                $capacity = $capacities[$person->id]['capacity'] ?? 0.0;
                 $hours = round((float) ($row->hours ?? 0), 1);
 
                 return [
@@ -270,7 +272,7 @@ class TeamSpaceController extends Controller
                     'headline' => $profile?->headline, 'discipline' => $profile?->department,
                     'open_tasks' => (int) ($row->open_tasks ?? 0), 'overdue' => (int) ($row->overdue ?? 0), 'done_30' => (int) ($row->done_30 ?? 0),
                     'other_departments' => (int) ($elsewhere[$person->id] ?? 0),
-                    ...($leads ? ['estimated_hours' => $hours, 'capacity_hours' => $capacity, 'load' => $capacity > 0 ? (int) round($hours / $capacity * 100) : null] : []),
+                    ...($leads ? ['estimated_hours' => $hours, 'capacity_hours' => $capacity, 'days_off' => $capacities[$person->id]['days_off'], 'load' => $capacity > 0 ? (int) round($hours / $capacity * 100) : null] : []),
                     ...($admin ? ['attendance_today' => $attendance[$person->id] ?? null] : []),
                 ];
             })->values()->all(),
@@ -400,7 +402,16 @@ class TeamSpaceController extends Controller
         }
 
         $space->members()->sync($wanted);
+        $this->leaveTeams($space->id, array_values(array_diff($current, array_keys($wanted))));
         app(TeamTasks::class)->release($actor, $space->id, array_values(array_diff($current, array_keys($wanted))), $handTo);
+    }
+
+    /** Someone who left the department is in none of its teams, and leads none. @param list<int> $userIds */
+    private function leaveTeams(int $spaceId, array $userIds): void
+    {
+        $teams = DB::table('team_groups')->where('team_space_id', $spaceId);
+        DB::table('team_group_members')->whereIn('team_group_id', (clone $teams)->select('id'))->whereIn('user_id', $userIds)->delete();
+        $teams->whereIn('lead_id', $userIds)->update(['lead_id' => null]);
     }
 
     /** @return list<array{id: int, name: string}> */

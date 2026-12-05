@@ -8,7 +8,7 @@ import { formatDate } from '../../../lib/format'
 import { formatMinutes } from '../../time/timeEvents'
 import { PeriodPicker } from '../components/PeriodPicker'
 import { PersonAttendance, PersonProgress } from '../components/PersonRecords'
-import { isOverdue, personRecordsLink, statusLabel, taskLink, today } from '../teamTasks'
+import { awayText, isOverdue, personRecordsLink, statusLabel, taskLink, today } from '../teamTasks'
 import '../team.css'
 
 const ROLE = { admin: ['Admin', 'violet'], lead: ['Department lead', 'info'], member: ['Member', 'slate'] }
@@ -56,7 +56,8 @@ export function TeamPersonPage() {
   const unestimated = top.filter((task) => !task.estimate_hours).length
   // An estimate shared by several people is split between them, as everywhere else.
   const planned = Math.round(top.reduce((sum, task) => sum + Number(task.estimate_hours ?? 0) / Math.max(1, task.assignees?.length ?? 1), 0) * 10) / 10
-  const load = profile.capacity_hours > 0 ? Math.round((planned / profile.capacity_hours) * 100) : null
+  const week = profile.capacity_next_7_days ?? profile.capacity_hours
+  const load = week > 0 ? Math.round((planned / week) * 100) : null
   const loadTone = load > 100 ? 'danger' : load >= 60 ? 'success' : 'slate'
 
   return (
@@ -96,7 +97,7 @@ export function TeamPersonPage() {
           </div>
           <div className="tperson-split">
             <Card title="Workload" description={unestimated > 0 ? `${unestimated} open task${unestimated === 1 ? '' : 's'} without an estimate.` : 'Planned hours against a normal week.'}>
-              <p className="tperson-load"><strong>{planned} h</strong> planned of {profile.capacity_hours} h a week {load !== null && <Badge variant={loadTone}>{load}%</Badge>}</p>
+              <p className="tperson-load"><strong>{planned} h</strong> planned of {week} h {profile.days_off > 0 ? `(${awayText(profile.days_off)})` : 'a week'} {load !== null && <Badge variant={loadTone}>{load}%</Badge>}</p>
               <div className="temp-load-bar tperson-bar"><i className={`is-${loadTone}`} style={{ width: `${Math.min(100, load ?? 0)}%` }} /></div>
             </Card>
             <Card title="Details">

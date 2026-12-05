@@ -4,6 +4,7 @@ import { useAsync } from '../../../hooks/useAsync'
 import { Skeleton } from '../../../components/ui'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { TeamSummary } from '../components/TeamSummary'
+import { TeamScorecard } from '../components/TeamScorecard'
 import '../team.css'
 
 /** Analytics: the summary across every department the person can open. */
@@ -18,6 +19,7 @@ export function TeamAnalyticsPage() {
       {isLoading && <Skeleton />}
       <ApiErrorMessage error={error} />
       {data && <TeamSummary summary={data} departments={data.departments} />}
+      <TeamScorecard />
     </section>
   )
 }
