@@ -81,7 +81,7 @@ class OwnerDashboardExtras
     {
         $week = AgencyInsights::weekBounds();
         $byDay = DB::table('work_item_allocations as al')->join('work_items as w', 'w.id', '=', 'al.work_item_id')
-            ->where('w.agency_id', $agencyId)->where('w.status', '<>', 'cancelled')
+            ->where('w.agency_id', $agencyId)->where('w.status', '<>', 'cancelled')->where('al.is_lent', false)
             ->whereIn('w.assignment_id', array_column($employees, 'assignment_id'))
             ->whereDate('al.work_date', '>=', $week['week_start'])->whereDate('al.work_date', '<=', $week['week_end'])
             ->selectRaw('w.assignment_id, DATE(al.work_date) as d, SUM(al.hours) as hours')->groupBy('w.assignment_id')->groupByRaw('DATE(al.work_date)')->get()

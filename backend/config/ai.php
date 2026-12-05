@@ -122,6 +122,23 @@ return [
     ],
 
     /*
+    | The two prompt assistants: "Describe the new employee" for administrators (App\Services\Ai\EmployeeAssistant) and
+    | "Tell the assistant what to do" for department leads and administrators (App\Services\Ai\TeamAssistant). Off unless
+    | switched on, on top of AI_ENABLED, AI_DRIVER and AI_STAFF_ENABLED, because the typed instruction (and, in a
+    | department, its member names, list names and task titles) is then sent to the AI company. They only prepare; the
+    | person confirms. One press is one use of that person's staff limit.
+    */
+    'bot' => [
+        'enabled' => filter_var(env('AI_BOT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_prompt_chars' => 2000,
+        'max_output_tokens' => 2000,
+        'prompt_overhead_tokens' => 500,
+        // The most tasks of a department that are sent, and the most steps taken from one reply.
+        'tasks' => 60,
+        'max_steps' => 15,
+    ],
+
+    /*
     | The assistant's conversation (App\Services\Ai\Conversation): typed messages are answered by the model, which may
     | look up the person's own work and fill in forms for them to check. Off unless switched on, on top of the switches
     | above, because what is typed and what is looked up is then sent to the AI company. One typed message counts as one

@@ -87,7 +87,8 @@ class TimelineNotifier
         $parts[] = 'Hours: '.$this->hoursText($project, $forAgency);
         $parts[] = 'Dates: '.$project->start_date?->format('D j M Y').' to '.$project->due_date?->format('D j M Y');
         if ($withSchedule) {
-            $days = $project->allocations()->orderBy('work_date')->get()->map(fn ($a): string => CarbonImmutable::parse($a->work_date)->format('D j M').' '.rtrim(rtrim(number_format((float) $a->hours, 2, '.', ''), '0'), '.').' h')->implode(', ');
+            $days = $project->allocations()->orderBy('work_date')->get()->groupBy(fn ($a): string => CarbonImmutable::parse($a->work_date)->toDateString())
+                ->map(fn ($rows, string $date): string => CarbonImmutable::parse($date)->format('D j M').' '.rtrim(rtrim(number_format((float) $rows->sum(fn ($a): float => (float) $a->hours), 2, '.', ''), '0'), '.').' h')->implode(', ');
             $parts[] = ($forAgency ? 'Days' : 'Proposed days').": {$days}";
         }
 
@@ -135,12 +136,15 @@ class TimelineNotifier
             ]);
         }
         // Agency side: "sent for review" and nothing about who reviews it. The creator is told directly, the rest of the account is kept in the loop.
-        foreach ($this->unique($this->owners($project), [$project->client, $creator]) as $user) {
+        // A manager or other staff member who added it is not on the agency's side: no copy to them, and no name to the agency.
+        $theirs = $creator->role->isAgencyRole();
+        $by = $theirs || $project->agency === null ? $creator->name : AgencyBrandingPresenter::displayName($project->agency).' Support';
+        foreach ($this->unique($this->owners($project), [$project->client, $theirs ? $creator : null]) as $user) {
             $mine = $user->id === $creator->id;
             $this->send($user, [
                 'project_id' => $project->id,
                 'title' => 'Request sent for review: '.($ticketTitle ?? $project->title),
-                'body' => ($mine ? "Your request has been sent for review. ({$what})" : "A request has been sent for review by {$creator->name}: {$what}.")
+                'body' => ($mine ? "Your request has been sent for review. ({$what})" : "A request has been sent for review by {$by}: {$what}.")
                     .' Our team will plan the schedule and tell you as soon as it is confirmed. Any hours you entered are only an estimate.',
                 'url_path' => $this->frontendPath('agency', $project),
                 'action_text' => 'View project',

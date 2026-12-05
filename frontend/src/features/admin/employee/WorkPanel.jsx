@@ -24,7 +24,7 @@ export function WorkPanel({ work, employeeId }) {
                   {work.team_spaces.map((space) => (
                     <li key={space.id}>
                       <Link to={`/team/spaces/${space.id}`}>{space.name}</Link>
-                      {space.is_lead && <> <Badge variant="info">Team lead</Badge></>}
+                      {space.is_lead && <> <Badge variant="info">Department lead</Badge></>}
                       {space.archived && <> <Badge variant="slate">Archived</Badge></>}
                       {' '}<span className="emp-placeholder">{space.open_tasks} open {space.open_tasks === 1 ? 'task' : 'tasks'}</span>
                     </li>

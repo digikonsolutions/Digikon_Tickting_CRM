@@ -307,6 +307,27 @@ Route::middleware(['web', 'auth', 'role:admin,employee'])->prefix('staff/ads')->
 // Team tasks: the internal team's own work. Anyone else gets "not found"; membership is checked on every request.
 Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/', [TeamSpaceController::class, 'index']);
+    Route::get('/sidebar', [TeamSpaceController::class, 'sidebar']);
+    Route::get('/org', [TeamSpaceController::class, 'org']);
+    // The department lead's assistant: it only prepares steps, which the browser then sends to the endpoints here.
+    Route::get('/assistant', [\App\Http\Controllers\Team\TeamAssistantController::class, 'status']);
+    Route::post('/spaces/{space}/assistant', [\App\Http\Controllers\Team\TeamAssistantController::class, 'prepare'])->whereNumber('space')->middleware('throttle:work-order');
+    Route::get('/spaces/{space}/planning', [\App\Http\Controllers\Team\TeamPlanningController::class, 'index'])->whereNumber('space');
+    Route::post('/spaces/{space}/sprints', [\App\Http\Controllers\Team\TeamPlanningController::class, 'storeSprint'])->whereNumber('space');
+    Route::patch('/sprints/{sprint}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'updateSprint'])->whereNumber('sprint');
+    Route::post('/sprints/{sprint}/start', [\App\Http\Controllers\Team\TeamPlanningController::class, 'startSprint'])->whereNumber('sprint');
+    Route::post('/sprints/{sprint}/complete', [\App\Http\Controllers\Team\TeamPlanningController::class, 'completeSprint'])->whereNumber('sprint');
+    Route::delete('/sprints/{sprint}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'destroySprint'])->whereNumber('sprint');
+    Route::post('/spaces/{space}/goals', [\App\Http\Controllers\Team\TeamPlanningController::class, 'storeGoal'])->whereNumber('space');
+    Route::patch('/goals/{goal}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'updateGoal'])->whereNumber('goal');
+    Route::delete('/goals/{goal}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'destroyGoal'])->whereNumber('goal');
+    Route::patch('/tasks/{task}/planning', [\App\Http\Controllers\Team\TeamPlanningController::class, 'setPlanning'])->whereNumber('task');
+    Route::get('/inbox', [\App\Http\Controllers\Team\TeamInboxController::class, 'index']);
+    Route::post('/inbox/read-all', [\App\Http\Controllers\Team\TeamInboxController::class, 'readAll']);
+    Route::get('/analytics', [TeamSpaceController::class, 'analytics']);
+    Route::get('/spaces/{space}/summary', [TeamSpaceController::class, 'summary'])->whereNumber('space');
+    Route::get('/employees', [\App\Http\Controllers\Team\TeamEmployeeController::class, 'index']);
+    Route::get('/search', [\App\Http\Controllers\Team\TeamSearchController::class, 'index']);
     Route::get('/people', [TeamSpaceController::class, 'people']);
     Route::get('/dashboard', [TeamDashboardController::class, 'show']);
     Route::get('/hours/export', [TeamDashboardController::class, 'export']);
@@ -315,6 +336,8 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::post('/tasks/{task}/time', [TeamTaskController::class, 'logTime'])->whereNumber('task');
     Route::post('/spaces', [TeamSpaceController::class, 'store']);
     Route::get('/spaces/{space}', [TeamSpaceController::class, 'show'])->whereNumber('space');
+    Route::get('/spaces/{space}/people', [TeamSpaceController::class, 'roster'])->whereNumber('space');
+    Route::get('/spaces/{space}/lists', [TeamSpaceController::class, 'listsOf'])->whereNumber('space');
     Route::patch('/spaces/{space}', [TeamSpaceController::class, 'update'])->whereNumber('space');
     Route::get('/spaces/{space}/export', [TeamSpaceController::class, 'export'])->whereNumber('space');
     Route::post('/spaces/{space}/lists', [TeamSpaceController::class, 'storeList'])->whereNumber('space');
@@ -443,7 +466,27 @@ Route::middleware(['web', 'auth', 'role:admin'])->get('/admin/reports/{type}', [
 Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active'])->get('/agency/reports/{type}', [ReportController::class, 'agency'])
     ->whereIn('type', ['overview', 'employees', 'projects', 'tickets']);
 
+// Manager screen: the people of the agencies someone is account manager of. Everyone else gets "not found".
+Route::middleware(['web', 'auth', 'role:admin,employee', 'throttle:insights'])->prefix('manager')->group(function () {
+    Route::get('/day', [\App\Http\Controllers\ManagerController::class, 'day']);
+    Route::get('/week', [\App\Http\Controllers\ManagerController::class, 'week']);
+    Route::get('/salaries', [\App\Http\Controllers\ManagerController::class, 'salaries']);
+    // Tickets in the projects of the manager's own agencies.
+    Route::get('/projects', [\App\Http\Controllers\ManagerTicketController::class, 'projects']);
+    Route::post('/projects/{workItem}/tickets', [\App\Http\Controllers\ManagerTicketController::class, 'add'])->whereNumber('workItem')->middleware('throttle:work-order');
+    Route::patch('/projects/{workItem}/tickets/reorder', [\App\Http\Controllers\ManagerTicketController::class, 'order'])->whereNumber('workItem')->middleware('throttle:work-order');
+    // Lending a ticket's work to someone else in the manager's team, and taking it back.
+    Route::get('/tickets/{ticket}/helpers', [\App\Http\Controllers\ManagerTicketController::class, 'helpers'])->whereNumber('ticket');
+    Route::post('/tickets/{ticket}/approve', [\App\Http\Controllers\ManagerTicketController::class, 'approve'])->whereNumber('ticket')->middleware('throttle:work-order');
+    Route::post('/tickets/{ticket}/loan',[\App\Http\Controllers\ManagerTicketController::class, 'lend'])->whereNumber('ticket')->middleware('throttle:work-order');
+    Route::delete('/loans/{loan}', [\App\Http\Controllers\ManagerTicketController::class, 'takeBack'])->whereNumber('loan')->middleware('throttle:work-order');
+});
+
 Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
+    Route::get('/admin/managers/day', [\App\Http\Controllers\ManagerController::class, 'overview'])->middleware('throttle:insights');
+    Route::get('/admin/managers/week', [\App\Http\Controllers\ManagerController::class, 'figures'])->middleware('throttle:insights');
+    Route::get('/admin/managers/{manager}/day', [\App\Http\Controllers\ManagerController::class, 'managerDay'])->whereNumber('manager')->middleware('throttle:insights');
+    Route::get('/admin/managers/{manager}/week', [\App\Http\Controllers\ManagerController::class, 'managerWeek'])->whereNumber('manager')->middleware('throttle:insights');
     Route::get('/admin/users',[AdminUserController::class, 'adminUsers']);
     Route::patch('/admin/users/{adminUser}', [AdminUserController::class, 'updateAdminUser']);
     Route::delete('/admin/users/{adminUser}', [AdminUserController::class, 'deleteAdminUser']);
@@ -497,6 +540,9 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
 
     // Employee profiles (personal, employment, finance, documents). Admin only; sensitive reads are audited.
     Route::post('/admin/employees', [AdminEmployeeController::class, 'store'])->middleware('throttle:auth-admin-signup');
+    // "Describe the new employee": fills the form only; creating stays the request above.
+    Route::get('/admin/employee-assistant', [\App\Http\Controllers\AdminEmployeeAssistantController::class, 'status']);
+    Route::post('/admin/employee-assistant', [\App\Http\Controllers\AdminEmployeeAssistantController::class, 'prepare'])->middleware('throttle:work-order');
     Route::get('/admin/employees/{id}', [AdminEmployeeController::class, 'show'])->whereNumber('id');
     Route::patch('/admin/employees/{id}', [AdminEmployeeController::class, 'update'])->whereNumber('id');
     Route::post('/admin/employees/{id}/reveal-cnic', [AdminEmployeeController::class, 'revealCnic'])

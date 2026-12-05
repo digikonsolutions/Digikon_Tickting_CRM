@@ -102,7 +102,7 @@ class AdminStoreAgencyOwnerRequest extends FormRequest
             'agency.tax_number' => [...$optional, 'string', 'max:50'],
             'agency.billing_email' => [...$optional, 'email', 'max:254'],
             'agency.billing_contact_name' => [...$optional, 'string', 'max:120'],
-            'agency.account_manager_id' => [...$optional, 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->whereIn('role', [Role::Admin->value, Role::TeamLead->value])->where('is_active', true))],
+            'agency.account_manager_id' => [...$optional, 'integer', Rule::exists('users', 'id')->where(fn ($query) => \App\Services\Support\StaffCapability::accountManagerChoices($query))],
             'agency.internal_notes' => [...$optional, 'string', 'max:5000'],
 
             'contract' => ['sometimes', 'nullable', 'array'],

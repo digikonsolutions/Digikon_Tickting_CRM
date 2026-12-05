@@ -27,6 +27,7 @@ const api = {
   getTeamPeople: vi.fn(async () => ({ people: [{ id: 1, name: 'Lena Lead' }, { id: 2, name: 'Mo Member' }, { id: 4, name: 'Mia Mate' }] })),
   updateTeamSpace: vi.fn(async () => ({})),
   getTeamSpaces: vi.fn(async () => ({ spaces: [] })),
+  getTeamEmployees: vi.fn(async () => ({ employees: [], meta: { total: 0, page: 1, per_page: 50, last_page: 1 }, filters: { departments: [], disciplines: [] } })),
   getTeamTrash: vi.fn(async () => ({ tasks: [], keep_days: 30 })),
   restoreTeamTask: vi.fn(async () => ({})),
   moveTeamTask: vi.fn(async () => ({})),
@@ -57,6 +58,15 @@ const { TeamMyWorkPage } = await import('./pages/TeamMyWorkPage')
 const { TeamPeoplePage } = await import('./pages/TeamPeoplePage')
 const { TeamHoursPage } = await import('./pages/TeamHoursPage')
 const { TeamPersonPage } = await import('./pages/TeamPersonPage')
+const { TeamSearch } = await import('./components/TeamSearch')
+const { TeamOrgPage } = await import('./pages/TeamOrgPage')
+const { TeamInboxPage } = await import('./pages/TeamInboxPage')
+const { TeamWorkloadPage } = await import('./pages/TeamWorkloadPage')
+const { DepartmentSprints } = await import('./components/DepartmentPlanning')
+const { TeamSummary } = await import('./components/TeamSummary')
+const { ListStatusesModal } = await import('./components/ListStatusesModal')
+const { stepsFor } = await import('./teamTasks')
+const { ListModal } = await import('./components/ListModal')
 const { SpaceModal } = await import('./components/SpaceModal')
 const { MoveTask } = await import('./components/TaskPlanning')
 const { NewTaskModal } = await import('./components/NewTaskModal')
@@ -132,8 +142,14 @@ describe('a team space', () => {
 
   it('opens the task named in the address and lets a member assign only themselves', async () => {
     show('/team/spaces/3?task=10')
-    expect(await screen.findByRole('checkbox', { name: 'Mo Member (me)' })).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: 'Lena Lead' })).not.toBeInTheDocument()
+    const user = userEvent.setup()
+    const box = await screen.findByRole('combobox', { name: 'Assigned to: find a person' })
+    expect(box).toHaveAttribute('placeholder', 'Add yourself')
+    await user.click(box)
+    const offered = within(screen.getByRole('listbox', { name: 'Assigned to: matches' })).queryAllByRole('option').map((option) => option.textContent)
+    // Only the person themselves can be offered, whether or not they are already on the task.
+    expect(offered.every((name) => name === 'Mo Member (me)')).toBe(true)
+    expect(screen.queryByText('Lena Lead', { selector: 'button' })).not.toBeInTheDocument()
   })
 })
 
@@ -213,6 +229,7 @@ describe('the team dashboard', () => {
       summary: { open: 9, blocked: 1, overdue: 2, due_today: 3, timing_now: 1 },
       attention: { blocked: [task], overdue: [] },
       spaces_without_lead: [{ id: 4, name: 'Ads' }],
+      needs_you: { empty_spaces: [{ id: 4, name: 'Ads' }], unassigned_tasks: 2, overloaded: [{ id: 5, name: 'Eli Employee', hours: 50, capacity: 36 }] },
       my_tasks: { overdue: [], today: [], week: [], later: [], none: [] },
     }))
     render(<MemoryRouter><TeamDashboardPage /></MemoryRouter>)
@@ -221,7 +238,9 @@ describe('the team dashboard', () => {
     expect(summary).toHaveTextContent('9')
     expect(screen.getByRole('link', { name: 'Stuck task' })).toHaveAttribute('href', '/team/spaces/3?task=12')
     expect(screen.getByText('Blocked by: Waiting for the logo')).toBeInTheDocument()
-    expect(screen.getByText('Departments without a team lead')).toBeInTheDocument()
+    expect(screen.getByText('1 department has no department lead')).toBeInTheDocument()
+    expect(screen.getByText('2 open tasks have nobody assigned')).toBeInTheDocument()
+    expect(screen.getByText(/Eli Employee 50 h of 36 h/)).toBeInTheDocument()
   })
 
   it('lets a lead approve a task waiting for review, or send it back with a note', async () => {
@@ -289,23 +308,31 @@ describe('the team sections', () => {
     expect(within(nav).queryByRole('link', { name: 'People' })).not.toBeInTheDocument()
   })
 
-  it('shows a lead the workload per person on the People page and the hours by person on Hours', async () => {
+  it('shows a lead the hours by person on Hours', async () => {
     const lead = { sees_team: true, summary: { open: 1, blocked: 0, overdue: 0, due_today: 0, timing_now: 0 }, attention: { blocked: [], overdue: [] }, spaces_without_lead: [], workload: [{ user: { id: 4, name: 'Mia Mate' }, open_tasks: 3, estimated_hours: 5, unestimated: 1 }] }
     api.getTeamDashboard.mockResolvedValue(dashboard({ ...lead, hours: { key: 'week', from: '2026-11-30', to: '2026-12-06', total_minutes: 120, people: [{ user: { id: 4, name: 'Mia Mate' }, minutes: 120 }], lists: [] } }))
-    const view = render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)
-    expect(await screen.findByRole('link', { name: 'Mia Mate' })).toHaveAttribute('href', '/team/people/4')
-    expect(screen.getByText('5 h (1 without an estimate)')).toBeInTheDocument()
-    view.unmount()
     render(<MemoryRouter><TeamHoursPage /></MemoryRouter>)
     expect(await screen.findByText('By person')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Mia Mate' })).toBeInTheDocument()
     api.getTeamDashboard.mockImplementation(async () => dashboard())
   })
 
-  it('tells a member the People page is for team leads', async () => {
-    api.getTeamDashboard.mockImplementation(async () => dashboard())
+  it('lists employees with role, departments and load, and tells a member the page is for leads', async () => {
+    api.getTeamEmployees.mockResolvedValueOnce({
+      employees: [{ id: 4, name: 'Mia Mate', email: 'mia@x.test', role: 'lead', code: null, headline: 'Designer', discipline: 'design', reports_to: 'Ada Admin', departments: [{ id: 3, name: 'Web', lead: true }], department_count: 4, open_tasks: 3, estimated_hours: 40, capacity_hours: 36, load: 111 }],
+      meta: { total: 1, page: 1, per_page: 50, last_page: 1 }, filters: { departments: [{ id: 3, name: 'Web' }], disciplines: ['design'] },
+    })
+    const view = render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: /Mia Mate/ })).toHaveAttribute('href', '/team/people/4')
+    expect(within(screen.getByRole('table')).getByText('Lead')).toBeInTheDocument()
+    expect(screen.getByText('111%')).toBeInTheDocument()
+    expect(screen.getByText('+3')).toBeInTheDocument()
+    await userEvent.setup().selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'open')
+    await waitFor(() => expect(api.getTeamEmployees).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'open' })))
+    view.unmount()
+    api.getTeamEmployees.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }))
     render(<MemoryRouter><TeamPeoplePage /></MemoryRouter>)
-    expect(await screen.findByText('Only for team leads')).toBeInTheDocument()
+    expect(await screen.findByText('Only for department leads')).toBeInTheDocument()
   })
 })
 
@@ -336,7 +363,7 @@ describe('a person’s page', () => {
 
   it('offers snapshots and activity to the admin only', async () => {
     const lead = open()
-    expect(await screen.findByText('Open tasks')).toBeInTheDocument()
+    expect(await screen.findByText('Next tasks')).toBeInTheDocument()
     expect(screen.queryByText('Snapshots and activity')).not.toBeInTheDocument()
     lead.unmount()
 
@@ -344,6 +371,22 @@ describe('a person’s page', () => {
     open()
     expect(await screen.findByRole('link', { name: 'Open their team task records for this period' })).toHaveAttribute('href', '/admin/history?team_person=4&from=2026-11-30&to=2026-12-06')
     signedIn.user = me
+  })
+
+  it('shows who the person is and their departments, with the tasks on their own tab', async () => {
+    const user = userEvent.setup()
+    api.getTeamPerson.mockResolvedValueOnce({
+      person: { id: 4, name: 'Mia Mate' }, period: { key: 'week', from: '2026-11-30', to: '2026-12-06' }, tasks: [], entries: [], total_minutes: 0,
+      profile: { email: 'mia@x.test', role: 'lead', code: 'E-4', headline: 'Designer', discipline: 'design', capacity_hours: 36, timezone: 'Asia/Karachi', availability: 'available', reports_to: { id: 1, name: 'Ada Admin' }, departments: [{ id: 3, name: 'Web', lead: true }, { id: 5, name: 'Ads', lead: false }] },
+    })
+    open()
+    expect((await screen.findAllByText('Department lead')).length).toBeGreaterThan(0)
+    expect(screen.getByText('Designer')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ada Admin' })).toHaveAttribute('href', '/team/people/1')
+    await user.click(screen.getByRole('button', { name: 'Departments' }))
+    expect(screen.getByRole('link', { name: /Web/ })).toHaveAttribute('href', '/team/spaces/3')
+    await user.click(screen.getByRole('button', { name: 'Tasks' }))
+    expect(screen.getByText('No open tasks')).toBeInTheDocument()
   })
 })
 
@@ -411,7 +454,7 @@ describe('a space\'s own setup', () => {
     const before = toDraft(row({ status: 'todo', fields: {} }))
     expect(draftChanges(before, { ...before, status: 'in_review:4', fields: { 2: 'Shopify' } })).toEqual({ team_status_id: 4, fields: { 2: 'Shopify' } })
     expect([weekStart('2027-03-07'), addDays('2027-02-28', 1)]).toEqual(['2027-03-01', '2027-03-01'])
-    expect(ruleText({ trigger: 'done', action: 'tell_leads' }, [])).toBe('When a task is done, tell the team leads')
+    expect(ruleText({ trigger: 'done', action: 'tell_leads' }, [])).toBe('When a task is done, tell the department leads')
   })
 
   it('moves a task to a step and edits the space\'s fields', async () => {
@@ -435,6 +478,278 @@ describe('a space\'s own setup', () => {
   })
 })
 
+describe('an employee’s progress and attendance', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const person = (extra = {}) => ({
+    person: { id: 4, name: 'Mia Mate' }, period: { key: 'week', from: '2026-11-30', to: '2026-12-06' }, tasks: [], entries: [], total_minutes: 0,
+    profile: { email: 'mia@x.test', role: 'member', discipline: 'design', capacity_hours: 36, departments: [] },
+    progress: { weeks: Array.from({ length: 8 }, (_, index) => ({ week_start: `2026-10-${String(12 + index).padStart(2, '0')}`, done: index })), done_total: 28, with_due_date: 4, on_time: 3, on_time_rate: 75, recent: [{ id: 9, title: 'Shipped the footer', space_id: 3, space: 'Web', completed_at: '2026-12-01', due_date: '2026-12-02', on_time: true }] },
+    ...extra,
+  })
+  const open = () => render(<MemoryRouter initialEntries={['/team/people/4']}><Routes><Route path="/team/people/:id" element={<TeamPersonPage />} /></Routes></MemoryRouter>)
+
+  it('shows finished work and the on-time rate to a lead, but no attendance or record tabs', async () => {
+    const user = userEvent.setup()
+    api.getTeamPerson.mockResolvedValueOnce(person())
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Progress' }))
+    expect(screen.getByText('75%')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Shipped the footer' })).toHaveAttribute('href', '/team/spaces/3?task=9')
+    expect(screen.queryByRole('button', { name: 'Attendance' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Record' })).not.toBeInTheDocument()
+  })
+
+  it('gives the administrator the month of attendance and a link to the employee record', async () => {
+    const user = userEvent.setup()
+    signedIn.user = { id: 1, name: 'Admin', role: 'admin' }
+    api.getTeamPerson.mockResolvedValueOnce(person())
+    const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+    api.getAdminAttendanceMonth = vi.fn(async () => ({
+      month, employee: { id: 4, name: 'Mia Mate' },
+      summary: { present: 12, scheduled_days: 14, late: 2, absent: 1, on_leave: 1, normal_minutes: 5400, target_minutes: 6048 },
+      days: [{ date: `${month}-02`, status: 'late', is_future: false, tracked_minutes: 120, record: { check_in_at: '2026-12-02T09:20:00Z', check_out_at: '2026-12-02T17:00:00Z', worked_minutes: 440 } }],
+    }))
+    open()
+    await user.click(await screen.findByRole('button', { name: 'Attendance' }))
+    expect(await screen.findByText('Late', { selector: '.ui-badge' })).toBeInTheDocument()
+    expect(api.getAdminAttendanceMonth).toHaveBeenCalledWith(4, month)
+    await user.click(screen.getByRole('button', { name: 'Record' }))
+    expect(screen.getByRole('link', { name: 'Open the full employee record' })).toHaveAttribute('href', '/admin/employees/4')
+    signedIn.user = me
+  })
+})
+
+describe('a department’s people', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows each member with their role, work and, for an administrator, today’s attendance', async () => {
+    api.getTeamRoster = vi.fn(async () => ({
+      space: { id: 3, name: 'Web' }, can_see_load: true, can_see_attendance: true, today: '2026-12-04',
+      people: [
+        { id: 1, name: 'Lena Lead', email: 'l@x.test', role: 'lead', headline: 'Head of web', discipline: 'web', open_tasks: 4, overdue: 1, done_30: 9, other_departments: 2, estimated_hours: 40, capacity_hours: 36, load: 111, attendance_today: 'present' },
+        { id: 2, name: 'Mo Member', email: 'm@x.test', role: 'member', headline: null, discipline: 'design', open_tasks: 0, overdue: 0, done_30: 3, other_departments: 0, estimated_hours: 0, capacity_hours: 36, load: 0, attendance_today: null },
+      ],
+    }))
+    const user = userEvent.setup()
+    show('/team/spaces/3?view=people')
+    expect(await screen.findByText('2 people, 1 department lead, 4 open tasks between them.')).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('Department lead')).toBeInTheDocument()
+    expect(within(table).getByText('+2 more departments', { exact: false })).toBeInTheDocument()
+    expect(within(table).getByText('111%')).toBeInTheDocument()
+    expect(within(table).getByText('At work')).toBeInTheDocument()
+    expect(within(table).getByText('Not in yet')).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: /Lena Lead/ })).toHaveAttribute('href', '/team/people/1')
+    await user.click(screen.getByRole('button', { name: 'List' }))
+    expect(await screen.findByRole('group', { name: 'Quick filters' })).toBeInTheDocument()
+  })
+})
+
+describe('a big department', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('opens with the newest tasks and loads the rest on request', async () => {
+    const user = userEvent.setup()
+    api.getTeamSpace.mockResolvedValueOnce({ ...payload(), tasks: [row({ id: 30, title: 'Newest one' })], tasks_total: 2, next_cursor: 30 })
+    api.getTeamSpace.mockResolvedValueOnce({ ...payload(), tasks: [row({ id: 20, title: 'Older one' })], tasks_total: 2, next_cursor: null })
+    show()
+    expect(await screen.findByText('Newest one')).toBeInTheDocument()
+    expect(screen.getByText(/Showing the newest 1 of 2 tasks/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText('Older one')).toBeInTheDocument()
+    expect(api.getTeamSpace).toHaveBeenLastCalledWith('3', { limit: 200, cursor: 30 })
+    expect(screen.queryByText(/Showing the newest/)).not.toBeInTheDocument()
+    expect(screen.getByText('Newest one')).toBeInTheDocument()
+  })
+})
+
+describe('grouping the list', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('regroups the tasks by who holds them', async () => {
+    const user = userEvent.setup()
+    show()
+    await screen.findByText('Fix the checkout page')
+    expect(screen.getByRole('button', { name: /^To do,/ })).toBeInTheDocument()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'assignee')
+    expect(screen.queryByRole('button', { name: /^To do,/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Unassigned,|^Mo Member,|^Lena Lead,/ })).toBeInTheDocument()
+  })
+})
+
+describe('creating a list', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('asks for purpose, owner and target date as well as a name', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(async () => {})
+    render(<ListModal members={[{ id: 2, name: 'Mo Member', is_active: true }]} onSubmit={onSubmit} onClose={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Create list' })).toBeDisabled()
+    await user.type(screen.getByLabelText(/List name/), 'Meta Ads')
+    await user.type(screen.getByLabelText('What is this list for?'), 'Spring sale campaigns')
+    await user.selectOptions(screen.getByLabelText('Owner'), '2')
+    await user.click(screen.getByRole('radio', { name: '#6b46c1' }))
+    await user.click(screen.getByRole('button', { name: 'Create list' }))
+    expect(onSubmit).toHaveBeenCalledWith({ name: 'Meta Ads', description: 'Spring sale campaigns', color: '#6b46c1', owner_id: 2, due_date: null })
+  })
+
+  it('shows the lists as tabs with what the chosen one is for', async () => {
+    api.getTeamSpace.mockResolvedValueOnce({ ...payload(), lists: [{ id: 5, name: 'Company website', archived: false, description: 'Rebuild the marketing site', color: '#2b6cb0', owner_id: 1, due_date: '2026-12-31' }] })
+    show()
+    await screen.findByText('Fix the checkout page')
+    expect(screen.getByRole('button', { name: /^Company website/ })).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Company website/ }))
+    expect(await screen.findByText('Rebuild the marketing site')).toBeInTheDocument()
+  })
+})
+
+describe('a list\'s own statuses', () => {
+  it('offers a list-only step to that list\'s tasks and not to others', () => {
+    const steps = [{ id: 1, name: 'Client approval', base: 'in_review', team_list_id: null }, { id: 2, name: 'Creative review', base: 'in_review', team_list_id: 5 }]
+    expect(stepsFor(steps, 5).map((step) => step.name)).toEqual(['Client approval', 'Creative review'])
+    expect(stepsFor(steps, 6).map((step) => step.name)).toEqual(['Client approval'])
+  })
+
+  it('adds a status to the chosen list', async () => {
+    const user = userEvent.setup()
+    api.addTeamStatus = vi.fn(async () => ({}))
+    render(<ListStatusesModal list={{ id: 5, name: 'Company website' }} spaceId={3} steps={[]} onChanged={() => {}} onClose={() => {}} />)
+    await user.type(screen.getByLabelText(/New status/), 'Creative review')
+    await user.selectOptions(screen.getByLabelText('Counts as'), 'in_review')
+    await user.click(screen.getByRole('button', { name: 'Add status' }))
+    expect(api.addTeamStatus).toHaveBeenCalledWith(3, { name: 'Creative review', base: 'in_review', team_list_id: 5 })
+  })
+})
+
+describe('the summary', () => {
+  it('shows the week, the status ring and the latest activity', () => {
+    const summary = {
+      week: { completed: 2, updated: 5, created: 3, due_soon: 1 }, total: 4, overdue: 1,
+      statuses: [{ key: 'todo', count: 3 }, { key: 'in_progress', count: 1 }, { key: 'in_review', count: 0 }, { key: 'blocked', count: 0 }, { key: 'done', count: 0 }],
+      priorities: [{ key: 'urgent', count: 1 }, { key: 'high', count: 0 }, { key: 'normal', count: 3 }, { key: 'low', count: 0 }],
+      kinds: [{ name: 'Ads', count: 4 }], load: [{ id: 2, name: 'Mo Member', open: 4 }],
+      activity: [{ id: 1, actor: 'Lena Lead', what: 'created', task: 'Fix checkout', task_id: 9, space_id: 3, at: new Date().toISOString() }],
+    }
+    render(<MemoryRouter><TeamSummary summary={summary} /></MemoryRouter>)
+    expect(screen.getByRole('img', { name: '4 tasks' })).toBeInTheDocument()
+    expect(screen.getByText('Fix checkout')).toHaveAttribute('href', '/team/spaces/3?task=9')
+    expect(screen.getByText('Mo Member')).toBeInTheDocument()
+    expect(screen.getByLabelText('The last 7 days')).toHaveTextContent('Completed')
+  })
+})
+
+describe('the org chart', () => {
+  it('shows departments with their lead first and folds long member lists', async () => {
+    const user = userEvent.setup()
+    const people = Array.from({ length: 9 }, (_, index) => ({ id: 10 + index, name: `Member ${index + 1}`, is_lead: false, headline: 'Designer' }))
+    api.getTeamOrg = vi.fn(async () => ({ administrators: [{ id: 1, name: 'Ada Admin' }], departments: [{ id: 3, name: 'Marketing', people: [{ id: 2, name: 'Ali Lead', is_lead: true, headline: null }, ...people] }] }))
+    render(<MemoryRouter><TeamOrgPage /></MemoryRouter>)
+    const branch = await screen.findByRole('article', { name: 'Marketing' })
+    expect(within(branch).getByText('Department lead')).toBeInTheDocument()
+    expect(screen.getByText(/Administrators: Ada Admin/)).toBeInTheDocument()
+    expect(within(branch).queryByText('Member 9')).not.toBeInTheDocument()
+    await user.click(within(branch).getByRole('button', { name: 'Show all 9' }))
+    expect(within(branch).getByText('Member 9')).toBeInTheDocument()
+  })
+
+  it('shows the running sprint with its progress and lets a lead finish it, moving what is left on', async () => {
+    const user = userEvent.setup()
+    const task = (id, title, status, sprint) => row({ id, title, status, sprint_id: sprint, assignees: [] })
+    api.getTeamPlanning = vi.fn(async () => ({
+      can_plan: true,
+      goals: [],
+      sprints: [
+        { id: 1, name: 'Sprint 1', goal: 'Ship the form', status: 'active', start_date: '2026-12-01', end_date: '2026-12-14', total: 2, done: 1, hours: 4 },
+        { id: 2, name: 'Sprint 2', goal: null, status: 'planned', start_date: '2026-12-15', end_date: '2026-12-28', total: 0, done: 0, hours: 0 },
+      ],
+    }))
+    api.completeTeamSprint = vi.fn(async () => ({}))
+    const space = { id: 3, name: 'Web', members: [] }
+    render(<MemoryRouter><DepartmentSprints space={space} tasks={[task(1, 'Done one', 'done', 1), task(2, 'Left over', 'todo', 1), task(3, 'In backlog', 'todo', null)]} onOpen={() => {}} onChanged={() => {}} /></MemoryRouter>)
+    const running = await screen.findByRole('article', { name: 'Running sprint Sprint 1' })
+    expect(within(running).getByText('1 of 2 done · 50%')).toBeInTheDocument()
+    expect(within(running).getByText('Ship the form')).toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: 'Backlog' })).getByText('In backlog')).toBeInTheDocument()
+    await user.click(within(running).getByRole('button', { name: 'Finish sprint' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Finish sprint' }))
+    expect(api.completeTeamSprint).toHaveBeenCalledWith(1, 2)
+  })
+
+  it('ranks people by how full their week is, over-planned first', async () => {
+    api.getTeamDashboard.mockResolvedValueOnce(dashboard({
+      sees_team: true,
+      workload: [
+        { user: { id: 2, name: 'Calm Person' }, open_tasks: 1, estimated_hours: 9, unestimated: 0, capacity_hours: 36 },
+        { user: { id: 3, name: 'Busy Person' }, open_tasks: 6, estimated_hours: 50, unestimated: 2, capacity_hours: 36 },
+      ],
+    }))
+    render(<MemoryRouter><TeamWorkloadPage /></MemoryRouter>)
+    const bars = await screen.findAllByRole('progressbar')
+    expect(bars[0]).toHaveAttribute('aria-label', 'Busy Person load')
+    expect(bars[0]).toHaveAttribute('aria-valuenow', '139')
+    expect(screen.getByText(/2 without an estimate/)).toBeInTheDocument()
+  })
+
+  it('sends the role chosen on a new task with the assignee', async () => {
+    const user = userEvent.setup()
+    api.createTeamTask.mockResolvedValue({ task: { id: 99 } })
+    const here = [{ id: 5, name: 'Website' }]
+    const crew = [{ id: 1, name: 'Lena Lead' }, { id: 2, name: 'Mo Member' }]
+    render(<NewTaskModal lists={here} defaultListId={5} people={crew} userId={1} canAssignOthers kinds={[]} onClose={() => {}} onCreated={() => {}} />)
+    await user.type(screen.getByLabelText(/Title/), 'Build the form')
+    await user.selectOptions(screen.getByLabelText('Assign to'), '2')
+    await user.type(screen.getByLabelText('Their role on this task'), 'Frontend developer')
+    await user.click(screen.getByRole('button', { name: 'Create task' }))
+    expect(api.createTeamTask).toHaveBeenLastCalledWith(5, expect.objectContaining({ assignee_ids: [2], assignee_roles: { 2: 'Frontend developer' } }))
+  })
+
+  it('sends only the roles that changed on a task', () => {
+    const before = { status: 'todo', assignee_ids: [2, 3], assignee_roles: { 2: 'Designer', 3: '' } }
+    expect(draftChanges(before, { ...before, assignee_roles: { 2: 'Designer', 3: 'QA tester' } }).assignee_roles).toEqual({ 3: 'QA tester' })
+    expect(draftChanges(before, { ...before, assignee_roles: { 2: 'Designer', 3: '' } }).assignee_roles).toBeUndefined()
+  })
+
+  it('lists inbox items, marks one read when opened and can mark everything read', async () => {
+    const user = userEvent.setup()
+    const items = [
+      { id: 'a1', kind: 'mention', title: 'Ali mentioned you', body: 'Please check the copy', actor: 'Ali', url: '/team/spaces/3', read: false, at: new Date().toISOString() },
+      { id: 'b2', kind: 'assigned', title: 'You were assigned a task', body: 'Design homepage', actor: 'Admin', url: '/team/spaces/3', read: true, at: new Date().toISOString() },
+    ]
+    api.getTeamInbox = vi.fn(async () => ({ items, unread: 1 }))
+    api.markNotificationRead = vi.fn(async () => ({}))
+    api.readAllTeamInbox = vi.fn(async () => ({ unread: 0 }))
+    render(<MemoryRouter><TeamInboxPage /></MemoryRouter>)
+    expect(await screen.findByText('Ali mentioned you')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Ali mentioned you/ }))
+    expect(api.markNotificationRead).toHaveBeenCalledWith('a1')
+    await user.click(screen.getByRole('button', { name: 'Mentions' }))
+    expect(api.getTeamInbox).toHaveBeenCalledWith('mentions')
+    await user.click(screen.getByRole('button', { name: /Mark all as read/ }))
+    expect(api.readAllTeamInbox).toHaveBeenCalled()
+  })
+})
+
+describe('the search box', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('finds departments, people and tasks once two letters are typed', async () => {
+    const user = userEvent.setup()
+    api.searchTeam = vi.fn(async () => ({
+      departments: [{ id: 3, name: 'Web' }],
+      people: [{ id: 4, name: 'Mia Mate', email: 'mia@example.test' }],
+      tasks: [{ id: 9, title: 'Fix checkout', space_id: 3, space: 'Web', status: 'todo' }],
+    }))
+    render(<MemoryRouter><TeamSearch open onClose={() => {}} /></MemoryRouter>)
+    expect(screen.getByText('Type at least two letters.')).toBeInTheDocument()
+    await user.type(screen.getByRole('searchbox'), 'we')
+    expect(await screen.findByText('Fix checkout')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Web' })).toHaveAttribute('href', '/team/spaces/3')
+    expect(screen.getByRole('link', { name: /Mia Mate/ })).toHaveAttribute('href', '/team/people/4')
+    expect(api.searchTeam).toHaveBeenCalledWith('we')
+  })
+})
+
 describe('taking someone out of a space', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -443,9 +758,9 @@ describe('taking someone out of a space', () => {
     const space = { ...payload().space, members: [{ id: 1, name: 'Lena Lead', is_lead: true }, { id: 2, name: 'Mo Member', is_lead: false }] }
     render(<SpaceModal space={space} onClose={() => {}} onSaved={() => {}} />)
 
-    await screen.findByLabelText('Mo Member')
+    await screen.findByLabelText('Mo Member is department lead')
     expect(screen.queryByLabelText(/Give the open tasks/)).not.toBeInTheDocument()
-    await user.click(screen.getByLabelText('Mo Member'))
+    await user.click(screen.getByRole('button', { name: 'Remove Mo Member' }))
     await user.selectOptions(screen.getByLabelText(/Give the open tasks of Mo Member to/), '1')
     await user.click(screen.getByRole('button', { name: 'Save department' }))
 
@@ -526,22 +841,26 @@ describe('the space dialog', () => {
 
   it('counts members and leads, warns when nobody leads, and finds a person', async () => {
     const user = userEvent.setup()
-    api.getTeamPeople.mockResolvedValue({ people: ['Ann', 'Ben', 'Cy', 'Di', 'Ed', 'Flo', 'Gus'].map((name, index) => ({ id: index + 10, name })) })
+    const everyone = ['Ann', 'Ben', 'Cy', 'Di', 'Ed', 'Flo', 'Gus'].map((name, index) => ({ id: index + 10, name }))
+    // The server does the searching: only the matches come back.
+    api.getTeamPeople.mockImplementation(async ({ q } = {}) => ({ people: everyone.filter((person) => person.name.toLowerCase().includes((q ?? '').toLowerCase())) }))
     render(<SpaceModal onClose={() => {}} onSaved={() => {}} />)
 
-    await screen.findByLabelText('Ann')
-    expect(screen.getByText(/0 members, 0 team leads/)).toBeInTheDocument()
+    expect(screen.getByText(/0 members, 0 department leads/)).toBeInTheDocument()
     expect(screen.queryByText(/Nobody leads this department yet/)).not.toBeInTheDocument()
-    await user.click(screen.getByLabelText('Ann'))
-    expect(screen.getByText(/1 member, 0 team leads/)).toBeInTheDocument()
+    const box = screen.getByRole('combobox', { name: 'Add people: find a person' })
+    await user.type(box, 'an')
+    await user.click(await screen.findByRole('button', { name: 'Ann' }))
+    expect(screen.getByText(/1 member, 0 department leads/)).toBeInTheDocument()
     expect(screen.getByText(/Nobody leads this department yet/)).toBeInTheDocument()
-    await user.click(screen.getByLabelText('Ann is team lead'))
+    await user.click(screen.getByLabelText('Ann is department lead'))
     expect(screen.queryByText(/Nobody leads this department yet/)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Find a person'), 'gu')
-    expect(screen.getByLabelText('Gus')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Ben')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Ann'), 'a chosen person stays visible while searching').toBeInTheDocument()
+    await user.type(box, 'gu')
+    expect(await screen.findByRole('button', { name: 'Gus' })).toBeInTheDocument()
+    expect(api.getTeamPeople).toHaveBeenLastCalledWith({ q: 'gu', limit: 20 })
+    expect(screen.queryByRole('button', { name: 'Ben' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Ann is department lead'), 'a chosen person stays listed while searching').toBeInTheDocument()
   })
 })
 

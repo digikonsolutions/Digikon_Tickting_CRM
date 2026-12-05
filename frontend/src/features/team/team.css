@@ -97,7 +97,7 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .team-timeline h3 { margin: 0; margin-right: auto; font-size: var(--text-md); }
 .team-timeline ul { margin: 0; padding: 0; list-style: none; }
 .team-weeks, .team-bar-row { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: .75rem; }
-.team-weeks > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); color: var(--color-muted); font-size: var(--text-sm); }
+.team-weeks > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); color: var(--color-muted); font-size: var(--text-sm); }
 .team-bar-row { align-items: center; padding: .5rem 0; border-top: 1px solid var(--color-border-soft); }
 .team-bar-row > div:first-child { display: flex; flex-direction: column; align-items: flex-start; overflow-wrap: anywhere; }
 .team-bar-row .team-link { text-align: left; }
@@ -214,3 +214,37 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .team-panel-foot { padding-top: .75rem; border-top: 1px solid var(--color-border-soft); }
 .team-panel .ui-tabs { margin-top: .25rem; }
 .team-subtasks li { padding: .45rem 0; }
+/* The list view: one header, then rows on a grid, so every status block lines up. */
+.team-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
+.team-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; padding: .6rem .75rem; }
+.team-toolbar > .ui-field { flex: 1 1 9rem; max-width: 14rem; }
+.team-toolbar .team-more { margin-left: auto; }
+.team-tasklist { overflow: hidden; border: 1px solid var(--color-border); border-radius: .9rem; background: var(--color-card); }
+.team-tasklist-head, .team-taskrow { display: grid; align-items: center; gap: .75rem; padding: 0 1rem; }
+.team-tasklist-head { padding-top: .6rem; padding-bottom: .6rem; background: var(--color-page); border-bottom: 1px solid var(--color-border-soft); color: var(--color-muted); font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.team-status-group h3 { margin: 0; padding: .55rem 1rem; background: var(--color-card); border-bottom: 1px solid var(--color-border-soft); }
+.team-status-group + .team-status-group h3 { border-top: 1px solid var(--color-border-soft); }
+.team-taskrow { padding-top: .6rem; padding-bottom: .6rem; border-bottom: 1px solid var(--color-border-soft); }
+.team-taskrow:last-child { border-bottom: 0; }
+.team-taskrow:hover { background: var(--brand-soft, rgba(0,0,0,.02)); }
+.team-taskcell { min-width: 0; font-size: var(--text-sm); }
+.team-taskcell .team-title { font-size: var(--text-base); }
+.team-taskcell .ui-select, .team-taskcell select { min-height: 2rem; padding-top: .2rem; padding-bottom: .2rem; font-size: var(--text-sm); }
+.team-assigned { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
+.team-assigned > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-groups { gap: 0; }
+@media (max-width: 860px) {
+  .team-tasklist-head { display: none; }
+  .team-taskrow { grid-template-columns: minmax(0, 1fr) !important; gap: .35rem; padding: .8rem 1rem; }
+  .team-taskcell + .team-taskcell::before { content: attr(data-label); display: inline-block; min-width: 6.5rem; color: var(--color-muted); font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+}
+/* Department cards: the same shape whether or not there are members yet, with the actions pinned to the bottom. */
+.team-spaces { align-items: stretch; }
+.team-spaces .ui-card { display: flex; flex-direction: column; }
+.team-spaces .ui-card-body { flex: 1; gap: .75rem; }
+.team-space-stats { gap: .5rem; }
+.team-space-stats > div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .45rem .7rem; }
+.team-space-stats dd { font-size: 1.1rem; }
+.team-space-people { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 1.9rem; }
+.team-space-actions { margin-top: auto; padding-top: .75rem; border-top: 1px solid var(--color-border-soft); }
+.team-space-actions .team-actions, .team-space-actions { justify-content: flex-start; }

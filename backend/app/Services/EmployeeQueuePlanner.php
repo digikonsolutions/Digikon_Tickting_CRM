@@ -265,7 +265,7 @@ class EmployeeQueuePlanner
     private function persistedAllocations(Collection $items): array
     {
         $rows = [];
-        foreach (WorkItemAllocation::query()->whereIn('work_item_id', $items->pluck('id'))->get() as $row) {
+        foreach (WorkItemAllocation::query()->whereIn('work_item_id', $items->pluck('id'))->where('is_lent', false)->get() as $row) {
             $rows[$row->work_item_id][$row->work_date->toDateString()] = (int) round((float) $row->hours * 100);
         }
 
@@ -332,6 +332,27 @@ class EmployeeQueuePlanner
             }
         }
 
+        // Company holidays and approved leave of the one person whose queue this is.
+        $employeeId = (int) ($items->first()?->employee_id ?? 0);
+
+        // Hours this person was lent to other projects stay where they are and take up their days.
+        $lent = DB::table('work_item_allocations as a')->join('work_items as w', 'w.id', '=', 'a.work_item_id')
+            ->where('a.employee_id', $employeeId)->where('a.is_lent', true)->whereIn('w.status', self::OPEN)->get(['a.work_date', 'a.hours']);
+        // A loan nobody has started gives way to their own queue; the manager is then told it has to move.
+        $yielding = \App\Models\TicketLoan::yieldingUnits($employeeId, '0000-00-00', '9999-12-31');
+        foreach ($lent as $row) {
+            $date = substr((string) $row->work_date, 0, 10);
+            $units = (int) round((float) $row->hours * 100);
+            $given = min($units, $yielding[$date] ?? 0);
+            $yielding[$date] = ($yielding[$date] ?? 0) - $given;
+            $units -= $given;
+            $booked[$date] = ($booked[$date] ?? 0) + $units;
+            $weekBooked[$weekOf($date)] = ($weekBooked[$weekOf($date)] ?? 0) + $units;
+        }
+        $first = CarbonImmutable::parse($context['today'], $timezone);
+        $latest = CarbonImmutable::parse(max([$context['today'], ...$items->map(fn (WorkItem $i): string => $i->due_date->toDateString())->all()]), $timezone);
+        $away = app(TimeAway::class)->units($employeeId, $first, $latest->addDays(self::HORIZON_DAYS));
+
         $out = [];
         foreach ($order as $id) {
             /** @var WorkItem $item */
@@ -339,7 +360,7 @@ class EmployeeQueuePlanner
             $through = $this->freezeThrough($context, in_array($id, $pinned, true));
             $frozenUnits = array_sum($frozen[$id] ?? []);
             // A request still waiting for an admin to plan its days holds no hours and is never auto-scheduled.
-            $remaining = $item->isAwaitingSchedule() ? 0 : max(0, (int) round($item->scheduledHours() * 100) - $frozenUnits);
+            $remaining = $item->isAwaitingSchedule() ? 0 : max(0, (int) round($item->ownHours() * 100) - $frozenUnits);
             $due = CarbonImmutable::parse($item->due_date->toDateString(), $timezone);
 
             $from = CarbonImmutable::parse(max($item->start_date->toDateString(), $context['today']), $timezone);
@@ -356,7 +377,7 @@ class EmployeeQueuePlanner
                 }
                 $key = $date->toDateString();
                 $week = $weekOf($key);
-                $free = min($dayCap - ($booked[$key] ?? 0), $weekCap - ($weekBooked[$week] ?? 0));
+                $free = min($dayCap - ($away[$key] ?? 0) - ($booked[$key] ?? 0), $weekCap - ($weekBooked[$week] ?? 0));
                 if ($free <= 0) {
                     continue;
                 }
@@ -464,7 +485,7 @@ class EmployeeQueuePlanner
             ksort($new);
 
             if ($existing !== $new) {
-                DB::table('work_item_allocations')->where('work_item_id', $id)->whereDate('work_date', '>', $through)->delete();
+                DB::table('work_item_allocations')->where('work_item_id', $id)->where('is_lent', false)->whereDate('work_date', '>', $through)->delete();
                 foreach ($new as $date => $units) {
                     WorkItemAllocation::create([
                         'work_item_id' => $id,

@@ -112,6 +112,32 @@ class Ticket extends Model
         return $this->belongsTo(WorkItem::class);
     }
 
+    /** Who works this ticket while it is lent (docs/manager-workspace-plan.md, phase 4). */
+    public function helper(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'helper_id');
+    }
+
+    /** The person doing the work: the helper while lent, otherwise the project's employee. */
+    public function workerId(): ?int
+    {
+        $id = $this->helper_id ?? $this->workItem?->employee_id;
+
+        return $id === null ? null : (int) $id;
+    }
+
+    public function worker(): ?User
+    {
+        return $this->helper_id !== null ? $this->helper : $this->workItem?->employee;
+    }
+
+    /** Tickets a person works: their own projects' tickets that are not lent out, and those lent to them. */
+    public function scopeWorkedBy(\Illuminate\Database\Eloquent\Builder $query, int $userId): void
+    {
+        $query->where(fn ($any) => $any->where('tickets.helper_id', $userId)
+            ->orWhere(fn ($own) => $own->whereNull('tickets.helper_id')->whereHas('workItem', fn ($w) => $w->where('employee_id', $userId))));
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

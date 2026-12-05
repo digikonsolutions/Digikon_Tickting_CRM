@@ -1,40 +1,42 @@
 import { useCallback, useState } from 'react'
 import { authService } from '../../../auth/authService'
-import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Alert, Button, Input, Modal, Select, Skeleton, Textarea } from '../../../components/ui'
+import { Alert, Button, Input, Modal, Select, Textarea } from '../../../components/ui'
+import { PersonPicker } from './PersonPicker'
 
 /** The admin creates or changes a space: its name, who is in it and who leads it. */
 export function SpaceModal({ space, onClose, onSaved }) {
-  const people = useAsync(useCallback(() => authService.getTeamPeople(), []))
+  // People are searched on the server a few at a time: a team of a thousand is never loaded whole.
+  const search = useCallback(async (q) => (await authService.getTeamPeople({ q, limit: 20 })).people, [])
   const [name, setName] = useState(space?.name ?? '')
   const [description, setDescription] = useState(space?.description ?? '')
-  // user id -> is team lead
+  // user id -> is department lead
   const [members, setMembers] = useState(() => Object.fromEntries((space?.members ?? []).map((person) => [person.id, person.is_lead])))
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
 
-  // Current members stay in the list even when they can no longer be newly added, so saving does not drop them unseen.
-  const offered = people.data?.people ?? []
-  const everyone = [...offered, ...(space?.members ?? []).filter((person) => !offered.some((other) => other.id === person.id))]
-
-  const [search, setSearch] = useState('')
+  // Everyone this dialog has seen, so a person added from a search keeps their name in the list.
+  const [known, setKnown] = useState(() => Object.fromEntries((space?.members ?? []).map((person) => [person.id, person])))
+  const everyone = Object.values(known)
   const memberCount = Object.keys(members).length
   // A deactivated lead no longer leads anything, so they are not counted.
-  const leadCount = Object.entries(members).filter(([id, lead]) => lead && everyone.find((person) => person.id === Number(id))?.is_active !== false).length
-  // Searching never hides someone who is already chosen.
-  const listed = everyone.filter((person) => person.id in members || person.name.toLowerCase().includes(search.trim().toLowerCase()))
+  const leadCount = Object.entries(members).filter(([id, lead]) => lead && known[id]?.is_active !== false).length
+  const listed = everyone.filter((person) => person.id in members).sort((a, b) => a.name.localeCompare(b.name))
 
   // People being taken out of a space: the admin can hand their open tasks to someone who stays.
   const [handOver, setHandOver] = useState('')
   const leaving = (space?.members ?? []).filter((person) => !(person.id in members))
   const staying = everyone.filter((person) => person.id in members)
 
-  function toggle(id, on) {
+  function add(person) {
+    setKnown((current) => ({ ...current, [person.id]: person }))
+    setMembers((current) => ({ ...current, [person.id]: false }))
+  }
+
+  function remove(id) {
     setMembers((current) => {
       const next = { ...current }
-      if (on) next[id] = false
-      else delete next[id]
+      delete next[id]
       return next
     })
   }
@@ -63,18 +65,26 @@ export function SpaceModal({ space, onClose, onSaved }) {
         <Input label="Name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         <Textarea label="What it is for" rows={2} maxLength={500} placeholder="The team or area of work this department holds" value={description} onChange={(event) => setDescription(event.target.value)} />
         <fieldset className="team-members">
-          <legend>Members and team leads</legend>
-          <p className="team-meta">{memberCount} {memberCount === 1 ? 'member' : 'members'}, {leadCount} {leadCount === 1 ? 'team lead' : 'team leads'}. A team lead plans the work, assigns it to others and approves it.</p>
-          {everyone.length > 6 && <Input aria-label="Find a person" placeholder="Find a person" value={search} onChange={(event) => setSearch(event.target.value)} />}
-          {memberCount > 0 && leadCount === 0 && <Alert variant="warning">Nobody leads this department yet. Choose at least one team lead, or only you can plan and approve work in it.</Alert>}
-          {people.isLoading && !people.data ? <Skeleton /> : listed.length === 0 ? <p className="team-meta">Nobody matches “{search}”.</p> : listed.map((person) => (
-            <div key={person.id} className="team-member-row">
-              <label><input type="checkbox" checked={person.id in members} onChange={(event) => toggle(person.id, event.target.checked)} /> {person.name}{person.is_active === false && <span className="team-meta"> (deactivated)</span>}</label>
-              {person.id in members && person.is_active !== false && (
-                <label className="team-lead-box"><input type="checkbox" aria-label={`${person.name} is team lead`} checked={members[person.id]} onChange={(event) => setMembers({ ...members, [person.id]: event.target.checked })} /> Team lead</label>
-              )}
-            </div>
-          ))}
+          <legend>Members and department leads</legend>
+          <p className="team-meta">{memberCount} {memberCount === 1 ? 'member' : 'members'}, {leadCount} {leadCount === 1 ? 'department lead' : 'department leads'}. A department lead plans the work, assigns it to others and approves it.</p>
+          <p className="team-meta">A department lead is separate from an agency manager, who looks after client agencies and their tickets (set under Managers). One person can be both.</p>
+          {memberCount > 0 && leadCount === 0 && <Alert variant="warning">Nobody leads this department yet. Choose at least one department lead, or only you can plan and approve work in it.</Alert>}
+          <PersonPicker
+            label="Add people" hideChips chosen={everyone.filter((person) => person.id in members)} search={search}
+            onAdd={add} onRemove={(person) => remove(person.id)} placeholder="Find a person by name or email" emptyText="Nobody else matches."
+          />
+          <div className="team-member-list">
+            {listed.length === 0 && <p className="team-meta">No members yet. Search above to add people.</p>}
+            {listed.map((person) => (
+              <div key={person.id} className="team-member-row">
+                <span>{person.name}{person.is_active === false && <span className="team-meta"> (deactivated)</span>}</span>
+                {person.is_active !== false && (
+                  <label className="team-lead-box"><input type="checkbox" aria-label={`${person.name} is department lead`} checked={members[person.id]} onChange={(event) => setMembers({ ...members, [person.id]: event.target.checked })} /> Department lead</label>
+                )}
+                <Button type="button" variant="ghost" size="sm" aria-label={`Remove ${person.name}`} onClick={() => remove(person.id)}>Remove</Button>
+              </div>
+            ))}
+          </div>
         </fieldset>
         {leaving.length > 0 && staying.length > 0 && (
           <Select label={`Give the open tasks of ${leaving.map((person) => person.name).join(', ')} to`} value={handOver} onChange={(event) => setHandOver(event.target.value)}>
@@ -82,7 +92,7 @@ export function SpaceModal({ space, onClose, onSaved }) {
             {staying.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
           </Select>
         )}
-        <ApiErrorMessage error={people.error ?? failure} />
+        <ApiErrorMessage error={failure} />
         <div className="team-actions">
           <Button type="submit" loading={busy} disabled={!name.trim()}>{space ? 'Save department' : 'Create department'}</Button>
           {space && <Button type="button" variant="ghost" disabled={busy} onClick={() => run(() => authService.updateTeamSpace(space.id, { archived: !space.archived }))}>{space.archived ? 'Restore department' : 'Archive department'}</Button>}

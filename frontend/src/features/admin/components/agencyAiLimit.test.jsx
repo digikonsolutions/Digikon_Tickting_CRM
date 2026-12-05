@@ -13,21 +13,21 @@ describe('the agency AI limit', () => {
     api.setAgencyAiLimit.mockResolvedValue({ agency: { id: 5, ai_daily_limit: 120, general_limit: 50 } })
     render(<AgencyAiLimit agencyId={5} limit={null} general={50} />)
 
-    expect(screen.getByText(/Empty uses the general limit \(50 a day\)/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Uses a day'), { target: { value: '120' } })
+    expect(screen.getByText(/Leave empty for the standard 50 a day/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('AI requests per day'), { target: { value: '120' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Saved: 120 uses a day.')).toBeInTheDocument()
+    expect(await screen.findByText('Saved: 120 AI requests a day.')).toBeInTheDocument()
     expect(api.setAgencyAiLimit).toHaveBeenCalledWith(5, 120)
   })
 
   it('goes back to the general limit when emptied, and shows an error', async () => {
     api.setAgencyAiLimit.mockResolvedValueOnce({ agency: { id: 5, ai_daily_limit: null, general_limit: 50 } }).mockRejectedValueOnce(new Error('Too high.'))
     render(<AgencyAiLimit agencyId={5} limit={120} general={50} />)
-    fireEvent.change(screen.getByLabelText('Uses a day'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('AI requests per day'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText('Back to the general limit (50 a day).')).toBeInTheDocument()
+    expect(await screen.findByText('Saved: the standard 50 AI requests a day.')).toBeInTheDocument()
     await waitFor(() => expect(api.setAgencyAiLimit).toHaveBeenCalledWith(5, null))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Too high.')).toBeInTheDocument()

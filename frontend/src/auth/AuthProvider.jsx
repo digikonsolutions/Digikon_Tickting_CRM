@@ -16,6 +16,9 @@ function sessionUser(user) {
     branding: user.branding ?? null,
     agency: user.agency ?? null,
     monitoring_consent_required: Boolean(user.monitoring_consent_required),
+    // Menu entries only some people get.
+    manages_agencies: Boolean(user.manages_agencies),
+    handles_ads: Boolean(user.handles_ads),
   }
 }
 

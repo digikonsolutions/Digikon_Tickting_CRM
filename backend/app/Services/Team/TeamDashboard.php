@@ -3,18 +3,24 @@
 namespace App\Services\Team;
 
 use App\Enums\Role;
+use App\Models\TeamList;
 use App\Models\TeamSpace;
 use App\Models\TeamTask;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Services\TimeTracker;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What the Team tasks dashboard shows (docs/team-tasks-plan.md, section 5). A member sees their own tasks and hours;
- * a team lead also sees the people of the spaces they lead; the admin sees everything. Only team task time is ever
+ * a department lead also sees the people of the spaces they lead; the admin sees everything. Only team task time is ever
  * shown about other people: never their agency work, attendance or monitoring records.
+ *
+ * Built for 1000 people and 50 departments (docs/team-management-plan.md, section 16): totals are computed by the
+ * database and only the rows a screen actually shows are loaded, never every task.
  */
 class TeamDashboard
 {
@@ -26,30 +32,30 @@ class TeamDashboard
     public function overview(User $viewer, string $period, CarbonImmutable $date): array
     {
         [$spaces, $standings] = $this->spaces($viewer);
-        $led = array_values(array_intersect($this->access->ledSpaceIds($viewer), $spaces->keys()->all()));
-        // Everything including archived lists: hours worked there still happened.
-        $all = $this->tasks($spaces->keys()->all());
-        $open = $all->filter(fn (TeamTask $task): bool => $task->list->archived_at === null);
+        $ids = $spaces->keys()->all();
+        $led = array_values(array_intersect($this->access->ledSpaceIds($viewer), $ids));
 
         return [
             'today' => $this->today()->toDateString(),
             'me' => $viewer->role === Role::Employee ? $this->mine($viewer) : null,
             'sees_team' => $led !== [],
             'can_export' => $this->access->isAdmin($viewer),
-            'my_tasks' => $this->myTasks($viewer, $open, $standings),
+            'my_tasks' => $this->myTasks($viewer, $ids, $standings),
             'quick_lists' => $this->quickLists($viewer, $spaces),
-            'working_now' => $led === [] ? [] : $this->workingNow($all, $led),
-            'summary' => $led === [] ? null : $this->summary($open, $led),
-            'attention' => $led === [] ? ['blocked' => [], 'overdue' => []] : $this->attention($viewer, $open, $led, $standings),
-            'review' => $led === [] ? [] : $this->review($viewer, $open, $led, $standings),
+            'working_now' => $led === [] ? [] : $this->workingNow($led),
+            'summary' => $led === [] ? null : [...$this->summary($ids, $led), 'over_capacity' => $this->overCapacity($spaces, $led)],
+            'attention' => $led === [] ? ['blocked' => [], 'overdue' => []] : $this->attention($viewer, $led, $standings),
+            'review' => $led === [] ? [] : $this->review($viewer, $led, $standings),
             'spaces_without_lead' => $this->access->isAdmin($viewer) ? $this->spacesWithoutLead($spaces) : [],
-            'progress' => $this->progress($open, $spaces),
-            'workload' => $led === [] ? [] : $this->workload($open, $spaces, $led),
-            'hours' => $this->hours($viewer, $all, $led, $period, $date),
+            'needs_you' => $this->access->isAdmin($viewer) ? $this->needsYou($spaces, $ids) : null,
+            'progress' => $this->progress($ids),
+            'departments' => $this->departments($spaces),
+            'workload' => $led === [] ? [] : $this->workload($spaces, $led),
+            'hours' => $this->hours($viewer, $ids, $led, $period, $date),
         ];
     }
 
-    /** One member's tasks and hours, for their team lead or the admin. @return array<string, mixed> */
+    /** One member's tasks and hours, for their department lead or the admin. @return array<string, mixed> */
     public function person(User $viewer, User $person, string $period, CarbonImmutable $date): array
     {
         $led = $this->access->ledSpaceIds($viewer);
@@ -62,24 +68,95 @@ class TeamDashboard
             abort_if($shared === [], 404);
         }
 
-        $all = $this->tasks($shared);
         [$from, $to] = $this->range($period, $date);
-        $entries = $this->entries($all->pluck('id')->all(), $from, $to)->where('user_id', $person->id)->with('teamTask.list.space')
+        $tasks = $this->scope($shared, true)->where('status', '!=', 'done')
+            ->whereIn('id', fn ($q) => $q->select('team_task_id')->from('team_task_assignees')->where('user_id', $person->id))
+            ->with([...TeamPresenter::ROW, 'list.space', 'parent'])->orderBy('id')->get();
+        $entries = $this->entries($this->scope($shared, false)->select('id'), $from, $to)->where('user_id', $person->id)->with('teamTask.list.space')
             ->orderByDesc('entry_date')->orderByDesc('id')->get();
 
         return [
             'person' => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl()],
+            'profile' => $this->profile($person, $this->access->isAdmin($viewer) ? null : $shared),
+            'progress' => $this->progressOf($person, $shared),
             'period' => $this->describe($period, $from, $to),
-            'tasks' => $all->filter(fn (TeamTask $t): bool => $t->list->archived_at === null && $t->status !== 'done' && $t->assignees->contains('id', $person->id))
-                ->map(fn (TeamTask $t): array => [
-                    ...$this->row($viewer, $t, $standings),
-                    'person_minutes' => (int) $t->timeEntries->where('user_id', $person->id)->sum('minutes'),
-                ])->values()->all(),
+            'tasks' => $tasks->map(fn (TeamTask $t): array => [
+                ...$this->row($viewer, $t, $standings),
+                'person_minutes' => (int) $t->timeEntries->where('user_id', $person->id)->sum('minutes'),
+            ])->values()->all(),
             'entries' => $entries->map(fn (TimeEntry $e): array => [
                 'id' => $e->id, 'date' => $e->entry_date->toDateString(), 'minutes' => $e->minutes, 'note' => $e->note, 'source' => $e->source,
                 'task' => ['id' => $e->team_task_id, 'title' => $e->teamTask->title, 'space_id' => $e->teamTask->list->team_space_id, 'space' => $e->teamTask->list->space->name],
             ])->all(),
             'total_minutes' => (int) $entries->sum('minutes'),
+        ];
+    }
+
+    /**
+     * Who the person is on the team: role, departments, discipline, capacity and whom they report to. Departments are
+     * the ones the viewer can see (all for the administrator, the led ones for a lead).
+     *
+     * @param  list<int>|null  $only
+     * @return array<string, mixed>
+     */
+    private function profile(User $person, ?array $only): array
+    {
+        $profile = \App\Models\EmployeeProfile::query()->where('user_id', $person->id)->first();
+        $memberships = DB::table('team_space_members')->join('team_spaces', 'team_spaces.id', '=', 'team_space_members.team_space_id')
+            ->where('team_space_members.user_id', $person->id)->whereNull('team_spaces.archived_at')
+            ->when($only !== null, fn ($q) => $q->whereIn('team_spaces.id', $only))->orderBy('team_spaces.name')
+            ->get(['team_spaces.id', 'team_spaces.name', 'team_space_members.is_lead']);
+        $leads = $person->role !== Role::Admin && DB::table('team_space_members')->where('user_id', $person->id)->where('is_lead', true)->exists();
+        $boss = $profile?->team_lead_id ? User::query()->find($profile->team_lead_id, ['id', 'name']) : null;
+
+        return [
+            'email' => $person->email,
+            'role' => $person->role === Role::Admin ? 'admin' : ($leads ? 'lead' : 'member'),
+            'code' => $profile?->employee_code, 'headline' => $profile?->headline, 'discipline' => $profile?->department,
+            'capacity_hours' => (float) ($profile?->weekly_capacity_hours ?? 36), 'timezone' => $profile?->timezone, 'availability' => $profile?->availability,
+            'reports_to' => $boss ? ['id' => $boss->id, 'name' => $boss->name] : null,
+            'departments' => $memberships->map(fn ($m): array => ['id' => (int) $m->id, 'name' => $m->name, 'lead' => (bool) $m->is_lead])->all(),
+        ];
+    }
+
+    /**
+     * How a person's work has gone over the last eight weeks, in the departments the viewer can see: tasks finished per
+     * week, how many were finished by their due date, and what they finished most recently. Subtasks are not counted.
+     *
+     * @param  list<int>  $spaceIds
+     * @return array<string, mixed>
+     */
+    private function progressOf(User $person, array $spaceIds): array
+    {
+        $weeks = 8;
+        $start = $this->today()->startOfWeek(CarbonImmutable::MONDAY)->subWeeks($weeks - 1);
+        $done = $this->scope($spaceIds, false)->whereNull('parent_id')->where('status', 'done')->whereNotNull('completed_at')
+            ->where('completed_at', '>=', $start->toDateTimeString())
+            ->whereIn('id', fn ($q) => $q->select('team_task_id')->from('team_task_assignees')->where('user_id', $person->id))
+            ->with('list.space')->orderByDesc('completed_at')->get();
+
+        $perWeek = [];
+        for ($i = 0; $i < $weeks; $i++) {
+            $from = $start->addWeeks($i);
+            $perWeek[] = [
+                'week_start' => $from->toDateString(),
+                'done' => $done->filter(fn (TeamTask $t): bool => $t->completed_at->toDateString() >= $from->toDateString() && $t->completed_at->toDateString() <= $from->addDays(6)->toDateString())->count(),
+            ];
+        }
+        $dated = $done->filter(fn (TeamTask $t): bool => $t->due_date !== null);
+        $onTime = $dated->filter(fn (TeamTask $t): bool => $t->completed_at->toDateString() <= $t->due_date->toDateString())->count();
+
+        return [
+            'weeks' => $perWeek,
+            'done_total' => $done->count(),
+            'with_due_date' => $dated->count(),
+            'on_time' => $onTime,
+            'on_time_rate' => $dated->count() > 0 ? (int) round($onTime / $dated->count() * 100) : null,
+            'recent' => $done->take(8)->map(fn (TeamTask $t): array => [
+                'id' => $t->id, 'title' => $t->title, 'space_id' => $t->list->team_space_id, 'space' => $t->list->space->name,
+                'completed_at' => $t->completed_at->toDateString(), 'due_date' => $t->due_date?->toDateString(),
+                'on_time' => $t->due_date === null ? null : $t->completed_at->toDateString() <= $t->due_date->toDateString(),
+            ])->values()->all(),
         ];
     }
 
@@ -128,15 +205,32 @@ class TeamDashboard
     private function steps(int $spaceId): array
     {
         return $this->stepsBySpace[$spaceId] ??= \App\Models\TeamStatus::query()->where('team_space_id', $spaceId)->orderBy('id')->get()
-            ->map(fn (\App\Models\TeamStatus $s): array => $s->only(['id', 'name', 'base']))->all();
+            ->map(fn (\App\Models\TeamStatus $s): array => $s->only(['id', 'name', 'base', 'team_list_id']))->all();
     }
 
-    /** @param list<int> $spaceIds @return Collection<int, TeamTask> */
-    private function tasks(array $spaceIds): Collection
+    /**
+     * The tasks of these spaces, as a query: never loaded whole. With $openOnly, lists that were archived are left out
+     * (hours worked in them still happened, so hours ask for all of them).
+     *
+     * @param  list<int>  $spaceIds
+     * @return Builder<TeamTask>
+     */
+    private function scope(array $spaceIds, bool $openOnly): Builder
     {
-        return TeamTask::query()
-            ->whereHas('list', fn ($q) => $q->whereIn('team_space_id', $spaceIds))
-            ->with([...TeamPresenter::ROW, 'list.space', 'parent'])->get();
+        return TeamTask::query()->whereIn('team_list_id', fn ($q) => $q->select('id')->from('team_lists')
+            ->whereIn('team_space_id', $spaceIds)->when($openOnly, fn ($q) => $q->whereNull('archived_at')));
+    }
+
+    /** Tasks that still wait for someone: open lists, not subtasks, not done. @param list<int> $spaceIds @return Builder<TeamTask> */
+    private function unfinished(array $spaceIds): Builder
+    {
+        return $this->scope($spaceIds, true)->whereNull('parent_id')->where('status', '!=', 'done');
+    }
+
+    /** @param Builder<TeamTask> $query @return Builder<TeamTask> */
+    private function withRow(Builder $query): Builder
+    {
+        return $query->with([...TeamPresenter::ROW, 'list.space', 'parent']);
     }
 
     /** @param array<int, string> $standings @return array<string, mixed> */
@@ -167,8 +261,8 @@ class TeamDashboard
         ];
     }
 
-    /** Open tasks assigned to the person, by when they are due. @param Collection<int, TeamTask> $open @param array<int, string> $standings @return array<string, list<array<string, mixed>>> */
-    private function myTasks(User $viewer, Collection $open, array $standings): array
+    /** Open tasks assigned to the person, by when they are due. @param list<int> $spaceIds @param array<int, string> $standings @return array<string, list<array<string, mixed>>> */
+    private function myTasks(User $viewer, array $spaceIds, array $standings): array
     {
         $today = $this->today();
         $endOfWeek = $today->endOfWeek(CarbonImmutable::SUNDAY)->toDateString();
@@ -176,7 +270,10 @@ class TeamDashboard
         $groups = ['overdue' => [], 'today' => [], 'week' => [], 'later' => [], 'none' => []];
         $rank = array_flip(['urgent', 'high', 'normal', 'low']);
 
-        $open->filter(fn (TeamTask $t): bool => $t->status !== 'done' && $t->assignees->contains('id', $viewer->id))
+        // A person's own open work is a few dozen tasks, so this is the one place whole rows are loaded.
+        $this->withRow($this->scope($spaceIds, true)->where('status', '!=', 'done')
+            ->whereIn('id', fn ($q) => $q->select('team_task_id')->from('team_task_assignees')->where('user_id', $viewer->id)))
+            ->get()
             ->sortBy(fn (TeamTask $t): string => ($t->due_date?->toDateString() ?? '9999-99-99').$rank[$t->priority])
             ->each(function (TeamTask $t) use (&$groups, $viewer, $standings, $today, $endOfWeek): void {
                 $due = $t->due_date?->toDateString();
@@ -196,67 +293,63 @@ class TeamDashboard
     /** Where this person can add a task from the dashboard. A member of the space gets it assigned to them. @param Collection<int, TeamSpace> $spaces @return list<array<string, mixed>> */
     private function quickLists(User $viewer, Collection $spaces): array
     {
-        return $spaces->flatMap(fn (TeamSpace $space) => $space->lists()->whereNull('archived_at')->get()->map(fn ($list): array => [
+        $lists = TeamList::query()->whereIn('team_space_id', $spaces->keys())->whereNull('archived_at')->get()->groupBy('team_space_id');
+
+        return $spaces->flatMap(fn (TeamSpace $space) => ($lists[$space->id] ?? collect())->map(fn ($list): array => [
             'id' => $list->id, 'name' => $list->name, 'space' => $space->name,
             'assigns_me' => $space->members->contains('id', $viewer->id),
         ]))->values()->all();
     }
 
-    /** @param Collection<int, TeamTask> $all @param list<int> $led @return list<array<string, mixed>> */
-    private function workingNow(Collection $all, array $led): array
+    /** @param list<int> $led @return list<array<string, mixed>> */
+    private function workingNow(array $led): array
     {
-        $tasks = $all->filter(fn (TeamTask $t): bool => in_array($t->list->team_space_id, $led, true))->keyBy('id');
-
-        return TimeEntry::query()->whereIn('team_task_id', $tasks->keys())->where('source', 'timer')->whereNull('ended_at')
-            ->with('user')->orderBy('started_at')->get()
+        return TimeEntry::query()->whereIn('team_task_id', $this->scope($led, false)->select('id'))->where('source', 'timer')->whereNull('ended_at')
+            ->with(['user', 'teamTask.list.space'])->orderBy('started_at')->get()
             ->map(fn (TimeEntry $e): array => [
                 'user' => ['id' => $e->user_id, 'name' => $e->user?->name],
-                'task' => ['id' => $e->team_task_id, 'title' => $tasks[$e->team_task_id]->title],
-                'space' => ['id' => $tasks[$e->team_task_id]->list->team_space_id, 'name' => $tasks[$e->team_task_id]->list->space->name],
+                'task' => ['id' => $e->team_task_id, 'title' => $e->teamTask->title],
+                'space' => ['id' => $e->teamTask->list->team_space_id, 'name' => $e->teamTask->list->space->name],
                 'started_at' => $e->started_at?->toIso8601String(),
             ])->values()->all();
     }
 
-    /** The team's state in five numbers, for the spaces this person leads. Subtasks are steps of a task, so they are not counted. @param Collection<int, TeamTask> $open @param list<int> $led @return array<string, int> */
-    private function summary(Collection $open, array $led): array
+    /** The team's state in five numbers, for the spaces this person leads. Subtasks are steps of a task, so they are not counted. @param list<int> $spaceIds @param list<int> $led @return array<string, int> */
+    private function summary(array $spaceIds, array $led): array
     {
-        $mine = $this->unfinished($open, $led);
         $today = $this->today()->toDateString();
+        $row = $this->unfinished($led)->toBase()->selectRaw(
+            "count(*) as open, sum(status = 'in_review') as in_review, sum(status = 'blocked') as blocked, sum(due_date is not null and due_date < ?) as overdue, sum(due_date = ?) as due_today",
+            [$today, $today],
+        )->first();
 
         return [
-            'open' => $mine->count(),
-            'blocked' => $mine->where('status', 'blocked')->count(),
-            'overdue' => $mine->filter(fn (TeamTask $t): bool => $t->due_date !== null && $t->due_date->toDateString() < $today)->count(),
-            'due_today' => $mine->filter(fn (TeamTask $t): bool => $t->due_date?->toDateString() === $today)->count(),
-            'timing_now' => TimeEntry::query()->whereIn('team_task_id', $open->pluck('id'))->where('source', 'timer')->whereNull('ended_at')->count(),
+            'open' => (int) $row->open,
+            'in_review' => (int) $row->in_review,
+            'blocked' => (int) $row->blocked,
+            'overdue' => (int) $row->overdue,
+            'due_today' => (int) $row->due_today,
+            'timing_now' => TimeEntry::query()->whereIn('team_task_id', $this->scope($spaceIds, true)->select('id'))->where('source', 'timer')->whereNull('ended_at')->count(),
         ];
     }
 
-    /** Blocked and overdue tasks of the led spaces, the oldest first. @param Collection<int, TeamTask> $open @param list<int> $led @param array<int, string> $standings @return array{blocked: list<array<string, mixed>>, overdue: list<array<string, mixed>>} */
-    private function attention(User $viewer, Collection $open, array $led, array $standings): array
+    /** Blocked and overdue tasks of the led spaces, the oldest first. @param list<int> $led @param array<int, string> $standings @return array{blocked: list<array<string, mixed>>, overdue: list<array<string, mixed>>} */
+    private function attention(User $viewer, array $led, array $standings): array
     {
         $today = $this->today()->toDateString();
-        $tasks = $this->unfinished($open, $led);
         $row = fn (TeamTask $t): array => $this->row($viewer, $t, $standings);
 
         return [
-            'blocked' => $tasks->where('status', 'blocked')->sortBy('updated_at')->take(10)->map($row)->values()->all(),
-            'overdue' => $tasks->filter(fn (TeamTask $t): bool => $t->status !== 'blocked' && $t->due_date !== null && $t->due_date->toDateString() < $today)
-                ->sortBy(fn (TeamTask $t): string => $t->due_date->toDateString())->take(10)->map($row)->values()->all(),
+            'blocked' => $this->withRow($this->unfinished($led)->where('status', 'blocked')->orderBy('updated_at')->limit(10))->get()->map($row)->values()->all(),
+            'overdue' => $this->withRow($this->unfinished($led)->where('status', '!=', 'blocked')->whereNotNull('due_date')->whereDate('due_date', '<', $today)->orderBy('due_date')->limit(10))->get()->map($row)->values()->all(),
         ];
     }
 
-    /** Tasks that wait for a lead's decision: in review, in a space this person leads, the longest waiting first. @param Collection<int, TeamTask> $open @param list<int> $led @param array<int, string> $standings @return list<array<string, mixed>> */
-    private function review(User $viewer, Collection $open, array $led, array $standings): array
+    /** Tasks that wait for a lead's decision: in review, in a space this person leads, the longest waiting first. @param list<int> $led @param array<int, string> $standings @return list<array<string, mixed>> */
+    private function review(User $viewer, array $led, array $standings): array
     {
-        return $this->unfinished($open, $led)->where('status', 'in_review')->sortBy('updated_at')->take(20)
+        return $this->withRow($this->unfinished($led)->where('status', 'in_review')->orderBy('updated_at')->limit(20))->get()
             ->map(fn (TeamTask $t): array => $this->row($viewer, $t, $standings))->values()->all();
-    }
-
-    /** @param Collection<int, TeamTask> $open @param list<int> $led @return Collection<int, TeamTask> */
-    private function unfinished(Collection $open, array $led): Collection
-    {
-        return $open->whereNull('parent_id')->filter(fn (TeamTask $t): bool => $t->status !== 'done' && in_array($t->list->team_space_id, $led, true));
     }
 
     /** Spaces nobody leads (or whose leads have all left), for the admin to notice. @param Collection<int, TeamSpace> $spaces @return list<array{id: int, name: string}> */
@@ -266,84 +359,166 @@ class TeamDashboard
             ->map(fn (TeamSpace $s): array => ['id' => $s->id, 'name' => $s->name])->values()->all();
     }
 
-    /** Counts per list in use. @param Collection<int, TeamTask> $open @param Collection<int, TeamSpace> $spaces @return list<array<string, mixed>> */
-    private function progress(Collection $open, Collection $spaces): array
+    /** What only the owner can fix: empty departments, work nobody holds, people planned beyond their week. @param Collection<int, TeamSpace> $spaces @param list<int> $ids @return array<string, mixed> */
+    private function needsYou(Collection $spaces, array $ids): array
+    {
+        $perSpace = $this->unfinished($ids)->toBase()->join('team_lists as l', 'l.id', '=', 'team_tasks.team_list_id')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('team_task_assignees as a')->whereColumn('a.team_task_id', 'team_tasks.id'))
+            ->groupBy('l.team_space_id')->selectRaw('l.team_space_id as space_id, count(*) as n')->pluck('n', 'space_id');
+        $unassigned = (int) $perSpace->sum();
+        $hours = $this->unfinished($ids)->toBase()
+            ->join('team_task_assignees as a', 'a.team_task_id', '=', 'team_tasks.id')->groupBy('a.user_id')
+            ->selectRaw('a.user_id, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours')
+            ->pluck('hours', 'user_id');
+        $capacity = DB::table('employee_profiles')->whereIn('user_id', $hours->keys())->pluck('weekly_capacity_hours', 'user_id');
+        $over = $hours->filter(fn ($h, $id): bool => (float) $h > (float) ($capacity[$id] ?? 36));
+        $names = User::query()->whereIn('id', $over->keys())->where('is_active', true)->pluck('name', 'id');
+
+        return [
+            'empty_spaces' => $spaces->filter(fn (TeamSpace $s): bool => $s->members->where('is_active', true)->isEmpty())->map(fn (TeamSpace $s): array => ['id' => $s->id, 'name' => $s->name])->values()->all(),
+            'unassigned_tasks' => $unassigned,
+            'unassigned_by_space' => $perSpace->map(fn ($n, $id): array => ['id' => (int) $id, 'name' => $spaces[$id]->name ?? null, 'count' => (int) $n])->filter(fn (array $row): bool => $row['name'] !== null)->sortByDesc('count')->values()->all(),
+            'overloaded' => $over->map(fn ($h, $id): array => ['id' => (int) $id, 'name' => $names[$id] ?? null, 'hours' => round((float) $h, 1), 'capacity' => (float) ($capacity[$id] ?? 36)])->filter(fn (array $row): bool => $row['name'] !== null)->sortByDesc('hours')->take(5)->values()->all(),
+        ];
+    }
+    /** Counts per list in use. @param list<int> $spaceIds @return list<array<string, mixed>> */
+    private function progress(array $spaceIds): array
     {
         $today = $this->today()->toDateString();
 
-        return $open->whereNull('parent_id')->groupBy('team_list_id')->map(function (Collection $tasks) use ($today): array {
-            $list = $tasks->first()->list;
-
-            return [
-                'list_id' => $list->id, 'list' => $list->name, 'space_id' => $list->team_space_id, 'space' => $list->space->name,
-                'total' => $tasks->count(),
-                'done' => $tasks->where('status', 'done')->count(),
-                'open' => $tasks->where('status', '!=', 'done')->count(),
-                'blocked' => $tasks->where('status', 'blocked')->count(),
-                'overdue' => $tasks->filter(fn (TeamTask $t): bool => $t->status !== 'done' && $t->due_date !== null && $t->due_date->toDateString() < $today)->count(),
-            ];
-        })->sortBy(fn (array $row): string => $row['space'].' '.$row['list'])->values()->all();
+        return $this->scope($spaceIds, true)->whereNull('parent_id')->toBase()
+            ->join('team_lists', 'team_lists.id', '=', 'team_tasks.team_list_id')
+            ->join('team_spaces', 'team_spaces.id', '=', 'team_lists.team_space_id')
+            ->groupBy('team_lists.id', 'team_lists.name', 'team_lists.team_space_id', 'team_spaces.name')
+            ->selectRaw(
+                "team_lists.id as list_id, team_lists.name as list, team_lists.team_space_id as space_id, team_spaces.name as space, count(*) as total,
+                 sum(team_tasks.status = 'done') as done, sum(team_tasks.status != 'done') as open, sum(team_tasks.status = 'blocked') as blocked,
+                 sum(team_tasks.status != 'done' and team_tasks.due_date is not null and team_tasks.due_date < ?) as overdue",
+                [$today],
+            )->get()->map(fn ($r): array => [
+                'list_id' => (int) $r->list_id, 'list' => $r->list, 'space_id' => (int) $r->space_id, 'space' => $r->space,
+                'total' => (int) $r->total, 'done' => (int) $r->done, 'open' => (int) $r->open, 'blocked' => (int) $r->blocked, 'overdue' => (int) $r->overdue,
+            ])->sortBy(fn (array $row): string => $row['space'].' '.$row['list'])->values()->all();
     }
 
-    /** Open tasks and estimated hours per person. An estimate shared by several people is split between them. @param Collection<int, TeamTask> $open @param Collection<int, TeamSpace> $spaces @param list<int> $led @return list<array<string, mixed>> */
-    private function workload(Collection $open, Collection $spaces, array $led): array
+    /**
+     * The busiest departments: open, blocked and overdue tasks, most open first. A few rows whatever the number of
+     * departments, so Home stays short at fifty of them.
+     *
+     * @param  Collection<int, TeamSpace>  $spaces
+     * @return array{total: int, top: list<array<string, mixed>>}
+     */
+    private function departments(Collection $spaces): array
+    {
+        $today = $this->today()->toDateString();
+        $rows = $this->unfinished($spaces->keys()->all())->toBase()
+            ->join('team_lists', 'team_lists.id', '=', 'team_tasks.team_list_id')
+            ->groupBy('team_lists.team_space_id')
+            ->selectRaw(
+                "team_lists.team_space_id as space_id, count(*) as open, sum(team_tasks.status = 'blocked') as blocked,
+                 sum(team_tasks.due_date is not null and team_tasks.due_date < ?) as overdue",
+                [$today],
+            )->orderByDesc('open')->limit(8)->get();
+
+        return [
+            'total' => $spaces->count(),
+            'top' => $rows->map(fn ($r): array => [
+                'id' => (int) $r->space_id, 'name' => $spaces[$r->space_id]->name, 'members' => $spaces[$r->space_id]->members->count(),
+                'open' => (int) $r->open, 'blocked' => (int) $r->blocked, 'overdue' => (int) $r->overdue,
+            ])->all(),
+        ];
+    }
+
+    /** People whose planned hours are above their weekly capacity, among those the lead looks after. @param list<int> $led */
+    private function overCapacity(Collection $spaces, array $led): int
+    {
+        $people = $spaces->only($led)->flatMap(fn (TeamSpace $s) => $s->members->where('is_active', true))->unique('id')->pluck('id');
+        if ($people->isEmpty()) {
+            return 0;
+        }
+        $hours = $this->unfinished($led)->toBase()
+            ->join('team_task_assignees as a', 'a.team_task_id', '=', 'team_tasks.id')->whereIn('a.user_id', $people)->groupBy('a.user_id')
+            ->selectRaw('a.user_id, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours')
+            ->pluck('hours', 'user_id');
+        $capacity = DB::table('employee_profiles')->whereIn('user_id', $hours->keys())->pluck('weekly_capacity_hours', 'user_id');
+
+        return $hours->filter(fn ($h, $id): bool => (float) $h > (float) ($capacity[$id] ?? 36))->count();
+    }
+
+    /** Open tasks and estimated hours per person. An estimate shared by several people is split between them. @param Collection<int, TeamSpace> $spaces @param list<int> $led @return list<array<string, mixed>> */
+    private function workload(Collection $spaces, array $led): array
     {
         $people = $spaces->only($led)->flatMap(fn (TeamSpace $s) => $s->members->where('is_active', true))->unique('id')->sortBy('name');
         // The same tasks the summary and the progress table count: subtasks are steps of their task, not tasks of their own.
-        $tasks = $this->unfinished($open, $led);
+        $totals = $this->unfinished($led)->toBase()
+            ->join('team_task_assignees as a', 'a.team_task_id', '=', 'team_tasks.id')
+            ->whereIn('a.user_id', $people->pluck('id'))
+            ->groupBy('a.user_id')
+            ->selectRaw(
+                'a.user_id, count(*) as open_tasks, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours, sum(team_tasks.estimate_hours is null) as unestimated',
+            )->get()->keyBy('user_id');
 
-        return $people->map(function (User $person) use ($tasks): array {
-            $mine = $tasks->filter(fn (TeamTask $t): bool => $t->assignees->contains('id', $person->id));
+        $capacities = DB::table('employee_profiles')->whereIn('user_id', $people->pluck('id'))->pluck('weekly_capacity_hours', 'user_id');
 
-            return [
-                'user' => ['id' => $person->id, 'name' => $person->name],
-                'open_tasks' => $mine->count(),
-                'estimated_hours' => round($mine->sum(fn (TeamTask $t): float => (float) $t->estimate_hours / max(1, $t->assignees->count())), 2),
-                'unestimated' => $mine->whereNull('estimate_hours')->count(),
-            ];
-        })->values()->all();
+        return $people->map(fn (User $person): array => [
+            'user' => ['id' => $person->id, 'name' => $person->name],
+            'open_tasks' => (int) ($totals[$person->id]->open_tasks ?? 0),
+            'estimated_hours' => round((float) ($totals[$person->id]->hours ?? 0), 2),
+            'unestimated' => (int) ($totals[$person->id]->unestimated ?? 0),
+            'capacity_hours' => (float) ($capacities[$person->id] ?? 36),
+        ])->values()->all();
     }
 
     /**
      * Logged team task time per person and per list. In a space the viewer leads, everyone's; elsewhere only their own.
      *
-     * @param  Collection<int, TeamTask>  $all
+     * @param  list<int>  $spaceIds
      * @param  list<int>  $led
      * @return array<string, mixed>
      */
-    private function hours(User $viewer, Collection $all, array $led, string $period, CarbonImmutable $date): array
+    private function hours(User $viewer, array $spaceIds, array $led, string $period, CarbonImmutable $date): array
     {
         [$from, $to] = $this->range($period, $date);
-        $byId = $all->keyBy('id');
-        $sees = fn (TimeEntry $e): bool => $e->user_id === $viewer->id || in_array($byId[$e->team_task_id]->list->team_space_id, $led, true);
-        $entries = $this->entries($byId->keys()->all(), $from, $to)->with('user')->get()->filter($sees);
+        $visible = fn ($q) => $q->where('time_entries.user_id', $viewer->id)->orWhereIn('team_lists.team_space_id', $led ?: [0]);
+        $base = fn () => $this->entries($this->scope($spaceIds, false)->select('id'), $from, $to)->toBase()
+            ->join('team_tasks', 'team_tasks.id', '=', 'time_entries.team_task_id')
+            ->join('team_lists', 'team_lists.id', '=', 'team_tasks.team_list_id')
+            ->where($visible);
 
-        $people = $entries->groupBy('user_id')->map(fn (Collection $rows): array => [
-            'user' => ['id' => $rows->first()->user_id, 'name' => $rows->first()->user?->name],
-            'minutes' => (int) $rows->sum('minutes'),
-        ])->sortBy(fn (array $row): string => (string) $row['user']['name'])->values()->all();
+        $people = $base()->groupBy('time_entries.user_id')->selectRaw('time_entries.user_id, sum(time_entries.minutes) as minutes')->get();
+        $names = User::query()->whereIn('id', $people->pluck('user_id'))->pluck('name', 'id');
+        $people = $people->map(fn ($r): array => ['user' => ['id' => (int) $r->user_id, 'name' => $names[$r->user_id] ?? null], 'minutes' => (int) $r->minutes])
+            ->sortBy(fn (array $row): string => (string) $row['user']['name'])->values()->all();
 
-        $lists = $entries->groupBy(fn (TimeEntry $e): int => $byId[$e->team_task_id]->team_list_id)
-            ->map(function (Collection $rows, int $listId) use ($all, $led, $viewer): array {
-                $tasks = $all->where('team_list_id', $listId);
-                $list = $tasks->first()->list;
-                $leads = in_array($list->team_space_id, $led, true);
-                $total = $tasks->flatMap->timeEntries->when(! $leads, fn ($c) => $c->where('user_id', $viewer->id))->sum('minutes');
+        $perList = $base()->groupBy('team_tasks.team_list_id')->selectRaw('team_tasks.team_list_id as list_id, sum(time_entries.minutes) as minutes')->get();
+        $lists = TeamList::query()->with('space')->whereIn('id', $perList->pluck('list_id'))->get()->keyBy('id');
+        $listIds = $lists->keys();
+        // Whole-list totals and estimates, over every period, for just the lists that appear.
+        $totals = DB::table('time_entries')->join('team_tasks', 'team_tasks.id', '=', 'time_entries.team_task_id')->join('team_lists', 'team_lists.id', '=', 'team_tasks.team_list_id')
+            ->whereNull('team_tasks.deleted_at')->whereIn('team_tasks.team_list_id', $listIds)->whereNotNull('time_entries.minutes')
+            ->where(fn ($q) => $q->where('time_entries.user_id', $viewer->id)->orWhereIn('team_lists.team_space_id', $led ?: [0]))
+            ->groupBy('team_tasks.team_list_id')->selectRaw('team_tasks.team_list_id as list_id, sum(time_entries.minutes) as minutes')->pluck('minutes', 'list_id');
+        $estimates = DB::table('team_tasks')->whereNull('deleted_at')->whereIn('team_list_id', $listIds)->groupBy('team_list_id')
+            ->selectRaw('team_list_id, sum(estimate_hours) as hours')->pluck('hours', 'team_list_id');
 
-                return [
-                    'list_id' => $listId, 'list' => $list->name, 'space' => $list->space->name,
-                    'minutes' => (int) $rows->sum('minutes'),
-                    'total_minutes' => (int) $total,
-                    // One person's hours against the whole list's estimate would mislead, so only a lead gets it.
-                    'estimate_hours' => $leads ? round((float) $tasks->sum('estimate_hours'), 2) : null,
-                ];
-            })->sortBy(fn (array $row): string => $row['space'].' '.$row['list'])->values()->all();
+        $listRows = $perList->map(function ($r) use ($lists, $led, $totals, $estimates): array {
+            $list = $lists[$r->list_id];
+            $leads = in_array($list->team_space_id, $led, true);
 
-        return [...$this->describe($period, $from, $to), 'total_minutes' => (int) $entries->sum('minutes'), 'people' => $people, 'lists' => $lists];
+            return [
+                'list_id' => (int) $r->list_id, 'list' => $list->name, 'space' => $list->space->name,
+                'minutes' => (int) $r->minutes,
+                'total_minutes' => (int) ($totals[$r->list_id] ?? 0),
+                // One person's hours against the whole list's estimate would mislead, so only a lead gets it.
+                'estimate_hours' => $leads ? round((float) ($estimates[$r->list_id] ?? 0), 2) : null,
+            ];
+        })->sortBy(fn (array $row): string => $row['space'].' '.$row['list'])->values()->all();
+
+        return [...$this->describe($period, $from, $to), 'total_minutes' => (int) array_sum(array_column($people, 'minutes')), 'people' => $people, 'lists' => $listRows];
     }
 
-    /** @param list<int> $taskIds */
-    private function entries(array $taskIds, CarbonImmutable $from, CarbonImmutable $to)
+    /** @param \Illuminate\Database\Eloquent\Builder<TeamTask> $taskIds the tasks, as a query selecting their ids */
+    private function entries($taskIds, CarbonImmutable $from, CarbonImmutable $to)
     {
         return TimeEntry::query()->whereIn('team_task_id', $taskIds)->whereNotNull('minutes')
             ->whereDate('entry_date', '>=', $from->toDateString())->whereDate('entry_date', '<=', $to->toDateString());

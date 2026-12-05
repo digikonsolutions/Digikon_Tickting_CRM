@@ -151,7 +151,7 @@ class TimeController extends Controller
         $scheduled = TicketAllocation::query()
             ->join('tickets', 'tickets.id', '=', 'ticket_allocations.ticket_id')
             ->join('work_items', 'work_items.id', '=', 'tickets.work_item_id')
-            ->where('work_items.employee_id', $user->id)->where('tickets.status', '!=', 'cancelled')
+            ->whereRaw('COALESCE(tickets.helper_id, work_items.employee_id) = ?', [$user->id])->where('tickets.status', '!=', 'cancelled')
             ->whereDate('ticket_allocations.work_date', '>=', $weekStart->toDateString())
             ->whereDate('ticket_allocations.work_date', '<=', $weekEnd->toDateString())
             ->selectRaw('ticket_allocations.ticket_id AS ticket_id, ticket_allocations.work_date AS work_date, SUM(ticket_allocations.hours) AS hours')

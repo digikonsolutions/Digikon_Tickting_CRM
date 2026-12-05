@@ -4,9 +4,9 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Button, Input, Modal, Select } from '../../../components/ui'
 import { FIELD_TYPES, PRIORITIES, ruleText, STATUSES, statusLabel, TRIGGERS } from '../teamTasks'
 
-const ACTIONS = [['assign', 'Assign a person'], ['priority', 'Set the priority'], ['tag', 'Add a tag'], ['checklist', 'Add a checklist item'], ['tell_leads', 'Tell the team leads']]
+const ACTIONS = [['assign', 'Assign a person'], ['priority', 'Set the priority'], ['tag', 'Add a tag'], ['checklist', 'Add a checklist item'], ['tell_leads', 'Tell the department leads']]
 
-/** What a team lead sets up for one space: steps, fields, rules, and the saved templates. */
+/** What a department lead sets up for one space: steps, fields, rules, and the saved templates. */
 export function SpaceSetupModal({ space, setup, onClose, onChanged }) {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)

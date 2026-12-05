@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Team Management wireframes (Phase 0)</title>
+<style>
+:root{--ink:#1f2430;--mute:#6b7280;--line:#e3e6ec;--bg:#f5f6f9;--card:#fff;--accent:#4f46e5;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg);padding:24px}
+h1{font-size:20px}h2{font-size:15px;margin:32px 0 8px}p.n{color:var(--mute);margin:0 0 10px;max-width:70ch}
+.app{display:grid;grid-template-columns:230px 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);min-height:380px}
+.side{background:#171a24;color:#cdd2e0;padding:12px;font-size:13px}.side b{display:block;color:#fff;margin-bottom:8px}
+.side .g{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7d849b;margin:12px 0 4px}
+.side div.i{padding:5px 8px;border-radius:6px}.side div.i.on{background:#2b3050;color:#fff}.side div.s{padding:3px 8px 3px 24px;color:#9aa1b8}
+.main{padding:16px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.top h3{margin:0;font-size:18px}
+.btn{border:1px solid var(--line);border-radius:6px;padding:5px 10px;background:#fff}.btn.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}.kpi{border:1px solid var(--line);border-radius:8px;padding:10px}.kpi small{color:var(--mute)}.kpi div{font-size:22px;font-weight:600}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line);padding:6px}td{padding:7px 6px;border-bottom:1px solid var(--line)}
+.av{display:inline-block;width:22px;height:22px;border-radius:50%;background:#c7d2fe;text-align:center;font-size:11px;line-height:22px;margin-right:6px}
+.b{font-size:11px;border-radius:99px;padding:1px 8px;background:#eef0f6}.b.ok{background:#dcfce7;color:var(--ok)}.b.w{background:#fef3c7;color:var(--warn)}.b.r{background:#fee2e2;color:var(--bad)}.b.i{background:#e0e7ff;color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 340px;gap:12px}.panel{border:1px solid var(--line);border-radius:8px;padding:12px}.panel h4{margin:0 0 8px;font-size:13px}
+.bar{height:6px;background:#eceef4;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin-bottom:10px}.tabs span{padding:6px 0}.tabs .on{border-bottom:2px solid var(--accent);font-weight:600}
+</style></head><body>
+<h1>Team Management: wireframes for review</h1>
+<p class="n">Phase 0 sketches of the key screens. Layout and structure only; names and numbers are sample data. Tell me what to change before Phase 1 builds the shell.</p>
+
+<h2>1. Shell, sidebar and Home</h2>
+<p class="n">Own shell, separate from the agency app. The sidebar holds Pinned and Recent departments, then departments grouped by division (collapsible, lists load only when opened). A search box (Ctrl+K) finds any of the 50 departments or 1000 people.</p>
+<div class="app"><div class="side"><b>Team Management</b>
+<div class="i">⌕ Search (Ctrl+K)</div>
+<div class="i on">Home</div><div class="i">My tasks</div><div class="i">Employees</div><div class="i">Hours</div><div class="i">Reports</div>
+<div class="g">Pinned</div><div class="i">★ Ads — Meta</div><div class="i">★ Web — Builds</div>
+<div class="g">Departments (50)</div>
+<div class="i">▾ Marketing (8)</div><div class="s">Ads — Meta</div><div class="s">Ads — Google</div><div class="s">SEO</div>
+<div class="i">▸ Engineering (14)</div><div class="i">▸ Design (6)</div><div class="i">▸ Support (9)</div>
+<div class="i">＋ New department</div></div>
+<div class="main"><div class="top"><h3>Home</h3><span><span class="btn">This week ▾</span> <span class="btn p">New task</span></span></div>
+<div class="kpis"><div class="kpi"><small>Open tasks</small><div>1,284</div></div><div class="kpi"><small>Overdue</small><div style="color:var(--bad)">57</div></div><div class="kpi"><small>In review</small><div>112</div></div><div class="kpi"><small>Over capacity</small><div style="color:var(--warn)">19 people</div></div></div>
+<div class="row"><div class="panel"><h4>Needs attention (10 of 57)</h4><table><tr><th>Task</th><th>Department</th><th>Owner</th><th>Due</th></tr>
+<tr><td>Landing page QA</td><td>Web</td><td><span class="av">AK</span>Ayesha K.</td><td><span class="b r">3 d late</span></td></tr>
+<tr><td>Meta creative set</td><td>Ads — Meta</td><td><span class="av">BS</span>Bilal S.</td><td><span class="b r">1 d late</span></td></tr>
+<tr><td>Weekly report</td><td>SEO</td><td><span class="av">HR</span>Hira R.</td><td><span class="b w">Today</span></td></tr></table></div>
+<div class="panel"><h4>Busiest departments</h4><p style="margin:4px 0">Ads — Meta 142</p><div class="bar"><i style="width:90%"></i></div><p style="margin:8px 0 4px">Web — Builds 118</p><div class="bar"><i style="width:75%"></i></div><p style="margin:8px 0 4px">SEO 64</p><div class="bar"><i style="width:42%"></i></div></div></div></div></div>
+
+<h2>2. Employees (the directory)</h2>
+<p class="n">Server-side search, filters and pagination (50 per page), so 1000 people stay fast. Role and departments are visible per row. Click a row to open the employee page.</p>
+<div class="app" style="grid-template-columns:1fr"><div class="main"><div class="top"><h3>Employees <small style="color:var(--mute)">1,000</small></h3><span class="btn p">Add employee</span></div>
+<div style="margin-bottom:10px"><span class="btn">⌕ Search name, email, code</span> <span class="btn">Department ▾</span> <span class="btn">Role ▾</span> <span class="btn">Discipline ▾</span> <span class="btn">Availability ▾</span></div>
+<table><tr><th>Person</th><th>Role</th><th>Departments</th><th>Discipline</th><th>Open</th><th>Load</th><th>Reports to</th></tr>
+<tr><td><span class="av">AK</span>Ayesha Khan</td><td><span class="b i">Lead</span></td><td>Web, SEO</td><td>Web</td><td>14</td><td><span class="b ok">78%</span></td><td>M. Sarfraz</td></tr>
+<tr><td><span class="av">BS</span>Bilal Shah</td><td><span class="b">Member</span></td><td>Ads — Meta</td><td>Ads</td><td>23</td><td><span class="b r">128%</span></td><td>Ayesha K.</td></tr>
+<tr><td><span class="av">HR</span>Hira Raza</td><td><span class="b">Member</span></td><td>SEO +2</td><td>Web</td><td>6</td><td><span class="b w">45%</span></td><td>Ayesha K.</td></tr></table>
+<p style="color:var(--mute);margin:10px 0 0">Showing 1–50 of 1,000 &nbsp; ‹ 1 2 3 … 20 ›</p></div></div>
+
+<h2>3. Department page</h2>
+<p class="n">Header with lead, member count and status counts; tabs for the list, board, workload and people. The task list loads 50 at a time per status group.</p>
+<div class="app" style="grid-template-columns:1fr"><div class="main"><div class="top"><h3>Ads — Meta <span class="b ok">Active</span></h3><span><span class="btn">Members (42)</span> <span class="btn p">New task</span></span></div>
+<div class="tabs"><span class="on">List</span><span>Board</span><span>Workload</span><span>People</span><span>Settings</span></div>
+<table><tr><th>Task</th><th>Assignees</th><th>Status</th><th>Priority</th><th>Due</th></tr>
+<tr><td>Meta creative set</td><td><span class="av">BS</span><span class="av">HR</span></td><td><span class="b w">In review</span></td><td>High</td><td>Mon</td></tr>
+<tr><td>Audience refresh</td><td><span class="av">AK</span></td><td><span class="b i">In progress</span></td><td>Normal</td><td>Wed</td></tr></table></div></div>
+
+<h2>4. Employee page and task panel</h2>
+<div class="app" style="grid-template-columns:1fr"><div class="main"><div class="top"><h3><span class="av">BS</span>Bilal Shah <span class="b">Member</span></h3><span class="btn">Edit profile</span></div>
+<div class="tabs"><span class="on">Overview</span><span>Tasks</span><span>Hours</span><span>Departments</span></div>
+<div class="row"><div class="panel"><h4>Workload this week</h4><div class="bar"><i style="width:100%;background:var(--bad)"></i></div><p style="color:var(--mute)">46 h planned of 36 h capacity (128%)</p><h4>Open tasks (23)</h4><p>Grouped by status, 20 per page.</p></div>
+<div class="panel"><h4>Details</h4><p>Departments: Ads — Meta (member)<br>Discipline: Ads<br>Reports to: Ayesha Khan<br>Capacity: 36 h/week<br>Timezone: Asia/Karachi</p></div></div>
+<p class="n" style="margin-top:10px"><b>Task panel</b> (opens on the right over any list): title, status, assignees as chips with a search box (never a 1000-person dropdown), due date, priority, estimate, description, subtasks, comments; sticky Save bar.</p></div></div>
+
+<h2>Design kit (applies to every screen)</h2>
+<p class="n">Spacing 4/8/12/16/24 px. One page template: title row, filter bar, content. Tables: sticky header, 36–40 px rows, server paging. Badges: neutral, info (indigo), success, warning, danger, one size. Side panel 480 px with sticky footer. Avatars with initials and a stable colour per person. Text 14 px, secondary 12 px grey; focus rings and 4.5:1 contrast kept throughout.</p>
+</body></html>

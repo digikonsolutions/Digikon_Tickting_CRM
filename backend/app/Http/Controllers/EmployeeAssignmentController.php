@@ -275,6 +275,7 @@ class EmployeeAssignmentController extends Controller
             ->join('work_items', 'work_items.id', '=', 'work_item_allocations.work_item_id')
             ->where('work_items.assignment_id', $assignment->id)
             ->where('work_items.status', '<>', 'cancelled')
+            ->where('work_item_allocations.is_lent', false)
             ->whereDate('work_item_allocations.work_date', '>=', $week->toDateString())
             ->whereDate('work_item_allocations.work_date', '<=', $weekEnd->toDateString())
             ->selectRaw('DATE(work_item_allocations.work_date) AS work_date, SUM(work_item_allocations.hours) AS used')

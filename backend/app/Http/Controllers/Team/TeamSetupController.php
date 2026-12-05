@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** What a team lead (or the admin) sets up for a space, templates, and tasks that wait for other tasks. */
+/** What a department lead (or the admin) sets up for a space, templates, and tasks that wait for other tasks. */
 class TeamSetupController extends Controller
 {
     private const MAX = 20;
@@ -33,6 +33,7 @@ class TeamSetupController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:30', Rule::unique('team_statuses', 'name')->where('team_space_id', $space->id), Rule::notIn(array_values(TeamTask::STATUSES))],
             'base' => ['required', Rule::in(array_keys(TeamTask::STATUSES))],
+            'team_list_id' => ['sometimes', 'nullable', 'integer', Rule::exists('team_lists', 'id')->where('team_space_id', $space->id)],
         ]);
         $this->room(TeamStatus::class, $space);
         TeamStatus::create([...$data, 'team_space_id' => $space->id]);
@@ -178,7 +179,7 @@ class TeamSetupController extends Controller
     private function requireLead(Request $request, TeamSpace $space): void
     {
         $standing = $this->access->enterSpace($request->user(), $space);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can set up a department.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can set up a department.');
         abort_if($space->archived_at !== null, 422, 'This is archived. Restore it before changing it.');
     }
 

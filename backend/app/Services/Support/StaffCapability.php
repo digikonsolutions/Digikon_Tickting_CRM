@@ -12,7 +12,10 @@ use App\Models\User;
  */
 final class StaffCapability
 {
-    public const ALL = ['triage', 'builder', 'qa', 'delivery_manager', 'finance'];
+    public const ALL = ['triage', 'builder', 'qa', 'delivery_manager', 'finance', self::AGENCY_MANAGER];
+
+    /** Looks after the agencies they are account manager of (App\Services\Manager). Not a support permission. */
+    public const AGENCY_MANAGER = 'agency_manager';
 
     public static function isStaff(?User $user): bool
     {
@@ -50,7 +53,25 @@ final class StaffCapability
     /** Anyone on the support side with at least one capability (or an admin). */
     public static function any(?User $user): bool
     {
-        return self::isStaff($user) && ($user->role === Role::Admin || ($user->staff_capabilities ?? []) !== []);
+        return self::isStaff($user) && ($user->role === Role::Admin || array_diff($user->staff_capabilities ?? [], [self::AGENCY_MANAGER]) !== []);
+    }
+
+    /** Whether this person has a manager screen: admins, and staff given the agency manager permission. */
+    public static function managesAgencies(?User $user): bool
+    {
+        return $user !== null && $user->is_active && in_array($user->role, [Role::Admin, Role::Employee], true)
+            && self::has($user, self::AGENCY_MANAGER);
+    }
+
+    /**
+     * Who can be chosen as an agency's account manager.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<User>|\Illuminate\Database\Query\Builder  $query  on the users table
+     */
+    public static function accountManagerChoices($query): void
+    {
+        $query->where('is_active', true)->where(fn ($any) => $any->whereIn('role', [Role::Admin->value, Role::TeamLead->value])
+            ->orWhere(fn ($staff) => $staff->where('role', Role::Employee->value)->whereJsonContains('staff_capabilities', self::AGENCY_MANAGER)));
     }
 
     /** Triage and delivery managers route work and make the calls that need judgement. */

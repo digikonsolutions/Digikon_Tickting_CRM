@@ -34,7 +34,7 @@ class TeamTasks
         $this->checkAssignees($actor, $list, $standing, [], $ids);
         $new = new TeamTask(['parent_id' => $parent?->id]);
         $this->checkRepeat($new, $standing, $data);
-        $data = $this->settle($new, $this->extras->resolveStep($data, $list->team_space_id));
+        $data = $this->settle($new, $this->extras->resolveStep($data, $list->team_space_id, $list->id));
 
         $task = DB::transaction(function () use ($actor, $list, $data, $ids, $parent): TeamTask {
             $task = TeamTask::create([
@@ -46,6 +46,7 @@ class TeamTasks
                 'created_by_id' => $actor->id,
             ]);
             $task->assignees()->sync($ids);
+            $this->setRoles($task, $data['assignee_roles'] ?? []);
             $this->setTags($task, $list->team_space_id, $data['tags'] ?? []);
             $this->extras->saveFields($task, $list->team_space_id, $data['fields'] ?? []);
             $task->events()->create(['user_id' => $actor->id, 'action' => 'created']);
@@ -65,6 +66,32 @@ class TeamTasks
         return $task;
     }
 
+    /**
+     * What each assignee is on this task, by user id. Only people on the task are touched; an empty text clears the role.
+     *
+     * @param  array<int|string, mixed>  $roles
+     * @return array{from: string, to: string}|null the change, or null when nothing changed
+     */
+    private function setRoles(TeamTask $task, array $roles): ?array
+    {
+        $task->unsetRelation('assignees')->load('assignees');
+        $from = [];
+        $to = [];
+        foreach ($task->assignees as $person) {
+            if (! array_key_exists($person->id, $roles) && ! array_key_exists((string) $person->id, $roles)) {
+                continue;
+            }
+            $new = trim((string) ($roles[$person->id] ?? $roles[(string) $person->id])) ?: null;
+            if ($new === $person->pivot->role) {
+                continue;
+            }
+            $task->assignees()->updateExistingPivot($person->id, ['role' => $new]);
+            $from[] = $person->name.': '.($person->pivot->role ?? 'none');
+            $to[] = $person->name.': '.($new ?? 'none');
+        }
+
+        return $from === [] ? null : ['from' => implode(', ', $from), 'to' => implode(', ', $to)];
+    }
     /** @param array<string, mixed> $data only the fields being changed */
     public function update(User $actor, TeamTask $task, string $standing, array $data): TeamTask
     {
@@ -72,8 +99,11 @@ class TeamTasks
         $before = $task->assignees->pluck('id')->all();
         $after = array_key_exists('assignee_ids', $data) ? $this->ids($data['assignee_ids']) : $before;
         $this->checkAssignees($actor, $task->list, $standing, $before, $after);
+        if (! $this->access->leads($standing) && array_key_exists('assignee_roles', $data)) {
+            abort_if(array_diff(array_map('intval', array_keys($data['assignee_roles'])), [$actor->id]) !== [], 403, 'You can only set your own role on a task.');
+        }
 
-        $data = $this->extras->resolveStep($data, $task->list->team_space_id);
+        $data = $this->extras->resolveStep($data, $task->list->team_space_id, (int) ($data['team_list_id'] ?? $task->team_list_id));
         $statusMoves = (isset($data['status']) && $data['status'] !== $task->status)
             || (array_key_exists('team_status_id', $data) && $data['team_status_id'] !== $task->team_status_id);
         $reasonMoves = array_key_exists('blocked_reason', $data) && trim((string) $data['blocked_reason']) !== (string) $task->blocked_reason;
@@ -106,6 +136,9 @@ class TeamTasks
             if (array_diff($before, $after) !== [] || array_diff($after, $before) !== []) {
                 $changes[] = ['field' => 'Assignees', 'from' => $this->names($before), 'to' => $this->names($after)];
                 $task->assignees()->sync($after);
+            }
+            if (array_key_exists('assignee_roles', $data) && ($role = $this->setRoles($task, $data['assignee_roles'])) !== null) {
+                $changes[] = ['field' => 'Roles', ...$role];
             }
             if (array_key_exists('tags', $data)) {
                 $tags = $this->setTags($task, $task->list->team_space_id, $data['tags']);
@@ -156,7 +189,7 @@ class TeamTasks
         $to = $target->space;
         abort_if($task->parent_id !== null, 422, 'A subtask stays with its task.');
         abort_if($to->id === $from->id, 422, 'The task is already in this department. Choose a list of another department.');
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can move a task.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can move a task.');
         abort_unless($this->access->leads((string) $this->access->standing($actor, $to)), 403, 'You can move a task only to a department you lead.');
         abort_if($target->archived_at !== null || $to->archived_at !== null, 422, 'That list is archived.');
 
@@ -241,7 +274,7 @@ class TeamTasks
 
     /**
      * A deactivated person cannot do the work, so their open tasks lose them as an assignee (the history says so), and
-     * the team lead of each space, or the admin when it has none, hears how many tasks now need someone. Finished
+     * the department lead of each space, or the admin when it has none, hears how many tasks now need someone. Finished
      * tasks keep their people. The person stays a member of the space, so the record of who was there is kept.
      */
     public function releaseDeactivated(User $actor, User $person): void
@@ -356,7 +389,7 @@ class TeamTasks
         if (! array_key_exists('repeat_every', $data) || $data['repeat_every'] === $task->repeat_every) {
             return;
         }
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can change how a task repeats.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can change how a task repeats.');
         if ($data['repeat_every'] !== null && $task->parent_id !== null) {
             throw ValidationException::withMessages(['repeat_every' => 'A subtask repeats with its task.']);
         }

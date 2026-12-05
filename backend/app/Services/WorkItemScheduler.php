@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\TicketLoan;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,20 @@ class WorkItemScheduler
         ];
     }
 
+    private bool $holdLoans = false;
+
+    /**
+     * A copy that counts every lent hour as booked. By default a loan nobody has started gives way, because the booking
+     * being made or looked at is the helper's own agency's; lending, and a person's own view of their time, do not.
+     */
+    public function holdingLoans(): static
+    {
+        $copy = clone $this;
+        $copy->holdLoans = true;
+
+        return $copy;
+    }
+
     /**
      * Hours-per-day capacity in hundredths of an hour (config scheduling.daily_capacity_hours).
      */
@@ -53,10 +68,11 @@ class WorkItemScheduler
     public function plan(User $employee, CarbonImmutable $start, CarbonImmutable $due, int $requestedUnits): ?array
     {
         $bookedByDate = $this->bookedUnitsByDate($employee, $start, $due);
+        $away = $this->awayUnits($employee, $start, $due);
         $plan = [];
         foreach ($this->eligibleDates($start, $due) as $workDate) {
             $bookedUnits = $bookedByDate[$workDate] ?? 0;
-            $availableUnits = max(0, self::dailyCapacityUnits() - $bookedUnits);
+            $availableUnits = max(0, self::dailyCapacityUnits() - ($away[$workDate] ?? 0) - $bookedUnits);
             $allocatedUnits = min($availableUnits, $requestedUnits);
 
             if ($allocatedUnits > 0) {
@@ -75,10 +91,11 @@ class WorkItemScheduler
     public function availableUnits(User $employee, CarbonImmutable $start, CarbonImmutable $due): int
     {
         $bookedByDate = $this->bookedUnitsByDate($employee, $start, $due);
+        $away = $this->awayUnits($employee, $start, $due);
         $availableUnits = 0;
         foreach ($this->eligibleDates($start, $due) as $workDate) {
             $bookedUnits = $bookedByDate[$workDate] ?? 0;
-            $availableUnits += max(0, self::dailyCapacityUnits() - $bookedUnits);
+            $availableUnits += max(0, self::dailyCapacityUnits() - ($away[$workDate] ?? 0) - $bookedUnits);
         }
 
         return $availableUnits;
@@ -87,7 +104,8 @@ class WorkItemScheduler
     /**
      * Per-day availability for an employee, using exactly the same rules as plan():
      * Sundays, configured non-working dates and today-after-cutoff are skipped, each
-     * working day holds at most 6 h, and bookings from ALL agencies count.
+     * working day holds at most 6 h, bookings from ALL agencies count, and company holidays and approved leave take
+     * their hours away (the reason says only that the day is unavailable, never why).
      *
      * @return list<array{date: string, available_hours: string, booked_hours: string, working_day: bool, reason: string|null}>
      */
@@ -95,24 +113,32 @@ class WorkItemScheduler
     {
         $bookedByDate = $this->bookedUnitsByDate($employee, $from, $to);
         $context = $this->dateContext();
+        $away = $this->awayUnits($employee, $from, $to);
         $days = [];
 
         for ($date = $from; $date->lessThanOrEqualTo($to); $date = $date->addDay()) {
             $workDate = $date->toDateString();
             $reason = $this->skipReason($date, $context);
             $bookedUnits = $bookedByDate[$workDate] ?? 0;
-            $availableUnits = $reason === null ? max(0, self::dailyCapacityUnits() - $bookedUnits) : 0;
+            $availableUnits = $reason === null ? max(0, self::dailyCapacityUnits() - ($away[$workDate] ?? 0) - $bookedUnits) : 0;
+            $unavailable = $reason === null && ($away[$workDate] ?? 0) >= self::dailyCapacityUnits();
 
             $days[] = [
                 'date' => $workDate,
                 'available_hours' => self::unitsToHours($availableUnits),
                 'booked_hours' => self::unitsToHours($bookedUnits),
                 'working_day' => $reason === null,
-                'reason' => $reason,
+                'reason' => $unavailable ? 'unavailable' : $reason,
             ];
         }
 
         return $days;
+    }
+
+    /** @return array<string, int> hours the person cannot be booked (holiday, approved leave), in units by date */
+    public function awayUnits(User $employee, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        return app(TimeAway::class)->units($employee->id, $from, $to);
     }
 
     /**
@@ -172,7 +198,7 @@ class WorkItemScheduler
      */
     private function bookedUnitsByDate(User $employee, CarbonImmutable $start, CarbonImmutable $due): array
     {
-        return DB::table('work_item_allocations')
+        $booked = DB::table('work_item_allocations')
             ->join('work_items', 'work_items.id', '=', 'work_item_allocations.work_item_id')
             ->where('work_item_allocations.employee_id', $employee->id)
             ->whereDate('work_item_allocations.work_date', '>=', $start->toDateString())
@@ -183,6 +209,14 @@ class WorkItemScheduler
             ->pluck('booked_hours', 'work_date')
             ->map(fn ($hours): int => (int) round((float) $hours * 100))
             ->all();
+
+        if (! $this->holdLoans) {
+            foreach (TicketLoan::yieldingUnits($employee->id, $start->toDateString(), $due->toDateString()) as $date => $units) {
+                $booked[$date] = max(0, ($booked[$date] ?? 0) - $units);
+            }
+        }
+
+        return $booked;
     }
 
     public static function unitsToHours(int $units): string

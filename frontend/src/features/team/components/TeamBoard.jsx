@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DueText, PriorityBadge } from '../../../components/ui'
-import { repeatLabel, STATUSES, statusValue } from '../teamTasks'
+import { repeatLabel, STATUSES, statusValue, stepsFor } from '../teamTasks'
 import { StatusSelect } from './StatusSelect'
 import { TaskTags } from './TaskTags'
 import { TaskTimerButton } from './TaskTimerButton'
@@ -49,7 +49,7 @@ export function TeamBoard({ tasks, steps, archived, busy, onOpen, onMove }) {
                     onDragEnd={() => { setDragged(null); setOver(null) }}
                   >
                     <button type="button" className="team-link team-title" onClick={() => onOpen(task.id)}>{task.title}</button>
-                    <span className="team-meta">{task.assignees.length ? task.assignees.map((person) => person.name).join(', ') : 'Nobody'}</span>
+                    <span className="team-meta">{task.assignees.length ? task.assignees.map((person) => (person.role ? `${person.name} · ${person.role}` : person.name)).join(', ') : 'Nobody'}</span>
                     {counts && <span className="team-meta">{counts}</span>}
                     {task.blocked_reason && <span className="team-blocked">Blocked by: {task.blocked_reason}</span>}
                     <TaskTags tags={task.tags} />
@@ -59,7 +59,7 @@ export function TeamBoard({ tasks, steps, archived, busy, onOpen, onMove }) {
                       {!archived && <TaskTimerButton task={task} />}
                     </div>
                     {movable && (
-                      <StatusSelect steps={steps} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => onMove(task, event.target.value)} />
+                      <StatusSelect steps={stepsFor(steps, task.list_id)} aria-label={`Status of ${task.title}`} value={statusValue(task)} disabled={busy} onChange={(event) => onMove(task, event.target.value)} />
                     )}
                   </li>
                 )

@@ -5,7 +5,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Button, Card, DueText, Modal, PriorityBadge, Textarea, useToast } from '../../../components/ui'
 import { taskLink } from '../teamTasks'
 
-/** Tasks that wait for a team lead or the admin: approve them, or send them back with a word about what to change. */
+/** Tasks that wait for a department lead or the admin: approve them, or send them back with a word about what to change. */
 export function ReviewQueue({ tasks, onChanged }) {
   const { showToast } = useToast()
   const [sending, setSending] = useState(null)

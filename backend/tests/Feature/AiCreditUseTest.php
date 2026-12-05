@@ -40,12 +40,14 @@ class AiCreditUseTest extends TestCase
             'app/Console/Commands/TryDeskReplies.php',
             'app/Console/Commands/TryEmailTickets.php',
             'app/Console/Commands/TryTicketDrafts.php',
+            'app/Http/Controllers/AdminEmployeeAssistantController.php', // the admin's "describe the new employee" button
             'app/Http/Controllers/AiSettingsController.php', // only asks whether the helpers are on; it spends nothing
             'app/Http/Controllers/ChatAiController.php',
             'app/Http/Controllers/DeskOwnerController.php', // the owner's "Suggest a reply" button
             'app/Http/Controllers/ProjectUpdateController.php', // the owner's "write the update" button
             'app/Http/Controllers/StaffTicketController.php', // the staff copilot buttons
             'app/Http/Controllers/TalkController.php',
+            'app/Http/Controllers/Team/TeamAssistantController.php', // the department lead's assistant button
             'app/Http/Controllers/TicketDraftController.php',
             'app/Models/AiUsage.php', // only names the budget class in its comment
             'app/Providers/AppServiceProvider.php', // only says which writer a setting means

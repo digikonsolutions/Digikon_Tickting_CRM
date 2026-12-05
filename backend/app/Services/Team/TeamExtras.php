@@ -20,12 +20,13 @@ class TeamExtras
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public function resolveStep(array $data, int $spaceId): array
+    public function resolveStep(array $data, int $spaceId, ?int $listId = null): array
     {
         if (! empty($data['team_status_id'])) {
-            $step = TeamStatus::query()->where('team_space_id', $spaceId)->find($data['team_status_id']);
+            // A step is the whole department's, or belongs to one list and is only for that list's tasks.
+            $step = TeamStatus::query()->where('team_space_id', $spaceId)->where(fn ($q) => $q->whereNull('team_list_id')->orWhere('team_list_id', $listId))->find($data['team_status_id']);
             if ($step === null) {
-                throw ValidationException::withMessages(['team_status_id' => 'Choose a step of this department.']);
+                throw ValidationException::withMessages(['team_status_id' => 'Choose a step of this department or of this list.']);
             }
             $data['team_status_id'] = $step->id;
             $data['status'] = $step->base;

@@ -136,3 +136,18 @@ describe('projects and time', () => {
     ])
   })
 })
+
+describe('lent tickets', () => {
+  const ticket = (id, helper) => ({ id, work_item_id: 1, title: `T${id}`, status: 'todo', due_date: TODAY, schedule: [{ work_date: TODAY, hours: '3.00' }], helper })
+
+  it('keeps a ticket someone else has off this person\'s days, and counts the one they help with', () => {
+    const workspace = buildWorkspace([], [ticket(1, { name: 'Bilal', is_you: false }), { ...ticket(2, { name: 'Me', is_you: true }), project_title: 'Shop', agency_name: 'Beta' }], TODAY)
+
+    expect(workspace.todays.map((row) => row.id)).toEqual([2])
+    expect(workspace.open.map((row) => row.id)).toEqual([2])
+    expect(workspace.ticketsByProject.get(1)).toHaveLength(2)
+    expect(workspace.todays[0]).toMatchObject({ project_title: 'Shop', agency_name: 'Beta' })
+    expect(sumHours(plannedByDay(workspace, [TODAY]).get(TODAY))).toBe(3)
+  })
+})
+

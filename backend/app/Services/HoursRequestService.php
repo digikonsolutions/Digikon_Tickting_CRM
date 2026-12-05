@@ -29,6 +29,9 @@ class HoursRequestService
                 abort(404);
             }
             $this->assertOpen($locked, $workItem);
+            if ($locked->helper_id !== null) {
+                throw ValidationException::withMessages(['hours' => 'This ticket is with a helper. Its manager has to take it back first.']);
+            }
             if (HoursRequest::query()->where('ticket_id', $locked->id)->where('status', 'pending')->exists()) {
                 throw ValidationException::withMessages(['hours' => 'You already have a request open on this ticket. Wait for the answer or cancel it first.']);
             }

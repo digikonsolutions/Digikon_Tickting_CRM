@@ -122,7 +122,7 @@ class Scorecard
     /** @return array{key: string, label: string, score: int|null, points: int, detail: string} */
     private function delivery(User $employee, CarbonImmutable $from, CarbonImmutable $to, CarbonImmutable $today): array
     {
-        $tickets = Ticket::query()->join('work_items as w', 'w.id', '=', 'tickets.work_item_id')->where('w.employee_id', $employee->id)->whereNull('tickets.type')
+        $tickets = Ticket::query()->join('work_items as w', 'w.id', '=', 'tickets.work_item_id')->whereRaw('COALESCE(tickets.helper_id, w.employee_id) = ?', [$employee->id])->whereNull('tickets.type')
             ->whereNotNull('tickets.due_date')->whereBetween('tickets.due_date', [$from->toDateString(), $to->toDateString()])->where('tickets.status', '!=', 'cancelled')
             ->get(['tickets.id', 'tickets.due_date', 'tickets.status']);
         $doneAt = $this->doneAt($tickets->pluck('id')->all());
@@ -150,7 +150,7 @@ class Scorecard
     private function quality(User $employee, CarbonImmutable $from, CarbonImmutable $to): array
     {
         $reviews = DB::table('ticket_reviews as r')->join('ticket_submissions as s', 's.id', '=', 'r.submission_id')->join('tickets as t', 't.id', '=', 's.ticket_id')
-            ->join('work_items as w', 'w.id', '=', 't.work_item_id')->where('w.employee_id', $employee->id)
+            ->join('work_items as w', 'w.id', '=', 't.work_item_id')->whereRaw('COALESCE(t.helper_id, w.employee_id) = ?', [$employee->id])
             ->whereBetween('r.created_at', [$from->startOfDay(), $to->endOfDay()])->pluck('r.decision');
         $approved = $reviews->where(fn ($d) => $d === 'approved')->count();
         $part = ['key' => 'quality', 'label' => self::LABELS['quality'], 'points' => $reviews->count(), 'score' => null, 'detail' => "{$approved} of {$reviews->count()} reviews approved the work."];
@@ -164,7 +164,7 @@ class Scorecard
     /** @return array{key: string, label: string, score: int|null, points: int, detail: string} */
     private function estimating(User $employee, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $tickets = Ticket::query()->join('work_items as w', 'w.id', '=', 'tickets.work_item_id')->where('w.employee_id', $employee->id)->whereNull('tickets.type')
+        $tickets = Ticket::query()->join('work_items as w', 'w.id', '=', 'tickets.work_item_id')->whereRaw('COALESCE(tickets.helper_id, w.employee_id) = ?', [$employee->id])->whereNull('tickets.type')
             ->where('tickets.status', 'done')->where('tickets.estimated_hours', '>', 0)->get(['tickets.id', 'tickets.estimated_hours']);
         $doneAt = $this->doneAt($tickets->pluck('id')->all());
         $logged = DB::table('time_entries')->whereIn('ticket_id', $tickets->pluck('id'))->whereNull('deleted_at')->whereNotNull('minutes')->selectRaw('ticket_id, SUM(minutes) AS m')->groupBy('ticket_id')->pluck('m', 'ticket_id');

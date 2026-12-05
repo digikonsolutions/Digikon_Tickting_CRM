@@ -137,6 +137,23 @@ class WorkItem extends Model
         return $this->hasMany(WorkItemAllocation::class);
     }
 
+    /** The days of the project's own employee: hours lent to a helper are still the project's, but not theirs. */
+    public function ownAllocations(): HasMany
+    {
+        return $this->allocations()->where('is_lent', false);
+    }
+
+    public function lentHours(): float
+    {
+        return (float) $this->allocations()->where('is_lent', true)->sum('hours');
+    }
+
+    /** What is scheduled for the project's own employee. */
+    public function ownHours(): float
+    {
+        return max(0.0, round($this->scheduledHours() - $this->lentHours(), 2));
+    }
+
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class);

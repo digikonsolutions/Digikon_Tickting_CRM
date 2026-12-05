@@ -18,7 +18,7 @@ describe('WorkPanel', () => {
 
     expect(screen.getByText('Northwind since 2026-11-01')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Web' })).toHaveAttribute('href', '/team/spaces/3')
-    expect(screen.getByText('Team lead')).toBeInTheDocument()
+    expect(screen.getByText('Department lead')).toBeInTheDocument()
     expect(screen.getByText('Archived')).toBeInTheDocument()
     expect(screen.getByText('2 open tasks')).toBeInTheDocument()
     expect(screen.getByText('1 open task')).toBeInTheDocument()

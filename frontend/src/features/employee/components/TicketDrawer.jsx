@@ -14,13 +14,19 @@ export function TicketDrawer({ ticket, project, today, busy, onAction, onClose, 
   const needsComment = (ticket.allowed_actions ?? []).some((action) => action.requires_comment)
 
   return (
-    <Drawer open onClose={onClose} title={ticket.title} description={project ? `${project.title} · ${project.agency_name ?? 'Agency'}` : undefined}>
+    <Drawer open onClose={onClose} title={ticket.title} description={ticket.project_title ? `${ticket.project_title} · ${ticket.agency_name ?? 'Agency'}` : project ? `${project.title} · ${project.agency_name ?? 'Agency'}` : undefined}>
       <div className="mw-drawer-badges">
         <TicketKey ticketKey={ticket.key} />
         <StatusBadge status={ticket.status} role="employee" />
         <WaitingChip ticket={ticket} role="employee" />
         <PriorityBadge priority={ticket.priority} />
       </div>
+
+      {ticket.helper && (
+        <p className="tk-readonly-note">{ticket.helper.is_you
+          ? `Your manager asked you to help ${ticket.agency_name ?? 'another agency'} with this ticket. It is the only part of the project you work on.`
+          : `${ticket.helper.name} is helping with this ticket. You can still read and comment on it.`}</p>
+      )}
 
       <Link className="ui-button ui-button-secondary ui-button-sm mw-drawer-open" to={`/tickets/${ticket.key}`}>Open full ticket</Link>
 
@@ -36,7 +42,7 @@ export function TicketDrawer({ ticket, project, today, busy, onAction, onClose, 
           <h4>Work order</h4>
           <WorkOrderBadges summary={ticket.details_summary} />
           {project?.brief_summary && <p className="tk-readonly-note">Client: {[project.brief_summary.client_name, project.brief_summary.company].filter(Boolean).join(' · ') || 'see the project brief'}. The full project brief is on the ticket page.</p>}
-          <WorkOrderPanel ticket={ticket} mine />
+          <WorkOrderPanel ticket={ticket} mine={!ticket.helper || ticket.helper.is_you} />
         </div>
       )}
 
@@ -66,10 +72,12 @@ export function TicketDrawer({ ticket, project, today, busy, onAction, onClose, 
         </div>
       )}
 
-      <div className="mw-drawer-section">
-        <h4>Hours</h4>
-        <HoursRequestPanel ticket={ticket} role="employee" onChanged={onChanged} onMessage={onMessage} />
-      </div>
+      {!ticket.helper && (
+        <div className="mw-drawer-section">
+          <h4>Hours</h4>
+          <HoursRequestPanel ticket={ticket} role="employee" onChanged={onChanged} onMessage={onMessage} />
+        </div>
+      )}
 
       <div className="mw-drawer-section">
         <h4>Comments</h4>

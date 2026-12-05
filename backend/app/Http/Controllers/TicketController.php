@@ -20,6 +20,7 @@ use App\Models\TicketEvent;
 use App\Models\User;
 use App\Models\WorkItem;
 use App\Services\ActivityLogger;
+use App\Services\AgencySide;
 use App\Services\Attachments\AttachmentPresenter;
 use App\Services\TicketAccess;
 use App\Services\TicketDetailsService;
@@ -113,7 +114,7 @@ class TicketController extends Controller
      * @param  array<string, mixed>|null  $order
      * @param  array{0?: int|string|null, 1?: int|string|null}  $helped  the suggestion and draft ids shown while writing it
      */
-    private function createTicket(WorkItem $workItem, User $user, array $data, ?array $order, TicketPlanner $planner, TicketEventRecorder $recorder, array $helped = []): JsonResponse
+    protected function createTicket(WorkItem $workItem, User $user, array $data, ?array $order, TicketPlanner $planner, TicketEventRecorder $recorder, array $helped = []): JsonResponse
     {
         $ticket = DB::transaction(function () use ($workItem, $user, $data, $order, $planner, $recorder): Ticket {
             $this->lockActiveProjectAssignment($workItem);
@@ -150,7 +151,7 @@ class TicketController extends Controller
                 'ticket_id' => $ticket->id,
                 'ticket_key' => $ticket->key,
                 'actor' => $user,
-                'actor_name' => $user->name,
+                ...$this->causedBy($user),
             ]);
             $recorder->record($ticket, 'created', [], $user);
 
@@ -211,6 +212,9 @@ class TicketController extends Controller
                 }
             }
 
+            if ($lockedTicket->helper_id !== null && array_key_exists('estimated_hours', $data) && abs((float) $data['estimated_hours'] - (float) $lockedTicket->estimated_hours) >= 0.005) {
+                throw ValidationException::withMessages(['estimated_hours' => 'Another person is helping with this ticket, so its hours cannot change right now.']);
+            }
             $lockedTicket->update($data);
             if ($order !== null) {
                 app(TicketDetailsService::class)->save($lockedTicket, $order);
@@ -280,6 +284,8 @@ class TicketController extends Controller
             $this->ensureOpenProject($lockedWorkItem);
             $lockedTicket = $lockedWorkItem->tickets()->lockForUpdate()->findOrFail($ticket->id);
             abort_unless(! in_array($lockedTicket->status, ['done', 'cancelled'], true), 422, 'This ticket is already closed.');
+            // A lent ticket comes home first, so its hours end in the project like any cancelled ticket's.
+            app(\App\Services\Manager\TicketLoans::class)->release($lockedTicket, $user);
             $lockedTicket->update(['status' => 'cancelled']);
             $recorder->record($lockedTicket, 'cancelled', ['cause' => 'ticket'], $user);
             app(TimeTracker::class)->stopForTickets([$lockedTicket->id], 'ticket_cancelled');
@@ -305,8 +311,23 @@ class TicketController extends Controller
     ): JsonResponse {
         $user = $request->user();
         $this->authorizeProject($user, $workItem, requireOpen: true, requireActiveAssignment: true);
-        $ids = $request->validated('ticket_ids');
+        $rescheduled = $this->applyOrder($workItem, $request->validated('ticket_ids'), $user, $planner, $recorder);
 
+        $indexResponse = $this->index($request, $workItem->fresh());
+        $responseData = $indexResponse->getData(true);
+        $responseData['rescheduled'] = $rescheduled;
+
+        return response()->json($responseData);
+    }
+
+    /**
+     * Put a project's tickets in the given order and plan their days again.
+     *
+     * @param  list<int|string>  $ids
+     * @return list<array<string, mixed>> the tickets whose days moved
+     */
+    protected function applyOrder(WorkItem $workItem, array $ids, User $user, TicketPlanner $planner, TicketEventRecorder $recorder): array
+    {
         $rescheduled = [];
         DB::transaction(function () use ($workItem, $ids, $planner, $user, $recorder, &$rescheduled): void {
             $this->lockActiveProjectAssignment($workItem);
@@ -340,15 +361,21 @@ class TicketController extends Controller
                 'ticket_id' => $prioritisedTicket?->id,
                 'ticket_key' => $prioritisedTicket?->key,
                 'actor' => $user,
-                'actor_name' => $user->name,
+                ...$this->causedBy($user),
             ]);
         });
 
-        $indexResponse = $this->index($request, $workItem->fresh());
-        $responseData = $indexResponse->getData(true);
-        $responseData['rescheduled'] = $rescheduled;
+        return $rescheduled;
+    }
 
-        return response()->json($responseData);
+    /**
+     * A "because ... by {name}" reason is kept on the ticket for everyone to read, so it never names our own staff.
+     *
+     * @return array{actor_name: string}|array{unnamed: true}
+     */
+    private function causedBy(User $user): array
+    {
+        return $user->role->isAgencyRole() ? ['actor_name' => $user->name] : ['unnamed' => true];
     }
 
     public function mine(Request $request): JsonResponse
@@ -359,7 +386,8 @@ class TicketController extends Controller
             ->with(['agency', 'allocations', 'creator', 'latestStatusEvent', 'workItem.assignment', 'pendingHoursRequest', 'detail', 'projectService'])
             ->withCount(['comments' => $this->commentVisibility($employee)])
             ->withSum(['timeEntries as logged_minutes' => fn ($query) => $query->whereNotNull('minutes')], 'minutes')
-            ->whereHas('workItem', fn ($query) => $query->where('employee_id', $employee->id))
+            // Their own projects' tickets (including any a helper has now), and tickets lent to them.
+            ->where(fn ($query) => $query->where('helper_id', $employee->id)->orWhereHas('workItem', fn ($w) => $w->where('employee_id', $employee->id)))
             ->orderBy('work_item_id')
             ->orderBy('position')
             ->orderBy('id')
@@ -378,7 +406,7 @@ class TicketController extends Controller
         $this->refuseSupportTicket($ticket);
         $this->ensureActiveEmployeeAgency($employee);
         $workItem = $ticket->workItem;
-        abort_unless($workItem->employee_id === $employee->id, 404);
+        abort_unless($ticket->workerId() === $employee->id, 404);
         $this->ensureOpenProject($workItem);
         $this->ensureActiveProjectAssignment($workItem);
 
@@ -800,7 +828,7 @@ class TicketController extends Controller
         }
         $workItem = $ticket->workItem;
         $isAdmin = $user->role === Role::Admin;
-        $isAssignedEmployee = $user->role === Role::Employee && $workItem->employee_id === $user->id;
+        $isAssignedEmployee = $user->role === Role::Employee && ($workItem->employee_id === $user->id || $ticket->helper_id === $user->id);
         $isAgencyParticipant = in_array($user->role, [Role::AgencyOwner, Role::AgencyClient], true)
             && $this->canAccessProject($user, $workItem);
         abort_unless($isAdmin || $isAssignedEmployee || $isAgencyParticipant, 403);
@@ -817,8 +845,12 @@ class TicketController extends Controller
      */
     private function presentAuthor(User $viewer, ?int $id, string $name, string $role): array
     {
-        if ($viewer->role->isAgencyRole() && in_array($role, ['admin', 'team_lead', 'qa'], true) && $viewer->agency) {
-            return ['id' => null, 'name' => \App\Services\AgencyBrandingPresenter::displayName($viewer->agency).' Support', 'role' => 'support'];
+        if ($viewer->role->isAgencyRole() && $viewer->agency && AgencySide::seesAsSupport($viewer->agency_id, $id, $role)) {
+            $brand = \App\Services\AgencyBrandingPresenter::displayName($viewer->agency).' Support';
+            // Someone helping on their work is named, marked as our support; everyone else is just support.
+            $helps = $id !== null && AgencySide::helps($viewer->agency_id, $id);
+
+            return ['id' => null, 'name' => $helps ? "{$name} ({$brand})" : $brand, 'role' => 'support'];
         }
 
         return ['id' => $id, 'name' => $name, 'role' => $role];
@@ -871,11 +903,12 @@ class TicketController extends Controller
             ->join('tickets', 'tickets.id', '=', 'ticket_allocations.ticket_id')
             ->where('tickets.work_item_id', $lockedWorkItem->id)
             ->where('tickets.status', 'done')
+            ->whereNull('tickets.helper_id')
             ->selectRaw('ticket_allocations.work_date, SUM(ticket_allocations.hours) AS hours')
             ->groupBy('ticket_allocations.work_date')
             ->get();
 
-        DB::table('work_item_allocations')->where('work_item_id', $lockedWorkItem->id)->delete();
+        DB::table('work_item_allocations')->where('work_item_id', $lockedWorkItem->id)->where('is_lent', false)->delete();
 
         foreach ($consumedByDate as $row) {
             DB::table('work_item_allocations')->insert([
@@ -969,15 +1002,28 @@ class TicketController extends Controller
             }
         }
 
+        // Who raised it, as this viewer may see them: an agency never learns the name of a manager or other staff member.
+        $creator = $ticket->creator === null ? null : ['id' => $ticket->creator->id, 'name' => $ticket->creator->name, 'role' => $ticket->creator->role->value];
+        if ($creator !== null && $viewer !== null && $ticket->creator->id !== $ticket->workItem?->employee_id) {
+            $creator = $this->presentAuthor($viewer, $creator['id'], $creator['name'], $creator['role']);
+        }
+
+        // Lent to a helper: who has it now. The helper is not on the project, so they get its name with the ticket.
+        $helper = $ticket->helper_id === null ? null : $ticket->helper;
+        $isHelper = $helper !== null && $viewer?->id === $helper->id;
+        $shown = $helper === null || $viewer === null ? null : $this->presentAuthor($viewer, $helper->id, $helper->name, $helper->role->value);
+
         return [
             'id' => $ticket->id,
             'key' => $ticket->key,
             'number' => $ticket->number,
             'work_item_id' => $ticket->work_item_id,
-            'created_by' => $ticket->created_by,
-            'created_by_name' => $ticket->creator?->name,
-            'created_by_role' => $ticket->creator?->role?->value,
-            'creator' => $ticket->creator ? ['id' => $ticket->creator->id, 'name' => $ticket->creator->name] : null,
+            'helper' => $shown === null ? null : ['name' => $shown['name'], 'is_you' => $isHelper],
+            ...($isHelper ? ['project_title' => $ticket->workItem?->title, 'agency_name' => $ticket->agency?->name] : []),
+            'created_by' => $creator === null ? $ticket->created_by : $creator['id'],
+            'created_by_name' => $creator['name'] ?? null,
+            'created_by_role' => $creator['role'] ?? null,
+            'creator' => $creator !== null && $creator['id'] !== null ? ['id' => $creator['id'], 'name' => $creator['name']] : null,
             'title' => $ticket->title,
             'description' => $ticket->description,
             'estimated_hours' => $ticket->estimated_hours,

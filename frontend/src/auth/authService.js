@@ -259,6 +259,14 @@ export const authService = {
   },
   // Employee profiles. Admin only, except getEmployeePublicProfile (agency owners and clients), which returns
   // a limited profile without contact details, CNIC, finance or documents.
+  // "Describe the new employee": whether it is offered, and values for the form from one description. Creates nobody.
+  async getEmployeeAssistantStatus() {
+    if (AUTH_MODE === 'mock') return { available: false }
+    return request('/admin/employee-assistant')
+  },
+  async askEmployeeAssistant(prompt) {
+    return request('/admin/employee-assistant', { method: 'POST', body: JSON.stringify({ prompt }) })
+  },
   async createEmployee(data) {
     if (AUTH_MODE === 'mock') return { employee: { id: 'demo-employee', name: data.name, email: data.email } }
     return request('/admin/employees', { method: 'POST', body: JSON.stringify(data) })
@@ -1000,7 +1008,22 @@ export const authService = {
   async listAccountManagers() {
     if (AUTH_MODE === 'mock') return { managers: [] }
     return request('/admin/account-managers')
-  },  // Admin: the Agencies list and one agency's detail (contract fields are null until contracts exist).
+  },
+  // Manager screens: a manager's own team, and the admin's view of every manager.
+  async getManagerDay(date) { return request(`/manager/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getManagerWeek(date) { return request(`/manager/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getManagerSalaries() { return request('/manager/salaries') },
+  async getManagerProjects(employeeId, date) { return request(`/manager/projects?employee=${encodeURIComponent(employeeId)}${date ? `&date=${encodeURIComponent(date)}` : ''}`) },
+  async addManagerTicket(projectId, ticket) { return request(`/manager/projects/${encodeURIComponent(projectId)}/tickets`, { method: 'POST', body: JSON.stringify(ticket) }) },
+  async orderManagerTickets(projectId, ticketIds) { return request(`/manager/projects/${encodeURIComponent(projectId)}/tickets/reorder`, { method: 'PATCH', body: JSON.stringify({ ticket_ids: ticketIds.map(Number) }) }) },
+  async getLoanHelpers(ticketId, from) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/helpers${from ? `?from=${encodeURIComponent(from)}` : ''}`) },
+  async lendTicket(ticketId, loan) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/loan`, { method: 'POST', body: JSON.stringify(loan) }) },
+  async approveManagerTicket(ticketId) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/approve`, { method: 'POST' }) },
+  async takeBackLoan(loanId) { return request(`/manager/loans/${encodeURIComponent(loanId)}`, { method: 'DELETE' }) },
+  async getAdminManagerFigures(date) { return request(`/admin/managers/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getAdminManagers(date) { return request(`/admin/managers/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getAdminManagerDay(id, date) { return request(`/admin/managers/${encodeURIComponent(id)}/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getAdminManagerWeek(id, date) { return request(`/admin/managers/${encodeURIComponent(id)}/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },  // Admin: the Agencies list and one agency's detail (contract fields are null until contracts exist).
   async listAdminAgencies({ page = 1, search = '', perPage = 25 } = {}) {
     if (AUTH_MODE === 'mock') return { agencies: [], pagination: { current_page: 1, last_page: 1, total: 0 } }
     return request(`/admin/agencies?${historyQuery({ page, search, per_page: perPage })}`)
@@ -1622,13 +1645,92 @@ export const authService = {
     return request(`/staff/people/${encodeURIComponent(userId)}/capabilities`, { method: 'PATCH', body: JSON.stringify({ capabilities }) })
   },
   // Team tasks: the internal team's own spaces, lists and tasks.
+  async searchTeam(q) {
+    if (AUTH_MODE === 'mock') return { departments: [], people: [], tasks: [] }
+    return request(`/team/search?q=${encodeURIComponent(q)}`)
+  },
+
+  async getTeamInbox(filter = 'all') {
+    if (AUTH_MODE === 'mock') return { items: [], unread: 0 }
+    return request(`/team/inbox?filter=${encodeURIComponent(filter)}`)
+  },
+  async readAllTeamInbox() {
+    if (AUTH_MODE === 'mock') return { unread: 0 }
+    return request('/team/inbox/read-all', { method: 'POST' })
+  },
+  async getTeamPlanning(spaceId) {
+    if (AUTH_MODE === 'mock') return { sprints: [], goals: [], can_plan: false }
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/planning`)
+  },
+  async createTeamSprint(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/sprints`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async updateTeamSprint(id, changes) {
+    return request(`/team/sprints/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async startTeamSprint(id) {
+    return request(`/team/sprints/${encodeURIComponent(id)}/start`, { method: 'POST' })
+  },
+  async completeTeamSprint(id, moveTo = null) {
+    return request(`/team/sprints/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify({ move_to: moveTo }) })
+  },
+  async deleteTeamSprint(id) {
+    return request(`/team/sprints/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async createTeamGoal(spaceId, data) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/goals`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async updateTeamGoal(id, changes) {
+    return request(`/team/goals/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async deleteTeamGoal(id) {
+    return request(`/team/goals/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
+  async setTeamTaskPlanning(taskId, changes) {
+    return request(`/team/tasks/${encodeURIComponent(taskId)}/planning`, { method: 'PATCH', body: JSON.stringify(changes) })
+  },
+  async getTeamSummary(spaceId) {
+    if (AUTH_MODE === 'mock') return { week: {}, statuses: [], priorities: [], kinds: [], load: [], activity: [] }
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/summary`)
+  },
+  async getTeamAnalytics() {
+    if (AUTH_MODE === 'mock') return { week: {}, statuses: [], priorities: [], kinds: [], load: [], activity: [], departments: [] }
+    return request('/team/analytics')
+  },
+  async getTeamOrg() {
+    if (AUTH_MODE === 'mock') return { administrators: [], departments: [] }
+    return request('/team/org')
+  },
+
+  async getTeamSidebar() {
+    if (AUTH_MODE === 'mock') return { departments: [], can_manage: false }
+    return request('/team/sidebar')
+  },
+
+  async getTeamEmployees({ q, department, discipline, role, sort, page, perPage } = {}) {
+    if (AUTH_MODE === 'mock') return { employees: [], meta: { total: 0, page: 1, per_page: 50, last_page: 1 }, filters: { departments: [], disciplines: [] } }
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    if (department) params.set('department', department)
+    if (discipline) params.set('discipline', discipline)
+    if (role) params.set('role', role)
+    if (sort && sort !== 'name') params.set('sort', sort)
+    if (page > 1) params.set('page', page)
+    if (perPage) params.set('per_page', perPage)
+    return request(`/team/employees?${params.toString()}`)
+  },
+
   async getTeamSpaces() {
     if (AUTH_MODE === 'mock') return { spaces: [], can_manage: false, kinds: [] }
     return request('/team')
   },
-  async getTeamPeople() {
+  async getTeamPeople({ q, limit } = {}) {
     if (AUTH_MODE === 'mock') return { people: [] }
-    return request('/team/people')
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    if (limit) params.set('limit', limit)
+    const query = params.toString()
+    return request(query ? `/team/people?${query}` : '/team/people')
   },
   async createTeamSpace(space) {
     return request('/team/spaces', { method: 'POST', body: JSON.stringify(space) })
@@ -1636,11 +1738,33 @@ export const authService = {
   async updateTeamSpace(id, changes) {
     return request(`/team/spaces/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
   },
-  async getTeamSpace(id) {
-    return request(`/team/spaces/${encodeURIComponent(id)}`)
+  async getTeamRoster(id) {
+    if (AUTH_MODE === 'mock') return { space: { id, name: '' }, people: [], can_see_load: false, can_see_attendance: false }
+    return request(`/team/spaces/${encodeURIComponent(id)}/people`)
   },
-  async createTeamList(spaceId, name) {
-    return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`, { method: 'POST', body: JSON.stringify({ name }) })
+  // With a limit the tasks come in pages, newest first: pass the `next_cursor` of one page to get the next.
+  async getTeamSpace(id, { limit, cursor } = {}) {
+    const params = new URLSearchParams()
+    if (limit) params.set('limit', limit)
+    if (cursor) params.set('cursor', cursor)
+    const query = params.toString()
+    return request(`/team/spaces/${encodeURIComponent(id)}${query ? `?${query}` : ''}`)
+  },
+  async getTeamSpaceLists(spaceId) {
+    if (AUTH_MODE === 'mock') return { lists: [] }
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`)
+  },
+  // The department lead's assistant: whether it is offered (and where), and the steps for one instruction. Changes nothing.
+  async getTeamAssistantStatus() {
+    if (AUTH_MODE === 'mock') return { available: false, spaces: [] }
+    return request('/team/assistant')
+  },
+  async askTeamAssistant(spaceId, prompt) {
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/assistant`, { method: 'POST', body: JSON.stringify({ prompt }) })
+  },
+  async createTeamList(spaceId, details) {
+    const body = typeof details === 'string' ? { name: details } : details
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/lists`, { method: 'POST', body: JSON.stringify(body) })
   },
   async updateTeamList(id, changes) {
     return request(`/team/lists/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })

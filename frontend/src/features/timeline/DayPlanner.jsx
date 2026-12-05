@@ -44,7 +44,7 @@ export function DayPlanner({ days, hours, dueDate, savedDueDate, capacity, locke
                   const afterDue = Boolean(dueDate) && day.date > dueDate && number > 0
                   const message = errorFor(day.date)
                   const bad = Boolean(tooMuch || afterDue || message)
-                  const note = day.past ? 'Past · locked' : day.reason === 'non_working_day' ? 'Day off' : day.reason === 'past_cutoff' ? 'Past today’s cut-off' : `${formatHours(day.free_hours)} free`
+                  const note = day.past ? 'Past · locked' : day.reason === 'non_working_day' ? 'Day off' : day.reason === 'past_cutoff' ? 'Past today’s cut-off' : day.reason === 'unavailable' ? 'Leave or holiday' : `${formatHours(day.free_hours)} free`
                   const warning = message ?? (tooMuch ? (number > capacity.daily_hours ? `Over ${formatHours(capacity.daily_hours)} a day` : `Only ${formatHours(day.free_hours)} free`) : afterDue ? 'After the due date' : null)
                   return (
                     <li key={day.date} className={`sch-day${off ? ' is-off' : ''}${number > 0 ? ' is-filled' : ''}${bad ? ' is-bad' : ''}`}>

@@ -12,7 +12,7 @@ export function ruleText(rule, members) {
     priority: `set the priority to ${PRIORITIES.find(([key]) => key === value)?.[1] ?? value}`,
     tag: `add the tag ${value}`,
     checklist: `add “${value}” to the checklist`,
-    tell_leads: 'tell the team leads',
+    tell_leads: 'tell the department leads',
   }[rule.action]
   return `When ${TRIGGERS.find(([key]) => key === rule.trigger)?.[1] ?? rule.trigger}, ${then}`
 }
@@ -21,9 +21,11 @@ export function ruleText(rule, members) {
 export const baseOf = (value) => value.split(':')[0]
 export const statusValue = (task) => (task.step ? `${task.status}:${task.step.id}` : task.status)
 export const statusChange = (value) => (value.includes(':') ? { team_status_id: Number(value.split(':')[1]) } : { status: value })
+/** The steps a task may use: the department's own, and those of its list. */
+export const stepsFor = (steps = [], listId) => steps.filter((step) => !step.team_list_id || step.team_list_id === listId)
 export const statusOptions = (steps = []) => STATUSES.flatMap(([key, label]) => [[key, label], ...steps.filter((step) => step.base === key).map((step) => [`${key}:${step.id}`, step.name])])
 
-export const STANDINGS = { admin: 'Admin', lead: 'Team lead', member: 'Member' }
+export const STANDINGS = { admin: 'Admin', lead: 'Department lead', member: 'Member' }
 
 export const taskLink = (spaceId, taskId) => `/team/spaces/${spaceId}?task=${taskId}`
 // Snapshots and browser activity, on the administrator's history screen.
@@ -110,6 +112,7 @@ export function toDraft(task) {
     estimate_hours: text(task.estimate_hours),
     tags: (task.tags ?? []).join(', '),
     assignee_ids: task.assignees.map((person) => person.id).sort((a, b) => a - b),
+    assignee_roles: Object.fromEntries(task.assignees.map((person) => [person.id, person.role ?? ''])),
   }
 }
 
@@ -119,6 +122,10 @@ export function draftChanges(before, after) {
   for (const [key, value] of Object.entries(after)) {
     if (JSON.stringify(value) === JSON.stringify(before[key])) continue
     if (key === 'assignee_ids' || key === 'title' || key === 'status' || key === 'priority') changes[key] = value
+    else if (key === 'assignee_roles') {
+      const moved = Object.entries(value).filter(([id, role]) => (role ?? '') !== (before.assignee_roles?.[id] ?? '') && (before.assignee_ids ?? []).concat(after.assignee_ids ?? []).includes(Number(id)))
+      if (moved.length > 0) changes[key] = Object.fromEntries(moved)
+    }
     else if (key === 'tags') changes[key] = words(value)
     else if (key === 'fields') {
       const ids = new Set([...Object.keys(before.fields ?? {}), ...Object.keys(value)])
@@ -137,3 +144,6 @@ export function draftChanges(before, after) {
   }
   return changes
 }
+
+/** Roles worth suggesting; anything can be typed. */
+export const ROLE_SUGGESTIONS = ['Frontend developer', 'Backend developer', 'Full-stack developer', 'UI/UX designer', 'Graphic designer', 'QA tester', 'Project manager', 'Content writer', 'Ads specialist', 'SEO specialist', 'GoHighLevel specialist', 'Reviewer']

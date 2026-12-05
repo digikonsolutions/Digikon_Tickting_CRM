@@ -407,13 +407,20 @@ class WorkItemController extends Controller
         $totalUnits = (int) round((float) ($data['estimated_hours'] ?? $lockedItem->estimated_hours) * 100);
         $today = now(config('app.timezone'))->toDateString();
         $pastUnits = (int) round(
-            (float) $lockedItem->allocations()->whereDate('work_date', '<', $today)->sum('hours') * 100
+            (float) $lockedItem->ownAllocations()->whereDate('work_date', '<', $today)->sum('hours') * 100
         );
-        $remainingUnits = max(0, $totalUnits - $pastUnits);
+        $lentUnits = (int) round($lockedItem->lentHours() * 100);
+        if ($totalUnits < $lentUnits) {
+            throw ValidationException::withMessages(['estimated_hours' => 'A helper is working on '.($lentUnits / 100).' h of this project, so it cannot be smaller than that.']);
+        }
+        if ($lockedItem->allocations()->where('is_lent', true)->where('employee_id', $employee->id)->exists()) {
+            throw ValidationException::withMessages(['assignment_id' => 'This employee is already helping on this project. Choose another one.']);
+        }
+        $remainingUnits = max(0, $totalUnits - $pastUnits - $lentUnits);
 
         // Free this project's own future hours first so they do not count as "booked" against the employee.
         // If the new plan does not fit, the exception rolls the whole transaction back and nothing changes.
-        $lockedItem->allocations()->whereDate('work_date', '>=', $today)->delete();
+        $lockedItem->ownAllocations()->whereDate('work_date', '>=', $today)->delete();
         $plan = $remainingUnits === 0 ? [] : $scheduler->plan($employee, CarbonImmutable::parse(max($start->toDateString(), $today), config('app.timezone')), $due, $remainingUnits);
         if ($plan === null) {
             throw ValidationException::withMessages([
@@ -470,6 +477,10 @@ class WorkItemController extends Controller
                 ->where('work_item_id', $workItem->id)
                 ->whereDate('work_date', '>=', $today)
                 ->delete();
+
+            // Lending ends with the project; who had each ticket stays on record.
+            \App\Models\TicketLoan::query()->whereIn('ticket_id', $workItem->tickets()->select('id'))->whereNull('ended_at')
+                ->update(['ended_at' => now(), 'ended_by' => $user->id]);
 
             $openTickets = $workItem->tickets()
                 ->whereNotIn('status', ['done', 'cancelled'])
@@ -841,10 +852,14 @@ class WorkItemController extends Controller
                 'title' => $nextTicket->title,
                 'status' => $nextTicket->status,
             ] : null,
-            'schedule' => $item->allocations->map(fn (WorkItemAllocation $allocation): array => [
-                'work_date' => $allocation->work_date->toDateString(),
-                'hours' => $allocation->hours,
-            ])->values(),
+            // One row per day. The project's employee sees their own days; everyone else sees the project's, whoever works them.
+            'schedule' => $item->allocations
+                ->when(request()->user()?->id === $item->employee_id, fn ($rows) => $rows->where('is_lent', false))
+                ->groupBy(fn (WorkItemAllocation $allocation): string => $allocation->work_date->toDateString())
+                ->map(fn ($rows, string $date): array => [
+                    'work_date' => $date,
+                    'hours' => number_format((float) $rows->sum(fn (WorkItemAllocation $allocation): float => (float) $allocation->hours), 2, '.', ''),
+                ])->sortKeys()->values(),
         ];
     }
 

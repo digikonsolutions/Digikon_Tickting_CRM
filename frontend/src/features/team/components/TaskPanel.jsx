@@ -7,9 +7,11 @@ import { Alert, Button, Drawer, FieldRow, Input, RelativeTime, Select, Skeleton,
 import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { StatusSelect } from './StatusSelect'
+import { PersonPicker } from './PersonPicker'
+import { TaskPlanningFields } from './DepartmentPlanning'
 import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
-import { baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, taskRecordsLink, toDraft } from '../teamTasks'
+import { ROLE_SUGGESTIONS, baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, stepsFor, taskRecordsLink, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
 export function TaskPanel({ taskId, space, lists, kinds, tags, setup, tasks, userId, onOpen, onClose, onChanged }) {
@@ -132,24 +134,48 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         <fieldset className="team-fields" disabled={closed}>
           <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />
           <div className="team-form-grid3">
-            <StatusSelect label="Status" steps={setup?.statuses} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a team lead can change it.'} />
+            <StatusSelect label="Status" steps={stepsFor(setup?.statuses, task.list_id ?? task.list?.id)} value={draft.status} disabled={!canStatus} onChange={set('status')} helperText={canStatus || closed ? undefined : 'Only the people on this task, its creator or a department lead can change it.'} />
             <Select label="Priority" value={draft.priority} onChange={set('priority')}>
               {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
             <Input label="Due date" type="date" min={draft.start_date || undefined} value={draft.due_date} onChange={set('due_date')} />
           </div>
           {baseOf(draft.status) === 'blocked' && <Input label="Blocked by" required maxLength={500} disabled={!canStatus} value={draft.blocked_reason} onChange={set('blocked_reason')} />}
-          <fieldset className="team-members">
-            <legend>Assigned to</legend>
-            {others.length > 0 && <p className="team-meta">Also: {others.map((person) => person.name).join(', ')}</p>}
-            <div className="team-assignees">{choosable.map((person) => (
-              <label key={person.id} className="team-assignee">
-                <input type="checkbox" checked={draft.assignee_ids.includes(person.id)} disabled={!person.is_active && !draft.assignee_ids.includes(person.id)} onChange={(event) => toggleAssignee(person.id, event.target.checked)} />
-                {person.id === userId ? `${person.name} (me)` : person.name}
-              </label>
-            ))}</div>
+          <PersonPicker
+            label="Assigned to"
+            chosen={[...choosable, ...others].filter((person) => draft.assignee_ids.includes(person.id))}
+            options={choosable}
+            nameOf={(person) => (person.id === userId ? `${person.name} (me)` : person.name)}
+            canRemove={(person) => choosable.some((member) => member.id === person.id)}
+            onAdd={(person) => toggleAssignee(person.id, true)}
+            onRemove={(person) => toggleAssignee(person.id, false)}
+            placeholder={space.permissions.assign_others ? 'Add a person' : 'Add yourself'}
+            emptyText={space.permissions.assign_others ? 'No one else in this department.' : 'You can only assign yourself.'}
+          >
             {choosable.length === 0 && <p className="team-meta">{space.permissions.assign_others ? 'This department has no members yet.' : 'You can only assign yourself, and you are not a member here.'}</p>}
-          </fieldset>
+          </PersonPicker>
+          {draft.assignee_ids.length > 0 && (
+            <div className="trole" role="group" aria-label="Role on this task">
+              <p className="trole-head"><b>Role on this task</b><span className="team-meta">What each person does here, for example Frontend developer.</span></p>
+              <datalist id="trole-suggestions">{ROLE_SUGGESTIONS.map((role) => <option key={role} value={role} />)}</datalist>
+              {[...choosable, ...others].filter((person) => draft.assignee_ids.includes(person.id)).map((person) => (
+                <label key={person.id} className="trole-row">
+                  <span>{person.id === userId ? `${person.name} (me)` : person.name}</span>
+                  <input
+                    className="ui-input"
+                    list="trole-suggestions"
+                    maxLength={60}
+                    placeholder="Add a role"
+                    aria-label={`Role of ${person.name}`}
+                    disabled={!choosable.some((member) => member.id === person.id)}
+                    value={draft.assignee_roles?.[person.id] ?? ''}
+                    onChange={(event) => setDraft({ ...draft, assignee_roles: { ...draft.assignee_roles, [person.id]: event.target.value } })}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          <TaskPlanningFields spaceId={space.id} task={task} onChanged={onChanged} />
           <Textarea label="Description" rows={3} maxLength={10000} value={draft.description} onChange={set('description')} />
           <div className="team-actions">
             <Button type="button" variant="secondary" size="sm" aria-expanded={showDetails} onClick={() => setDetails(!showDetails)}>{showDetails ? 'Hide details' : 'Details'}</Button>
@@ -163,7 +189,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
               {REPEATS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select>
           )}
-          {!task.permissions.set_repeat && task.repeat_every && <p className="team-meta">Repeats: {repeatLabel(task.repeat_every)}. A team lead changes this.</p>}
+          {!task.permissions.set_repeat && task.repeat_every && <p className="team-meta">Repeats: {repeatLabel(task.repeat_every)}. A department lead changes this.</p>}
           <FieldRow>
             <Select label="Kind of work" value={draft.team_kind_id} onChange={set('team_kind_id')}>
               <option value="">None</option>
@@ -256,7 +282,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
         <div className="team-actions team-panel-foot">
           {isDeleting ? (
             <>
-              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? {task.repeat_every && 'It will not repeat any more. '}A team lead can bring it back from Deleted tasks within 30 days.</span>
+              <span>Delete this task{task.subtasks_total > 0 && ' and its subtasks'}? {task.repeat_every && 'It will not repeat any more. '}A department lead can bring it back from Deleted tasks within 30 days.</span>
               <Button type="button" variant="danger" size="sm" loading={busy} onClick={remove}>Delete</Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(false)}>Keep it</Button>
             </>

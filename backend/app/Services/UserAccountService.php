@@ -104,6 +104,11 @@ class UserAccountService
             $payload['handles_ads'] = true;
         }
 
+        // Opens the manager screen in an employee's menu. Admins have their own entry.
+        if ($user->role === \App\Enums\Role::Employee && \App\Services\Support\StaffCapability::managesAgencies($user)) {
+            $payload['manages_agencies'] = true;
+        }
+
         return $payload;
     }
 
@@ -190,6 +195,9 @@ class UserAccountService
                         ->where('status', 'active')
                         ->get()
                         ->each(fn (EmployeeAssignment $assignment) => $this->assignments->end($assignment));
+
+                    Ticket::query()->where('helper_id', $user->id)->whereNotIn('status', ['done', 'cancelled'])->get()
+                        ->each(fn (Ticket $lent) => app(\App\Services\Manager\TicketLoans::class)->release($lent, auth()->user(), replan: true));
 
                     $workItemIds = DB::table('work_items')
                         ->where('employee_id', $user->id)

@@ -63,6 +63,13 @@ class AppServiceProvider extends ServiceProvider
             'fake' => $app->make(\App\Services\Ai\FakeReplyWriter::class),
             default => new \App\Services\Ai\NullReplyWriter(),
         });
+        // The prompt assistants (new employee, department tasks), with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudePromptWriter::class, fn () => new \App\Services\Ai\ClaudePromptWriter());
+        $this->app->bind(\App\Services\Ai\PromptWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudePromptWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakePromptWriter::class),
+            default => new \App\Services\Ai\NullPromptWriter(),
+        });
         // Typed chat questions Claude is asked to place, with the same driver setting.
         $this->app->bind(\App\Services\Ai\ClaudeRequest::class, fn () => new \App\Services\Ai\ClaudeRequest());
         $this->app->bind(\App\Services\Ai\QuestionMatcher::class, fn ($app) => match (config('ai.driver')) {

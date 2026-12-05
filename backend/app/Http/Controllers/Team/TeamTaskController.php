@@ -63,7 +63,7 @@ class TeamTaskController extends Controller
         $standing = $this->access->enterTask($request->user(), $task);
         $this->access->requireOpen($task->list);
         $data = $request->validate(['team_list_id' => ['required', 'integer', Rule::exists('team_lists', 'id')]]);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can move a task.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can move a task.');
         $target = TeamList::query()->with('space')->findOrFail($data['team_list_id']);
         // A space the person cannot open does not exist for them.
         $this->access->enterList($request->user(), $target);
@@ -91,11 +91,11 @@ class TeamTaskController extends Controller
         return response()->json(['deleted' => true]);
     }
 
-    /** What was deleted from a space and can still come back. Only for the team lead and the admin. */
+    /** What was deleted from a space and can still come back. Only for the department lead and the admin. */
     public function trash(Request $request, TeamSpace $space): JsonResponse
     {
         $standing = $this->access->enterSpace($request->user(), $space);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can see the trash.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can see the trash.');
         // A task, or a subtask deleted on its own; a subtask deleted with its task comes back with the task.
         $tasks = TeamTask::onlyTrashed()->whereHas('list', fn ($q) => $q->where('team_space_id', $space->id))
             ->where(fn ($q) => $q->whereNull('parent_id')->orWhereIn('parent_id', TeamTask::query()->select('id')))
@@ -113,7 +113,7 @@ class TeamTaskController extends Controller
     {
         $task = TeamTask::onlyTrashed()->with('list.space')->findOrFail($id);
         $standing = $this->access->enterTask($request->user(), $task);
-        abort_unless($this->access->leads($standing), 403, 'Only a team lead or the admin can restore a task.');
+        abort_unless($this->access->leads($standing), 403, 'Only a department lead or the admin can restore a task.');
         $this->access->requireOpen($task->list);
         abort_if($task->parent_id !== null && TeamTask::query()->whereKey($task->parent_id)->doesntExist(), 422, 'Restore the task this belongs to first.');
 
@@ -166,6 +166,8 @@ class TeamTaskController extends Controller
             'repeat_every' => ['sometimes', 'nullable', Rule::in(array_keys(TeamTask::REPEATS))],
             'assignee_ids' => ['sometimes', 'array', 'max:50'],
             'assignee_ids.*' => ['integer'],
+            'assignee_roles' => ['sometimes', 'array', 'max:50'],
+            'assignee_roles.*' => ['nullable', 'string', 'max:60'],
             'tags' => ['sometimes', 'array', 'max:10'],
             'tags.*' => ['nullable', 'string', 'max:30'],
             'team_status_id' => ['sometimes', 'nullable', 'integer'],

@@ -38,8 +38,8 @@ class TeamPresenter
             'description' => $space->description,
             'archived' => $space->archived_at !== null,
             'standing' => $standing,
-            'members' => $space->members->map(fn (User $person): array => [
-                'id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl(),
+            'members' => $space->members->loadMissing('employeeProfile')->map(fn (User $person): array => [
+                'id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl(), 'headline' => $person->employeeProfile?->headline,
                 'is_lead' => (bool) $person->pivot->is_lead, 'is_active' => (bool) $person->is_active,
             ])->values()->all(),
             'permissions' => [
@@ -59,7 +59,7 @@ class TeamPresenter
         $of = fn (string $model) => $model::query()->where('team_space_id', $space->id)->orderBy('id')->get();
 
         return [
-            'statuses' => $of(TeamStatus::class)->map(fn (TeamStatus $s): array => $s->only(['id', 'name', 'base']))->all(),
+            'statuses' => $of(TeamStatus::class)->map(fn (TeamStatus $s): array => $s->only(['id', 'name', 'base', 'team_list_id']))->all(),
             'fields' => $of(TeamField::class)->map(fn (TeamField $f): array => [...$f->only(['id', 'name', 'type']), 'options' => $f->options ?? []])->all(),
             'templates' => $of(TeamTemplate::class)->map(fn (TeamTemplate $t): array => $t->only(['id', 'name']))->all(),
             'automations' => $of(TeamAutomation::class)->map(fn (TeamAutomation $a): array => $a->only(['id', 'trigger', 'action', 'action_value']))->all(),
@@ -69,7 +69,11 @@ class TeamPresenter
     /** @return array<string, mixed> */
     public function list(TeamList $list): array
     {
-        return ['id' => $list->id, 'name' => $list->name, 'archived' => $list->archived_at !== null];
+        return [
+            'id' => $list->id, 'name' => $list->name, 'archived' => $list->archived_at !== null,
+            'description' => $list->description, 'color' => $list->color, 'owner_id' => $list->owner_id,
+            'due_date' => $list->due_date?->toDateString(),
+        ];
     }
 
     /** One task row. Needs self::ROW loaded. @return array<string, mixed> */
@@ -83,6 +87,8 @@ class TeamPresenter
         return [
             'id' => $task->id,
             'list_id' => $task->team_list_id,
+            'sprint_id' => $task->team_sprint_id,
+            'goal_id' => $task->team_goal_id,
             'parent_id' => $task->parent_id,
             'title' => $task->title,
             'status' => $task->status,
@@ -100,7 +106,7 @@ class TeamPresenter
             'progress' => $task->progress(),
             'subtasks_total' => $task->subtasks->count(),
             'subtasks_done' => $task->subtasks->where('status', 'done')->count(),
-            'assignees' => $task->assignees->map(fn (User $person): array => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl()])->values()->all(),
+            'assignees' => $task->assignees->map(fn (User $person): array => ['id' => $person->id, 'name' => $person->name, 'photo_url' => $person->photoUrl(), 'role' => $person->pivot->role ?? null])->values()->all(),
             'created_by_id' => $task->created_by_id,
             'tags' => $task->tags->pluck('name')->values()->all(),
             'checklist_total' => $task->checklist->count(),

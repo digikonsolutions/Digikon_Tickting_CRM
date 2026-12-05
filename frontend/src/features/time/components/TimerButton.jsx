@@ -9,7 +9,8 @@ export function TimerButton({ ticket, size = 'sm' }) {
   const { showToast } = useToast()
   const [isBusy, setIsBusy] = useState(false)
   const running = Boolean(ticket.timer_running)
-  if (!running && !TIMER_STATUSES.includes(ticket.status)) return null
+  // A ticket a helper has now is theirs to time.
+  if (!running && (!TIMER_STATUSES.includes(ticket.status) || ticket.helper?.is_you === false)) return null
 
   async function toggle(event) {
     event.stopPropagation()

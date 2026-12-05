@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * The administrator's view of snapshots and browser activity recorded on team tasks (docs/team-tasks-plan.md, section 7).
- * Only the admin routes use this: team leads and employees have no way to these records, and agencies never get a record
+ * Only the admin routes use this: department leads and employees have no way to these records, and agencies never get a record
  * that carries a team task. Opening the view of a task or of a person's team work is written to the audit log.
  */
 class TeamRecords

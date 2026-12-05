@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = { setStaffCapabilities: vi.fn() }
@@ -25,6 +26,17 @@ describe('PermissionsPanel', () => {
 
     expect(api.setStaffCapabilities).toHaveBeenCalledWith(7, ['builder', 'qa'])
     expect(onSaved).toHaveBeenCalledWith(['builder', 'qa'])
+  })
+
+  it('lists the agencies they manage and the departments they lead, with links', () => {
+    const work = { managed_agencies: [{ id: 3, name: 'Alpha' }], team_spaces: [{ id: 5, name: 'Design', is_lead: true, archived: false }, { id: 6, name: 'Web', is_lead: false, archived: false }] }
+    render(<MemoryRouter><PermissionsPanel employee={{ ...employee, work }} onSaved={() => {}} /></MemoryRouter>)
+
+    const roles = screen.getByRole('region', { name: 'What they look after' })
+    expect(within(roles).getByRole('link', { name: 'Alpha' })).toHaveAttribute('href', '/admin/agencies/3')
+    expect(within(roles).getByRole('link', { name: 'Design' })).toHaveAttribute('href', '/team/spaces/5')
+    expect(within(roles).queryByRole('link', { name: 'Web' })).not.toBeInTheDocument()
+    expect(within(roles).getByText(/the Agency manager permission is off/)).toBeInTheDocument()
   })
 
   it('says that triage does nothing while employee dispatch is off', async () => {

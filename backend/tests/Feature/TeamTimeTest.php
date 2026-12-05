@@ -234,7 +234,7 @@ class TeamTimeTest extends TestCase
 
         foreach ([$this->lead, $this->admin] as $viewer) {
             $all = $this->actingAs($viewer)->getJson('/api/team/dashboard')->assertOk()->json();
-            $this->assertSame(['open' => 4, 'blocked' => 1, 'overdue' => 1, 'due_today' => 1, 'timing_now' => 1], $all['summary']);
+            $this->assertSame(['open' => 4, 'in_review' => 0, 'blocked' => 1, 'overdue' => 1, 'due_today' => 1, 'timing_now' => 1, 'over_capacity' => 0], $all['summary']);
             $this->assertSame(['Stuck'], array_column($all['attention']['blocked'], 'title'));
             $this->assertSame(['Late'], array_column($all['attention']['overdue'], 'title'));
         }
@@ -312,6 +312,18 @@ class TeamTimeTest extends TestCase
         $this->assertSame([], $this->actingAs($this->lead)->getJson('/api/team/dashboard')->json('spaces_without_lead'));
     }
 
+    public function test_the_admin_is_shown_empty_departments_and_unassigned_work_but_a_lead_is_not(): void
+    {
+        $needs = $this->actingAs($this->admin)->getJson('/api/team/dashboard')->json('needs_you');
+        $this->assertContains('Ads', array_column($needs['empty_spaces'], 'name'));
+        $this->assertArrayHasKey('unassigned_tasks', $needs);
+        $this->assertIsArray($needs['overloaded']);
+        $this->assertSame($needs['unassigned_tasks'], array_sum(array_column($needs['unassigned_by_space'], 'count')));
+        $workload = $this->actingAs($this->admin)->getJson('/api/team/dashboard')->json('workload');
+        $this->assertNotEmpty($workload);
+        $this->assertArrayHasKey('capacity_hours', $workload[0]);
+        $this->assertNull($this->actingAs($this->lead)->getJson('/api/team/dashboard')->json('needs_you'));
+    }
 
     public function test_a_task_on_the_dashboard_carries_its_spaces_own_steps(): void
     {

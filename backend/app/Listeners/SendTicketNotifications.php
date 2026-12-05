@@ -30,7 +30,7 @@ class SendTicketNotifications
     public function handle(TicketEventRecorded $recorded): void
     {
         $event = $recorded->event;
-        $ticket = Ticket::query()->with(['agency', 'creator', 'workItem.employee'])->find($event->ticket_id);
+        $ticket = Ticket::query()->with(['agency', 'creator', 'workItem.employee', 'helper'])->find($event->ticket_id);
         if (! $ticket) {
             return;
         }
@@ -96,7 +96,7 @@ class SendTicketNotifications
                     // Internal notes: admins and the assigned employee only, and no text in the notification.
                     return [
                         'class' => TicketCommented::class,
-                        'recipients' => $this->admins()->push($ticket->workItem?->employee),
+                        'recipients' => $this->admins()->push($ticket->worker()),
                         'title' => 'New internal note',
                         'body' => "{$actor} added an internal note on {$key}.",
                     ];
@@ -108,7 +108,7 @@ class SendTicketNotifications
                 return [
                     'class' => TicketCommented::class,
                     'recipients' => $fromAgency
-                        ? collect([$ticket->workItem?->employee])
+                        ? collect([$ticket->worker()])
                         : $this->creatorAndOwners($ticket),
                     'title' => 'New comment',
                     'body' => "{$actor} commented on {$key}.",
@@ -140,7 +140,7 @@ class SendTicketNotifications
                     ],
                     'changes_requested' => [
                         'class' => TicketStatusChanged::class,
-                        'recipients' => collect([$ticket->workItem?->employee]),
+                        'recipients' => collect([$ticket->worker()]),
                         'title' => 'Changes requested',
                         'body' => "{$actor} requested changes on {$key}.",
                         'excerpt' => $excerpt,
@@ -154,7 +154,7 @@ class SendTicketNotifications
                     ],
                     'done' => [
                         'class' => TicketStatusChanged::class,
-                        'recipients' => collect([$ticket->workItem?->employee, $ticket->creator]),
+                        'recipients' => collect([$ticket->worker(), $ticket->creator]),
                         'title' => 'Ticket approved',
                         'body' => "{$key} was approved and is done.",
                     ],
@@ -177,7 +177,7 @@ class SendTicketNotifications
 
                 return [
                     'class' => TicketStatusChanged::class,
-                    'recipients' => collect([$ticket->workItem?->employee]),
+                    'recipients' => collect([$ticket->worker()]),
                     'title' => 'Changes requested by our team',
                     'body' => "{$actor} asked for changes on {$key} before it goes to the agency.",
                 ];
@@ -185,7 +185,7 @@ class SendTicketNotifications
             case 'hours_adjusted':
                 return [
                     'class' => TicketRescheduled::class,
-                    'recipients' => $this->creatorAndOwners($ticket)->push($ticket->workItem?->employee),
+                    'recipients' => $this->creatorAndOwners($ticket)->push($ticket->worker()),
                     'title' => 'Ticket hours changed',
                     'body' => "{$key} now has ".($payload['to'] ?? '?').' h (was '.($payload['from'] ?? '?').' h). '.($payload['reason'] ?? ''),
                 ];
@@ -193,7 +193,7 @@ class SendTicketNotifications
             case 'cancelled':
                 return [
                     'class' => TicketCancelled::class,
-                    'recipients' => collect([$ticket->creator, $ticket->workItem?->employee]),
+                    'recipients' => collect([$ticket->creator, $ticket->worker()]),
                     'title' => 'Ticket cancelled',
                     'body' => "{$key} was cancelled.",
                 ];
@@ -201,7 +201,7 @@ class SendTicketNotifications
             case 'created':
                 return [
                     'class' => TicketAssigned::class,
-                    'recipients' => collect([$ticket->workItem?->employee]),
+                    'recipients' => collect([$ticket->worker()]),
                     'title' => 'New ticket',
                     'body' => "{$actor} added {$key}: {$ticket->title}",
                 ];

@@ -8,7 +8,7 @@ use App\Models\TeamTask;
 use App\Services\Reports\CsvExport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** A space's tasks and subtasks as a spreadsheet, for the team lead and the admin. */
+/** A space's tasks and subtasks as a spreadsheet, for the department lead and the admin. */
 class TeamTaskExport
 {
     private const HEADERS = [

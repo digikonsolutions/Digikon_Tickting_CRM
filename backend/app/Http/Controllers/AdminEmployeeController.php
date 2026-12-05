@@ -145,6 +145,10 @@ class AdminEmployeeController extends Controller
             ->with('list')->get()->countBy(fn (TeamTask $task): int => $task->list->team_space_id);
 
         return [
+            // The client agencies they are account manager of, apart from the one they work for.
+            'managed_agencies' => \App\Models\Agency::query()
+                ->whereIn('id', \Illuminate\Support\Facades\DB::table('agency_profiles')->where('account_manager_id', $employee->id)->select('agency_id'))
+                ->orderBy('name')->get(['id', 'name'])->map(fn ($agency): array => ['id' => $agency->id, 'name' => $agency->name])->all(),
             'tied_agency' => $employee->agency?->name,
             'assignments' => $employee->employeeAssignments()->where('status', 'active')->with('agency')->get()
                 ->map(fn ($assignment): array => ['agency' => $assignment->agency?->name, 'since' => $assignment->started_at?->toDateString()])->all(),
