@@ -4,6 +4,7 @@ import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Badge, Button, Card, Input, Modal, Select, Skeleton, useToast } from '../../../components/ui'
 import { PersonPicker } from './PersonPicker'
+import { awayText } from '../teamTasks'
 
 /**
  * The teams inside a department. The department lead (who manages the department) or the administrator sets them up. A
@@ -41,7 +42,7 @@ export function DepartmentTeams({ spaceId, members }) {
                     {team.sees_load && (
                       <span className="team-meta">
                         {person.open_tasks} open{person.in_review > 0 && `, ${person.in_review} in review`}, {person.estimated_hours} h of {person.capacity_hours} h
-                        {person.days_off > 0 && `, away ${person.days_off} ${person.days_off === 1 ? 'day' : 'days'} in the next 7`}
+                        {person.days_off > 0 && `, ${awayText(person.days_off)}`}
                       </span>
                     )}
                     {team.sees_load && person.load != null && person.load > 100 && <Badge variant="danger">{person.load}%</Badge>}

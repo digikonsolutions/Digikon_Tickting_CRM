@@ -147,5 +147,8 @@ export function draftChanges(before, after) {
   return changes
 }
 
+/** Days off (approved leave or a company holiday) that lowered what someone can take on in the next 7 days. */
+export const awayText = (days) => (days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} off in the next 7` : '')
+
 /** Roles worth suggesting; anything can be typed. */
 export const ROLE_SUGGESTIONS = ['Frontend developer', 'Backend developer', 'Full-stack developer', 'UI/UX designer', 'Graphic designer', 'QA tester', 'Project manager', 'Content writer', 'Ads specialist', 'SEO specialist', 'GoHighLevel specialist', 'Reviewer']

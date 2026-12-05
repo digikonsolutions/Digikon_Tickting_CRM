@@ -255,13 +255,15 @@ class TeamSpaceController extends Controller
             ->whereIn('user_id', $ids)->where('team_space_id', '!=', $space->id)->whereNull('team_spaces.archived_at')->groupBy('user_id')->pluck(DB::raw('count(*)'), 'user_id');
         $attendance = $admin ? DB::table('attendance_records')->whereIn('user_id', $ids)->where('work_date', $today)->pluck('status', 'user_id') : collect();
 
+        $capacities = $leads ? app(\App\Services\Team\TeamCapacity::class)->for($ids) : [];
+
         return response()->json([
             'space' => ['id' => $space->id, 'name' => $space->name],
             'can_see_load' => $leads, 'can_see_attendance' => $admin, 'today' => $today,
-            'people' => $members->map(function (User $person) use ($open, $elsewhere, $attendance, $leads, $admin): array {
+            'people' => $members->map(function (User $person) use ($open, $elsewhere, $attendance, $leads, $admin, $capacities): array {
                 $row = $open[$person->id] ?? null;
                 $profile = $person->employeeProfile;
-                $capacity = (float) ($profile?->weekly_capacity_hours ?? 36);
+                $capacity = $capacities[$person->id]['capacity'] ?? 0.0;
                 $hours = round((float) ($row->hours ?? 0), 1);
 
                 return [
@@ -270,7 +272,7 @@ class TeamSpaceController extends Controller
                     'headline' => $profile?->headline, 'discipline' => $profile?->department,
                     'open_tasks' => (int) ($row->open_tasks ?? 0), 'overdue' => (int) ($row->overdue ?? 0), 'done_30' => (int) ($row->done_30 ?? 0),
                     'other_departments' => (int) ($elsewhere[$person->id] ?? 0),
-                    ...($leads ? ['estimated_hours' => $hours, 'capacity_hours' => $capacity, 'load' => $capacity > 0 ? (int) round($hours / $capacity * 100) : null] : []),
+                    ...($leads ? ['estimated_hours' => $hours, 'capacity_hours' => $capacity, 'days_off' => $capacities[$person->id]['days_off'], 'load' => $capacity > 0 ? (int) round($hours / $capacity * 100) : null] : []),
                     ...($admin ? ['attendance_today' => $attendance[$person->id] ?? null] : []),
                 ];
             })->values()->all(),

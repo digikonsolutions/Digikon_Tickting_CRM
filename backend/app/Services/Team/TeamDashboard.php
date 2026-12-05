@@ -26,7 +26,7 @@ class TeamDashboard
 {
     public const PERIODS = ['day', 'week', 'month'];
 
-    public function __construct(private TeamAccess $access, private TeamPresenter $presenter) {}
+    public function __construct(private TeamAccess $access, private TeamPresenter $presenter, private TeamCapacity $capacity) {}
 
     /** @return array<string, mixed> */
     public function overview(User $viewer, string $period, CarbonImmutable $date): array
@@ -109,11 +109,13 @@ class TeamDashboard
         $leads = $person->role !== Role::Admin && DB::table('team_space_members')->where('user_id', $person->id)->where('is_lead', true)->exists();
         $boss = $profile?->team_lead_id ? User::query()->find($profile->team_lead_id, ['id', 'name']) : null;
 
+        $week = $this->capacity->for([$person->id])[$person->id];
+
         return [
             'email' => $person->email,
             'role' => $person->role === Role::Admin ? 'admin' : ($leads ? 'lead' : 'member'),
             'code' => $profile?->employee_code, 'headline' => $profile?->headline, 'discipline' => $profile?->department,
-            'capacity_hours' => (float) ($profile?->weekly_capacity_hours ?? 36), 'timezone' => $profile?->timezone, 'availability' => $profile?->availability,
+            'capacity_hours' => $week['weekly'], 'capacity_next_7_days' => $week['capacity'], 'days_off' => $week['days_off'], 'timezone' => $profile?->timezone, 'availability' => $profile?->availability,
             'reports_to' => $boss ? ['id' => $boss->id, 'name' => $boss->name] : null,
             'departments' => $memberships->map(fn ($m): array => ['id' => (int) $m->id, 'name' => $m->name, 'lead' => (bool) $m->is_lead])->all(),
         ];
@@ -381,15 +383,15 @@ class TeamDashboard
             ->join('team_task_assignees as a', 'a.team_task_id', '=', 'team_tasks.id')->groupBy('a.user_id')
             ->selectRaw('a.user_id, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours')
             ->pluck('hours', 'user_id');
-        $capacity = DB::table('employee_profiles')->whereIn('user_id', $hours->keys())->pluck('weekly_capacity_hours', 'user_id');
-        $over = $hours->filter(fn ($h, $id): bool => (float) $h > (float) ($capacity[$id] ?? 36));
+        $capacity = $this->capacity->for($hours->keys());
+        $over = $hours->filter(fn ($h, $id): bool => (float) $h > $capacity[$id]['capacity']);
         $names = User::query()->whereIn('id', $over->keys())->where('is_active', true)->pluck('name', 'id');
 
         return [
             'empty_spaces' => $spaces->filter(fn (TeamSpace $s): bool => $s->members->where('is_active', true)->isEmpty())->map(fn (TeamSpace $s): array => ['id' => $s->id, 'name' => $s->name])->values()->all(),
             'unassigned_tasks' => $unassigned,
             'unassigned_by_space' => $perSpace->map(fn ($n, $id): array => ['id' => (int) $id, 'name' => $spaces[$id]->name ?? null, 'count' => (int) $n])->filter(fn (array $row): bool => $row['name'] !== null)->sortByDesc('count')->values()->all(),
-            'overloaded' => $over->map(fn ($h, $id): array => ['id' => (int) $id, 'name' => $names[$id] ?? null, 'hours' => round((float) $h, 1), 'capacity' => (float) ($capacity[$id] ?? 36)])->filter(fn (array $row): bool => $row['name'] !== null)->sortByDesc('hours')->take(5)->values()->all(),
+            'overloaded' => $over->map(fn ($h, $id): array => ['id' => (int) $id, 'name' => $names[$id] ?? null, 'hours' => round((float) $h, 1), 'capacity' => $capacity[$id]['capacity'], 'days_off' => $capacity[$id]['days_off']])->filter(fn (array $row): bool => $row['name'] !== null)->sortByDesc('hours')->take(5)->values()->all(),
         ];
     }
     /** Counts per list in use. @param list<int> $spaceIds @return list<array<string, mixed>> */
@@ -451,9 +453,9 @@ class TeamDashboard
             ->join('team_task_assignees as a', 'a.team_task_id', '=', 'team_tasks.id')->whereIn('a.user_id', $people)->groupBy('a.user_id')
             ->selectRaw('a.user_id, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours')
             ->pluck('hours', 'user_id');
-        $capacity = DB::table('employee_profiles')->whereIn('user_id', $hours->keys())->pluck('weekly_capacity_hours', 'user_id');
+        $capacity = $this->capacity->for($hours->keys());
 
-        return $hours->filter(fn ($h, $id): bool => (float) $h > (float) ($capacity[$id] ?? 36))->count();
+        return $hours->filter(fn ($h, $id): bool => (float) $h > $capacity[$id]['capacity'])->count();
     }
 
     /** Open tasks and estimated hours per person. An estimate shared by several people is split between them. @param Collection<int, TeamSpace> $spaces @param list<int> $led @return list<array<string, mixed>> */
@@ -469,14 +471,15 @@ class TeamDashboard
                 'a.user_id, count(*) as open_tasks, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours, sum(team_tasks.estimate_hours is null) as unestimated',
             )->get()->keyBy('user_id');
 
-        $capacities = DB::table('employee_profiles')->whereIn('user_id', $people->pluck('id'))->pluck('weekly_capacity_hours', 'user_id');
+        $capacities = $this->capacity->for($people->pluck('id'));
 
         return $people->map(fn (User $person): array => [
             'user' => ['id' => $person->id, 'name' => $person->name],
             'open_tasks' => (int) ($totals[$person->id]->open_tasks ?? 0),
             'estimated_hours' => round((float) ($totals[$person->id]->hours ?? 0), 2),
             'unestimated' => (int) ($totals[$person->id]->unestimated ?? 0),
-            'capacity_hours' => (float) ($capacities[$person->id] ?? 36),
+            'capacity_hours' => $capacities[$person->id]['capacity'],
+            'days_off' => $capacities[$person->id]['days_off'],
         ])->values()->all();
     }
 

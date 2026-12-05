@@ -3,6 +3,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, EmptyState, Skeleton } from '../../../components/ui'
 import { TeamHeader } from '../components/TeamHeader'
 import { useTeamDashboard } from '../useTeamDashboard'
+import { awayText } from '../teamTasks'
 import '../team.css'
 
 const level = (percent) => (percent > 100 ? 'over' : percent >= 80 ? 'near' : 'ok')
@@ -12,14 +13,15 @@ const hours = (value) => `${Math.round(value * 10) / 10} h`
 export function TeamWorkloadPage() {
   const { data, error, isLoading } = useTeamDashboard()
   const rows = (data?.workload ?? [])
-    .map((row) => ({ ...row, percent: row.capacity_hours > 0 ? Math.round((row.estimated_hours / row.capacity_hours) * 100) : 0 }))
+    // Somebody away all week with work still planned is over, not idle.
+    .map((row) => ({ ...row, percent: row.capacity_hours > 0 ? Math.round((row.estimated_hours / row.capacity_hours) * 100) : row.estimated_hours > 0 ? 999 : 0 }))
     .sort((a, b) => b.percent - a.percent || a.user.name.localeCompare(b.user.name))
   const over = rows.filter((row) => row.percent > 100).length
-  const free = rows.filter((row) => row.percent < 50).length
+  const free = rows.filter((row) => row.percent < 50 && row.capacity_hours > 0).length
 
   return (
     <section className="team-page">
-      <TeamHeader title="Workload" subtitle="Hours planned on open tasks against each person's week. Estimates shared by several people are split between them." />
+      <TeamHeader title="Workload" subtitle="Hours planned on open tasks against what each person can take in the next 7 days, after approved leave and holidays. Estimates shared by several people are split between them." />
       <ApiErrorMessage error={error} />
       {isLoading && !data && <Skeleton />}
       {data && !data.sees_team && <EmptyState title="Only for department leads">Leads see the people in their departments. The administrator sees everyone.</EmptyState>}
@@ -38,8 +40,8 @@ export function TeamWorkloadPage() {
                 <div className="twl-track" role="progressbar" aria-label={`${row.user.name} load`} aria-valuenow={row.percent} aria-valuemin={0} aria-valuemax={100}>
                   <span style={{ width: `${Math.min(100, row.percent)}%` }} />
                 </div>
-                <span className="twl-figure"><b>{row.percent}%</b> {hours(row.estimated_hours)} of {hours(row.capacity_hours)}</span>
-                <span className="team-meta twl-tasks">{row.open_tasks} open {row.open_tasks === 1 ? 'task' : 'tasks'}{row.unestimated > 0 && ` · ${row.unestimated} without an estimate`}</span>
+                <span className="twl-figure"><b>{row.capacity_hours > 0 ? `${row.percent}%` : 'Away'}</b> {hours(row.estimated_hours)} of {hours(row.capacity_hours)}</span>
+                <span className="team-meta twl-tasks">{row.open_tasks} open {row.open_tasks === 1 ? 'task' : 'tasks'}{row.unestimated > 0 && ` · ${row.unestimated} without an estimate`}{row.days_off > 0 && ` · ${awayText(row.days_off)}`}</span>
               </li>
             ))}
           </ul>

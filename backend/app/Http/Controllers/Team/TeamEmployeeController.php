@@ -82,10 +82,12 @@ class TeamEmployeeController extends Controller
             ->selectRaw('a.user_id, count(*) as open_tasks, sum(coalesce(t.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = t.id)) as hours')
             ->get()->keyBy('user_id');
 
+        $capacities = app(\App\Services\Team\TeamCapacity::class)->for($ids);
+
         return response()->json([
-            'employees' => $page->map(function (User $user) use ($profiles, $reportsTo, $memberships, $leading, $work): array {
+            'employees' => $page->map(function (User $user) use ($profiles, $reportsTo, $memberships, $leading, $work, $capacities): array {
                 $profile = $profiles[$user->id] ?? null;
-                $capacity = (float) ($profile?->weekly_capacity_hours ?? 36);
+                $capacity = $capacities[$user->id]['capacity'];
                 $hours = round((float) ($work[$user->id]->hours ?? 0), 1);
                 $departments = ($memberships[$user->id] ?? collect())->map(fn ($m): array => ['id' => (int) $m->id, 'name' => $m->name, 'lead' => (bool) $m->is_lead])->values();
 
@@ -96,7 +98,7 @@ class TeamEmployeeController extends Controller
                     'reports_to' => $profile?->team_lead_id ? ($reportsTo[$profile->team_lead_id] ?? null) : null,
                     'departments' => $departments->take(3)->all(), 'department_count' => $departments->count(),
                     'open_tasks' => (int) ($work[$user->id]->open_tasks ?? 0),
-                    'estimated_hours' => $hours, 'capacity_hours' => $capacity,
+                    'estimated_hours' => $hours, 'capacity_hours' => $capacity, 'days_off' => $capacities[$user->id]['days_off'],
                     'load' => $capacity > 0 ? (int) round($hours / $capacity * 100) : null,
                 ];
             })->all(),
