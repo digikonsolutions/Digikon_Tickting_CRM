@@ -33,6 +33,7 @@
         <env name="AI_AGENCY_IDS" value=""/>
         <env name="AI_CHAT_ENABLED" value="false"/>
         <env name="AI_STAFF_ENABLED" value="false"/>
+        <env name="AI_BOT_ENABLED" value="false"/>
         <env name="AI_EMAIL_ENABLED" value="false"/>
         <env name="AI_REPLY_ENABLED" value="false"/>
         <env name="AI_UPDATE_ENABLED" value="false"/>

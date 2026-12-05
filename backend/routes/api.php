@@ -309,6 +309,9 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/', [TeamSpaceController::class, 'index']);
     Route::get('/sidebar', [TeamSpaceController::class, 'sidebar']);
     Route::get('/org', [TeamSpaceController::class, 'org']);
+    // The department lead's assistant: it only prepares steps, which the browser then sends to the endpoints here.
+    Route::get('/assistant', [\App\Http\Controllers\Team\TeamAssistantController::class, 'status']);
+    Route::post('/spaces/{space}/assistant', [\App\Http\Controllers\Team\TeamAssistantController::class, 'prepare'])->whereNumber('space')->middleware('throttle:work-order');
     Route::get('/spaces/{space}/planning', [\App\Http\Controllers\Team\TeamPlanningController::class, 'index'])->whereNumber('space');
     Route::post('/spaces/{space}/sprints', [\App\Http\Controllers\Team\TeamPlanningController::class, 'storeSprint'])->whereNumber('space');
     Route::patch('/sprints/{sprint}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'updateSprint'])->whereNumber('sprint');
@@ -537,6 +540,9 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
 
     // Employee profiles (personal, employment, finance, documents). Admin only; sensitive reads are audited.
     Route::post('/admin/employees', [AdminEmployeeController::class, 'store'])->middleware('throttle:auth-admin-signup');
+    // "Describe the new employee": fills the form only; creating stays the request above.
+    Route::get('/admin/employee-assistant', [\App\Http\Controllers\AdminEmployeeAssistantController::class, 'status']);
+    Route::post('/admin/employee-assistant', [\App\Http\Controllers\AdminEmployeeAssistantController::class, 'prepare'])->middleware('throttle:work-order');
     Route::get('/admin/employees/{id}', [AdminEmployeeController::class, 'show'])->whereNumber('id');
     Route::patch('/admin/employees/{id}', [AdminEmployeeController::class, 'update'])->whereNumber('id');
     Route::post('/admin/employees/{id}/reveal-cnic', [AdminEmployeeController::class, 'revealCnic'])
