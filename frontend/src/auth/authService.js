@@ -1693,6 +1693,10 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { week: {}, statuses: [], priorities: [], kinds: [], load: [], activity: [] }
     return request(`/team/spaces/${encodeURIComponent(spaceId)}/summary`)
   },
+  async getTeamScorecard(days = 30) {
+    if (AUTH_MODE === 'mock') return { departments: [] }
+    return request(`/team/scorecard?days=${encodeURIComponent(days)}`)
+  },
   async getTeamAnalytics() {
     if (AUTH_MODE === 'mock') return { week: {}, statuses: [], priorities: [], kinds: [], load: [], activity: [], departments: [] }
     return request('/team/analytics')

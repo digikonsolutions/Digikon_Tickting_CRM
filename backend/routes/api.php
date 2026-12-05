@@ -330,6 +330,7 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/inbox', [\App\Http\Controllers\Team\TeamInboxController::class, 'index']);
     Route::post('/inbox/read-all', [\App\Http\Controllers\Team\TeamInboxController::class, 'readAll']);
     Route::get('/analytics', [TeamSpaceController::class, 'analytics']);
+    Route::get('/scorecard', [\App\Http\Controllers\Team\TeamScorecardController::class, 'show']);
     Route::get('/spaces/{space}/summary', [TeamSpaceController::class, 'summary'])->whereNumber('space');
     Route::get('/employees', [\App\Http\Controllers\Team\TeamEmployeeController::class, 'index']);
     Route::get('/search', [\App\Http\Controllers\Team\TeamSearchController::class, 'index']);
