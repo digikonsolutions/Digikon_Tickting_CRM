@@ -52,7 +52,7 @@ class EmployeeAssistant
         - join_date, probation_end_date, contract_end_date: YYYY-MM-DD, worked out from "calendar" when said as a day.
         - weekly_capacity_hours: working hours a week, or 0.
         - skills: each skill named, with level "beginner", "intermediate" or "expert" ("intermediate" when not said).
-        - questions: at most 3 short questions about details that are unclear, or an empty list.
+        - questions: only where something the prompt says is unclear or contradicts itself, at most 3 short questions. Never ask about details it simply does not mention: the form has them. Otherwise an empty list.
         TEXT;
 
     private const TEXT_FIELDS = ['email', 'personal_email', 'phone', 'whatsapp', 'city', 'headline', 'department', 'employment_type', 'employment_status', 'availability', 'join_date', 'probation_end_date', 'contract_end_date'];

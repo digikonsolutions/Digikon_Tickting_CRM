@@ -51,11 +51,13 @@ export function TeamAssistant({ spaceId, onChanged }) {
   const [off, setOff] = useState([])
   const [results, setResults] = useState({})
   const [stage, setStage] = useState('review')
+  // The counts that came back with the latest reply; until then, the ones read when the page opened.
+  const [used, setUsed] = useState(null)
 
   const spaces = status?.spaces ?? []
   const target = spaceId ?? (Number(chosen) || spaces[0]?.id)
   if (!status?.available || !spaces.some((space) => space.id === target)) return null
-  const usage = answer?.usage ?? status.usage ?? null
+  const usage = used ?? status.usage ?? null
 
   const steps = answer?.steps ?? []
   const isOff = (step) => off.includes(step.key) || (step.needs !== null && off.includes(step.needs))
@@ -74,7 +76,9 @@ export function TeamAssistant({ spaceId, onChanged }) {
     reset()
     setLoading(true)
     try {
-      setAnswer({ ...(await authService.askTeamAssistant(target, prompt.trim())), space: target })
+      const result = await authService.askTeamAssistant(target, prompt.trim())
+      setAnswer({ ...result, space: target })
+      if (result.usage) setUsed(result.usage)
     } catch (reason) {
       setError(reason)
     } finally {

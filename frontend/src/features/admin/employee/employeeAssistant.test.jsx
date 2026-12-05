@@ -23,7 +23,7 @@ describe('the employee assistant on Create employee', () => {
     const user = userEvent.setup()
     api.askEmployeeAssistant.mockResolvedValue({
       fields: { name: 'Sara Khan', email: 'sara@demo.test', department: 'design', skills: [{ name: 'Figma', level: 'expert' }] },
-      missing: [], problems: [], questions: [], message: null, usage,
+      missing: [], problems: [], questions: [], message: null, usage: { ...usage, used: 2, left: 48 },
     })
     open()
 
@@ -34,6 +34,8 @@ describe('the employee assistant on Create employee', () => {
 
     await user.click(screen.getByRole('button', { name: 'Use these details' }))
     expect(api.createEmployee).not.toHaveBeenCalled()
+    // The count stays the latest one after the preview is gone.
+    expect(screen.getByText(/2 used, 48 left/)).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /Full name|Name/ })).toHaveValue('Sara Khan')
 
     await user.click(screen.getByRole('button', { name: 'Create employee' }))

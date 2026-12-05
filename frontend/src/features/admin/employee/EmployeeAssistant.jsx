@@ -27,7 +27,9 @@ export function EmployeeAssistant({ onUse }) {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const [filled, setFilled] = useState(false)
-  const usage = answer?.usage ?? status?.usage ?? null
+  // The counts that came back with the latest reply; until then, the ones read when the page opened.
+  const [used, setUsed] = useState(null)
+  const usage = used ?? status?.usage ?? null
 
   if (!status?.available) return null
 
@@ -38,7 +40,9 @@ export function EmployeeAssistant({ onUse }) {
     setAnswer(null)
     setFilled(false)
     try {
-      setAnswer(await authService.askEmployeeAssistant(prompt.trim()))
+      const result = await authService.askEmployeeAssistant(prompt.trim())
+      setAnswer(result)
+      if (result.usage) setUsed(result.usage)
     } catch (reason) {
       setError(reason)
     } finally {
