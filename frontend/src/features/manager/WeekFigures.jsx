@@ -30,31 +30,52 @@ export function WeekFigures({ figures }) {
   )
 }
 
-/** Every manager's week side by side, in name order. */
-export function ManagersWeek({ rows, suffix }) {
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+/** One sentence for the week: was the team kept busy, and is anything late? */
+function weekVerdict(figures) {
+  if (figures === null) return ['This week has not begun.', 'quiet']
+  if (figures.people.length === 0) return ['No one works in their agencies yet.', 'quiet']
+  const { count: short, of } = figures.short_days
+  if (of === 0) return ['No working days yet this week.', 'quiet']
+  if (short === 0 && figures.overdue === 0) return ['A good week: every working day was full and nothing is overdue.', 'ok']
+  const parts = []
+  if (short > 0) parts.push(`${short} of ${of} working days had empty hours or hours without a ticket`)
+  if (figures.overdue > 0) parts.push(`${count(figures.overdue, 'ticket is', 'tickets are')} overdue`)
+  return [`${parts.join(', and ')}.`.replace(/^./, (c) => c.toUpperCase()), figures.overdue > 0 ? 'bad' : 'warn']
+}
+
+/** One manager's week as a card: a verdict, who had short days, and the figures behind it. */
+export function ManagerWeekCard({ manager, figures, suffix }) {
+  const [text, tone] = weekVerdict(figures)
+  const link = `/admin/managers/${manager.id}${suffix}`
+  const short = (figures?.people ?? []).filter((p) => p.short_days > 0).sort((a, b) => b.short_days - a.short_days)
   return (
-    <div className="mgr-scroll">
-      <table className="mgr-table">
-        <thead><tr><th scope="col">Manager</th><th scope="col">Short days</th><th scope="col">Worked of booked</th><th scope="col">On time</th><th scope="col">Overdue now</th><th scope="col">Sent back</th><th scope="col">Lent</th><th scope="col">Balance</th></tr></thead>
-        <tbody>
-          {rows.map(({ manager, figures }) => (
-            <tr key={manager.id}>
-              <th scope="row"><Link className="mgr-who" to={`/admin/managers/${manager.id}${suffix}`}><Avatar name={manager.name} src={manager.photo_url} size="sm" /><b>{manager.name}</b></Link></th>
-              {figures === null ? <td colSpan={7}>This week has not begun.</td> : (
-                <>
-                  <td className={figures.short_days.count > 0 ? 'is-warn' : undefined}>{ratio(figures.short_days, 'None')}</td>
-                  <td>{worked(figures)}</td>
-                  <td>{ratio(figures.on_time, 'None due')}</td>
-                  <td className={figures.overdue > 0 ? 'is-warn' : undefined}>{figures.overdue}</td>
-                  <td>{ratio(figures.rework, 'No reviews')}</td>
-                  <td>{figures.lent}</td>
-                  <td>{balanceText(figures.balance)}</td>
-                </>
-              )}
-            </tr>
+    <article className="mgr-card" aria-label={manager.name}>
+      <header className="mgr-card-head">
+        <Link className="mgr-who" to={link}><Avatar name={manager.name} src={manager.photo_url} /><span><b>{manager.name}</b><small>{figures ? `${count(figures.people.length, 'person', 'people')} in their team · ${figures.complete ? 'whole week' : `up to ${shortDay(figures.to)}`}` : 'Week not started'}</small></span></Link>
+        <Link className="mgr-link" to={link}>Open their week</Link>
+      </header>
+      <p className={`mgr-verdict is-${tone}`}>{text}</p>
+      {short.length > 0 && (
+        <ul className="mgr-attn">
+          {short.map((p) => (
+            <li key={p.employee.id}><Avatar name={p.employee.name} size="sm" /><span><b>{p.employee.name}</b>{p.short_days} of {p.working_days} days short · {hours(p.booked)} booked of {hours(p.day)} they could work · {hours(p.worked)} worked</span></li>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+      )}
+      {figures && figures.people.length > 0 && (
+        <>
+          <dl className="mgr-facts">
+            <div><dt>Hours worked of booked</dt><dd>{worked(figures)}</dd></div>
+            <div><dt>Due tickets done on time</dt><dd>{ratio(figures.on_time, 'None due')}</dd></div>
+            <div><dt>Overdue now</dt><dd>{figures.overdue}</dd></div>
+            <div><dt>Sent back in review</dt><dd>{ratio(figures.rework, 'No reviews')}</dd></div>
+            <div><dt>Tickets lent</dt><dd>{figures.lent}</dd></div>
+          </dl>
+          <p className="mgr-muted">Busiest and quietest: {balanceText(figures.balance)}.</p>
+        </>
+      )}
+    </article>
   )
 }

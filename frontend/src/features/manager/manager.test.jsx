@@ -147,6 +147,7 @@ describe('manager screens', () => {
   const week = {
     complete: true, to: '2026-11-28', hours: { day: 36, booked: 30, given: 24, worked: 20 }, short_days: { count: 3, of: 6 },
     on_time: { count: 4, of: 5 }, overdue: 1, rework: { count: 0, of: 0 }, lent: 2, balance: { most: { name: 'Bilal', percent: 100 }, least: { name: 'Sara', percent: 50 } },
+    people: [{ employee: { id: 5, name: 'Sara' }, day: 36, booked: 18, given: 18, worked: 12, working_days: 6, short_days: 3 }],
   }
 
   it('shows how the week went under the days, with what each figure counts and no score', async () => {
@@ -167,7 +168,10 @@ describe('manager screens', () => {
     render(<MemoryRouter initialEntries={['/admin/managers?view=week&date=2026-11-23']}><AdminManagersPage /></MemoryRouter>)
 
     expect(await screen.findByRole('link', { name: /Mona/ })).toHaveAttribute('href', '/admin/managers/2?view=week&date=2026-11-23')
-    expect(screen.getByRole('cell', { name: '20 h of 30 h' })).toBeInTheDocument()
+    expect(screen.getByText('20 h of 30 h')).toBeInTheDocument()
+    expect(screen.getByText('3 of 6 working days had empty hours or hours without a ticket, and 1 ticket is overdue.')).toBeInTheDocument()
+    expect(screen.getByText(/3 of 6 days short · 18 h booked of 36 h/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Employees' })).toHaveAttribute('href', '/admin/employees')
     expect(api.getAdminManagers).not.toHaveBeenCalled()
   })
 

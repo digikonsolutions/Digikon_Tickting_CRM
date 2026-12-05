@@ -5,7 +5,7 @@ import { ApiErrorMessage } from '../auth/components/ApiErrorMessage'
 import { Avatar, EmptyState, PageHeader, Skeleton } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { DateBar, ManagerBoard, useBoardAddress } from './ManagerBoard'
-import { ManagersWeek } from './WeekFigures'
+import { ManagerWeekCard } from './WeekFigures'
 import { toDateStr } from '../../lib/format'
 import { hours, longDate } from './managerFormat'
 import './manager.css'
@@ -78,12 +78,31 @@ function Week({ date }) {
       {data && (
         <>
           <h2 className="mgr-date">Week of {longDate(data.from)}</h2>
-          {data.managers.length === 0
-            ? <EmptyState title="No managers yet">Choose a manager on an agency first.</EmptyState>
-            : <ManagersWeek rows={data.managers} suffix={`?view=week&date=${data.from}`} />}
+          {data.managers.length === 0 ? <EmptyState title="No managers yet">Follow the steps above to set one up.</EmptyState> : (
+            <>
+              <p className="mgr-help"><b>How to read this.</b> A short day is a working day where someone had empty hours or hours without a ticket. The card names who had them. The figures below it say how the work went: hours worked, tickets finished on time, overdue and sent back. Read them together; there is no single score.</p>
+              <div className="mgr-cards">
+                {data.managers.map((row) => <ManagerWeekCard key={row.manager.id} {...row} suffix={`?view=week&date=${data.from}`} />)}
+              </div>
+            </>
+          )}
         </>
       )}
     </>
+  )
+}
+
+/** Where a manager is made and given agencies: two places elsewhere in the admin, linked from here. */
+function SetUp({ open }) {
+  return (
+    <details className="mgr-setup" open={open}>
+      <summary>Add a manager or give a manager an agency</summary>
+      <ol>
+        <li><b>Make someone a manager.</b> Open <Link to="/admin/employees">Employees</Link>, choose the person (or <Link to="/admin/employees/new">create an employee</Link> first), open the <b>Permissions</b> tab, turn on <b>Agency manager</b> and save.</li>
+        <li><b>Give them an agency.</b> Open <Link to="/admin/agencies">Agencies</Link>, choose the agency, click <b>Edit agency</b>, pick them as <b>Account manager</b> and save. For a new agency, pick the account manager in the new-agency form.</li>
+        <li><b>Done.</b> They now see <b>Managed team</b> in their menu, with everyone working for that agency, and they appear here. An agency has one manager; picking another moves it.</li>
+      </ol>
+    </details>
   )
 }
 
@@ -95,6 +114,7 @@ export function AdminManagersPage() {
   return (
     <section className="mgr-page">
       <PageHeader title="Managers" subtitle={SUBTITLE[view]} />
+      <SetUp />
       {view === 'week' ? (
         <>
           <DateBar shown={date || thisDay} view="week" go={go} />
@@ -119,7 +139,7 @@ function Day({ date, go }) {
         <>
           <h2 className="mgr-date">{longDate(data.date)}{data.date === data.today && ' · today'}</h2>
           {data.managers.length === 0 ? (
-            <EmptyState title="No managers yet">Open an employee, turn on the Agency manager permission, then choose them as account manager on an agency.</EmptyState>
+            <EmptyState title="No managers yet">Follow the steps above to set one up.</EmptyState>
           ) : (
             <>
               <p className="mgr-help"><b>How to read this.</b> Everyone works 6 hours a day. A manager makes sure each person in their agencies has those hours booked on a project, and that every booked hour has a ticket saying what to do. A card turns orange or red when someone still has empty hours, hours without a ticket, or more work than fits in their day.</p>

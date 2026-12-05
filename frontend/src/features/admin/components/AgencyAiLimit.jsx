@@ -17,7 +17,8 @@ export function AgencyAiLimit({ agencyId, limit, general }) {
     setSaved(null)
     try {
       const result = await authService.setAgencyAiLimit(agencyId, value.trim() === '' ? null : Number(value))
-      setSaved(result.agency.ai_daily_limit === null ? `Back to the general limit (${result.agency.general_limit} a day).` : `Saved: ${result.agency.ai_daily_limit} uses a day.`)
+      const own = result.agency.ai_daily_limit
+      setSaved(own === null ? `Saved: the standard ${result.agency.general_limit} AI requests a day.` : own === 0 ? 'Saved: the AI helper is off for this agency.' : `Saved: ${own} AI requests a day.`)
     } catch (reason) {
       setError(getErrorMessage(reason))
     } finally {
@@ -26,9 +27,13 @@ export function AgencyAiLimit({ agencyId, limit, general }) {
   }
 
   return (
-    <Card title="AI uses a day" description={`What this agency's plan includes. Empty uses the general limit (${general} a day). Its owner can still switch the AI helpers off.`}>
+    <Card title="AI helper limit" description="How many times a day this agency's owner and clients together can ask the AI helper, for example to fill in a ticket for them. Each request counts once.">
       <form className="ui-form" onSubmit={save}>
-        <Input id="agency-ai-limit" label="Uses a day" type="number" min="0" max="1000" value={value} onChange={(event) => setValue(event.target.value)} />
+        <Input
+          id="agency-ai-limit" label="AI requests per day" type="number" min="0" max="1000" placeholder={`${general} (standard)`}
+          helperText={`Leave empty for the standard ${general} a day. Enter 0 to turn the AI helper off for this agency. The agency owner can also switch it off themselves.`}
+          value={value} onChange={(event) => setValue(event.target.value)}
+        />
         {error && <Alert variant="error">{error}</Alert>}
         {saved && <p role="status">{saved}</p>}
         <div className="ui-form-actions"><Button type="submit" loading={saving} loadingText="Saving…">Save</Button></div>
