@@ -104,6 +104,11 @@ class UserAccountService
             $payload['handles_ads'] = true;
         }
 
+        // Opens the manager screen in an employee's menu. Admins have their own entry.
+        if ($user->role === \App\Enums\Role::Employee && \App\Services\Support\StaffCapability::managesAgencies($user)) {
+            $payload['manages_agencies'] = true;
+        }
+
         return $payload;
     }
 

@@ -11,7 +11,7 @@ class AuditLog extends Model
 {
     public const UPDATED_AT = null;
 
-    public const ACTIONS = ['viewed_sensitive', 'downloaded_document', 'updated_profile', 'revealed_cnic', 'removed_feedback', 'viewed_snapshot', 'updated_letter_details', 'previewed_letter', 'downloaded_letter', 'viewed_salary_month', 'issued_salary_invoice', 'released_held_invoice', 'viewed_team_activity'];
+    public const ACTIONS = ['viewed_sensitive', 'downloaded_document', 'updated_profile', 'revealed_cnic', 'removed_feedback', 'viewed_snapshot', 'updated_letter_details', 'previewed_letter', 'downloaded_letter', 'viewed_salary_month', 'issued_salary_invoice', 'released_held_invoice', 'viewed_team_activity', 'viewed_team_salary'];
 
     protected $fillable = ['user_id', 'action', 'subject_type', 'subject_id', 'ip'];
 

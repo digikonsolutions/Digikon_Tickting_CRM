@@ -76,6 +76,7 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/admin/tickets', label: 'All tickets', icon: 'ticket', section: 'Projects' },
     { to: '/team', label: 'Team tasks', icon: 'check', section: 'Team' },
     { to: '/admin/employees', label: 'Employees', icon: 'user', section: 'People' },
+    { to: '/admin/managers', label: 'Managers', icon: 'users', section: 'People' },
     { to: '/admin/agencies', label: 'Agencies', icon: 'building', section: 'People' },
     { to: '/admin/agency-health', label: 'Agency health', icon: 'chart', section: 'People' },
     { to: '/admin/performance', label: 'Performance', icon: 'chart', section: 'People' },
@@ -108,6 +109,7 @@ const SIDEBAR_ITEMS = Object.freeze({
     { to: '/my-work', label: 'Home', icon: 'dashboard', section: 'My day', end: true },
     { to: '/my-work/attendance', label: 'Attendance', icon: 'check', section: 'My day' },
     { to: '/my-work/help', label: 'Requests', icon: 'inbox', section: 'My day' },
+    { to: '/manager', label: 'Managed team', icon: 'users', section: 'My work', needs: 'manages_agencies' },
     { to: '/team', label: 'Team tasks', icon: 'check', section: 'My work' },
     { to: '/ads', label: 'Ad accounts', icon: 'chart', section: 'My work', needs: 'handles_ads' },
     { to: '/my-work/tickets', label: 'Tickets', icon: 'ticket', section: 'My work' },
@@ -151,6 +153,7 @@ const BREADCRUMB_PARENTS = [
   [/^\/my-work\/help\/\d+$/, { label: 'Requests', to: '/my-work/help' }],
   [/^\/admin\/requests\/\d+$/, { label: 'Employee requests', to: '/admin/requests' }],
   [/^\/admin\/agencies\/\d+$/, { label: 'Agencies', to: '/admin/agencies' }],
+  [/^\/admin\/managers\/\d+$/, { label: 'Managers', to: '/admin/managers' }],
   [/^\/admin\/employees\/\d+(\/activity)?$/, { label: 'Employees', to: '/admin/employees' }],
   [/^\/admin\/(employees|agency-owners)\/new$/, null],
 ]
@@ -209,6 +212,8 @@ export function AppLayout() {
       ? 'Employee'
       : /^\/admin\/agencies\/\d+$/.test(location.pathname)
       ? 'Agency'
+      : /^\/admin\/managers\/\d+$/.test(location.pathname)
+      ? 'Manager'
       : /^\/admin\/timeline-reviews\/\d+$/.test(location.pathname)
       ? 'Scheduling'
       : /\/private-reports\/\d+$/.test(location.pathname)
@@ -251,6 +256,8 @@ export function AppLayout() {
       '/admin/tickets': 'All tickets',
       '/admin/reports': 'Business reports',
       '/admin/assignments': 'Assignments',
+      '/admin/managers': 'Managers',
+      '/manager': 'Managed team',
       '/admin/timeline-reviews': 'Timeline reviews',
       '/admin/rush-requests': 'Urgent requests',
       '/admin/on-call': 'On call',

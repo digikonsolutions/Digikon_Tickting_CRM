@@ -48,10 +48,10 @@ class AdminAgencyOwnerController extends Controller
         ])->values()]);
     }
 
-    /** Admins and team leads who can be an agency's account manager. */
+    /** Admins, team leads and agency managers: who can be an agency's account manager. */
     public function accountManagers(): JsonResponse
     {
-        $users = User::query()->whereIn('role', [Role::Admin->value, Role::TeamLead->value])->where('is_active', true)->orderBy('name')->get(['id', 'name', 'role']);
+        $users = User::query()->tap(fn ($query) => \App\Services\Support\StaffCapability::accountManagerChoices($query))->orderBy('name')->get(['id', 'name', 'role']);
 
         return response()->json(['managers' => $users->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'role' => $user->role->value])->values()]);
     }}

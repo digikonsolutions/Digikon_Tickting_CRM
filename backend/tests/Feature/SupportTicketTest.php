@@ -262,7 +262,7 @@ class SupportTicketTest extends TestCase
         $this->actingAs($this->u['admin'])->patchJson("/api/staff/people/{$person->id}/capabilities", ['capabilities' => ['qa', 'builder']])->assertOk();
         $this->assertSame(['qa', 'builder'], $person->fresh()->staff_capabilities);
         $people = collect($this->actingAs($this->u['admin'])->getJson('/api/staff/people')->json('people'));
-        $this->assertCount(5, $people->firstWhere('id', $this->u['admin']->id)['capabilities']);
+        $this->assertCount(count(\App\Services\Support\StaffCapability::ALL), $people->firstWhere('id', $this->u['admin']->id)['capabilities']);
     }
 
     public function test_existing_ticket_flows_are_unchanged(): void

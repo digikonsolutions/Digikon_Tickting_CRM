@@ -332,6 +332,12 @@ class EmployeeQueuePlanner
             }
         }
 
+        // Company holidays and approved leave of the one person whose queue this is.
+        $employeeId = (int) ($items->first()?->employee_id ?? 0);
+        $first = CarbonImmutable::parse($context['today'], $timezone);
+        $latest = CarbonImmutable::parse(max([$context['today'], ...$items->map(fn (WorkItem $i): string => $i->due_date->toDateString())->all()]), $timezone);
+        $away = app(TimeAway::class)->units($employeeId, $first, $latest->addDays(self::HORIZON_DAYS));
+
         $out = [];
         foreach ($order as $id) {
             /** @var WorkItem $item */
@@ -356,7 +362,7 @@ class EmployeeQueuePlanner
                 }
                 $key = $date->toDateString();
                 $week = $weekOf($key);
-                $free = min($dayCap - ($booked[$key] ?? 0), $weekCap - ($weekBooked[$week] ?? 0));
+                $free = min($dayCap - ($away[$key] ?? 0) - ($booked[$key] ?? 0), $weekCap - ($weekBooked[$week] ?? 0));
                 if ($free <= 0) {
                     continue;
                 }

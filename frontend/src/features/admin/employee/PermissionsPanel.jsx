@@ -3,13 +3,14 @@ import { authService } from '../../../auth/authService'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button } from '../../../components/ui'
 
-// What each support permission lets an employee do. The keys are App\Services\Support\StaffCapability::ALL.
+// What each permission lets an employee do. The keys are App\Services\Support\StaffCapability::ALL.
 const PERMISSIONS = [
   { key: 'builder', label: 'Builder', help: 'Does the work on support tickets.' },
   { key: 'qa', label: 'QA', help: 'Reviews finished work and records the result.' },
   { key: 'triage', label: 'Triage', help: 'Sorts new tickets and passes them on.', dispatch: true },
   { key: 'delivery_manager', label: 'Delivery manager', help: 'Approves scope and sends quotes.', dispatch: true },
   { key: 'finance', label: 'Finance', help: 'Sends and manages quotes.' },
+  { key: 'agency_manager', label: 'Agency manager', help: 'Sees the day and the monthly salary of the people in the agencies they are account manager of. Not a support permission.' },
 ]
 
 /** Which support permissions this employee holds. Saved on its own, apart from the rest of the profile. */
@@ -38,8 +39,8 @@ export function PermissionsPanel({ employee, onSaved }) {
   return (
     <div className="emp-permissions">
       <fieldset>
-        <legend>Support permissions</legend>
-        <p className="ui-field-help">Choose what this employee may do with support tickets. Project work does not need any of these.</p>
+        <legend>Permissions</legend>
+        <p className="ui-field-help">Choose what this employee may do with support tickets and agencies. Their own project work does not need any of these.</p>
         <ul>
           {PERMISSIONS.map((item) => (
             <li key={item.key}>

@@ -244,11 +244,12 @@ class TimelineController extends Controller
         if ($employee !== null) {
             $others = $this->review->othersBooked($project, $employee);
             $cap = WorkItemScheduler::dailyCapacityUnits();
+            $away = (new WorkItemScheduler)->awayUnits($employee, CarbonImmutable::parse($from), CarbonImmutable::parse($to));
             foreach ((new WorkItemScheduler)->dailyAvailability($employee, CarbonImmutable::parse($from), CarbonImmutable::parse($to)) as $day) {
                 $other = $others[$day['date']] ?? 0;
                 $days[] = [
                     'date' => $day['date'], 'hours' => $own->get($day['date'])['hours'] ?? 0,
-                    'other_booked_hours' => round($other / 100, 2), 'free_hours' => round(max(0, $cap - $other) / 100, 2),
+                    'other_booked_hours' => round($other / 100, 2), 'free_hours' => round(max(0, $cap - $other - ($away[$day['date']] ?? 0)) / 100, 2),
                     'working_day' => $day['working_day'], 'reason' => $day['reason'], 'past' => $day['date'] < $today,
                 ];
             }
@@ -297,8 +298,8 @@ class TimelineController extends Controller
             ])->values(),
             'events' => TimelineEvent::query()->where('work_item_id', $project->id)->orderByDesc('id')->limit(100)->get()->map(fn (TimelineEvent $e): array => [
                 'id' => $e->id, 'type' => $e->type, 'subject' => $e->subject_type,
-                'actor' => $support && in_array($e->actor_role, ['admin', 'team_lead', 'qa'], true) ? $support : $e->actor_name,
-                'actor_role' => $support && in_array($e->actor_role, ['admin', 'team_lead', 'qa'], true) ? 'support' : $e->actor_role,
+                'actor' => $support && \App\Services\AgencySide::seesAsSupport($project->agency_id, $e->actor_id, $e->actor_role) ? $support : $e->actor_name,
+                'actor_role' => $support && \App\Services\AgencySide::seesAsSupport($project->agency_id, $e->actor_id, $e->actor_role) ? 'support' : $e->actor_role,
                 'note' => $e->note, 'before' => $e->before, 'after' => $e->after, 'created_at' => $e->created_at?->toISOString(),
             ])->values(),
         ];

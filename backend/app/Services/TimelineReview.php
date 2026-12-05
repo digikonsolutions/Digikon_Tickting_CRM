@@ -340,6 +340,8 @@ class TimelineReview
         foreach ($this->days($project) as $day) {
             $current[$day['date']] = (int) round($day['hours'] * 100);
         }
+        $given = array_values(array_filter(array_map(fn (array $day): string => (string) ($day['date'] ?? ''), $days), fn (string $d): bool => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1));
+        $away = $given === [] ? [] : app(TimeAway::class)->units($employee->id, CarbonImmutable::parse(min($given)), CarbonImmutable::parse(max($given)));
         $changedWeeks = [];
         $rows = [];
         $seen = [];
@@ -409,6 +411,15 @@ class TimelineReview
                 continue;
             }
             $free = max(0, $cap - ($others[$date] ?? 0));
+            // A day saved before the leave was approved may be sent back unchanged; nothing new goes onto it.
+            $left = max(0, $free - ($away[$date] ?? 0));
+            if ($units <= $free && $units > $left && ($current[$date] ?? null) !== $units) {
+                $errors["days.{$i}.hours"] = $left === 0
+                    ? "{$employee->name} is not available on this day (leave or holiday)."
+                    : 'Only '.WorkItemScheduler::unitsToHours($left)." h are free for {$employee->name} on this day (part of it is leave).";
+
+                continue;
+            }
             if ($units > $cap) {
                 $errors["days.{$i}.hours"] = 'At most '.WorkItemScheduler::unitsToHours($cap).' h can be planned in one day.';
 

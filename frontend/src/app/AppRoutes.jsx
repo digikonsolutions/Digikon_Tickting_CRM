@@ -1,3 +1,5 @@
+import { ManagerDayPage } from '../features/manager/ManagerDayPage'
+import { AdminManagerPage, AdminManagersPage } from '../features/manager/AdminManagersPage'
 import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { AppLayout, HomeRedirect, ProtectedRoute, PublicOnlyRoute, RoleRoute } from '../auth/RouteGuards'
@@ -118,6 +120,7 @@ export function AppRoutes() {
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
           <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN, ROLES.EMPLOYEE]} />}>
+            <Route path="/manager" element={<ManagerDayPage />} />
             <Route path="/staff/tickets" element={<StaffQueuePage />} />
             <Route path="/staff/tickets/:ref" element={<StaffTicketPage />} />
             <Route path="/ads" element={<StaffAdsPage />} />
@@ -137,6 +140,8 @@ export function AppRoutes() {
             <Route path="/admin/tickets" element={<AdminTicketsPage />} />
             <Route path="/admin/reports" element={<AdminReportsPage />} />
             <Route path="/admin/assignments" element={<AdminAssignmentsPage />} />
+            <Route path="/admin/managers" element={<AdminManagersPage />} />
+            <Route path="/admin/managers/:id" element={<AdminManagerPage />} />
             <Route path="/admin/rush-requests" element={<AdminRushRequestsPage />} />
             <Route path="/admin/on-call" element={<AdminOnCallPage />} />
             <Route path="/admin/agency-health" element={<AdminAgencyHealthPage />} />

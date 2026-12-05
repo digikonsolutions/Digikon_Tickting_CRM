@@ -1000,7 +1000,17 @@ export const authService = {
   async listAccountManagers() {
     if (AUTH_MODE === 'mock') return { managers: [] }
     return request('/admin/account-managers')
-  },  // Admin: the Agencies list and one agency's detail (contract fields are null until contracts exist).
+  },
+  // Manager screens: a manager's own team, and the admin's view of every manager.
+  async getManagerDay(date) { return request(`/manager/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getManagerWeek(date) { return request(`/manager/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getManagerSalaries() { return request('/manager/salaries') },
+  async getManagerProjects(employeeId, date) { return request(`/manager/projects?employee=${encodeURIComponent(employeeId)}${date ? `&date=${encodeURIComponent(date)}` : ''}`) },
+  async addManagerTicket(projectId, ticket) { return request(`/manager/projects/${encodeURIComponent(projectId)}/tickets`, { method: 'POST', body: JSON.stringify(ticket) }) },
+  async orderManagerTickets(projectId, ticketIds) { return request(`/manager/projects/${encodeURIComponent(projectId)}/tickets/reorder`, { method: 'PATCH', body: JSON.stringify({ ticket_ids: ticketIds.map(Number) }) }) },
+  async getAdminManagers(date) { return request(`/admin/managers/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getAdminManagerDay(id, date) { return request(`/admin/managers/${encodeURIComponent(id)}/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getAdminManagerWeek(id, date) { return request(`/admin/managers/${encodeURIComponent(id)}/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },  // Admin: the Agencies list and one agency's detail (contract fields are null until contracts exist).
   async listAdminAgencies({ page = 1, search = '', perPage = 25 } = {}) {
     if (AUTH_MODE === 'mock') return { agencies: [], pagination: { current_page: 1, last_page: 1, total: 0 } }
     return request(`/admin/agencies?${historyQuery({ page, search, per_page: perPage })}`)

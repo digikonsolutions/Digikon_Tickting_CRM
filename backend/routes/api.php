@@ -463,7 +463,21 @@ Route::middleware(['web', 'auth', 'role:admin'])->get('/admin/reports/{type}', [
 Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active'])->get('/agency/reports/{type}', [ReportController::class, 'agency'])
     ->whereIn('type', ['overview', 'employees', 'projects', 'tickets']);
 
+// Manager screen: the people of the agencies someone is account manager of. Everyone else gets "not found".
+Route::middleware(['web', 'auth', 'role:admin,employee', 'throttle:insights'])->prefix('manager')->group(function () {
+    Route::get('/day', [\App\Http\Controllers\ManagerController::class, 'day']);
+    Route::get('/week', [\App\Http\Controllers\ManagerController::class, 'week']);
+    Route::get('/salaries', [\App\Http\Controllers\ManagerController::class, 'salaries']);
+    // Tickets in the projects of the manager's own agencies.
+    Route::get('/projects', [\App\Http\Controllers\ManagerTicketController::class, 'projects']);
+    Route::post('/projects/{workItem}/tickets', [\App\Http\Controllers\ManagerTicketController::class, 'add'])->whereNumber('workItem')->middleware('throttle:work-order');
+    Route::patch('/projects/{workItem}/tickets/reorder', [\App\Http\Controllers\ManagerTicketController::class, 'order'])->whereNumber('workItem')->middleware('throttle:work-order');
+});
+
 Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
+    Route::get('/admin/managers/day', [\App\Http\Controllers\ManagerController::class, 'overview'])->middleware('throttle:insights');
+    Route::get('/admin/managers/{manager}/day', [\App\Http\Controllers\ManagerController::class, 'managerDay'])->whereNumber('manager')->middleware('throttle:insights');
+    Route::get('/admin/managers/{manager}/week', [\App\Http\Controllers\ManagerController::class, 'managerWeek'])->whereNumber('manager')->middleware('throttle:insights');
     Route::get('/admin/users',[AdminUserController::class, 'adminUsers']);
     Route::patch('/admin/users/{adminUser}', [AdminUserController::class, 'updateAdminUser']);
     Route::delete('/admin/users/{adminUser}', [AdminUserController::class, 'deleteAdminUser']);

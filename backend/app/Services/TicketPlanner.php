@@ -161,7 +161,7 @@ class TicketPlanner
             $rescheduled = [];
             $actor = $cause['actor'] ?? (isset($cause['actor_id']) ? User::find($cause['actor_id']) : null);
             $causeTicketKey = $cause['ticket_key'] ?? (isset($cause['ticket_id']) ? Ticket::find($cause['ticket_id'])?->key : null);
-            $causeActorName = $cause['actor_name'] ?? $actor?->name;
+            $causeActorName = ($cause['unnamed'] ?? false) ? null : ($cause['actor_name'] ?? $actor?->name);
 
             foreach ($activeTickets as $ticket) {
                 $oldStart = $snapshots[$ticket->id]['start_date'] ?? null;
