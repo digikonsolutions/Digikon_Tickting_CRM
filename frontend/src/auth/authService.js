@@ -1010,6 +1010,7 @@ export const authService = {
   async orderManagerTickets(projectId, ticketIds) { return request(`/manager/projects/${encodeURIComponent(projectId)}/tickets/reorder`, { method: 'PATCH', body: JSON.stringify({ ticket_ids: ticketIds.map(Number) }) }) },
   async getLoanHelpers(ticketId, from) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/helpers${from ? `?from=${encodeURIComponent(from)}` : ''}`) },
   async lendTicket(ticketId, loan) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/loan`, { method: 'POST', body: JSON.stringify(loan) }) },
+  async approveManagerTicket(ticketId) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/approve`, { method: 'POST' }) },
   async takeBackLoan(loanId) { return request(`/manager/loans/${encodeURIComponent(loanId)}`, { method: 'DELETE' }) },
   async getAdminManagerFigures(date) { return request(`/admin/managers/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
   async getAdminManagers(date) { return request(`/admin/managers/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },

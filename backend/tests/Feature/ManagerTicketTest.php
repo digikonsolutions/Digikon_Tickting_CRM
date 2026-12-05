@@ -73,7 +73,7 @@ class ManagerTicketTest extends TestCase
         $ticket = Ticket::findOrFail($id);
         $this->assertSame($this->manager->id, $ticket->created_by);
         $this->assertSame($this->today->toDateString(), $ticket->start_date->toDateString());
-        // The admin still confirms it before work starts.
+        // It waits for the manager or the admin to approve it before work starts.
         $this->assertSame('proposed', $ticket->timeline_status);
 
         $after = $this->listed();
@@ -81,6 +81,25 @@ class ManagerTicketTest extends TestCase
         $this->assertTrue($after['tickets'][0]['waiting_confirm']);
         $day = $this->actingAs($this->manager)->getJson('/api/manager/day')->assertOk()->json('people.0');
         $this->assertEquals([3, 0], [$day['given'], $day['without_ticket']]);
+    }
+
+    public function test_the_manager_approves_a_waiting_ticket_as_the_admin_can(): void
+    {
+        $id = $this->add('Landing page', 3);
+        $other = $this->makeEmployee('Otto Other', ['staff_capabilities' => [StaffCapability::AGENCY_MANAGER]]);
+        $this->actingAs($other)->postJson("/api/manager/tickets/{$id}/approve")->assertNotFound();
+
+        $this->actingAs($this->manager)->postJson("/api/manager/tickets/{$id}/approve")->assertOk();
+
+        $ticket = Ticket::findOrFail($id);
+        $this->assertSame(['confirmed', $this->manager->id], [$ticket->timeline_status, $ticket->timeline_confirmed_by]);
+        $this->assertFalse($this->listed()['tickets'][0]['waiting_confirm']);
+        $this->actingAs($this->manager)->postJson("/api/manager/tickets/{$id}/approve")->assertStatus(422);
+
+        // While the project's own days wait for the admin, its tickets wait with it.
+        $next = $this->add('Footer', 1);
+        $this->project->forceFill(['timeline_status' => 'proposed'])->save();
+        $this->actingAs($this->manager)->postJson("/api/manager/tickets/{$next}/approve")->assertStatus(422);
     }
 
     public function test_ticket_hours_stay_inside_the_project(): void

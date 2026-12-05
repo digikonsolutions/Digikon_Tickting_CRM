@@ -31,6 +31,24 @@
 .mgr-tickets { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .mgr-tickets small { display: block; opacity: 0.75; }
 
+.mgr-help { margin: 0; padding: var(--space-3); border-radius: var(--radius-card); background: var(--color-surface-sunken, #f1f5f9); line-height: 1.5; }
+.mgr-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: var(--space-3); }
+.mgr-card { display: grid; align-content: start; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); }
+.mgr-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.mgr-card-head .mgr-who span, .mgr-attn li span { display: grid; min-width: 0; }
+.mgr-card-head small { opacity: 0.75; }
+.mgr-verdict { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); font-weight: 600; }
+.mgr-verdict.is-ok { background: var(--color-success-50, #f0fdf4); color: var(--color-success-700, #15803d); }
+.mgr-verdict.is-warn { background: var(--color-warning-50, #fffbeb); color: var(--color-warning-700, #b45309); }
+.mgr-verdict.is-bad { background: var(--color-danger-50, #fef2f2); color: var(--color-danger-700, #b91c1c); }
+.mgr-verdict.is-quiet { background: var(--color-surface-sunken, #f1f5f9); }
+.mgr-attn { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.mgr-attn li { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-warning-500, #d97706); border-radius: var(--radius-control); background: var(--color-surface-sunken, #f8fafc); }
+.mgr-attn li.is-clash { border-left-color: var(--color-danger-600, #dc2626); }
+.mgr-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-2); margin: 0; }
+.mgr-facts div { display: grid; gap: 0.15rem; }
+.mgr-facts dt { font-size: 0.8rem; opacity: 0.75; }
+.mgr-facts dd { margin: 0; font-weight: 600; }
 .mgr-scroll { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); }
 .mgr-table, .mgr-week { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .mgr-table th, .mgr-table td, .mgr-week th, .mgr-week td { padding: var(--space-3); border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; }

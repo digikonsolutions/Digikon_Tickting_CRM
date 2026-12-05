@@ -111,14 +111,21 @@ class ManagerDay
         $figures = $this->figures($people->pluck('employee_id')->merge($managers->pluck('id'))->unique()->values()->all(), $date, $date);
 
         $rows = $managers->map(function (User $manager) use ($agencyIds, $people, $figures, $date): array {
-            $team = $people->whereIn('agency_id', $agencyIds[$manager->id])->where('employee_id', '!=', $manager->id)
-                ->map(fn (EmployeeAssignment $a): array => $this->sinceJoining($a, $date->toDateString(), $figures[$a->employee_id][$date->toDateString()]))->values();
+            $members = $people->whereIn('agency_id', $agencyIds[$manager->id])->where('employee_id', '!=', $manager->id)->values();
+            $team = $members->map(fn (EmployeeAssignment $a): array => $this->sinceJoining($a, $date->toDateString(), $figures[$a->employee_id][$date->toDateString()]));
 
             return [
                 'manager' => [...$this->person($manager), 'can_open_screen' => StaffCapability::managesAgencies($manager)],
                 'agencies' => $this->agencies($manager->id),
                 'own' => $this->doesOwnWork($manager) ? $figures[$manager->id][$date->toDateString()] : null,
                 'totals' => $this->totals($team),
+                // Who still needs the manager today, so the admin does not have to open each screen to find out.
+                'attention' => $members->zip($team)
+                    ->filter(fn ($pair): bool => in_array($pair[1]['state'], ['room', 'no_tickets', 'clash'], true))
+                    ->map(fn ($pair): array => [
+                        'employee' => $this->person($pair[0]->employee), 'state' => $pair[1]['state'],
+                        'free' => $pair[1]['free'], 'without_ticket' => $pair[1]['without_ticket'], 'over' => $pair[1]['over'],
+                    ])->values()->all(),
             ];
         })->values();
 

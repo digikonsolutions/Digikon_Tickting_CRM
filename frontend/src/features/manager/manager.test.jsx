@@ -54,11 +54,17 @@ describe('manager screens', () => {
   it('shows the admin each manager and the agencies nobody manages', async () => {
     api.getAdminManagers.mockResolvedValue({
       date: '2026-12-02', today: '2026-12-02', unmanaged: [{ id: 4, name: 'Nobody', people: 1 }],
-      managers: [{ manager: { id: 2, name: 'Mona', can_open_screen: true }, agencies: [{ id: 1, name: 'Alpha' }], own: figures, totals: day.totals }],
+      managers: [{
+        manager: { id: 2, name: 'Mona', can_open_screen: true }, agencies: [{ id: 1, name: 'Alpha' }], own: figures, totals: { ...day.totals, people: 2, day: 12, clashes: 0 },
+        attention: [{ employee: { id: 5, name: 'Sara' }, state: 'room', free: 3, without_ticket: 0, over: 0 }],
+      }],
     })
     open(<AdminManagersPage />)
 
-    expect(await screen.findByRole('link', { name: /Mona/ })).toHaveAttribute('href', '/admin/managers/2')
+    expect((await screen.findAllByRole('link', { name: /Mona/ }))[0]).toHaveAttribute('href', '/admin/managers/2')
+    expect(screen.getByRole('link', { name: 'Open their day' })).toHaveAttribute('href', '/admin/managers/2')
+    expect(screen.getByText('1 of 2 people need attention today.')).toBeInTheDocument()
+    expect(screen.getByText(/3 h with nothing booked/)).toBeInTheDocument()
     expect(screen.getByText('3 h of 6 h booked · 1.5 h worked')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Set a manager' })).toHaveAttribute('href', '/admin/agencies/4')
   })
@@ -89,6 +95,23 @@ describe('manager screens', () => {
     await user.click(within(form).getByRole('button', { name: 'Add ticket' }))
     expect(api.addManagerTicket).toHaveBeenCalledWith(1, { title: 'Contact form', description: 'Build it', estimated_hours: '1', priority: 'normal' })
     expect(await within(panel).findByText(/AL-12 added/)).toBeInTheDocument()
+  })
+
+  it('lets the manager approve a waiting ticket', async () => {
+    const user = userEvent.setup()
+    api.getManagerDay.mockResolvedValue(day)
+    api.getManagerProjects.mockResolvedValue({ projects: [{ id: 1, title: 'Website', agency: { id: 1, name: 'Alpha' }, awaiting_schedule: false, hours: 6, room: 0, uncovered_from: null, to_cover: 0,
+      tickets: [{ id: 9, key: 'AL-9', title: 'Landing page', hours: 1, status: 'todo', start_date: '2026-12-02', due_date: '2026-12-02', waiting_confirm: true }] }] })
+    api.approveManagerTicket = vi.fn().mockResolvedValue({})
+    open(<ManagerDayPage />)
+
+    await user.click(within(await screen.findByRole('region', { name: 'Needs you' })).getByRole('button', { name: 'Add tickets for Sara' }))
+    const panel = await screen.findByRole('dialog')
+    expect(await within(panel).findByText('Waiting for approval')).toBeInTheDocument()
+    expect(within(panel).queryByText(/goes to the admin/)).not.toBeInTheDocument()
+    await user.click(within(panel).getByRole('button', { name: 'Approve Landing page' }))
+    expect(api.approveManagerTicket).toHaveBeenCalledWith(9)
+    expect(await within(panel).findByText('AL-9 is approved. Work on it can start.')).toBeInTheDocument()
   })
 
   it('lends an unstarted ticket to someone with time, and takes a lent one back', async () => {

@@ -13,6 +13,7 @@ use App\Services\Manager\TicketLoans;
 use App\Services\Support\StaffCapability;
 use App\Services\TicketEventRecorder;
 use App\Services\TicketPlanner;
+use App\Services\TimelineReview;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -83,6 +84,15 @@ class ManagerTicketController extends TicketController
         $loans->takeBack($manager, $loan);
 
         return response()->json(['message' => 'The ticket is back with its project employee.']);
+    }
+
+    /** The manager approves a waiting ticket in one of their agencies, as the admin can. */
+    public function approve(Request $request, Ticket $ticket, TimelineReview $review): JsonResponse
+    {
+        $manager = $this->managerOf($request, $this->projectOf($ticket));
+        $review->confirmTicket($ticket, $manager);
+
+        return response()->json(['message' => 'Approved. Work on it can start.']);
     }
 
     private function projectOf(Ticket $ticket): WorkItem

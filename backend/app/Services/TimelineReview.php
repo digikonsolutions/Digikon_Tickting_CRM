@@ -517,6 +517,27 @@ class TimelineReview
         return $locked;
     }
 
+    /**
+     * One waiting ticket approved by the manager of its agency (the admin approves through confirm()). The project's own
+     * days stay the admin's to confirm, so a ticket in a project still waiting is refused.
+     */
+    public function confirmTicket(Ticket $ticket, User $manager): Ticket
+    {
+        return DB::transaction(function () use ($ticket, $manager): Ticket {
+            $project = WorkItem::query()->lockForUpdate()->findOrFail($ticket->work_item_id);
+            $locked = Ticket::query()->lockForUpdate()->findOrFail($ticket->id);
+            abort_unless(in_array($locked->timeline_status, self::PENDING, true), 422, 'This ticket is not waiting for approval.');
+            abort_if(in_array($project->timeline_status, self::PENDING, true), 422, 'The admin confirms this project\u{2019}s days first; its tickets are approved with it.');
+            $locked->forceFill(['timeline_status' => 'confirmed', 'timeline_confirmed_at' => now(), 'timeline_confirmed_by' => $manager->id])->save();
+            if (! $this->isPending($project)) {
+                $project->forceFill(['timeline_review_due_at' => null])->save();
+            }
+            $this->log($project, 'confirmed', $manager, ['subject' => 'ticket', 'subject_id' => $locked->id, 'after' => ['ticket' => $locked->title, 'start' => $locked->start_date?->toDateString(), 'due' => $locked->due_date?->toDateString()]]);
+
+            return $locked;
+        });
+    }
+
     public function requestChanges(WorkItem $project, User $admin, string $message): WorkItem
     {
         abort_unless($admin->role === Role::Admin, 403);

@@ -126,6 +126,17 @@ function ProjectTickets({ project, date, onChanged }) {
     }
   }
 
+  async function approve(ticket) {
+    setState({ busy: true, error: null })
+    try {
+      await authService.approveManagerTicket(ticket.id)
+      setState({ busy: false, error: null })
+      onChanged(`${ticket.key ?? ticket.title} is approved. Work on it can start.`)
+    } catch (error) {
+      setState({ busy: false, error })
+    }
+  }
+
   async function takeBack(ticket) {
     setState({ busy: true, error: null })
     try {
@@ -152,7 +163,8 @@ function ProjectTickets({ project, date, onChanged }) {
               <span>
                 <b>{ticket.key}</b> {ticket.title}
                 <small>{hours(ticket.hours)} · {span(ticket)} · {ticket.status.replaceAll('_', ' ')}</small>
-                {ticket.waiting_confirm && <Badge variant="warning">Waiting for admin</Badge>}
+                {ticket.waiting_confirm && <Badge variant="warning">Waiting for approval</Badge>}
+                {ticket.waiting_confirm && <button type="button" className="mgr-link" aria-label={`Approve ${ticket.title}`} disabled={state.busy} onClick={() => approve(ticket)}>Approve</button>}
                 {ticket.loan && <Badge variant="info">With {ticket.loan.helper}</Badge>}
                 {ticket.loan && <small>Lent because: {ticket.loan.reason}{!ticket.loan.returnable && ' · started, so it stays until done'}</small>}
                 {ticket.lendable && <button type="button" className="mgr-link" aria-label={`Lend ${ticket.title}`} onClick={() => setLending(ticket.id)}>Lend to someone free</button>}
@@ -191,7 +203,6 @@ function Projects({ person, date, onChanged }) {
     <div className="mgr-projects">
       <ApiErrorMessage error={error} />
       <p role="status" className="mgr-done">{done}</p>
-      <p className="mgr-muted">A new ticket goes to the admin to confirm before work on it can start.</p>
       {isLoading && !data && <Skeleton />}
       {data && data.projects.length === 0 && <EmptyState title="No open project">Tickets can be added once this person has an open project in one of your agencies.</EmptyState>}
       {data?.projects.map((project) => <ProjectTickets key={project.id} project={project} date={date} onChanged={changed} />)}

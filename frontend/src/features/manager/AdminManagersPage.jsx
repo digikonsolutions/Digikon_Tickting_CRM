@@ -16,8 +16,55 @@ const ownDay = (own) => {
   return `${hours(own.booked)} of ${hours(own.day)} booked · ${hours(own.worked)} worked`
 }
 
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`
+
+/** What is wrong with one person's day, and what the manager should do about it. */
+const reason = (person) => {
+  if (person.state === 'clash') return `${hours(person.over)} more booked than they can work. Move some of it to someone else.`
+  if (person.state === 'no_tickets') return `${hours(person.without_ticket)} booked but no ticket, so they do not know what to work on. Add a ticket.`
+  const parts = [`${hours(person.free)} with nothing booked. Give them work or lend them a ticket.`]
+  if (person.without_ticket > 0) parts.push(`Also ${hours(person.without_ticket)} booked without a ticket.`)
+  return parts.join(' ')
+}
+
+/** One sentence for the whole card: is this manager's team sorted for the day? */
+const verdict = (totals, attention) => {
+  if (totals.people === 0) return ['No one works in their agencies yet.', 'quiet']
+  if (totals.day === 0) return ['Day off for the whole team.', 'quiet']
+  if (attention.length === 0) return [`All ${plural(totals.people, 'person', 'people')} have a full day, and every hour has a ticket.`, 'ok']
+  return [`${attention.length} of ${plural(totals.people, 'person needs', 'people need')} attention today.`, totals.clashes > 0 ? 'bad' : 'warn']
+}
+
+function ManagerCard({ manager, agencies, totals, own, attention = [], suffix }) {
+  const [text, tone] = verdict(totals, attention)
+  const link = `/admin/managers/${manager.id}${suffix}`
+  return (
+    <article className="mgr-card" aria-label={manager.name}>
+      <header className="mgr-card-head">
+        <Link className="mgr-who" to={link}><Avatar name={manager.name} src={manager.photo_url} /><span><b>{manager.name}</b><small>{plural(agencies.length, 'agency', 'agencies')} · {plural(totals.people, 'person', 'people')} in their team</small></span></Link>
+        <Link className="mgr-link" to={link}>Open their day</Link>
+      </header>
+      {!manager.can_open_screen && <p className="mgr-verdict is-bad">They are account manager of an agency but do not have the Agency manager permission, so they cannot open their screen.</p>}
+      <p className={`mgr-verdict is-${tone}`}>{text}</p>
+      {attention.length > 0 && (
+        <ul className="mgr-attn">
+          {attention.map((person) => (
+            <li key={person.employee.id} className={`is-${person.state}`}><Avatar name={person.employee.name} src={person.employee.photo_url} size="sm" /><span><b>{person.employee.name}</b>{reason(person)}</span></li>
+          ))}
+        </ul>
+      )}
+      <dl className="mgr-facts">
+        <div><dt>Team hours booked</dt><dd>{hours(totals.booked)} of {hours(totals.day)}</dd></div>
+        <div><dt>Team hours worked so far</dt><dd>{hours(totals.worked)}</dd></div>
+        <div><dt>Their own work</dt><dd>{ownDay(own)}</dd></div>
+      </dl>
+      <p className="mgr-muted">Agencies: {agencies.length === 0 ? 'none yet' : agencies.map((agency) => agency.name).join(', ')}</p>
+    </article>
+  )
+}
+
 const SUBTITLE = {
-  day: "Each manager's agencies and team for one day, and who still has hours to fill.",
+  day: 'Is every manager’s team sorted for the day? Each card says what is still missing and who it is about.',
   week: "Each manager's week side by side. Read the figures together: none of them is a score on its own.",
 }
 
@@ -74,29 +121,12 @@ function Day({ date, go }) {
           {data.managers.length === 0 ? (
             <EmptyState title="No managers yet">Open an employee, turn on the Agency manager permission, then choose them as account manager on an agency.</EmptyState>
           ) : (
-            <div className="mgr-scroll">
-              <table className="mgr-table">
-                <thead><tr><th scope="col">Manager</th><th scope="col">Agencies</th><th scope="col">Team</th><th scope="col">Booked</th><th scope="col">Without a ticket</th><th scope="col">Free</th><th scope="col">Worked</th><th scope="col">Short day</th><th scope="col">Own work</th></tr></thead>
-                <tbody>
-                  {data.managers.map(({ manager, agencies, totals, own }) => (
-                    <tr key={manager.id}>
-                      <th scope="row">
-                        <Link className="mgr-who" to={`/admin/managers/${manager.id}${suffix}`}><Avatar name={manager.name} src={manager.photo_url} size="sm" /><b>{manager.name}</b></Link>
-                        {!manager.can_open_screen && <small>No manager permission: cannot open their screen</small>}
-                      </th>
-                      <td>{agencies.length === 0 ? 'None yet' : agencies.map((agency) => agency.name).join(', ')}</td>
-                      <td>{totals.people}</td>
-                      <td>{hours(totals.booked)}<small>of {hours(totals.day)}</small></td>
-                      <td className={totals.without_ticket > 0 ? 'is-warn' : undefined}>{hours(totals.without_ticket)}</td>
-                      <td className={totals.free > 0 ? 'is-warn' : undefined}>{hours(totals.free)}</td>
-                      <td>{hours(totals.worked)}</td>
-                      <td className={totals.short > 0 ? 'is-warn' : undefined}>{totals.short} of {totals.people}{totals.clashes > 0 && <small>{totals.clashes} booked past their day</small>}</td>
-                      <td>{ownDay(own)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <p className="mgr-help"><b>How to read this.</b> Everyone works 6 hours a day. A manager makes sure each person in their agencies has those hours booked on a project, and that every booked hour has a ticket saying what to do. A card turns orange or red when someone still has empty hours, hours without a ticket, or more work than fits in their day.</p>
+              <div className="mgr-cards">
+                {data.managers.map((row) => <ManagerCard key={row.manager.id} {...row} suffix={suffix} />)}
+              </div>
+            </>
           )}
           {data.unmanaged.length > 0 && (
             <section className="mgr-section" aria-label="Agencies without a manager">

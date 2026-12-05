@@ -474,7 +474,8 @@ Route::middleware(['web', 'auth', 'role:admin,employee', 'throttle:insights'])->
     Route::patch('/projects/{workItem}/tickets/reorder', [\App\Http\Controllers\ManagerTicketController::class, 'order'])->whereNumber('workItem')->middleware('throttle:work-order');
     // Lending a ticket's work to someone else in the manager's team, and taking it back.
     Route::get('/tickets/{ticket}/helpers', [\App\Http\Controllers\ManagerTicketController::class, 'helpers'])->whereNumber('ticket');
-    Route::post('/tickets/{ticket}/loan', [\App\Http\Controllers\ManagerTicketController::class, 'lend'])->whereNumber('ticket')->middleware('throttle:work-order');
+    Route::post('/tickets/{ticket}/approve', [\App\Http\Controllers\ManagerTicketController::class, 'approve'])->whereNumber('ticket')->middleware('throttle:work-order');
+    Route::post('/tickets/{ticket}/loan',[\App\Http\Controllers\ManagerTicketController::class, 'lend'])->whereNumber('ticket')->middleware('throttle:work-order');
     Route::delete('/loans/{loan}', [\App\Http\Controllers\ManagerTicketController::class, 'takeBack'])->whereNumber('loan')->middleware('throttle:work-order');
 });
 

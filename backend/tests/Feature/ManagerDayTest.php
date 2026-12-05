@@ -178,6 +178,10 @@ class ManagerDayTest extends TestCase
         $this->assertSame('Mona Manager', $body['managers'][0]['manager']['name']);
         $this->assertEquals([2, 9, 3], [$body['managers'][0]['totals']['people'], $body['managers'][0]['totals']['booked'], $body['managers'][0]['totals']['free']]);
         $this->assertSame(['Nobody'], array_column($body['unmanaged'], 'name'));
+        // The people still needing the manager are named, with what is missing.
+        $attention = collect($body['managers'][0]['attention'])->keyBy('employee.name');
+        $this->assertSame(3, collect($attention)->sum('free') + 0);
+        $this->assertNotEmpty($attention);
         $this->actingAs($this->admin)->getJson("/api/admin/managers/{$this->manager->id}/day")->assertOk()->assertJsonPath('totals.people', 2);
         $this->actingAs($this->admin)->getJson("/api/admin/managers/{$this->sara->id}/day")->assertNotFound();
     }
