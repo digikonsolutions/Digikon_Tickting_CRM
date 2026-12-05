@@ -118,6 +118,7 @@ class TeamPresenter
             'created_by_id' => $task->created_by_id,
             'reviewer' => $task->reviewer ? ['id' => $task->reviewer->id, 'name' => $task->reviewer->name] : null,
             'tags' => $task->tags->pluck('name')->values()->all(),
+            'required_skills' => $task->required_skills ?? [],
             'checklist_total' => $task->checklist->count(),
             'checklist_done' => $task->checklist->where('is_done', true)->count(),
             'logged_minutes' => (int) $seen->sum('minutes'),

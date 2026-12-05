@@ -8,6 +8,7 @@ import { announceTimerChanged, useTimerChanged } from '../../time/timeEvents'
 import { TaskChecklist, TaskComments, TaskFiles } from './TaskExtras'
 import { StatusSelect } from './StatusSelect'
 import { PersonPicker } from './PersonPicker'
+import { AssignmentWarnings } from './AssignmentWarnings'
 import { TaskPlanningFields } from './DepartmentPlanning'
 import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
@@ -183,6 +184,11 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
               {(task.reviewer_choices ?? []).filter((person) => !draft.assignee_ids.includes(person.id) || String(person.id) === draft.reviewer_id).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
             </Select>
           ) : task.reviewer && <p className="team-meta">Reviewer: {task.reviewer.id === userId ? `${task.reviewer.name} (me)` : task.reviewer.name}</p>}
+          <Input label="Skills needed" maxLength={300} value={draft.required_skills} onChange={set('required_skills')} placeholder="For example Figma, Webflow" helperText="Separate with commas. You are told when someone on the task does not list one." />
+          {!closed && (
+            <AssignmentWarnings spaceId={space.id} taskId={task.id} skills={draft.required_skills} estimate={draft.estimate_hours}
+              assigneeIds={task.status === 'done' ? [] : draft.assignee_ids} />
+          )}
           <TaskPlanningFields spaceId={space.id} task={task} onChanged={onChanged} />
           <Textarea label="Description" rows={3} maxLength={10000} value={draft.description} onChange={set('description')} />
           {task.permissions.edit_criteria

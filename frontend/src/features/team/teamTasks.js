@@ -88,7 +88,7 @@ export function filterTasks(tasks, filters, userId) {
 
 const text = (value) => (value === null || value === undefined ? '' : String(value))
 
-const words = (value) => value.split(',').map((word) => word.trim()).filter(Boolean)
+export const words = (value) => value.split(',').map((word) => word.trim()).filter(Boolean)
 
 export function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`
@@ -115,6 +115,7 @@ export function toDraft(task) {
     assignee_roles: Object.fromEntries(task.assignees.map((person) => [person.id, person.role ?? ''])),
     reviewer_id: text(task.reviewer?.id),
     acceptance_criteria: text(task.acceptance_criteria),
+    required_skills: (task.required_skills ?? []).join(', '),
   }
 }
 
@@ -128,7 +129,7 @@ export function draftChanges(before, after) {
       const moved = Object.entries(value).filter(([id, role]) => (role ?? '') !== (before.assignee_roles?.[id] ?? '') && (before.assignee_ids ?? []).concat(after.assignee_ids ?? []).includes(Number(id)))
       if (moved.length > 0) changes[key] = Object.fromEntries(moved)
     }
-    else if (key === 'tags') changes[key] = words(value)
+    else if (key === 'tags' || key === 'required_skills') changes[key] = words(value)
     else if (key === 'fields') {
       const ids = new Set([...Object.keys(before.fields ?? {}), ...Object.keys(value)])
       changes.fields = Object.fromEntries([...ids].filter((id) => (value[id] ?? '') !== (before.fields?.[id] ?? '')).map((id) => [id, value[id] ?? '']))

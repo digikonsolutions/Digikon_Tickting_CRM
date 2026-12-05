@@ -7,6 +7,7 @@ use App\Models\TeamList;
 use App\Models\TeamSpace;
 use App\Models\TeamTask;
 use App\Services\Team\TeamAccess;
+use App\Services\Team\TeamAssignmentCheck;
 use App\Services\Team\TeamPresenter;
 use App\Services\Team\TeamTasks;
 use App\Services\TimeTracker;
@@ -38,6 +39,30 @@ class TeamTaskController extends Controller
         $task = $this->tasks->create($request->user(), $list, $standing, $data, $parent);
 
         return response()->json(['task' => $this->presenter->detail($request->user(), $task, $standing)], 201);
+    }
+
+    /** Warnings about giving a task to these people. Only about people the asker may assign. Nothing is changed. */
+    public function assignmentCheck(Request $request, TeamSpace $space, TeamAssignmentCheck $check): JsonResponse
+    {
+        $user = $request->user();
+        $standing = $this->access->enterSpace($user, $space);
+        $data = $request->validate([
+            'assignee_ids' => ['required', 'array', 'max:50'],
+            'assignee_ids.*' => ['integer'],
+            'required_skills' => ['sometimes', 'array', 'max:10'],
+            'required_skills.*' => ['nullable', 'string', 'max:60'],
+            'estimate_hours' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999'],
+            'task_id' => ['sometimes', 'nullable', 'integer'],
+        ]);
+        $ids = array_values(array_unique(array_map('intval', $data['assignee_ids'])));
+        $members = $space->members()->pluck('users.id')->all();
+        $asked = array_values(array_intersect($ids, $this->access->assignableIds($user, $space, $standing), $members));
+        // Work in other departments counts only where the asker oversees it.
+        $spaces = array_values(array_unique([$space->id, ...$this->access->ledSpaceIds($user)]));
+
+        return response()->json(['people' => $asked === [] ? [] : $check->for(
+            $asked, TeamTasks::skills($data['required_skills'] ?? []), (float) ($data['estimate_hours'] ?? 0), $data['task_id'] ?? null, $spaces,
+        )]);
     }
 
     public function show(Request $request, TeamTask $task): JsonResponse
@@ -158,6 +183,8 @@ class TeamTaskController extends Controller
             'description' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'acceptance_criteria' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'reviewer_id' => ['sometimes', 'nullable', 'integer'],
+            'required_skills' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'required_skills.*' => ['nullable', 'string', 'max:60'],
             'team_kind_id' => ['sometimes', 'nullable', 'integer', Rule::exists('team_kinds', 'id')],
             'status' => ['sometimes', 'required', Rule::in(array_keys(TeamTask::STATUSES))],
             'priority' => ['sometimes', 'nullable', Rule::in(array_keys(TeamTask::PRIORITIES))],

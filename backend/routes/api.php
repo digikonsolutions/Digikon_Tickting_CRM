@@ -316,6 +316,7 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::post('/spaces/{space}/teams', [\App\Http\Controllers\Team\TeamGroupController::class, 'store'])->whereNumber('space');
     Route::patch('/teams/{group}', [\App\Http\Controllers\Team\TeamGroupController::class, 'update'])->whereNumber('group');
     Route::delete('/teams/{group}', [\App\Http\Controllers\Team\TeamGroupController::class, 'destroy'])->whereNumber('group');
+    Route::post('/spaces/{space}/assignment-check', [TeamTaskController::class, 'assignmentCheck'])->whereNumber('space');
     Route::get('/spaces/{space}/planning', [\App\Http\Controllers\Team\TeamPlanningController::class, 'index'])->whereNumber('space');
     Route::post('/spaces/{space}/sprints', [\App\Http\Controllers\Team\TeamPlanningController::class, 'storeSprint'])->whereNumber('space');
     Route::patch('/sprints/{sprint}', [\App\Http\Controllers\Team\TeamPlanningController::class, 'updateSprint'])->whereNumber('sprint');

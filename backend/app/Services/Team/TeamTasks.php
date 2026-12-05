@@ -22,7 +22,7 @@ class TeamTasks
     private const LABELS = [
         'title' => 'Title', 'description' => 'Description', 'team_kind_id' => 'Kind of work', 'status' => 'Status',
         'priority' => 'Priority', 'start_date' => 'Start date', 'due_date' => 'Due date', 'estimate_hours' => 'Estimate',
-        'blocked_reason' => 'Blocked reason', 'reviewer_id' => 'Reviewer', 'acceptance_criteria' => 'Acceptance criteria', 'team_list_id' => 'List', 'repeat_every' => 'Repeats', 'team_status_id' => 'Step',
+        'blocked_reason' => 'Blocked reason', 'reviewer_id' => 'Reviewer', 'acceptance_criteria' => 'Acceptance criteria', 'required_skills' => 'Needed skills', 'team_list_id' => 'List', 'repeat_every' => 'Repeats', 'team_status_id' => 'Step',
     ];
 
     public function __construct(private TeamAccess $access, private TimeTracker $time, private TeamRepeats $repeats, private TeamExtras $extras, private TeamAutomations $automations) {}
@@ -390,6 +390,13 @@ class TeamTasks
             ->whereNotIn('id', DB::table('team_task_tags')->select('team_tag_id'))->delete();
     }
 
+    /** Skill names tidied: no empty ones, and the same word in other capitals only once. @param array<int, string|null> $names @return list<string> */
+    public static function skills(array $names): array
+    {
+        return collect($names)->map(fn ($name): string => trim((string) preg_replace('/\s+/u', ' ', (string) $name)))
+            ->filter(fn (string $name): bool => $name !== '')->unique(fn (string $name): string => mb_strtolower($name))->values()->all();
+    }
+
     /** Rules that need the task as it will be: dates in order, and a reason exactly while blocked. @param array<string, mixed> $data @return array<string, mixed> */
     private function settle(TeamTask $task, array $data): array
     {
@@ -401,6 +408,10 @@ class TeamTasks
 
         if (array_key_exists('priority', $data) && $data['priority'] === null) {
             $data['priority'] = 'normal';
+        }
+
+        if (array_key_exists('required_skills', $data)) {
+            $data['required_skills'] = self::skills($data['required_skills'] ?? []) ?: null;
         }
 
         $status = $data['status'] ?? $task->status ?? 'todo';
@@ -484,8 +495,11 @@ class TeamTasks
 
     private function shown(string $key, mixed $value): ?string
     {
-        if ($value === null || $value === '') {
+        if ($value === null || $value === '' || $value === []) {
             return null;
+        }
+        if (is_array($value)) {
+            return implode(', ', $value);
         }
 
         return match ($key) {

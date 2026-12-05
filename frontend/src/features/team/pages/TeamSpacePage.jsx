@@ -413,7 +413,7 @@ function Space({ id }) {
       {isStatusing && chosen && <ListStatusesModal list={chosen} spaceId={space.id} steps={setup.statuses} onChanged={reload} onClose={() => setStatusing(false)} />}
       {isManaging && <SpaceModal space={space} onClose={() => setManaging(false)} onSaved={() => { setManaging(false); showToast('Department saved.'); reload() }} />}
       {isCreating && addTo && (
-        <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} assignableIds={space.assignable_ids} kinds={kinds}
+        <NewTaskModal lists={openLists} defaultListId={addTo.id} people={space.members.filter((person) => person.is_active)} userId={user.id} canAssignOthers={space.permissions.assign_others} assignableIds={space.assignable_ids} spaceId={space.id} kinds={kinds}
           onClose={() => setCreating(false)}
           onCreated={(task, name) => { setCreating(false); showToast(`“${name}” added.`); reload(); openTask(task.id) }} />
       )}

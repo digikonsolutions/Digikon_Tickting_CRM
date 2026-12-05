@@ -1751,6 +1751,10 @@ export const authService = {
   async deleteTeamGroup(id) {
     return request(`/team/teams/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
+  async checkTeamAssignment(spaceId, details) {
+    if (AUTH_MODE === 'mock') return { people: [] }
+    return request(`/team/spaces/${encodeURIComponent(spaceId)}/assignment-check`, { method: 'POST', body: JSON.stringify(details) })
+  },
   async getTeamRoster(id) {
     if (AUTH_MODE === 'mock') return { space: { id, name: '' }, people: [], can_see_load: false, can_see_attendance: false }
     return request(`/team/spaces/${encodeURIComponent(id)}/people`)

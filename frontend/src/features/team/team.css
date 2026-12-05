@@ -250,3 +250,4 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .team-space-actions .team-actions, .team-space-actions { justify-content: flex-start; }.team-criteria { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tgroup-people { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .25rem; }
 .tgroup-people li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.tcheck { margin: .25rem 0 0; padding-left: 1.1rem; }
