@@ -1,4 +1,6 @@
 export { TeamAnalyticsPage } from './pages/TeamAnalyticsPage'
+export { TeamAssignPage } from './pages/TeamAssignPage'
+export { TeamTasksPage } from './pages/TeamTasksPage'
 export { TeamDashboardPage } from './pages/TeamDashboardPage'
 export { TeamInboxPage } from './pages/TeamInboxPage'
 export { TeamHoursPage } from './pages/TeamHoursPage'

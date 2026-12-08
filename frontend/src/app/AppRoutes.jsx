@@ -60,7 +60,7 @@ import { AdminReportsPage, AgencyReportsPage } from '../features/reports'
 import { AgencyAdsPage } from '../features/ads/AgencyAdsPage'
 import { StaffAdsPage } from '../features/ads/StaffAdsPage'
 import { TeamShell } from '../features/team/components/TeamShell'
-import { TeamAnalyticsPage, TeamDashboardPage,TeamHoursPage, TeamInboxPage, TeamMyWorkPage, TeamOrgPage, TeamPeoplePage, TeamPersonPage, TeamSpacePage, TeamSpacesPage, TeamWorkloadPage } from '../features/team'
+import { TeamAnalyticsPage, TeamAssignPage, TeamTasksPage, TeamDashboardPage,TeamHoursPage, TeamInboxPage, TeamMyWorkPage, TeamOrgPage, TeamPeoplePage, TeamPersonPage, TeamSpacePage, TeamSpacesPage, TeamWorkloadPage } from '../features/team'
 import {
   ForgotPasswordPage,
   LoginPage,
@@ -104,6 +104,8 @@ export function AppRoutes() {
           <Route element={<TeamShell />}>
             <Route path="/team" element={<TeamDashboardPage />} />
             <Route path="/team/my-work" element={<TeamMyWorkPage />} />
+            <Route path="/team/tasks" element={<TeamTasksPage />} />
+            <Route path="/team/assign" element={<TeamAssignPage />} />
             <Route path="/team/hours" element={<TeamHoursPage />} />
             <Route path="/team/people" element={<TeamPeoplePage />} />
             <Route path="/team/org" element={<TeamOrgPage />} />

@@ -1,16 +1,40 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../auth/useAuth'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Avatar, Badge, Card, DueText, EmptyState, Icon, KpiCard, RelativeTime, Skeleton } from '../../../components/ui'
+import { Badge, Card, DueText, EmptyState, Icon, KpiCard, Skeleton } from '../../../components/ui'
 import { formatMinutes } from '../../time/timeEvents'
 import { ReviewQueue } from '../components/ReviewQueue'
 import { TeamAssistant } from '../components/TeamAssistant'
 import { TeamHeader } from '../components/TeamHeader'
+import { TeamToday } from '../components/TeamToday'
 import { taskLink } from '../teamTasks'
 import { useTeamDashboard } from '../useTeamDashboard'
 import '../team.css'
 
 const UP_NEXT = 6
+
+const hours = (value) => `${Math.round((value ?? 0) * 10) / 10} h`
+
+/** A summary figure that opens the list behind it. */
+function CardLink({ to, label, children }) {
+  return <Link className="team-kpi-link" to={to} aria-label={label}>{children}</Link>
+}
+
+/** The team's week in hours: who is over, how many hours are planned beyond people's weeks, and how many are still free. */
+function CapacityCard({ summary }) {
+  const over = summary.over_capacity ?? 0
+  return (
+    <CardLink to="/team/workload" label={`Workload: ${over} over capacity, ${hours(summary.free_hours)} left, ${hours(summary.overload_hours)} overload`}>
+      <KpiCard title="Capacity, next 7 days" value={over > 0 ? `${over} over` : 'All within'} icon="clock" tone={over > 0 ? 'warning' : 'teal'} className="team-capacity-card">
+        <dl className="team-capacity">
+          <div className="is-free"><dt>Hours left</dt><dd>{hours(summary.free_hours)}</dd></div>
+          <div className={summary.overload_hours > 0 ? 'is-over' : ''}><dt>Overload</dt><dd>{hours(summary.overload_hours)}</dd></div>
+          <div className="is-planned"><dt>Planned</dt><dd>{hours(summary.planned_hours)} of {hours(summary.capacity_hours)}</dd></div>
+        </dl>
+      </KpiCard>
+    </CardLink>
+  )
+}
 
 function greeting(name) {
   const hour = new Date().getHours()
@@ -73,23 +97,24 @@ export function TeamDashboardPage() {
 
   return (
     <section className="team-page">
-      <TeamHeader title={greeting(user.name)} subtitle={subtitle} seesTeam={data?.sees_team} />
+      <TeamHeader title={greeting(user.name)} subtitle={subtitle} seesTeam={data?.sees_team} action={<Link className="ui-button ui-button-primary ui-button-md" to="/team/assign">Assign a task</Link>} />
       <ApiErrorMessage error={error} />
       {isLoading && !data && <Skeleton />}
       {data && (
         <>
           {data.summary ? (
             <div className="team-summary" aria-label="Team summary">
-              <KpiCard title="Open tasks" value={data.summary.open} icon="check" />
-              <KpiCard title="In review" value={data.summary.in_review ?? 0} icon="check" tone={data.summary.in_review > 0 ? 'warning' : 'teal'} />
-              <KpiCard title="Blocked" value={data.summary.blocked} icon="alert" tone={data.summary.blocked > 0 ? 'danger' : 'teal'} />
-              <KpiCard title="Overdue" value={data.summary.overdue} icon="calendar" tone={data.summary.overdue > 0 ? 'danger' : 'teal'} />
-              <KpiCard title="Over capacity" value={data.summary.over_capacity ?? 0} subtext="people" icon="clock" tone={data.summary.over_capacity > 0 ? 'warning' : 'teal'} />
+              <CardLink to="/team/tasks?led=1" label={`Open tasks: ${data.summary.open}`}><KpiCard title="Open tasks" value={data.summary.open} subtext={data.summary.due_today > 0 ? `${data.summary.due_today} due today` : 'See all'} icon="check" /></CardLink>
+              <CardLink to="/team/tasks?view=in_review&led=1" label={`In review: ${data.summary.in_review ?? 0}`}><KpiCard title="In review" value={data.summary.in_review ?? 0} subtext="Waiting for a decision" icon="check" tone={data.summary.in_review > 0 ? 'warning' : 'teal'} /></CardLink>
+              <CardLink to="/team/tasks?view=blocked&led=1" label={`Blocked: ${data.summary.blocked}`}><KpiCard title="Blocked" value={data.summary.blocked} subtext="Need something to move" icon="alert" tone={data.summary.blocked > 0 ? 'danger' : 'teal'} /></CardLink>
+              <CardLink to="/team/tasks?view=overdue&led=1" label={`Overdue: ${data.summary.overdue}`}><KpiCard title="Overdue" value={data.summary.overdue} subtext="Past their due date" icon="calendar" tone={data.summary.overdue > 0 ? 'danger' : 'teal'} /></CardLink>
+              <CapacityCard summary={data.summary} />
             </div>
           ) : data.me && (
             <div className="team-cards">
               <KpiCard title="Logged today" value={formatMinutes(data.me.today_minutes)} subtext={`${formatMinutes(data.me.today_team_minutes)} on team tasks`} icon="clock" />
               <KpiCard title="Logged this week" value={formatMinutes(data.me.week_minutes)} subtext={`${formatMinutes(data.me.week_team_minutes)} on team tasks`} icon="calendar" />
+              <CardLink to="/team/tasks?assignee=me" label="My open tasks"><KpiCard title="My open tasks" value={mine.length + (data.my_tasks?.later?.length ?? 0) + (data.my_tasks?.none?.length ?? 0)} subtext="See them all" icon="check" /></CardLink>
             </div>
           )}
 
@@ -145,25 +170,7 @@ export function TeamDashboardPage() {
             </div>
 
             <aside className="team-split-side">
-              {data.sees_team && (
-                <Card title="Working now">
-                  {data.working_now.length === 0 ? (
-                    <p className="team-meta">Nobody is timing a team task. Running timers appear here.</p>
-                  ) : (
-                    <ul className="team-rows">
-                      {data.working_now.map((row) => (
-                        <li key={row.user.id} className="team-person-row">
-                          <Avatar name={row.user.name} size="sm" />
-                          <div>
-                            <Link to={`/team/people/${row.user.id}`}><strong>{row.user.name}</strong></Link>
-                            <span className="team-meta"><Link to={taskLink(row.space.id, row.task.id)}>{row.task.title}</Link> · <RelativeTime date={row.started_at} /></span>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Card>
-              )}
+              {data.sees_team && <TeamToday workload={data.workload ?? []} />}
               <Card title="Busiest departments" footer={<Link to="/team/spaces">All {data.departments?.total ?? 0} departments</Link>}>
                 {(data.departments?.top ?? []).length === 0 ? <p className="team-meta">Departments with open tasks appear here.</p> : (
                   <ul className="team-progress-list">

@@ -22,6 +22,22 @@ class TeamDashboardController extends Controller
         return response()->json($this->dashboard->overview($request->user(), ...$this->when($request)));
     }
 
+    /** Tasks across every department the person can open, for the Tasks page. */
+    public function tasks(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'view' => ['sometimes', Rule::in(array_keys(TeamDashboard::VIEWS))],
+            'space' => ['sometimes', 'integer'],
+            'assignee' => ['sometimes', 'regex:/^(me|\d+)$/'],
+            'priority' => ['sometimes', Rule::in(['low', 'normal', 'high', 'urgent'])],
+            'q' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'led' => ['sometimes', 'boolean'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        return response()->json($this->dashboard->tasks($request->user(), $filters));
+    }
+
     public function person(Request $request, User $person): JsonResponse
     {
         return response()->json($this->dashboard->person($request->user(), $person, ...$this->when($request)));

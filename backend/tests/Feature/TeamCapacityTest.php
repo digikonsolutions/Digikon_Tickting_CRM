@@ -74,4 +74,23 @@ class TeamCapacityTest extends TestCase
         // A plain member sees no load, so no days off either.
         $this->actingAs($person)->getJson("/api/team/spaces/{$space}/people")->assertJsonMissingPath('people.0.days_off');
     }
+
+    public function test_the_dashboard_counts_hours_left_and_hours_over(): void
+    {
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $busy = $this->makeEmployee('Busy');
+        $calm = $this->makeEmployee('Calm');
+        $space = $this->actingAs($admin)->postJson('/api/team/spaces', ['name' => 'Load', 'members' => [['user_id' => $busy->id], ['user_id' => $calm->id]]])->json('space.id');
+        $list = $this->postJson("/api/team/spaces/{$space}/lists", ['name' => 'Work'])->json('list.id');
+        $week = $this->week($busy)['capacity'];
+        $this->postJson("/api/team/lists/{$list}/tasks", ['title' => 'Big', 'assignee_ids' => [$busy->id], 'estimate_hours' => $week + 4])->assertCreated();
+        $this->postJson("/api/team/lists/{$list}/tasks", ['title' => 'Small', 'assignee_ids' => [$calm->id], 'estimate_hours' => 6])->assertCreated();
+
+        $summary = $this->getJson('/api/team/dashboard')->json('summary');
+        $this->assertSame(1, $summary['over_capacity']);
+        $this->assertEquals(4, $summary['overload_hours']);
+        // Only the person with room has hours left; the overload is not taken off them.
+        $this->assertEquals($this->week($calm)['capacity'] - 6, $summary['free_hours']);
+        $this->assertEquals($week + 10, $summary['planned_hours']);
+    }
 }

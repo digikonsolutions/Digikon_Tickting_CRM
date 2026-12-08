@@ -218,6 +218,11 @@ class TeamTimeTest extends TestCase
             $load = collect($all['workload'])->keyBy('user.name');
             $this->assertSame(4, $load['Mo Member']['open_tasks']);
             $this->assertEquals(4, $load['Mo Member']['estimated_hours']);
+            // Who is timing right now shows on their own row, for the Team today panel.
+            $timing = collect($all['workload'])->firstWhere('working_on.task.title', 'Mate work');
+            $this->assertNotNull($timing);
+            $this->assertNull($load['Mo Member']['working_on']);
+            $this->assertIsInt($load['Mo Member']['today_minutes']);
         }
         $this->assertNull($this->actingAs($this->admin)->getJson('/api/team/dashboard')->json('me'));
         $this->assertSame(0, $this->actingAs($this->member)->getJson('/api/team/dashboard?period=day&date=2026-12-01')->json('hours.total_minutes'));
@@ -234,7 +239,7 @@ class TeamTimeTest extends TestCase
 
         foreach ([$this->lead, $this->admin] as $viewer) {
             $all = $this->actingAs($viewer)->getJson('/api/team/dashboard')->assertOk()->json();
-            $this->assertSame(['open' => 4, 'in_review' => 0, 'blocked' => 1, 'overdue' => 1, 'due_today' => 1, 'timing_now' => 1, 'over_capacity' => 0], $all['summary']);
+            $this->assertEquals(['open' => 4, 'in_review' => 0, 'blocked' => 1, 'overdue' => 1, 'due_today' => 1, 'timing_now' => 1, 'over_capacity' => 0, 'capacity_hours' => 108, 'planned_hours' => 0, 'free_hours' => 108, 'overload_hours' => 0], $all['summary']);
             $this->assertSame(['Stuck'], array_column($all['attention']['blocked'], 'title'));
             $this->assertSame(['Late'], array_column($all['attention']['overdue'], 'title'));
         }

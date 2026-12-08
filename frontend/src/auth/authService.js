@@ -1811,6 +1811,11 @@ export const authService = {
   async deleteTeamTask(id) {
     return request(`/team/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
+  // Tasks across departments: view (open, due_today, overdue, in_review, blocked, unassigned, done, all), space, assignee, priority, q, led, page.
+  async getTeamTasks(filters = {}) {
+    const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value !== undefined && value !== null))
+    return request(`/team/tasks${params.toString() ? `?${params}` : ''}`)
+  },
   async getTeamDashboard({ period, date } = {}) {
     if (AUTH_MODE === 'mock') return { me: null, sees_team: false, can_export: false, my_tasks: { overdue: [], today: [], week: [], later: [], none: [] }, quick_lists: [], working_now: [], progress: [], workload: [], hours: { key: 'week', from: '', to: '', total_minutes: 0, people: [], lists: [] } }
     return request(`/team/dashboard?${historyQuery({ period, date })}`)

@@ -227,7 +227,7 @@ a.temp-dept:hover { background: var(--color-primary-50); color: var(--color-prim
 .tuser { position: relative; }
 .tshell-user { padding: 3px 8px 3px 3px; border: 1px solid transparent; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .tshell-user:hover, .tshell-user[aria-expanded="true"] { border-color: var(--color-border); background: var(--color-page); }
-.tuser-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 280px; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); box-shadow: 0 12px 32px rgba(15,23,42,.18); }
+.tuser-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 280px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); box-shadow: 0 12px 32px rgba(15,23,42,.18); }
 .tuser-who { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border-soft); }
 .tuser-who div { display: grid; min-width: 0; }
 .tuser-who small { overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); }
@@ -337,7 +337,7 @@ a.torg-person:hover { background: var(--color-page); }
 /* The More menu: every area as a tile. */
 .tmore { position: relative; }
 .tmore-button { width: 100%; border: 0; background: none; font: inherit; font-size: var(--text-sm); cursor: pointer; text-align: left; }
-.tmore-menu { z-index: 60; width: 300px; padding: 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-card); box-shadow: 0 14px 34px rgba(15,23,42,.18); }
+.tmore-menu { z-index: 60; width: 300px; max-width: calc(100vw - 16px); overflow-y: auto; box-sizing: border-box; padding: 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-card); box-shadow: 0 14px 34px rgba(15,23,42,.18); }
 .tmore-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .tmore-tile { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border: 0; border-radius: 10px; background: none; color: var(--color-heading); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
 .tmore-tile:hover, .tmore-tile:focus-visible { background: var(--color-page); }
@@ -485,17 +485,33 @@ a.torg-person:hover { background: var(--color-page); }
 .ttl .team-bar { top: 4px; bottom: 4px; min-width: 10px; border-radius: 6px; background: var(--st, #8b95a7); opacity: .9; }
 .ttl .team-bar[data-status="done"] { opacity: .5; }
 
-/* Dropdown lists: where the browser supports it, the opened list is drawn by us, not the system */
+/*
+ * Dropdowns in Team Management, one look everywhere: text centred in the box, the same thin chevron as the rest of the
+ * app, and (where the browser can draw the opened list) a list that is at least as wide as its box, never wider than
+ * the screen, and scrolls when long.
+ */
+.tshell select:not([multiple]):not([size]), [role="dialog"] select:not([multiple]):not([size]) {
+  display: flex; align-items: center; box-sizing: border-box; max-width: 100%;
+  padding-top: 0; padding-bottom: 0; padding-right: 2.25rem;
+  border-radius: 10px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235a6a80' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right .7rem center; background-repeat: no-repeat; background-size: 1rem;
+}
 @supports (appearance: base-select) {
-  .tshell select:not([multiple]):not([size]), [role="dialog"] select:not([multiple]):not([size]) { appearance: base-select; background-image: none; }
-  .tshell select::picker(select), [role="dialog"] select::picker(select) { appearance: base-select; margin-top: 4px; padding: 6px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); box-shadow: 0 12px 32px rgba(15,23,42,.16); }
-  .tshell select option, [role="dialog"] select option { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; color: var(--color-text); font-size: var(--text-sm); cursor: pointer; }
+  .tshell select:not([multiple]):not([size]), [role="dialog"] select:not([multiple]):not([size]) { appearance: base-select; }
+  .tshell select:not([multiple]):not([size])::picker-icon, [role="dialog"] select:not([multiple]):not([size])::picker-icon { display: none; }
+  .tshell select::picker(select), [role="dialog"] select::picker(select) {
+    appearance: base-select; box-sizing: border-box; min-width: anchor-size(width); max-width: calc(100vw - 16px); max-height: min(22rem, 60vh); overflow-y: auto;
+    margin-block: 4px; padding: 6px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); box-shadow: 0 12px 32px rgba(15,23,42,.16);
+  }
+  .tshell select option, [role="dialog"] select option { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 12px; border-radius: 8px; color: var(--color-text); font-size: var(--text-sm); white-space: normal; cursor: pointer; }
   .tshell select option:hover, .tshell select option:focus-visible, [role="dialog"] select option:hover { background: var(--color-accent-50); outline: none; }
   .tshell select option:checked, [role="dialog"] select option:checked { color: var(--color-accent-600); font-weight: 700; }
   .tshell select option::checkmark, [role="dialog"] select option::checkmark { order: 1; margin-left: auto; color: var(--color-accent-600); }
-  .tshell select::picker-icon, [role="dialog"] select::picker-icon { color: var(--color-muted); transition: rotate .15s; }
-  .tshell select:open::picker-icon, [role="dialog"] select:open::picker-icon { rotate: 180deg; }
+  .tshell select:open, [role="dialog"] select:open { border-color: var(--color-accent-600); box-shadow: 0 0 0 3px var(--color-accent-50); }
 }
+/* Small dropdowns inside rows (status, priority) are compact but keep the same look. */
+.tshell .team-rows select, .tshell .team-actions select, .tshell .team-taskcell select { min-height: 34px; height: 34px; font-size: var(--text-sm); }
 
 /* Role on a task */
 .trole { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--color-border-soft); border-radius: 10px; background: var(--color-page); }
@@ -565,3 +581,9 @@ a.torg-person:hover { background: var(--color-page); }
 .tplan-done li { display: grid; gap: 2px; }
 .tplan-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 16px; align-items: start; }
 .tplan-fields { align-items: end; }
+
+/* Menus and dropdowns on a phone: never wider than the screen. */
+@media (max-width: 600px) {
+  .tmore-grid { grid-template-columns: repeat(2, 1fr); }
+  .tuser-menu { position: fixed; top: 56px; right: 8px; left: 8px; width: auto; }
+}

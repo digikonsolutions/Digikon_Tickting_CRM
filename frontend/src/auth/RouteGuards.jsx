@@ -137,7 +137,7 @@ const SIDEBAR_ITEMS = Object.freeze({
 // Detail pages show "Parent / Page" in the header; the parent is a link back to the list.
 const BREADCRUMB_PARENTS = [
   [/^\/team\/spaces\/\d+$/, { label: 'Departments', to: '/team/spaces' }],
-  [/^\/team\/(spaces|my-work|hours|people)$/, { label: 'Team tasks', to: '/team' }],
+  [/^\/team\/(spaces|my-work|hours|people|tasks|assign|workload)$/, { label: 'Team tasks', to: '/team' }],
   [/^\/team\/people\/\d+$/, { label: 'People', to: '/team/people' }],
   [/^\/agency\/projects\/\d+$/, { label: 'Projects', to: '/agency/projects' }],
   [/^\/agency\/support\/[A-Za-z]+-\d+$/, { label: 'Support', to: '/agency/support' }],
@@ -241,6 +241,9 @@ export function AppLayout() {
       '/team': 'Team tasks',
       '/team/spaces': 'Departments',
       '/team/my-work': 'My work',
+  '/team/tasks': 'All tasks',
+  '/team/assign': 'Assign a task',
+  '/team/workload': 'Workload',
       '/team/hours': 'Hours',
       '/team/people': 'People',
       '/notifications': 'Notifications',

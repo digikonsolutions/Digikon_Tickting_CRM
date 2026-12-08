@@ -2,11 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../../components/ui'
 
-/** The sidebar scrolls and would clip the menu, so it is placed beside the button on the screen itself. */
+const MENU_WIDTH = 300
+const GAP = 8
+
+/**
+ * The sidebar scrolls and would clip the menu, so it is placed on the screen itself: beside the button when there is
+ * room, otherwise under it, and always inside the window (a phone, or the sidebar opened as a drawer).
+ */
 function place(anchor) {
   const box = anchor?.getBoundingClientRect()
   if (!box) return undefined
-  return { position: 'fixed', left: box.right + 8, top: Math.max(8, Math.min(box.top, window.innerHeight - 340)) }
+  const width = Math.min(MENU_WIDTH, window.innerWidth - GAP * 2)
+  const beside = box.right + GAP + width <= window.innerWidth - GAP
+  const left = beside ? box.right + GAP : Math.max(GAP, Math.min(box.left, window.innerWidth - width - GAP))
+  const top = beside ? box.top : box.bottom + GAP
+  return { position: 'fixed', width, left, top: Math.max(GAP, Math.min(top, window.innerHeight - 340)), maxHeight: window.innerHeight - GAP * 2 }
 }
 
 /** Every area of Team Management as a tile, so none is more than two clicks away. */
@@ -25,7 +35,6 @@ export function TeamMoreMenu({ canManage, onSearch }) {
     { label: 'Departments', icon: 'building', to: '/team/spaces', note: canManage ? 'Create and manage' : 'All of them' },
     { label: 'Org chart', icon: 'briefcase', to: '/team/org', note: 'Who leads whom' },
     { label: 'Analytics', icon: 'chart', to: '/team/analytics', note: 'Work across teams' },
-  { label: 'Workload', icon: 'clock', to: '/team/workload', note: 'Who has room' },
     { label: 'Hours', icon: 'clock', to: '/team/hours', note: 'Time logged' },
     { label: 'Search', icon: 'search', onClick: onSearch, note: 'Ctrl K' },
   ]

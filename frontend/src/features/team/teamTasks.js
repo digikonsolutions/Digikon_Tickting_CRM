@@ -153,3 +153,15 @@ export const awayText = (days) => (days > 0 ? `${days} ${days === 1 ? 'day' : 'd
 
 /** Roles worth suggesting; anything can be typed. */
 export const ROLE_SUGGESTIONS = ['Frontend developer', 'Backend developer', 'Full-stack developer', 'UI/UX designer', 'Graphic designer', 'QA tester', 'Project manager', 'Content writer', 'Ads specialist', 'SEO specialist', 'GoHighLevel specialist', 'Reviewer']
+
+const roundTenth = (value) => Math.round(value * 10) / 10
+
+/** One person's week in the numbers every load screen uses. Somebody away all week with work still planned is over, not idle. */
+export function loadOf(row) {
+  const capacity = row.capacity_hours ?? 0
+  const planned = row.estimated_hours ?? 0
+  const percent = capacity > 0 ? Math.round((planned / capacity) * 100) : planned > 0 ? 999 : 0
+  const away = capacity <= 0 && planned <= 0
+  const level = away ? 'away' : percent > 100 ? 'over' : percent >= 80 ? 'near' : 'ok'
+  return { ...row, percent, away, level, free: roundTenth(Math.max(0, capacity - planned)), over: roundTenth(Math.max(0, planned - capacity)) }
+}

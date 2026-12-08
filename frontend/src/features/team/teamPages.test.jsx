@@ -1,0 +1,160 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '../../components/ui'
+
+const me = { id: 1, name: 'Lena Lead', role: 'employee' }
+const api = vi.hoisted(() => ({
+  getTeamDashboard: vi.fn(), getTeamTasks: vi.fn(), getTeamSidebar: vi.fn(), getTeamSpace: vi.fn(), createTeamTask: vi.fn(), checkTeamAssignment: vi.fn(async () => ({ people: [] })),
+  getTeamAssistant: vi.fn(async () => ({ enabled: false })), createTeamSpace: vi.fn(), getTeamPeople: vi.fn(async () => ({ people: [] })), createTeamList: vi.fn(),
+}))
+vi.mock('../../auth/authService', () => ({ authService: api, getErrorMessage: (error) => error.message }))
+vi.mock('../../auth/useAuth', () => ({ useAuth: () => ({ user: me }) }))
+
+const { TeamDashboardPage } = await import('./pages/TeamDashboardPage')
+const { TeamTasksPage } = await import('./pages/TeamTasksPage')
+const { TeamAssignPage } = await import('./pages/TeamAssignPage')
+const { TeamWorkloadPage } = await import('./pages/TeamWorkloadPage')
+const { loadOf } = await import('./teamTasks')
+
+function Where() {
+  const location = useLocation()
+  return <output aria-label="Address">{location.pathname}{location.search}</output>
+}
+const open = (node, at = '/') => render(
+  <MemoryRouter initialEntries={[at]}><ToastProvider><Routes><Route path="*" element={<>{node}<Where /></>} /></Routes></ToastProvider></MemoryRouter>,
+)
+const task = (extra) => ({ id: 10, title: 'Fix the footer', status: 'todo', step: null, priority: 'normal', due_date: null, blocked_reason: null, assignees: [], space: { id: 3, name: 'Web' }, list_name: 'Site', ...extra })
+const counts = { open: 2, due_today: 0, overdue: 1, in_review: 0, blocked: 1, unassigned: 1, done: 4, all: 6 }
+const workload = [
+  { user: { id: 2, name: 'Busy Bee' }, open_tasks: 5, estimated_hours: 40, unestimated: 0, capacity_hours: 36, days_off: 0 },
+  { user: { id: 3, name: 'Calm Cat' }, open_tasks: 1, estimated_hours: 6, unestimated: 2, capacity_hours: 36, days_off: 0 },
+  { user: { id: 4, name: 'Near Newt' }, open_tasks: 3, estimated_hours: 30, unestimated: 0, capacity_hours: 36, days_off: 0 },
+]
+const dashboard = (extra = {}) => ({
+  me: null, sees_team: true, can_export: false, my_tasks: { overdue: [], today: [], week: [], later: [], none: [] }, quick_lists: [], working_now: [], progress: [],
+  summary: { open: 7, in_review: 2, blocked: 1, overdue: 3, due_today: 1, timing_now: 0, over_capacity: 1, capacity_hours: 108, planned_hours: 76, free_hours: 36, overload_hours: 4 },
+  attention: { blocked: [], overdue: [] }, review: [], spaces_without_lead: [], needs_you: null, departments: { total: 1, top: [] }, workload,
+  hours: { key: 'week', from: '', to: '', total_minutes: 0, people: [], lists: [] }, ...extra,
+})
+
+describe('Team pages', () => {
+  beforeEach(() => {
+    Object.values(api).forEach((fn) => fn.mockClear())
+    api.getTeamDashboard.mockResolvedValue(dashboard())
+  })
+
+  it('shows hours left and overload on Home, and every summary card opens its list', async () => {
+    const user = userEvent.setup()
+    open(<TeamDashboardPage />, '/team')
+    const capacity = await screen.findByRole('link', { name: /Workload: 1 over capacity, 36 h left, 4 h overload/ })
+    expect(within(capacity).getByText('Hours left').nextSibling).toHaveTextContent('36 h')
+    expect(within(capacity).getByText('Overload').nextSibling).toHaveTextContent('4 h')
+    expect(screen.getByRole('link', { name: 'Overdue: 3' })).toHaveAttribute('href', '/team/tasks?view=overdue&led=1')
+    await user.click(screen.getByRole('link', { name: 'Blocked: 1' }))
+    expect(screen.getByRole('status', { name: 'Address' })).toHaveTextContent('/team/tasks?view=blocked&led=1')
+  })
+
+  it('shows who is timing now and who has room on Home', async () => {
+    const user = userEvent.setup()
+    api.getTeamDashboard.mockResolvedValue(dashboard({ workload: [
+      { ...workload[0], today_minutes: 90, working_on: { task: { id: 10, title: 'Fix the footer' }, space: { id: 3, name: 'Web' }, started_at: null } },
+      { ...workload[1], today_minutes: 0, working_on: null },
+      { ...workload[2], today_minutes: 30, working_on: null },
+    ] }))
+    open(<TeamDashboardPage />, '/team')
+    const panel = (await screen.findByText('Team today')).closest('.ui-card')
+    expect(within(panel).getByRole('tab', { name: 'Working now 1' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(panel).getByRole('link', { name: 'Fix the footer' })).toHaveAttribute('href', '/team/spaces/3?task=10')
+    await user.click(within(panel).getByRole('tab', { name: 'Has room 1' }))
+    expect(within(panel).getByText('Calm Cat')).toBeInTheDocument()
+    expect(within(panel).getByText('30 h free')).toBeInTheDocument()
+    expect(within(panel).getByText(/Nothing logged today/)).toBeInTheDocument()
+  })
+
+  it('lists tasks across departments with a count per tab, and filters through the address', async () => {
+    const user = userEvent.setup()
+    api.getTeamTasks.mockResolvedValue({ view: 'open', tasks: [task(), task({ id: 11, title: 'Stuck banner', status: 'blocked', blocked_reason: 'Waiting for copy', assignees: [{ id: 2, name: 'Busy Bee' }] })], counts, meta: { total: 2, page: 1, last_page: 1 }, departments: [{ id: 3, name: 'Web' }, { id: 4, name: 'Ads' }], people: [{ id: 2, name: 'Busy Bee' }], assignable: {} })
+    open(<TeamTasksPage />, '/team/tasks?led=1')
+
+    expect(await screen.findByRole('link', { name: 'Stuck banner' })).toHaveAttribute('href', '/team/spaces/3?task=11')
+    expect(screen.getByText('Blocked by: Waiting for copy')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Overdue 1' })).toBeInTheDocument()
+    expect(api.getTeamTasks).toHaveBeenLastCalledWith({ led: '1' })
+
+    await user.click(screen.getByRole('tab', { name: 'Unassigned 1' }))
+    expect(api.getTeamTasks).toHaveBeenLastCalledWith({ led: '1', view: 'unassigned' })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Department' }), '4')
+    expect(api.getTeamTasks).toHaveBeenLastCalledWith({ led: '1', view: 'unassigned', space: '4' })
+    await user.click(screen.getByRole('button', { name: 'Show all my departments' }))
+    expect(api.getTeamTasks).toHaveBeenLastCalledWith({ view: 'unassigned', space: '4' })
+  })
+
+  it('assigns a task from its own page, showing who has room', async () => {
+    const user = userEvent.setup()
+    api.getTeamSidebar.mockResolvedValue({ departments: [{ id: 3, name: 'Web', archived: false }, { id: 4, name: 'Ads', archived: false }] })
+    api.getTeamSpace.mockResolvedValue({
+      space: { id: 3, name: 'Web', members: [{ id: 1, name: 'Lena Lead', is_active: true }, { id: 2, name: 'Busy Bee', is_active: true }, { id: 3, name: 'Calm Cat', is_active: true }], permissions: { assign_others: true, create_list: true }, assignable_ids: [1, 2, 3] },
+      lists: [{ id: 5, name: 'Site', archived: false }], kinds: [], tasks: [],
+    })
+    api.createTeamTask.mockResolvedValue({ task: { id: 77 } })
+    open(<TeamAssignPage />, '/team/assign?to=3')
+
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Department' }), '3')
+    expect(api.getTeamSpace).toHaveBeenCalledWith(3, { limit: 1 })
+    expect(await screen.findByRole('option', { name: 'Calm Cat · 30 h free' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Assign to' })).toHaveValue('3')
+    expect(within(screen.getByText('Who has room').closest('.ui-card')).getAllByText(/free|over/)[0]).toHaveTextContent('30 h free')
+
+    await user.type(screen.getByRole('textbox', { name: /Title/ }), 'New banner')
+    await user.click(screen.getByRole('button', { name: 'Assign task' }))
+    expect(api.createTeamTask).toHaveBeenCalledWith(5, expect.objectContaining({ title: 'New banner', assignee_ids: [3] }))
+    expect(await screen.findByRole('link', { name: 'Open the task' })).toHaveAttribute('href', '/team/spaces/3?task=77')
+  })
+
+  it('groups the workload into over, nearly full and has room, with hours free and over', async () => {
+    const user = userEvent.setup()
+    open(<TeamWorkloadPage />, '/team/workload')
+    const over = await screen.findByRole('region', { name: 'Over their week' })
+    expect(within(over).getByText('Busy Bee')).toBeInTheDocument()
+    expect(within(over).getByText('4 h over')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Has room' })).getByText('30 h free')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Nearly full' })).getByText('Near Newt')).toBeInTheDocument()
+    expect(screen.getByText('Hours left').nextSibling).toHaveTextContent('36 h')
+    expect(screen.getByText('Overload').nextSibling).toHaveTextContent('4 h')
+    expect(screen.getByRole('link', { name: '5 open tasks' })).toHaveAttribute('href', '/team/tasks?assignee=2&led=1')
+    // Nobody over their week is offered more work.
+    expect(within(over).queryByRole('link', { name: 'Assign' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Has room 1' }))
+    expect(screen.queryByText('Busy Bee')).not.toBeInTheDocument()
+  })
+
+  it('lets the administrator create a missing department, and its first list, without leaving the page', async () => {
+    const user = userEvent.setup()
+    api.getTeamSidebar.mockResolvedValueOnce({ can_manage: true, departments: [{ id: 3, name: 'Web', archived: false }] })
+      .mockResolvedValue({ can_manage: true, departments: [{ id: 3, name: 'Web', archived: false }, { id: 9, name: 'SEO', archived: false }] })
+    api.createTeamSpace.mockResolvedValue({ space: { id: 9, name: 'SEO' } })
+    // The department has a list once the first one is made.
+    api.getTeamSpace.mockImplementation(async () => ({ space: { id: 9, name: 'SEO', members: [], permissions: { assign_others: true, create_list: true }, assignable_ids: [] }, lists: api.createTeamList.mock.calls.length > 0 ? [{ id: 12, name: 'General', archived: false }] : [], kinds: [], tasks: [] }))
+    api.createTeamList.mockResolvedValue({ list: { id: 12 } })
+    open(<TeamAssignPage />, '/team/assign')
+
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Department' }), 'new')
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), 'SEO')
+    await user.click(screen.getByRole('button', { name: 'Create department' }))
+    expect(api.createTeamSpace).toHaveBeenCalledWith(expect.objectContaining({ name: 'SEO' }))
+    expect(await screen.findByText('SEO has no lists yet')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Make the list' }))
+    expect(api.createTeamList).toHaveBeenCalledWith(9, { name: 'General' })
+    expect(await screen.findByRole('button', { name: 'Assign task' })).toBeInTheDocument()
+  })
+
+  it('counts somebody away all week with work planned as over', () => {
+    expect(loadOf({ capacity_hours: 0, estimated_hours: 5 })).toMatchObject({ level: 'over', over: 5, free: 0 })
+    expect(loadOf({ capacity_hours: 0, estimated_hours: 0 })).toMatchObject({ level: 'away' })
+  })
+})
+
+

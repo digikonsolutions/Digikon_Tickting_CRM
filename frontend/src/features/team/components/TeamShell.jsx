@@ -189,7 +189,9 @@ export function TeamShell() {
     { to: '/team', label: 'Home', icon: 'dashboard', end: true },
     { to: '/team/inbox', label: 'Inbox', icon: 'inbox', badge: data?.inbox_unread },
     { to: '/team/my-work', label: 'My tasks', icon: 'check' },
-    ...(canSeePeople ? [{ to: '/team/people', label: 'Employees', icon: 'users' }] : []),
+    { to: '/team/tasks', label: 'All tasks', icon: 'queue' },
+    { to: '/team/assign', label: 'Assign task', icon: 'plus' },
+    ...(canSeePeople ? [{ to: '/team/workload', label: 'Workload', icon: 'clock' }, { to: '/team/people', label: 'Employees', icon: 'users' }] : []),
   ]
 
   return (
