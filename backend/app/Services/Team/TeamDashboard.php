@@ -558,7 +558,8 @@ class TeamDashboard
             ->whereIn('a.user_id', $people->pluck('id'))
             ->groupBy('a.user_id')
             ->selectRaw(
-                'a.user_id, count(*) as open_tasks, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours, sum(team_tasks.estimate_hours is null) as unestimated',
+                'a.user_id, count(*) as open_tasks, sum(coalesce(team_tasks.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = team_tasks.id)) as hours, sum(team_tasks.estimate_hours is null) as unestimated, sum(case when date(team_tasks.due_date) = ? then 1 else 0 end) as due_today',
+                [$this->today()->toDateString()],
             )->get()->keyBy('user_id');
 
         $capacities = $this->capacity->for($people->pluck('id'));
@@ -575,6 +576,9 @@ class TeamDashboard
             'capacity_hours' => $capacities[$person->id]['capacity'],
             'days_off' => $capacities[$person->id]['days_off'],
             'today_minutes' => (int) ($today[$person->id] ?? 0),
+            // The hours they can work today, after leave and holidays (0 on a day off), and what is due today.
+            'today_hours' => $capacities[$person->id]['today'],
+            'due_today' => (int) ($totals[$person->id]->due_today ?? 0),
             'working_on' => isset($running[$person->id]) ? ['task' => $running[$person->id]['task'], 'space' => $running[$person->id]['space'], 'started_at' => $running[$person->id]['started_at']] : null,
         ])->values()->all();
     }

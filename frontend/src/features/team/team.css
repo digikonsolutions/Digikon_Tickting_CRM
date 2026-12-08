@@ -455,9 +455,20 @@ label.team-member-row { justify-content: flex-start; gap: .5rem; }
 .ttoday-tab.is-active { border-color: var(--color-heading); background: var(--color-heading); color: var(--color-card); }
 .ttoday-tab.is-active b { color: inherit; }
 .ttoday-tab.is-working, .ttoday-live { --ttoday-color: #2563eb; }
-.ttoday-tab.is-ok, .ttoday-room.is-ok { --ttoday-color: #1f9d63; }
-.ttoday-tab.is-near, .ttoday-room.is-near { --ttoday-color: #b45309; }
-.ttoday-tab.is-over, .ttoday-room.is-over { --ttoday-color: #b42318; }
+.ttoday-tab.is-free, .ttoday-room.is-free, .ttoday-list li.is-free { --ttoday-color: #1f9d63; }
+.ttoday-tab.is-full, .ttoday-room.is-full, .ttoday-list li.is-full { --ttoday-color: #b45309; }
+.ttoday-tab.is-off, .ttoday-room.is-off, .ttoday-list li.is-off { --ttoday-color: #98a2b3; }
+.ttoday-room.is-working, .ttoday-list li.is-working { --ttoday-color: #2563eb; }
+.ttoday-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ttoday-sum div { display: grid; gap: 1px; min-width: 0; }
+.ttoday-sum span { color: var(--color-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+.ttoday-sum b { color: var(--color-heading); font-size: 1.25rem; line-height: 1.2; }
+.ttoday-sum .is-left b { color: var(--color-accent-600, #1f7a4d); }
+.ttoday-bar { height: 8px; margin: 10px 0 6px; border-radius: 999px; background: var(--color-border-soft); overflow: hidden; }
+.ttoday-bar span { display: block; height: 100%; border-radius: 999px; background: var(--color-accent-600, #1f7a4d); }
+.ttoday-note { margin: 0 0 12px; color: var(--color-muted); font-size: 12px; }
+.ttoday-mini { display: block; height: 4px; margin-top: 4px; border-radius: 999px; background: var(--color-border-soft); overflow: hidden; }
+.ttoday-mini span { display: block; height: 100%; border-radius: 999px; background: var(--ttoday-color, var(--color-accent-600)); }
 .ttoday-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .ttoday-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; }
 .ttoday-list li + li { border-top: 1px solid var(--color-border-soft); }

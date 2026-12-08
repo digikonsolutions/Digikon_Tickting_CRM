@@ -55,6 +55,24 @@ class TeamCapacityTest extends TestCase
         $this->assertSame(round($hours * 0.5, 1), $this->week($person)['capacity']);
     }
 
+    public function test_today_is_one_working_day_of_the_week_and_nothing_on_a_day_off(): void
+    {
+        $person = $this->makeEmployee('Lee');
+        $hours = $this->week($person)['weekly'];
+        // Monday, five working days: a fifth of the week.
+        $this->assertSame(round($hours / 5, 1), $this->week($person)['today']);
+
+        $this->leave($person, '2027-03-01', '2027-03-01', 'approved', true);
+        $this->assertSame(round($hours / 5 / 2, 1), $this->week($person)['today']);
+
+        AttendanceHoliday::create(['date' => '2027-03-01', 'name' => 'Holiday']);
+        $this->assertSame(0.0, $this->week($person)['today']);
+
+        // Saturday is not a working day.
+        $this->travelTo('2027-03-06 08:00:00');
+        $this->assertSame(0.0, $this->week($person)['today']);
+    }
+
     public function test_load_screens_use_it_and_say_only_how_many_days(): void
     {
         $admin = User::factory()->create(['role' => Role::Admin]);

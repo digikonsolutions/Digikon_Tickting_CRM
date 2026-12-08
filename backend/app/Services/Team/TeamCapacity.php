@@ -24,7 +24,7 @@ class TeamCapacity
 
     /**
      * @param  iterable<int>  $userIds
-     * @return array<int, array{weekly: float, capacity: float, days_off: float}> keyed by user id
+     * @return array<int, array{weekly: float, capacity: float, days_off: float, today: float}> keyed by user id; today: the hours they can work today (0 on a day off)
      */
     public function for(iterable $userIds): array
     {
@@ -47,9 +47,9 @@ class TeamCapacity
             $workdays = array_map('intval', $schedules->get($id)?->workdays ?? $setting->workdays);
             $working = $dates->filter(fn (string $date): bool => in_array(CarbonImmutable::parse($date)->isoWeekday(), $workdays, true));
             if ($working->isEmpty()) {
-                return [$id => ['weekly' => $hours, 'capacity' => $hours, 'days_off' => 0.0]];
+                return [$id => ['weekly' => $hours, 'capacity' => $hours, 'days_off' => 0.0, 'today' => round($hours / self::DAYS, 1)]];
             }
-            $off = $working->sum(function (string $date) use ($id, $holidays, $leave): float {
+            $offOn = function (string $date) use ($id, $holidays, $leave): float {
                 if ($holidays->has($date)) {
                     return 1.0;
                 }
@@ -57,9 +57,13 @@ class TeamCapacity
                     ->sum(fn (LeaveRequest $request): float => $request->half_day ? 0.5 : 1.0);
 
                 return min(1.0, (float) $away);
-            });
+            };
+            $off = $working->sum($offOn);
+            $today = $dates->first();
+            // One working day is the week's hours shared over the working days; a half day of leave halves it.
+            $todayHours = $working->contains($today) ? round($hours / $working->count() * (1 - $offOn($today)), 1) : 0.0;
 
-            return [$id => ['weekly' => $hours, 'capacity' => round($hours * (1 - $off / $working->count()), 1), 'days_off' => (float) $off]];
+            return [$id => ['weekly' => $hours, 'capacity' => round($hours * (1 - $off / $working->count()), 1), 'days_off' => (float) $off, 'today' => $todayHours]];
         })->all();
     }
 }

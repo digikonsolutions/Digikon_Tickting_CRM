@@ -56,21 +56,33 @@ describe('Team pages', () => {
     expect(screen.getByRole('status', { name: 'Address' })).toHaveTextContent('/team/tasks?view=blocked&led=1')
   })
 
-  it('shows who is timing now and who has room on Home', async () => {
+  it('shows today only on Home: hours to work today, logged, left, and who is timing', async () => {
     const user = userEvent.setup()
     api.getTeamDashboard.mockResolvedValue(dashboard({ workload: [
-      { ...workload[0], today_minutes: 90, working_on: { task: { id: 10, title: 'Fix the footer' }, space: { id: 3, name: 'Web' }, started_at: null } },
-      { ...workload[1], today_minutes: 0, working_on: null },
-      { ...workload[2], today_minutes: 30, working_on: null },
+      { ...workload[0], today_hours: 6, today_minutes: 90, due_today: 1, working_on: { task: { id: 10, title: 'Fix the footer' }, space: { id: 3, name: 'Web' }, started_at: null } },
+      { ...workload[1], today_hours: 6, today_minutes: 0, due_today: 2, working_on: null },
+      { ...workload[2], today_hours: 6, today_minutes: 360, working_on: null },
+      { ...workload[2], user: { id: 9, name: 'Resting Rob' }, today_hours: 0, today_minutes: 0, working_on: null },
     ] }))
     open(<TeamDashboardPage />, '/team')
     const panel = (await screen.findByText('Team today')).closest('.ui-card')
     expect(within(panel).getByRole('tab', { name: 'Working now 1' })).toHaveAttribute('aria-selected', 'true')
     expect(within(panel).getByRole('link', { name: 'Fix the footer' })).toHaveAttribute('href', '/team/spaces/3?task=10')
-    await user.click(within(panel).getByRole('tab', { name: 'Has room 1' }))
+    // 18 h can be worked today by the three who are in; 7.5 h is logged.
+    const sum = within(panel).getByLabelText('Today in hours')
+    expect(within(sum).getByText('Can work today').nextSibling).toHaveTextContent('18 h')
+    expect(within(sum).getByText('Logged').nextSibling).toHaveTextContent('7.5 h')
+    expect(within(sum).getByText('Left today').nextSibling).toHaveTextContent('10.5 h')
+    expect(within(panel).getByText('1 timing now · 3 tasks due today · 1 off')).toBeInTheDocument()
+
+    await user.click(within(panel).getByRole('tab', { name: 'Has time today 1' }))
     expect(within(panel).getByText('Calm Cat')).toBeInTheDocument()
-    expect(within(panel).getByText('30 h free')).toBeInTheDocument()
-    expect(within(panel).getByText(/Nothing logged today/)).toBeInTheDocument()
+    expect(within(panel).getByText('6 h left')).toBeInTheDocument()
+    expect(within(panel).getByText('Nothing logged yet of 6 h · 2 due today')).toBeInTheDocument()
+    await user.click(within(panel).getByRole('tab', { name: 'Day full 1' }))
+    expect(within(panel).getByText('Near Newt')).toBeInTheDocument()
+    await user.click(within(panel).getByRole('tab', { name: 'Off today 1' }))
+    expect(within(panel).getByText('Not working today')).toBeInTheDocument()
   })
 
   it('lists tasks across departments with a count per tab, and filters through the address', async () => {

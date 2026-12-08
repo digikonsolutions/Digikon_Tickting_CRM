@@ -165,3 +165,12 @@ export function loadOf(row) {
   const level = away ? 'away' : percent > 100 ? 'over' : percent >= 80 ? 'near' : 'ok'
   return { ...row, percent, away, level, free: roundTenth(Math.max(0, capacity - planned)), over: roundTenth(Math.max(0, planned - capacity)) }
 }
+
+/** One person's today: the hours they can work, what they have logged, and what is left. Nothing about the rest of the week. */
+export function todayOf(row) {
+  const can = row.today_hours ?? 0
+  const logged = roundTenth((row.today_minutes ?? 0) / 60)
+  const left = roundTenth(Math.max(0, can - logged))
+  const state = row.working_on ? 'working' : can <= 0 ? 'off' : left <= 0 ? 'full' : 'free'
+  return { ...row, can, logged, left, state }
+}

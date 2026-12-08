@@ -223,6 +223,8 @@ class TeamTimeTest extends TestCase
             $this->assertNotNull($timing);
             $this->assertNull($load['Mo Member']['working_on']);
             $this->assertIsInt($load['Mo Member']['today_minutes']);
+            $this->assertIsNumeric($load['Mo Member']['today_hours']);
+            $this->assertIsInt($load['Mo Member']['due_today']);
         }
         $this->assertNull($this->actingAs($this->admin)->getJson('/api/team/dashboard')->json('me'));
         $this->assertSame(0, $this->actingAs($this->member)->getJson('/api/team/dashboard?period=day&date=2026-12-01')->json('hours.total_minutes'));
