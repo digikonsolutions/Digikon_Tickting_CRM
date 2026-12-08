@@ -46,9 +46,9 @@ export function TeamToday({ workload }) {
   return (
     <Card title="Team today" footer={<Link to="/team/workload">See the week on the workload page</Link>}>
       <div className="ttoday-sum" aria-label="Today in hours">
-        <div><span>Can work today</span><b>{hours(total.can)}</b></div>
+        <div><span title="Hours the team can work today">Can work</span><b>{hours(total.can)}</b></div>
         <div><span>Logged</span><b>{hours(total.logged)}</b></div>
-        <div className="is-left"><span>Left today</span><b>{hours(total.left)}</b></div>
+        <div className="is-left"><span>Left</span><b>{hours(total.left)}</b></div>
       </div>
       <div className="ttoday-bar" role="progressbar" aria-label="Today logged" aria-valuenow={Math.round(done)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${done}%` }} /></div>
       <p className="ttoday-note">{counts.working} timing now · {dueToday} {dueToday === 1 ? 'task' : 'tasks'} due today{counts.off > 0 ? ` · ${counts.off} off` : ''}</p>

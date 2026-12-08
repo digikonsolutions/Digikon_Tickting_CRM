@@ -239,8 +239,8 @@ describe('the team dashboard', () => {
     expect(screen.getByRole('link', { name: 'Stuck task' })).toHaveAttribute('href', '/team/spaces/3?task=12')
     expect(screen.getByText('Blocked by: Waiting for the logo')).toBeInTheDocument()
     expect(screen.getByText('1 department has no department lead')).toBeInTheDocument()
-    expect(screen.getByText('2 open tasks have nobody assigned')).toBeInTheDocument()
-    expect(screen.getByText(/Eli Employee 50 h of 36 h/)).toBeInTheDocument()
+    // Work to give out is a step in Focus now, not a set-up problem.
+    expect(within(screen.getByRole('region', { name: 'Focus now' })).getByText('2 open tasks have nobody on it')).toBeInTheDocument()
   })
 
   it('lets a lead approve a task waiting for review, or send it back with a note', async () => {

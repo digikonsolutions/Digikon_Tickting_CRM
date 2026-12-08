@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, EmptyState, Select, Skeleton } from '../../../components/ui'
+import { ShiftWorkModal } from '../components/ShiftWorkModal'
 import { TeamHeader } from '../components/TeamHeader'
 import { useTeamDashboard } from '../useTeamDashboard'
 import { awayText, loadOf } from '../teamTasks'
@@ -71,7 +72,7 @@ function TeamWeek({ rows, totals, count }) {
   )
 }
 
-function Moves({ moves, anyOver }) {
+function Moves({ moves, anyOver, onShift }) {
   return (
     <div className="ui-card twl-moves" aria-label="Suggested moves" role="region">
       <h2>Suggested moves</h2>
@@ -84,7 +85,7 @@ function Moves({ moves, anyOver }) {
             <li key={`${from.user.id}-${to.user.id}`}>
               <span className="twl-move-who"><Avatar name={from.user.name} size="sm" /><span aria-hidden="true">→</span><Avatar name={to.user.name} size="sm" /></span>
               <span className="twl-move-text"><b>{hours(amount)}</b> from <strong>{from.user.name}</strong> to <strong>{to.user.name}</strong></span>
-              <Link to={`/team/tasks?assignee=${from.user.id}&led=1`}>See tasks</Link>
+              <button type="button" className="ui-button ui-button-secondary ui-button-sm" onClick={() => onShift(from, to)} aria-label={`Shift work from ${from.user.name} to ${to.user.name}`}>Shift</button>
             </li>
           ))}
         </ol>
@@ -93,7 +94,7 @@ function Moves({ moves, anyOver }) {
   )
 }
 
-function PersonRow({ row }) {
+function PersonRow({ row, onShift }) {
   const scale = Math.max(100, row.percent)
   const inside = Math.min(row.percent, 100)
   return (
@@ -126,6 +127,7 @@ function PersonRow({ row }) {
       </div>
       <div className="twl-act">
         {row.level !== 'over' && !row.away && <Link className="ui-button ui-button-secondary ui-button-sm" to={`/team/assign?to=${row.user.id}`}>Assign</Link>}
+        {row.level === 'over' && row.open_tasks > 0 && <button type="button" className="ui-button ui-button-primary ui-button-sm" onClick={() => onShift(row)}>Shift work</button>}
       </div>
     </li>
   )
@@ -133,7 +135,8 @@ function PersonRow({ row }) {
 
 /** Planned hours against each person's next 7 days, in four plain groups, so work can be moved before it slips. */
 export function TeamWorkloadPage() {
-  const { data, error, isLoading } = useTeamDashboard()
+  const { data, error, isLoading, reload } = useTeamDashboard()
+  const [shifting, setShifting] = useState(null)
   const [show, setShow] = useState('all')
   const [name, setName] = useState('')
   const [sort, setSort] = useState('free')
@@ -157,7 +160,7 @@ export function TeamWorkloadPage() {
         <>
           <div className="twl-top">
             <TeamWeek rows={rows} totals={totals} count={count} />
-            <Moves moves={suggestMoves(rows)} anyOver={count('over') > 0} />
+            <Moves moves={suggestMoves(rows)} anyOver={count('over') > 0} onShift={(from, to) => setShifting({ from, to: to.user.id })} />
           </div>
 
           <div className="twl-tools">
@@ -189,12 +192,13 @@ export function TeamWorkloadPage() {
                   <p className="twl-hint">{hint}</p>
                 </header>
                 <div className="twl-cols" aria-hidden="true"><span>Person</span><span>Next 7 days</span><span>Room</span><span>Tasks</span><span /></div>
-                <ul className="twl">{group.map((row) => <PersonRow key={row.user.id} row={row} />)}</ul>
+                <ul className="twl">{group.map((row) => <PersonRow key={row.user.id} row={row} onShift={(from) => setShifting({ from })} />)}</ul>
               </section>
             )
           })}
         </>
       )}
+      {shifting && <ShiftWorkModal from={shifting.from} initialTo={shifting.to} people={rows} onClose={() => setShifting(null)} onDone={reload} />}
     </section>
   )
 }

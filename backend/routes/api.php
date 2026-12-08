@@ -309,6 +309,7 @@ Route::middleware(['web', 'auth', 'team'])->prefix('team')->group(function () {
     Route::get('/', [TeamSpaceController::class, 'index']);
     Route::get('/sidebar', [TeamSpaceController::class, 'sidebar']);
     Route::get('/tasks', [\App\Http\Controllers\Team\TeamDashboardController::class, 'tasks']);
+    Route::post('/shift', [\App\Http\Controllers\Team\TeamShiftController::class, 'store']);
     Route::get('/org', [TeamSpaceController::class, 'org']);
     // The department lead's assistant: it only prepares steps, which the browser then sends to the endpoints here.
     Route::get('/assistant', [\App\Http\Controllers\Team\TeamAssistantController::class, 'status']);

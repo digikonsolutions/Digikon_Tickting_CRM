@@ -7,7 +7,7 @@ import { ToastProvider } from '../../components/ui'
 const me = { id: 1, name: 'Lena Lead', role: 'employee' }
 const api = vi.hoisted(() => ({
   getTeamDashboard: vi.fn(), getTeamTasks: vi.fn(), getTeamSidebar: vi.fn(), getTeamSpace: vi.fn(), createTeamTask: vi.fn(), checkTeamAssignment: vi.fn(async () => ({ people: [] })),
-  getTeamAssistant: vi.fn(async () => ({ enabled: false })), createTeamSpace: vi.fn(), getTeamPeople: vi.fn(async () => ({ people: [] })), createTeamList: vi.fn(),
+  getTeamAssistant: vi.fn(async () => ({ enabled: false })), createTeamSpace: vi.fn(), getTeamPeople: vi.fn(async () => ({ people: [] })), createTeamList: vi.fn(), shiftTeamWork: vi.fn(),
 }))
 vi.mock('../../auth/authService', () => ({ authService: api, getErrorMessage: (error) => error.message }))
 vi.mock('../../auth/useAuth', () => ({ useAuth: () => ({ user: me }) }))
@@ -70,9 +70,9 @@ describe('Team pages', () => {
     expect(within(panel).getByRole('link', { name: 'Fix the footer' })).toHaveAttribute('href', '/team/spaces/3?task=10')
     // 18 h can be worked today by the three who are in; 7.5 h is logged.
     const sum = within(panel).getByLabelText('Today in hours')
-    expect(within(sum).getByText('Can work today').nextSibling).toHaveTextContent('18 h')
+    expect(within(sum).getByText('Can work').nextSibling).toHaveTextContent('18 h')
     expect(within(sum).getByText('Logged').nextSibling).toHaveTextContent('7.5 h')
-    expect(within(sum).getByText('Left today').nextSibling).toHaveTextContent('10.5 h')
+    expect(within(sum).getByText('Left').nextSibling).toHaveTextContent('10.5 h')
     expect(within(panel).getByText('1 timing now · 3 tasks due today · 1 off')).toBeInTheDocument()
 
     await user.click(within(panel).getByRole('tab', { name: 'Has time today 1' }))
@@ -150,7 +150,7 @@ describe('Team pages', () => {
     const moves = await screen.findByRole('region', { name: 'Suggested moves' })
     // Busy Bee is 4 h over; Calm Cat has 30 h free, more than Near Newt's 6 h.
     expect(moves).toHaveTextContent('4 h from Busy Bee to Calm Cat')
-    expect(within(moves).getByRole('link', { name: 'See tasks' })).toHaveAttribute('href', '/team/tasks?assignee=2&led=1')
+    expect(within(moves).getByRole('button', { name: 'Shift work from Busy Bee to Calm Cat' })).toBeInTheDocument()
 
     const room = screen.getByRole('region', { name: 'Has room' })
     const order = () => within(room).getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-label'))
@@ -160,6 +160,53 @@ describe('Team pages', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'full')
     expect(order()).toEqual(['Ace Ant load', 'Calm Cat load'])
     expect(screen.getAllByRole('progressbar')[0]).toHaveAttribute('aria-label', 'Busy Bee load')
+  })
+
+  it('shifts work from someone over their week to someone with room, only where they can take it', async () => {
+    const user = userEvent.setup()
+    const shared = [{ id: 2, name: 'Busy Bee' }, { id: 3, name: 'Calm Cat' }, { id: 4, name: 'Near Newt' }]
+    api.getTeamTasks.mockResolvedValue({
+      tasks: [
+        task({ id: 21, title: 'Header', estimate_hours: 3, due_date: '2027-03-09', assignees: [{ id: 2, name: 'Busy Bee' }] }),
+        task({ id: 22, title: 'Footer', estimate_hours: 2, due_date: '2027-03-02', assignees: [{ id: 2, name: 'Busy Bee' }] }),
+        task({ id: 23, title: 'Ad set', estimate_hours: 5, space: { id: 4, name: 'Ads' }, assignees: [{ id: 2, name: 'Busy Bee' }] }),
+      ],
+      counts, meta: { total: 3, page: 1, last_page: 1 }, departments: [], people: shared,
+      assignable: { 3: shared, 4: [{ id: 2, name: 'Busy Bee' }] },
+    })
+    api.shiftTeamWork.mockResolvedValue({ moved: [{ id: 21, title: 'Header', estimate_hours: 3 }, { id: 22, title: 'Footer', estimate_hours: 2 }], skipped: [], hours: 5 })
+    open(<TeamWorkloadPage />, '/team/workload')
+    await user.click(await screen.findByRole('button', { name: 'Shift work' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Give it to')).toHaveValue('3')
+    // Calm Cat is not in Ads, so that task cannot go to her.
+    expect(await within(dialog).findByText(/Calm Cat is not in Ads/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('checkbox', { name: /Ad set/ })).toBeDisabled()
+
+    // Busy Bee is 4 h over: the last-due tasks are picked until that is covered.
+    await user.click(within(dialog).getByRole('button', { name: 'Pick enough to cover the overload' }))
+    expect(within(dialog).getByRole('checkbox', { name: /Header/ })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: /Footer/ })).toBeChecked()
+    expect(within(dialog).getByText('40 h → 35 h')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Move 2 tasks' }))
+    expect(api.shiftTeamWork).toHaveBeenCalledWith({ fromUserId: 2, toUserId: 3, taskIds: [21, 22] })
+    expect(await screen.findByText(/2 tasks \(5 h\) moved from Busy Bee to Calm Cat/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(api.getTeamDashboard).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives a manager a Focus now list with one button each, and opens Shift work from it', async () => {
+    const user = userEvent.setup()
+    api.getTeamTasks.mockResolvedValue({ tasks: [], counts, meta: { total: 0, page: 1, last_page: 1 }, departments: [], people: [], assignable: {} })
+    api.getTeamDashboard.mockResolvedValue(dashboard({ workload: workload.map((row) => ({ ...row, today_hours: 6, today_minutes: 60 })) }))
+    open(<TeamDashboardPage />, '/team')
+    const focus = await screen.findByRole('region', { name: 'Focus now' })
+    expect(within(focus).getByText('4 things need you, most important first.')).toBeInTheDocument()
+    expect(within(focus).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/team/tasks?view=in_review&led=1')
+    expect(within(focus).getByText('3 people have time left today')).toBeInTheDocument()
+    await user.click(within(focus).getByRole('button', { name: 'Shift work' }))
+    expect(await screen.findByRole('dialog', { name: 'Shift work from Busy Bee' })).toBeInTheDocument()
   })
 
   it('lets the administrator create a missing department, and its first list, without leaving the page', async () => {

@@ -1,13 +1,16 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../auth/useAuth'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Badge, Card, DueText, EmptyState, Icon, KpiCard, Skeleton } from '../../../components/ui'
 import { formatMinutes } from '../../time/timeEvents'
+import { ManagerFocus } from '../components/ManagerFocus'
 import { ReviewQueue } from '../components/ReviewQueue'
+import { ShiftWorkModal } from '../components/ShiftWorkModal'
 import { TeamAssistant } from '../components/TeamAssistant'
 import { TeamHeader } from '../components/TeamHeader'
 import { TeamToday } from '../components/TeamToday'
-import { taskLink } from '../teamTasks'
+import { loadOf, taskLink } from '../teamTasks'
 import { useTeamDashboard } from '../useTeamDashboard'
 import '../team.css'
 
@@ -61,7 +64,7 @@ function DepartmentRow({ row, most }) {
   )
 }
 
-/** What only the owner can fix, as a short checklist with a link to the place that fixes it. Hidden when all is well. */
+/** Set-up only the owner can fix (leads and members of departments), with a link to the place that fixes it. Work to give out or move is in Focus now. */
 function NeedsYou({ data }) {
   const needs = data.needs_you
   if (!needs) return null
@@ -69,8 +72,6 @@ function NeedsYou({ data }) {
   const rows = [
     data.spaces_without_lead?.length > 0 && { key: 'lead', icon: 'user', title: `${data.spaces_without_lead.length} ${data.spaces_without_lead.length === 1 ? 'department has' : 'departments have'} no department lead`, body: `${names(data.spaces_without_lead)}: nobody plans or approves work there.`, to: '/team/spaces?show=attention', action: 'Choose leads' },
     needs.empty_spaces.length > 0 && { key: 'empty', icon: 'users', title: `${needs.empty_spaces.length} ${needs.empty_spaces.length === 1 ? 'department has' : 'departments have'} no members`, body: names(needs.empty_spaces), to: '/team/spaces?show=attention', action: 'Add members' },
-    needs.unassigned_tasks > 0 && { key: 'unassigned', icon: 'alert', title: `${needs.unassigned_tasks} open ${needs.unassigned_tasks === 1 ? 'task has' : 'tasks have'} nobody assigned`, body: (needs.unassigned_by_space ?? []).slice(0, 4).map((row) => `${row.name} ${row.count}`).join(' · '), to: `/team/spaces/${needs.unassigned_by_space?.[0]?.id ?? ''}?assignee=none`, action: needs.unassigned_by_space?.[0] ? `Open ${needs.unassigned_by_space[0].name}` : 'Open departments' },
-    needs.overloaded.length > 0 && { key: 'load', icon: 'clock', title: `${needs.overloaded.length} ${needs.overloaded.length === 1 ? 'person is' : 'people are'} planned beyond their week`, body: needs.overloaded.map((row) => `${row.name} ${row.hours} h of ${row.capacity} h`).join(' · '), to: '/team/workload', action: 'See workload' },
   ].filter(Boolean)
   if (rows.length === 0) return null
   return (
@@ -91,9 +92,14 @@ function NeedsYou({ data }) {
 export function TeamDashboardPage() {
   const { user } = useAuth()
   const { data, error, isLoading, reload } = useTeamDashboard()
+  const [shifting, setShifting] = useState(null)
 
   const mine = data ? [...(data.my_tasks?.overdue ?? []), ...(data.my_tasks?.today ?? []), ...(data.my_tasks?.week ?? [])] : []
-  const subtitle = data?.sees_team ? 'What needs a decision or attention across the team today.' : 'What is on your plate, and how the team’s lists are going.'
+  const subtitle = !data?.sees_team
+    ? 'What is on your plate, and how the team’s lists are going.'
+    : user.role === 'admin'
+      ? 'You manage every department: assign, shift work, approve and plan, the same as a department lead.'
+      : 'Your departments today: what needs a decision, who is over their week and who has time.'
 
   return (
     <section className="team-page">
@@ -117,6 +123,8 @@ export function TeamDashboardPage() {
               <CardLink to="/team/tasks?assignee=me" label="My open tasks"><KpiCard title="My open tasks" value={mine.length + (data.my_tasks?.later?.length ?? 0) + (data.my_tasks?.none?.length ?? 0)} subtext="See them all" icon="check" /></CardLink>
             </div>
           )}
+
+          {data.sees_team && <ManagerFocus data={data} onShift={(from) => setShifting(from)} />}
 
           {data.sees_team && <TeamAssistant onChanged={reload} />}
 
@@ -182,6 +190,7 @@ export function TeamDashboardPage() {
           </div>
         </>
       )}
+      {shifting && <ShiftWorkModal from={shifting} people={(data?.workload ?? []).map(loadOf)} onClose={() => setShifting(null)} onDone={reload} />}
     </section>
   )
 }

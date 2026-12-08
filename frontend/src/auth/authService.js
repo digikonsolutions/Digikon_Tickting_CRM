@@ -1816,6 +1816,10 @@ export const authService = {
     const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value !== undefined && value !== null))
     return request(`/team/tasks${params.toString() ? `?${params}` : ''}`)
   },
+  /** Hands some of one person's open tasks to another. Returns { moved, skipped, hours }. */
+  async shiftTeamWork({ fromUserId, toUserId, taskIds }) {
+    return request('/team/shift', { method: 'POST', body: JSON.stringify({ from_user_id: fromUserId, to_user_id: toUserId, task_ids: taskIds }) })
+  },
   async getTeamDashboard({ period, date } = {}) {
     if (AUTH_MODE === 'mock') return { me: null, sees_team: false, can_export: false, my_tasks: { overdue: [], today: [], week: [], later: [], none: [] }, quick_lists: [], working_now: [], progress: [], workload: [], hours: { key: 'week', from: '', to: '', total_minutes: 0, people: [], lists: [] } }
     return request(`/team/dashboard?${historyQuery({ period, date })}`)
