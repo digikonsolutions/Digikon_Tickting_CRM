@@ -128,7 +128,26 @@ describe('Team pages', () => {
     expect(within(over).queryByRole('link', { name: 'Assign' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: 'Has room 1' }))
-    expect(screen.queryByText('Busy Bee')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Has room' })).queryByText('Busy Bee')).not.toBeInTheDocument()
+  })
+
+  it('suggests moving the overload to whoever has the most room, and lists free to full', async () => {
+    const user = userEvent.setup()
+    api.getTeamDashboard.mockResolvedValue(dashboard({ workload: [...workload, { user: { id: 5, name: 'Ace Ant' }, open_tasks: 2, estimated_hours: 20, unestimated: 0, capacity_hours: 36, days_off: 0 }] }))
+    open(<TeamWorkloadPage />, '/team/workload')
+    const moves = await screen.findByRole('region', { name: 'Suggested moves' })
+    // Busy Bee is 4 h over; Calm Cat has 30 h free, more than Near Newt's 6 h.
+    expect(moves).toHaveTextContent('4 h from Busy Bee to Calm Cat')
+    expect(within(moves).getByRole('link', { name: 'See tasks' })).toHaveAttribute('href', '/team/tasks?assignee=2&led=1')
+
+    const room = screen.getByRole('region', { name: 'Has room' })
+    const order = () => within(room).getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-label'))
+    // Free to full by default: the groups and the people in them.
+    expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')).filter((label) => label !== 'Suggested moves')).toEqual(['Has room', 'Nearly full', 'Over their week'])
+    expect(order()).toEqual(['Calm Cat load', 'Ace Ant load'])
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'full')
+    expect(order()).toEqual(['Ace Ant load', 'Calm Cat load'])
+    expect(screen.getAllByRole('progressbar')[0]).toHaveAttribute('aria-label', 'Busy Bee load')
   })
 
   it('lets the administrator create a missing department, and its first list, without leaving the page', async () => {

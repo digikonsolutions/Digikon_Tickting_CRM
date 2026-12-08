@@ -676,7 +676,7 @@ describe('the org chart', () => {
     expect(api.completeTeamSprint).toHaveBeenCalledWith(1, 2)
   })
 
-  it('ranks people by how full their week is, over-planned first', async () => {
+  it('ranks people from free to full, with the over-planned person shown as over', async () => {
     api.getTeamDashboard.mockResolvedValueOnce(dashboard({
       sees_team: true,
       workload: [
@@ -686,8 +686,9 @@ describe('the org chart', () => {
     }))
     render(<MemoryRouter><TeamWorkloadPage /></MemoryRouter>)
     const bars = await screen.findAllByRole('progressbar')
-    expect(bars[0]).toHaveAttribute('aria-label', 'Busy Person load')
-    expect(bars[0]).toHaveAttribute('aria-valuenow', '139')
+    expect(bars[0]).toHaveAttribute('aria-label', 'Calm Person load')
+    expect(bars[1]).toHaveAttribute('aria-label', 'Busy Person load')
+    expect(bars[1]).toHaveAttribute('aria-valuenow', '139')
     expect(screen.getByText(/2 without an estimate/)).toBeInTheDocument()
   })
 
