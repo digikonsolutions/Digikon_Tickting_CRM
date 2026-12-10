@@ -174,3 +174,9 @@ export function todayOf(row) {
   const state = row.working_on ? 'working' : can <= 0 ? 'off' : left <= 0 ? 'full' : 'free'
   return { ...row, can, logged, left, state }
 }
+
+/** Whether `taker` is in a department where `giver` has open work, so at least one task could move. */
+export function canTakeFrom(giver, taker) {
+  if (!giver.work_in || !taker.departments) return true
+  return giver.work_in.some((id) => taker.departments.includes(id))
+}

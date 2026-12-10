@@ -567,9 +567,17 @@ class TeamDashboard
         $today = TimeEntry::query()->whereIn('team_task_id', $this->scope($led, false)->select('id'))->whereIn('user_id', $people->pluck('id'))
             ->whereNotNull('minutes')->whereDate('entry_date', $this->today()->toDateString())->groupBy('user_id')->selectRaw('user_id, sum(minutes) as minutes')->pluck('minutes', 'user_id');
         $running = collect($this->workingNow($led))->keyBy('user.id');
+        // Where each person's open tasks are, so work is only suggested to someone who is in that department.
+        $onLists = $this->unfinished($led)->toBase()->join('team_task_assignees as w', 'w.team_task_id', '=', 'team_tasks.id')
+            ->whereIn('w.user_id', $people->pluck('id'))->select('w.user_id', 'team_tasks.team_list_id')->distinct()->get();
+        $spaceOfList = DB::table('team_lists')->whereIn('id', $onLists->pluck('team_list_id')->unique())->pluck('team_space_id', 'id');
+        $workIn = $onLists->groupBy('user_id')->map(fn (Collection $rows): array => $rows->map(fn ($row): int => (int) $spaceOfList[$row->team_list_id])->unique()->values()->all());
+        $memberOf = fn (User $person): array => $spaces->only($led)->filter(fn (TeamSpace $s): bool => $s->members->contains('id', $person->id))->map(fn (TeamSpace $s): int => $s->id)->values()->all();
 
         return $people->map(fn (User $person): array => [
             'user' => ['id' => $person->id, 'name' => $person->name],
+            'departments' => $memberOf($person),
+            'work_in' => $workIn[$person->id] ?? [],
             'open_tasks' => (int) ($totals[$person->id]->open_tasks ?? 0),
             'estimated_hours' => round((float) ($totals[$person->id]->hours ?? 0), 2),
             'unestimated' => (int) ($totals[$person->id]->unestimated ?? 0),

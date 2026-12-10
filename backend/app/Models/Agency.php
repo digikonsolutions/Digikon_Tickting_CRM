@@ -21,6 +21,7 @@ class Agency extends Model
 
     protected $fillable = [
         'name',
+        'staff_alias',
         'slug',
         'status',
         'ticket_prefix',

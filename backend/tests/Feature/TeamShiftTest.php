@@ -91,6 +91,17 @@ class TeamShiftTest extends TestCase
         $this->assertSame([$this->outsider->id], $other->fresh()->assignees->pluck('id')->all());
     }
 
+    public function test_the_workload_says_where_each_person_is_and_where_their_work_is(): void
+    {
+        $this->task($this->ads, 'Campaign', [$this->busy]);
+        $load = collect($this->actingAs($this->admin)->getJson('/api/team/dashboard')->assertOk()->json('workload'))->keyBy('user.id');
+
+        $this->assertEqualsCanonicalizing([$this->web->team_space_id, $this->ads->team_space_id], $load[$this->busy->id]['departments']);
+        $this->assertSame([$this->web->team_space_id], $load[$this->calm->id]['departments']);
+        $this->assertSame([$this->ads->team_space_id], $load[$this->busy->id]['work_in']);
+        $this->assertSame([], $load[$this->calm->id]['work_in']);
+    }
+
     public function test_a_plain_member_cannot_shift_work(): void
     {
         $page = $this->task($this->web, 'Fix the footer', [$this->busy]);

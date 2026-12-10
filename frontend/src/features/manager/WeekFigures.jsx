@@ -45,14 +45,14 @@ function weekVerdict(figures) {
   return [`${parts.join(', and ')}.`.replace(/^./, (c) => c.toUpperCase()), figures.overdue > 0 ? 'bad' : 'warn']
 }
 
-/** One manager's week as a card: a verdict, who had short days, and the figures behind it. */
+/** One manager's week as a plain block: a verdict, who had short days, and the figures behind it. */
 export function ManagerWeekCard({ manager, figures, suffix }) {
   const [text, tone] = weekVerdict(figures)
   const link = `/admin/managers/${manager.id}${suffix}`
   const short = (figures?.people ?? []).filter((p) => p.short_days > 0).sort((a, b) => b.short_days - a.short_days)
   return (
-    <article className="mgr-card" aria-label={manager.name}>
-      <header className="mgr-card-head">
+    <article className="mgr-line" aria-label={manager.name}>
+      <header className="mgr-line-head">
         <Link className="mgr-who" to={link}><Avatar name={manager.name} src={manager.photo_url} /><span><b>{manager.name}</b><small>{figures ? `${count(figures.people.length, 'person', 'people')} in their team · ${figures.complete ? 'whole week' : `up to ${shortDay(figures.to)}`}` : 'Week not started'}</small></span></Link>
         <Link className="mgr-link" to={link}>Open their week</Link>
       </header>

@@ -236,7 +236,11 @@ describe('the team dashboard', () => {
     const summary = await screen.findByLabelText('Team summary')
     expect(summary).toHaveTextContent('Open tasks')
     expect(summary).toHaveTextContent('9')
-    expect(screen.getByRole('link', { name: 'Stuck task' })).toHaveAttribute('href', '/team/spaces/3?task=12')
+    // The stuck task is named in Focus now (with what it waits for) and again in the Needs attention list.
+    const focus = screen.getByRole('region', { name: 'Focus now' })
+    expect(within(focus).getByRole('link', { name: 'Stuck task' })).toHaveAttribute('href', '/team/spaces/3?task=12')
+    expect(within(focus).getByText('Waiting for: Waiting for the logo')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Stuck task' })).toHaveLength(2)
     expect(screen.getByText('Blocked by: Waiting for the logo')).toBeInTheDocument()
     expect(screen.getByText('1 department has no department lead')).toBeInTheDocument()
     // Work to give out is a step in Focus now, not a set-up problem.
@@ -685,6 +689,9 @@ describe('the org chart', () => {
       ],
     }))
     render(<MemoryRouter><TeamWorkloadPage /></MemoryRouter>)
+    // It opens on today; the week is one click away.
+    expect(await screen.findByText('Team today')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Whole week' }))
     const bars = await screen.findAllByRole('progressbar')
     expect(bars[0]).toHaveAttribute('aria-label', 'Calm Person load')
     expect(bars[1]).toHaveAttribute('aria-label', 'Busy Person load')

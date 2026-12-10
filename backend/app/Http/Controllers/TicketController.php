@@ -503,7 +503,7 @@ class TicketController extends Controller
             'tickets' => collect($tickets->items())->map(fn (Ticket $ticket): array => [
                 ...$this->ticketPayload($ticket, $request->user()),
                 'project_title' => $ticket->workItem?->title ?? $ticket->relatedProject?->title,
-                'agency_name' => $ticket->workItem?->agency?->name ?? $ticket->agency?->name,
+                'agency_name' => \App\Support\StaffPrivacy::agencyName($ticket->workItem?->agency ?? $ticket->agency, $request->user()),
             ]),
             'pagination' => [
                 'current_page' => $tickets->currentPage(),
@@ -720,7 +720,7 @@ class TicketController extends Controller
                 'id' => $project->id,
                 'title' => $project->title,
                 'status' => $project->status,
-                'agency_name' => $project->agency?->name,
+                'agency_name' => \App\Support\StaffPrivacy::agencyName($project->agency, $request->user()),
                 'employee' => $project->employee ? ['id' => $project->employee->id, 'name' => $project->employee->name] : null,
                 'ghl_work' => $project->isGhlWork(),
                 'ghl_brief' => app(\App\Services\ProjectBriefService::class)->full($project, $request->user()),
@@ -761,7 +761,7 @@ class TicketController extends Controller
                 'visibility' => $event->visibility,
                 'created_at' => $event->created_at?->toISOString(),
                 'payload' => $event->payload ?? [],
-                'comment' => $commentBody,
+                'comment' => is_string($commentBody) && \App\Support\StaffPrivacy::applies($user) ? \App\Support\StaffPrivacy::redact($commentBody, $user) : $commentBody,
                 'attachments' => $attachmentsByEvent[$event->id] ?? [],
             ];
         })->values();
@@ -843,8 +843,15 @@ class TicketController extends Controller
      *
      * @return array{id: int|null, name: string, role: string}
      */
-    private function presentAuthor(User $viewer, ?int $id, string $name, string $role): array
+    private function presentAuthor(User $viewer, ?int $id, string $name, string $role, ?User $author = null): array
     {
+        // An employee reads the agency's people as "{alias} (client)": no name, no id.
+        if ($author === null && $id !== null && \App\Support\StaffPrivacy::applies($viewer) && in_array($role, ['agency_owner', 'agency_member', 'agency_client'], true)) {
+            $author = User::query()->with('agency')->find($id);
+        }
+        if ($author !== null && ($hidden = \App\Support\StaffPrivacy::agencyPerson($author, $viewer)) !== null) {
+            return $hidden;
+        }
         if ($viewer->role->isAgencyRole() && $viewer->agency && AgencySide::seesAsSupport($viewer->agency_id, $id, $role)) {
             $brand = \App\Services\AgencyBrandingPresenter::displayName($viewer->agency).' Support';
             // Someone helping on their work is named, marked as our support; everyone else is just support.
@@ -864,8 +871,8 @@ class TicketController extends Controller
         return [
             'id' => $comment->id,
             'ticket_id' => $comment->ticket_id,
-            'user' => $this->presentAuthor($viewer, $comment->user->id, $comment->user->name, $comment->user->role->value),
-            'body' => $comment->body,
+            'user' => $this->presentAuthor($viewer, $comment->user->id, $comment->user->name, $comment->user->role->value, $comment->user),
+            'body' => \App\Support\StaffPrivacy::applies($viewer) ? \App\Support\StaffPrivacy::redact($comment->body, $viewer) : $comment->body,
             'is_internal' => (bool) $comment->is_internal,
             'created_at' => $comment->created_at?->toISOString(),
             'updated_at' => $comment->updated_at?->toISOString(),
@@ -1005,7 +1012,11 @@ class TicketController extends Controller
         // Who raised it, as this viewer may see them: an agency never learns the name of a manager or other staff member.
         $creator = $ticket->creator === null ? null : ['id' => $ticket->creator->id, 'name' => $ticket->creator->name, 'role' => $ticket->creator->role->value];
         if ($creator !== null && $viewer !== null && $ticket->creator->id !== $ticket->workItem?->employee_id) {
-            $creator = $this->presentAuthor($viewer, $creator['id'], $creator['name'], $creator['role']);
+            $creator = $this->presentAuthor($viewer, $creator['id'], $creator['name'], $creator['role'], $ticket->creator);
+        }
+        // The project's employee is not "support" to the agency, but an agency user who made the ticket is a client to them.
+        if ($creator !== null && $viewer !== null && ($hidden = \App\Support\StaffPrivacy::agencyPerson($ticket->creator, $viewer)) !== null) {
+            $creator = $hidden;
         }
 
         // Lent to a helper: who has it now. The helper is not on the project, so they get its name with the ticket.
@@ -1019,7 +1030,7 @@ class TicketController extends Controller
             'number' => $ticket->number,
             'work_item_id' => $ticket->work_item_id,
             'helper' => $shown === null ? null : ['name' => $shown['name'], 'is_you' => $isHelper],
-            ...($isHelper ? ['project_title' => $ticket->workItem?->title, 'agency_name' => $ticket->agency?->name] : []),
+            ...($isHelper ? ['project_title' => $ticket->workItem?->title, 'agency_name' => \App\Support\StaffPrivacy::agencyName($ticket->agency, $viewer)] : []),
             'created_by' => $creator === null ? $ticket->created_by : $creator['id'],
             'created_by_name' => $creator['name'] ?? null,
             'created_by_role' => $creator['role'] ?? null,

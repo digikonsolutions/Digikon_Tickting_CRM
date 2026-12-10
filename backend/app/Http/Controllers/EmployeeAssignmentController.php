@@ -40,7 +40,7 @@ class EmployeeAssignmentController extends Controller
         return response()->json(['employees' => $employees->map(fn (User $employee): array => [
             'id' => $employee->id,
             'name' => $employee->name,
-            'email' => $employee->email,
+            // No email: an agency reaches its people through tickets, never directly.
             'role' => 'team_member',
             ...$profiles->publicSummary($employee),
         ])->values()]);
@@ -234,15 +234,16 @@ class EmployeeAssignmentController extends Controller
         $assignment->loadMissing(['employee', 'agency', 'holder']);
         $payload = [
             'id' => $assignment->id,
-            'holder' => ['id' => $assignment->holder->id, 'name' => $assignment->holder->name],
+            'holder' => \App\Support\StaffPrivacy::agencyPerson($assignment->holder, auth()->user()) ?? ['id' => $assignment->holder->id, 'name' => $assignment->holder->name],
             'employee' => [
                 'id' => $assignment->employee->id,
                 'name' => $assignment->employee->name,
-                'email' => $assignment->employee->email,
+                // Only staff see an employee's email; the agency they work for never does.
+                ...(auth()->user()?->role->isAgencyRole() ? [] : ['email' => $assignment->employee->email]),
             ],
             'agency_id' => $assignment->agency_id,
             // Agency users see their brand name, never the internal agency record name.
-            'agency_name' => auth()->user()?->role->isAgencyRole() ? \App\Services\AgencyBrandingPresenter::displayName($assignment->agency) : $assignment->agency->name,
+            'agency_name' => auth()->user()?->role->isAgencyRole() ? \App\Services\AgencyBrandingPresenter::displayName($assignment->agency) : \App\Support\StaffPrivacy::agencyName($assignment->agency, auth()->user()),
             'status' => $assignment->status,
             'started_at' => $assignment->started_at?->toISOString(),
             'ended_at' => $assignment->ended_at?->toISOString(),

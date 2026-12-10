@@ -73,7 +73,7 @@ describe('Team pages', () => {
     expect(within(sum).getByText('Can work').nextSibling).toHaveTextContent('18 h')
     expect(within(sum).getByText('Logged').nextSibling).toHaveTextContent('7.5 h')
     expect(within(sum).getByText('Left').nextSibling).toHaveTextContent('10.5 h')
-    expect(within(panel).getByText('1 timing now · 3 tasks due today · 1 off')).toBeInTheDocument()
+    expect(within(panel).getByText('1 timing now · 1 task due today · 1 off')).toBeInTheDocument()
 
     await user.click(within(panel).getByRole('tab', { name: 'Has time today 1' }))
     expect(within(panel).getByText('Calm Cat')).toBeInTheDocument()
@@ -128,6 +128,7 @@ describe('Team pages', () => {
   it('groups the workload into over, nearly full and has room, with hours free and over', async () => {
     const user = userEvent.setup()
     open(<TeamWorkloadPage />, '/team/workload')
+    await user.click(await screen.findByRole('tab', { name: 'Whole week' }))
     const over = await screen.findByRole('region', { name: 'Over their week' })
     expect(within(over).getByText('Busy Bee')).toBeInTheDocument()
     expect(within(over).getByText('4 h over')).toBeInTheDocument()
@@ -147,6 +148,7 @@ describe('Team pages', () => {
     const user = userEvent.setup()
     api.getTeamDashboard.mockResolvedValue(dashboard({ workload: [...workload, { user: { id: 5, name: 'Ace Ant' }, open_tasks: 2, estimated_hours: 20, unestimated: 0, capacity_hours: 36, days_off: 0 }] }))
     open(<TeamWorkloadPage />, '/team/workload')
+    await user.click(await screen.findByRole('tab', { name: 'Whole week' }))
     const moves = await screen.findByRole('region', { name: 'Suggested moves' })
     // Busy Bee is 4 h over; Calm Cat has 30 h free, more than Near Newt's 6 h.
     expect(moves).toHaveTextContent('4 h from Busy Bee to Calm Cat')
@@ -160,6 +162,33 @@ describe('Team pages', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Sort' }), 'full')
     expect(order()).toEqual(['Ace Ant load', 'Calm Cat load'])
     expect(screen.getAllByRole('progressbar')[0]).toHaveAttribute('aria-label', 'Busy Bee load')
+  })
+
+  it('suggests work only to someone in the department where it is, and never picks more than they have room for', async () => {
+    const user = userEvent.setup()
+    const [busy, calm, near] = workload
+    // Calm Cat has the most room but is not in Web (3), where Busy Bee's work is. Near Newt is, with 6 h free.
+    api.getTeamDashboard.mockResolvedValue(dashboard({ workload: [
+      { ...busy, departments: [3], work_in: [3] },
+      { ...calm, departments: [4], work_in: [] },
+      { ...near, departments: [3], work_in: [3] },
+    ] }))
+    api.getTeamTasks.mockResolvedValue({
+      tasks: [task({ id: 31, title: 'Big rebuild', estimate_hours: 10, assignees: [{ id: 2, name: 'Busy Bee' }] })],
+      counts, meta: { total: 1, page: 1, last_page: 1 }, departments: [], people: [], assignable: { 3: [{ id: 2, name: 'Busy Bee' }, { id: 4, name: 'Near Newt' }] },
+    })
+    open(<TeamWorkloadPage />, '/team/workload')
+    await user.click(await screen.findByRole('tab', { name: 'Whole week' }))
+    const moves = screen.getByRole('region', { name: 'Suggested moves' })
+    expect(moves).toHaveTextContent('4 h from Busy Bee to Near Newt')
+    expect(moves).not.toHaveTextContent('Calm Cat')
+
+    await user.click(screen.getByRole('button', { name: 'Shift work' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Give it to')).toHaveValue('4')
+    await user.click(await within(dialog).findByRole('button', { name: 'Pick enough to cover the overload' }))
+    expect(within(dialog).getByRole('checkbox', { name: /Big rebuild/ })).not.toBeChecked()
+    expect(within(dialog).getByText(/No task fits in the 6 h Near Newt has free/)).toBeInTheDocument()
   })
 
   it('shifts work from someone over their week to someone with room, only where they can take it', async () => {
@@ -176,6 +205,7 @@ describe('Team pages', () => {
     })
     api.shiftTeamWork.mockResolvedValue({ moved: [{ id: 21, title: 'Header', estimate_hours: 3 }, { id: 22, title: 'Footer', estimate_hours: 2 }], skipped: [], hours: 5 })
     open(<TeamWorkloadPage />, '/team/workload')
+    await user.click(await screen.findByRole('tab', { name: 'Whole week' }))
     await user.click(await screen.findByRole('button', { name: 'Shift work' }))
 
     const dialog = await screen.findByRole('dialog')

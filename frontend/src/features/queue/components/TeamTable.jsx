@@ -17,7 +17,6 @@ export function TeamTable({ rows, menuItemsFor, onAddTask, feedback = null }) {
           <Avatar name={row.assignment.employee.name} src={row.queue.employee?.photo_url} size="md" />
           <span className="tt-person-text">
             <Link to={`/agency/employees/${row.assignment.id}`} className="tt-name">{row.assignment.employee.name}</Link>
-            <small className="queue-muted">{row.assignment.employee.email}</small>
           </span>
         </span>
       ),

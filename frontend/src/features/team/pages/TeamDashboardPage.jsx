@@ -178,7 +178,7 @@ export function TeamDashboardPage() {
             </div>
 
             <aside className="team-split-side">
-              {data.sees_team && <TeamToday workload={data.workload ?? []} />}
+              {data.sees_team && <TeamToday workload={data.workload ?? []} dueToday={data.summary?.due_today} />}
               <Card title="Busiest departments" footer={<Link to="/team/spaces">All {data.departments?.total ?? 0} departments</Link>}>
                 {(data.departments?.top ?? []).length === 0 ? <p className="team-meta">Departments with open tasks appear here.</p> : (
                   <ul className="team-progress-list">

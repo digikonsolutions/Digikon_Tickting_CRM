@@ -122,8 +122,9 @@ class CapacityPayloadAndCreatorTest extends TestCase
             ->assertOk()->assertJsonPath('tickets.0.creator.name', $client->name);
         $this->actingAs($client)->getJson('/api/agency/projects/'.$project->id.'/tickets')
             ->assertOk()->assertJsonPath('tickets.0.creator.name', $client->name);
+        // An employee sees the agency's people only as an alias (see StaffPrivacyTest).
         $this->actingAs($employee)->getJson('/api/work-items/mine/tickets')
-            ->assertOk()->assertJsonPath('tickets.0.creator.name', $client->name);
+            ->assertOk()->assertJsonPath('tickets.0.created_by_role', 'client')->assertJsonMissingExact(['name' => $client->name]);
 
         $this->actingAs($client)->postJson('/api/agency/projects/'.$project->id.'/tickets', [
             'title' => 'Second', 'description' => 'Desc.', 'estimated_hours' => 1,

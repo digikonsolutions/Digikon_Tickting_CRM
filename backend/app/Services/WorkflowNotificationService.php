@@ -78,7 +78,8 @@ class WorkflowNotificationService
                 return;
             }
 
-            $agencyName = $workItem->agency?->name ?? 'Digikon Solutions';
+            $agencyName = \App\Support\StaffPrivacy::agencyName($workItem->agency, $employee) ?? 'Digikon Solutions';
+            $actorName = \App\Support\StaffPrivacy::agencyPerson($creator, $employee)['name'] ?? $creator->name;
             $dates = $workItem->start_date && $workItem->due_date
                 ? " ({$workItem->start_date->format('Y-m-d')} to {$workItem->due_date->format('Y-m-d')})"
                 : '';
@@ -88,7 +89,7 @@ class WorkflowNotificationService
                 'title' => "New project assigned: {$workItem->title}",
                 'body' => "You have been assigned to project '{$workItem->title}'{$dates} with {$workItem->estimated_hours}h estimated for {$agencyName}.",
                 'url_path' => '/my-work',
-                'actor_name' => $creator->name,
+                'actor_name' => $actorName,
                 'action_text' => 'View project',
             ];
 
@@ -181,13 +182,14 @@ class WorkflowNotificationService
                 return;
             }
 
-            $agencyName = $assignment->agency?->name ?? 'Digikon Solutions';
+            $agencyName = \App\Support\StaffPrivacy::agencyName($assignment->agency, $employee) ?? 'Digikon Solutions';
+            $holderName = \App\Support\StaffPrivacy::agencyPerson($holder, $employee)['name'] ?? $holder->name;
             $payload = [
                 'assignment_id' => $assignment->id,
                 'title' => 'New team assignment',
-                'body' => "You have been assigned to {$holder->name} ({$agencyName}).",
+                'body' => "You have been assigned to {$holderName} ({$agencyName}).",
                 'url_path' => '/my-work',
-                'actor_name' => $holder->name,
+                'actor_name' => $holderName,
                 'action_text' => 'View your work',
             ];
 

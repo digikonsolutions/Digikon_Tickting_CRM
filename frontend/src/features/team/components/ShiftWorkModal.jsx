@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { authService, getErrorMessage } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { Alert, Avatar, Button, DueText, Modal, Select, Skeleton } from '../../../components/ui'
+import { canTakeFrom } from '../teamTasks'
 
 const round = (value) => Math.round(value * 10) / 10
 const hours = (value) => `${round(value)} h`
@@ -20,7 +21,9 @@ function roomText(row) {
 export function ShiftWorkModal({ from, people, initialTo = '', onClose, onDone }) {
   const { data, error, isLoading } = useAsync(useCallback(() => authService.getTeamTasks({ assignee: from.user.id, led: 1 }), [from.user.id]))
   const takers = people.filter((row) => row.user.id !== from.user.id && !row.away).sort((a, b) => a.percent - b.percent)
-  const [to, setTo] = useState(String(initialTo || takers[0]?.user.id || ''))
+  // Starts on the person with the most room who is in a department where this work is.
+  const [to, setTo] = useState(String(initialTo || (takers.find((row) => canTakeFrom(from, row)) ?? takers[0])?.user.id || ''))
+  const [nothingFits, setNothingFits] = useState(false)
   const [picked, setPicked] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
@@ -32,24 +35,30 @@ export function ShiftWorkModal({ from, people, initialTo = '', onClose, onDone }
   const chosen = tasks.filter((task) => picked.has(task.id) && canTake(task))
   const moving = round(chosen.reduce((sum, task) => sum + estimateOf(task), 0))
 
-  const toggle = (id) => setPicked((current) => {
-    const next = new Set(current)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    return next
-  })
+  const toggle = (id) => {
+    setNothingFits(false)
+    setPicked((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
-  // Picks the tasks due last first, until the overload (or the room the new person has) is covered.
+  // Picks the tasks due last first until the overload is covered, and never more than the new person has room for.
   const suggest = () => {
-    const aim = Math.min(from.over > 0 ? from.over : Infinity, target?.free ?? 0)
+    const room = target?.free ?? 0
+    const aim = from.over > 0 ? from.over : room
     const order = tasks.filter(canTake).filter((task) => estimateOf(task) > 0).sort((a, b) => (b.due_date ?? '9999').localeCompare(a.due_date ?? '9999'))
     const next = new Set()
     let sum = 0
     for (const task of order) {
       if (sum >= aim) break
+      if (sum + estimateOf(task) > room) continue
       next.add(task.id)
       sum += estimateOf(task)
     }
+    setNothingFits(next.size === 0)
     setPicked(next)
   }
 
@@ -111,7 +120,7 @@ export function ShiftWorkModal({ from, people, initialTo = '', onClose, onDone }
         </div>
         <span className="tshift-arrow" aria-hidden="true">→</span>
         <div className="tshift-to">
-          <Select label="Give it to" value={to} onChange={(event) => setTo(event.target.value)}>
+          <Select label="Give it to" value={to} onChange={(event) => { setTo(event.target.value); setNothingFits(false) }}>
             {takers.length === 0 && <option value="">Nobody else is in</option>}
             {takers.map((row) => <option key={row.user.id} value={row.user.id}>{row.user.name} · {roomText(row)}</option>)}
           </Select>
@@ -127,6 +136,7 @@ export function ShiftWorkModal({ from, people, initialTo = '', onClose, onDone }
             <span>{tasks.length} open {tasks.length === 1 ? 'task' : 'tasks'}</span>
             <Button type="button" size="sm" variant="secondary" disabled={!target} onClick={suggest}>{from.over > 0 ? 'Pick enough to cover the overload' : 'Pick what fits'}</Button>
           </div>
+          {nothingFits && target && <p className="tshift-warn" role="status">No task fits in the {hours(target.free)} {target.user.name} has free. Choose someone with more room, or tick a task yourself.</p>}
           <ul className="tshift-tasks">
             {tasks.map((task) => {
               const ok = canTake(task)

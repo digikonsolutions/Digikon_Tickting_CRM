@@ -4,8 +4,9 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, EmptyState, Select, Skeleton } from '../../../components/ui'
 import { ShiftWorkModal } from '../components/ShiftWorkModal'
 import { TeamHeader } from '../components/TeamHeader'
+import { TeamToday } from '../components/TeamToday'
 import { useTeamDashboard } from '../useTeamDashboard'
-import { awayText, loadOf } from '../teamTasks'
+import { awayText, canTakeFrom, loadOf } from '../teamTasks'
 import '../team.css'
 
 const round = (value) => Math.round(value * 10) / 10
@@ -27,7 +28,7 @@ const SORTS = {
   name: () => 0,
 }
 
-/** Pairs each overloaded person with whoever has the most room, largest overload first. */
+/** Pairs each overloaded person with whoever has the most room among those in a department where the work is. */
 function suggestMoves(rows) {
   const takers = rows.filter((row) => row.free > 0 && !row.away).map((row) => ({ row, left: row.free })).sort((a, b) => b.left - a.left)
   const moves = []
@@ -35,7 +36,7 @@ function suggestMoves(rows) {
     let need = giver.over
     for (const taker of takers) {
       if (need <= 0 || moves.length >= 4) break
-      if (taker.left <= 0) continue
+      if (taker.left <= 0 || !canTakeFrom(giver, taker.row)) continue
       const amount = round(Math.min(need, taker.left))
       if (amount < 1) continue
       moves.push({ from: giver, to: taker.row, amount })
@@ -78,7 +79,7 @@ function Moves({ moves, anyOver, onShift }) {
       <h2>Suggested moves</h2>
       {moves.length > 0 && <p className="twl-calm">Hand some of the overload to people with room.</p>}
       {!anyOver && <p className="twl-calm">Nobody is over their week. Nothing needs moving.</p>}
-      {anyOver && moves.length === 0 && <p className="twl-calm">Nobody has room to take work over. Push due dates or lower estimates instead.</p>}
+      {anyOver && moves.length === 0 && <p className="twl-calm">Nobody in the same department has room. Add someone to the department, push due dates or lower estimates.</p>}
       {moves.length > 0 && (
         <ol>
           {moves.map(({ from, to, amount }) => (
@@ -137,6 +138,8 @@ function PersonRow({ row, onShift }) {
 export function TeamWorkloadPage() {
   const { data, error, isLoading, reload } = useTeamDashboard()
   const [shifting, setShifting] = useState(null)
+  // Opens on today; the whole week is one click away.
+  const [range, setRange] = useState('today')
   const [show, setShow] = useState('all')
   const [name, setName] = useState('')
   const [sort, setSort] = useState('free')
@@ -149,7 +152,7 @@ export function TeamWorkloadPage() {
     <section className="team-page">
       <TeamHeader
         title="Workload"
-        subtitle="Who has room in the next 7 days: hours planned on open tasks against what each person can take on, after approved leave and holidays."
+        subtitle={range === 'today' ? 'Who has time today: the hours each person can work, what they have logged and what is left.' : 'Who has room in the next 7 days: hours planned on open tasks against what each person can take on, after approved leave and holidays.'}
         action={<Link className="ui-button ui-button-primary ui-button-md" to="/team/assign">Assign a task</Link>}
       />
       <ApiErrorMessage error={error} />
@@ -157,6 +160,14 @@ export function TeamWorkloadPage() {
       {data && !data.sees_team && <EmptyState title="Only for department leads">Leads see the people in their departments. The administrator sees everyone.</EmptyState>}
       {data?.sees_team && rows.length === 0 && <EmptyState title="Nobody to show yet">Add members to a department and give their tasks estimates.</EmptyState>}
       {rows.length > 0 && (
+        <div className="ttasks-tabs" role="tablist" aria-label="Period">
+          {[['today', 'Today'], ['week', 'Whole week']].map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={range === key} className={`ttasks-tab${range === key ? ' is-active' : ''}`} onClick={() => setRange(key)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {rows.length > 0 && range === 'today' && <TeamToday workload={data.workload} dueToday={data.summary?.due_today} full />}
+      {rows.length > 0 && range === 'week' && (
         <>
           <div className="twl-top">
             <TeamWeek rows={rows} totals={totals} count={count} />

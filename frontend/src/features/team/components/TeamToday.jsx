@@ -34,24 +34,25 @@ function figure(row) {
 }
 
 /** The team today and only today: hours they can work today, what is logged, what is left, and who is timing right now. */
-export function TeamToday({ workload }) {
+export function TeamToday({ workload, dueToday, full = false }) {
   const rows = workload.map(todayOf)
   const counts = Object.fromEntries(TABS.map(([key]) => [key, rows.filter((row) => row.state === key).length]))
   const [tab, setTab] = useState(() => (counts.working > 0 ? 'working' : counts.free > 0 ? 'free' : 'all'))
   const shown = rows.filter((row) => tab === 'all' || row.state === tab).sort((a, b) => b.left - a.left || a.user.name.localeCompare(b.user.name))
   const total = rows.reduce((sum, row) => ({ can: sum.can + row.can, logged: sum.logged + Math.min(row.logged, row.can || row.logged), left: sum.left + row.left }), { can: 0, logged: 0, left: 0 })
   const done = total.can > 0 ? Math.min(100, (total.logged / total.can) * 100) : 0
-  const dueToday = rows.reduce((sum, row) => sum + (row.due_today ?? 0), 0)
+  // Counted as tasks, like the cards: a shared task is one task, though it shows on each of its people.
+  const due = dueToday ?? rows.reduce((sum, row) => sum + (row.due_today ?? 0), 0)
 
   return (
-    <Card title="Team today" footer={<Link to="/team/workload">See the week on the workload page</Link>}>
+    <Card title="Team today" footer={full ? null : <Link to="/team/workload">See the week on the workload page</Link>}>
       <div className="ttoday-sum" aria-label="Today in hours">
         <div><span title="Hours the team can work today">Can work</span><b>{hours(total.can)}</b></div>
         <div><span>Logged</span><b>{hours(total.logged)}</b></div>
         <div className="is-left"><span>Left</span><b>{hours(total.left)}</b></div>
       </div>
       <div className="ttoday-bar" role="progressbar" aria-label="Today logged" aria-valuenow={Math.round(done)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${done}%` }} /></div>
-      <p className="ttoday-note">{counts.working} timing now · {dueToday} {dueToday === 1 ? 'task' : 'tasks'} due today{counts.off > 0 ? ` · ${counts.off} off` : ''}</p>
+      <p className="ttoday-note">{counts.working} timing now · {due} {due === 1 ? 'task' : 'tasks'} due today{counts.off > 0 ? ` · ${counts.off} off` : ''}</p>
 
       <div className="ttoday-tabs" role="tablist" aria-label="Who to show">
         {TABS.filter(([key]) => counts[key] > 0 || key === 'working').map(([key, label]) => (
@@ -65,7 +66,7 @@ export function TeamToday({ workload }) {
         <p className="team-meta">{tab === 'working' ? 'Nobody is timing a team task right now.' : 'Nobody here.'}</p>
       ) : (
         <ul className="ttoday-list">
-          {shown.slice(0, 8).map((row) => (
+          {(full ? shown : shown.slice(0, 8)).map((row) => (
             <li key={row.user.id} className={`is-${row.state}`}>
               <Avatar name={row.user.name} size="sm" />
               <div>
@@ -78,7 +79,7 @@ export function TeamToday({ workload }) {
           ))}
         </ul>
       )}
-      {shown.length > 8 && <p className="team-meta">And {shown.length - 8} more on the workload page.</p>}
+      {!full && shown.length > 8 && <p className="team-meta">And {shown.length - 8} more on the workload page.</p>}
     </Card>
   )
 }

@@ -103,7 +103,7 @@ export function AgencyEmployeesPage() {
   const filteredAvailable = drawerSearch.trim()
     ? available.filter((e) => {
       const q = drawerSearch.toLowerCase()
-      return e.name.toLowerCase().includes(q) || e.email.toLowerCase().includes(q)
+      return e.name.toLowerCase().includes(q)
     })
     : available
 
@@ -395,7 +395,6 @@ export function AgencyEmployeesPage() {
                 <div className="ae-drawer-row-info">
                   <strong>{employee.name}</strong>
                   {employee.headline && <span className="ae-drawer-headline">{employee.headline}</span>}
-                  <span>{employee.email}</span>
                   <div className="ae-drawer-row-extra">
                     <Badge variant={AVAILABILITY_VARIANT[employee.availability] ?? 'slate'}>{labelOf(AVAILABILITY, employee.availability)}</Badge>
                     {(employee.top_skills ?? []).map((skill) => <Badge key={skill} variant="slate">{skill}</Badge>)}

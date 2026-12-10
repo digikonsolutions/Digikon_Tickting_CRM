@@ -171,7 +171,7 @@ class WhiteLabelLeakTest extends TestCase
 
         $this->assertNotEmpty($available);
         foreach ($available as $employee) {
-            $this->assertSame(['email', 'id', 'name', 'role'], collect($employee)->only(['email', 'id', 'name', 'role'])->keys()->sort()->values()->all());
+            $this->assertSame(['id', 'name', 'role'], collect($employee)->only(['email', 'id', 'name', 'role'])->keys()->sort()->values()->all());   // no email: contact goes through tickets
             $this->assertArrayNotHasKey('agency_id', $employee);
             $this->assertSame('team_member', $employee['role']);
         }

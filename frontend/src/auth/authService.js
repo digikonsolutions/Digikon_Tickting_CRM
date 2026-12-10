@@ -2196,6 +2196,10 @@ export const authService = {
     return request(`/admin/performance/${id}/bonus-decision?period=${encodeURIComponent(period)}`, { method: 'POST', body: JSON.stringify({ decision, note }) })
   },
   // How many AI uses a day an agency's plan includes; null means the general limit (administrators only).
+  async setAgencyStaffAlias(agencyId, alias) {
+    return request(`/admin/agencies/${agencyId}/staff-alias`, { method: 'PATCH', body: JSON.stringify({ alias }) })
+  },
+
   async setAgencyAiLimit(agencyId, limit) {
     return request(`/admin/agencies/${agencyId}/ai-limit`, { method: 'PATCH', body: JSON.stringify({ limit }) })
   },

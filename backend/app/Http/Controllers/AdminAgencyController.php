@@ -52,6 +52,8 @@ class AdminAgencyController extends Controller
             'ticket_prefix' => $agency->ticket_prefix,
             'ai_daily_limit' => $agency->ai_daily_limit,
             'ai_general_limit' => (int) config('ai.agency_daily_limit'),
+            'staff_alias' => $agency->staff_alias,
+            'shown_to_staff' => \App\Support\StaffPrivacy::alias($agency),
             'created_at' => $agency->created_at?->toISOString(),
             'owner' => $owner ? ['id' => $owner->id, 'name' => $owner->name, 'email' => $owner->email, 'is_active' => $owner->is_active] : null,
             'contract' => $contract === null ? null : [...$contract, 'days_remaining' => AgencyContracts::daysRemaining($contract)],
@@ -90,6 +92,16 @@ class AdminAgencyController extends Controller
         $agency->forceFill(['ai_daily_limit' => $data['limit']])->save();
 
         return response()->json(['agency' => ['id' => $agency->id, 'ai_daily_limit' => $agency->ai_daily_limit, 'general_limit' => (int) config('ai.agency_daily_limit')]]);
+    }
+
+    /** The name employees see for this agency (empty: "Client" and the ticket prefix). Admin only; agencies never see it. */
+    public function updateStaffAlias(Request $request, Agency $agency): JsonResponse
+    {
+        $data = $request->validate(['alias' => ['present', 'nullable', 'string', 'max:80']]);
+        $alias = isset($data['alias']) ? trim($data['alias']) : null;
+        $agency->forceFill(['staff_alias' => $alias === '' ? null : $alias])->save();
+
+        return response()->json(['agency' => ['id' => $agency->id, 'staff_alias' => $agency->staff_alias, 'shown_to_staff' => \App\Support\StaffPrivacy::alias($agency)]]);
     }
 
     public function updateBranding(Request $request, Agency $agency, AgencyBrandingService $branding): JsonResponse

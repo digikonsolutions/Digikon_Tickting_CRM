@@ -120,7 +120,9 @@ class WorkflowNotificationTest extends TestCase
         ])->assertCreated();
 
         Notification::assertSentTo($otherEmployee, AssignmentHeld::class, function ($n) {
-            return str_contains($n->payload['body'], $this->owner->name)
+            // The employee gets the agency's alias, never the owner's real name.
+            return ! str_contains($n->payload['body'], $this->owner->name)
+                && str_contains($n->payload['body'], '(client)')
                 && $n->payload['url_path'] === '/my-work';
         });
 

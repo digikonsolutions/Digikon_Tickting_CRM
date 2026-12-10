@@ -100,7 +100,7 @@ class TicketLookup extends AnswerSet
                 $this->stats('Project ticket', [
                     ['label' => 'Status', 'value' => self::PROJECT_STATUS[$ticket->status] ?? TicketStatus::label($ticket->status)],
                     $viewer->role === Role::Employee
-                        ? ['label' => 'Agency', 'value' => $ticket->agency?->name ?? '—']
+                        ? ['label' => 'Agency', 'value' => \App\Support\StaffPrivacy::agencyName($ticket->agency, $viewer) ?? '—']
                         : ['label' => 'Employee', 'value' => $ticket->workItem?->employee?->name ?? 'None yet'],
                     ['label' => 'Due', 'value' => $this->date($ticket->due_date?->toDateString()) ?? 'No date', 'tone' => $late ? 'danger' : null, 'hint' => $late ? 'Past its due date' : null],
                     ['label' => 'Project', 'value' => $ticket->workItem?->title ?? '—'],

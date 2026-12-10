@@ -131,17 +131,17 @@ class AgencyUserController extends Controller
     {
         $viewer = $request->user();
 
+        // Only the people actually working for this agency, and never their email: contact goes through tickets.
         $employees = User::query()
             ->where('role', Role::Employee->value)
             ->whereNull('agency_id')
-            ->whereDoesntHave('employeeAssignments', fn ($q) => $q->where('status', 'active')->where('agency_id', '!=', $viewer->agency_id))
+            ->whereHas('employeeAssignments', fn ($q) => $q->where('status', 'active')->where('agency_id', $viewer->agency_id))
             ->orderBy('name')
             ->orderBy('id')
             ->get()
             ->map(fn (User $employee): array => [
                 'id' => $employee->id,
                 'name' => $employee->name,
-                'email' => $employee->email,
                 'role' => 'team_member',
                 'agency_name' => \App\Services\AgencyBrandingPresenter::displayName($viewer->agency),
                 'is_active' => $employee->is_active,

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WorkItem;
 use App\Models\WorkItemBrief;
 use App\Support\GhlBrief;
+use App\Support\StaffPrivacy;
 
 /**
  * Reads and writes the detailed GoHighLevel brief of a project. Always called inside the request's own transaction
@@ -55,16 +56,17 @@ class ProjectBriefService
      *
      * @return array<string, mixed>|null
      */
-    public function summary(WorkItem $item): ?array
+    public function summary(WorkItem $item, ?User $viewer = null): ?array
     {
         $row = $item->ghlBrief;
         if ($row === null) {
             return null;
         }
+        $hidden = StaffPrivacy::hides($viewer, $item->agency_id);
 
         return [
-            'client_name' => $row->client_name,
-            'company' => $row->company,
+            'client_name' => $hidden ? null : $row->client_name,
+            'company' => $hidden ? null : $row->company,
             'categories' => $row->scope['categories'] ?? [],
             'launch_date' => $row->launch_date?->toDateString(),
             'priority' => $row->priority,
@@ -85,6 +87,10 @@ class ProjectBriefService
             return null;
         }
         $sections = GhlBrief::assemble($row, $this->canSeeInternal($viewer));
+        // An employee gets what the work needs (website, timezone, hours) but nothing that names or reaches the agency's people.
+        if (StaffPrivacy::hides($viewer, $item->agency_id) && is_array($sections['client'] ?? null)) {
+            $sections['client'] = array_diff_key($sections['client'], array_flip(['name', 'email', 'phone', 'company', 'role', 'secondary_contact', 'address', 'ghl_contact_id']));
+        }
 
         return $sections + [
             // The score lists missing GHL answers, so other kinds of work get none.

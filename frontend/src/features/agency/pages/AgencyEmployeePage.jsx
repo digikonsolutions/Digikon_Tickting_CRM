@@ -78,7 +78,7 @@ export function AgencyEmployeePage() {
       <PageHeader
         eyebrow="Agency workspace"
         title={employee.name}
-        subtitle={`${employee.email ?? ''}${free ? ` · Free from ${formatShortDate(free.date)}` : ' · No free time in the next four months'}`}
+        subtitle={free ? `Free from ${formatShortDate(free.date)}` : 'No free time in the next four months'}
         action={(
           <div className="tm-meta">
             <Button type="button" onClick={() => setTaskForm(true)}>Add task</Button>
@@ -164,7 +164,7 @@ export function AgencyEmployeePage() {
           <Card title="Profile" description="Skills, experience and availability.">
             <div className="ep-profile">
               <Avatar name={employee.name} src={queue.employee?.photo_url} size="lg" />
-              <div><strong>{employee.name}</strong><p className="queue-muted">{employee.email}</p></div>
+              <div><strong>{employee.name}</strong></div>
               <Button type="button" variant="secondary" onClick={() => setProfileOpen(true)}>View full profile</Button>
             </div>
           </Card>

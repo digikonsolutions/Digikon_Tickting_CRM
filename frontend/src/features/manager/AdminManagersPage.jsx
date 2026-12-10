@@ -39,8 +39,8 @@ function ManagerCard({ manager, agencies, totals, own, attention = [], suffix })
   const [text, tone] = verdict(totals, attention)
   const link = `/admin/managers/${manager.id}${suffix}`
   return (
-    <article className="mgr-card" aria-label={manager.name}>
-      <header className="mgr-card-head">
+    <article className="mgr-line" aria-label={manager.name}>
+      <header className="mgr-line-head">
         <Link className="mgr-who" to={link}><Avatar name={manager.name} src={manager.photo_url} /><span><b>{manager.name}</b><small>{plural(agencies.length, 'agency', 'agencies')} · {plural(totals.people, 'person', 'people')} in their team</small></span></Link>
         <Link className="mgr-link" to={link}>Open their day</Link>
       </header>
@@ -64,7 +64,7 @@ function ManagerCard({ manager, agencies, totals, own, attention = [], suffix })
 }
 
 const SUBTITLE = {
-  day: 'Is every manager’s team sorted for the day? Each card says what is still missing and who it is about.',
+  day: 'Is every manager’s team sorted for the day? Each line says what is still missing and who it is about.',
   week: "Each manager's week side by side. Read the figures together: none of them is a score on its own.",
 }
 
@@ -80,8 +80,8 @@ function Week({ date }) {
           <h2 className="mgr-date">Week of {longDate(data.from)}</h2>
           {data.managers.length === 0 ? <EmptyState title="No managers yet">Follow the steps above to set one up.</EmptyState> : (
             <>
-              <p className="mgr-help"><b>How to read this.</b> A short day is a working day where someone had empty hours or hours without a ticket. The card names who had them. The figures below it say how the work went: hours worked, tickets finished on time, overdue and sent back. Read them together; there is no single score.</p>
-              <div className="mgr-cards">
+              <p className="mgr-help"><b>How to read this.</b> A short day is a working day where someone had empty hours or hours without a ticket. Each manager's line names who had them. The figures below it say how the work went: hours worked, tickets finished on time, overdue and sent back. Read them together; there is no single score.</p>
+              <div className="mgr-lines">
                 {data.managers.map((row) => <ManagerWeekCard key={row.manager.id} {...row} suffix={`?view=week&date=${data.from}`} />)}
               </div>
             </>
@@ -142,8 +142,8 @@ function Day({ date, go }) {
             <EmptyState title="No managers yet">Follow the steps above to set one up.</EmptyState>
           ) : (
             <>
-              <p className="mgr-help"><b>How to read this.</b> Everyone works 6 hours a day. A manager makes sure each person in their agencies has those hours booked on a project, and that every booked hour has a ticket saying what to do. A card turns orange or red when someone still has empty hours, hours without a ticket, or more work than fits in their day.</p>
-              <div className="mgr-cards">
+              <p className="mgr-help"><b>How to read this.</b> Everyone works 6 hours a day. A manager makes sure each person in their agencies has those hours booked on a project, and that every booked hour has a ticket saying what to do. A line turns orange or red when someone still has empty hours, hours without a ticket, or more work than fits in their day.</p>
+              <div className="mgr-lines">
                 {data.managers.map((row) => <ManagerCard key={row.manager.id} {...row} suffix={suffix} />)}
               </div>
             </>

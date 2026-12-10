@@ -29,6 +29,16 @@ class TicketNotifier
      */
     private function forRecipient(User $user, array $payload): array
     {
+        // Employees never learn which agency, owner or client a message is about.
+        if (\App\Support\StaffPrivacy::applies($user)) {
+            foreach (['title', 'body', 'excerpt', 'actor_name'] as $key) {
+                if (isset($payload[$key]) && is_string($payload[$key])) {
+                    $payload[$key] = \App\Support\StaffPrivacy::redact($payload[$key], $user);
+                }
+            }
+
+            return $payload;
+        }
         if (! $user->role->isAgencyRole() || $user->agency === null) {
             return $payload;
         }

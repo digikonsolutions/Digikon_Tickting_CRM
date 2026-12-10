@@ -95,7 +95,7 @@ class EmployeeFeedbackService
         $row = [
             'id' => $feedback->id,
             'employee_id' => $feedback->employee_id,
-            'agency_name' => $feedback->source === 'company' ? config('letters.company.trading_name') : ($admin ? $feedback->agency?->name : ($feedback->agency ? AgencyBrandingPresenter::displayName($feedback->agency) : null)),
+            'agency_name' => $feedback->source === 'company' ? config('letters.company.trading_name') : ($admin ? $feedback->agency?->name : ($employee ? \App\Support\StaffPrivacy::agencyName($feedback->agency, $viewer) : ($feedback->agency ? AgencyBrandingPresenter::displayName($feedback->agency) : null))),
             'source' => $feedback->source ?? 'agency',
             'period' => $feedback->period,
             'goals' => $feedback->goals,

@@ -533,6 +533,7 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
     Route::post('/admin/performance/{employee}/publish', [\App\Http\Controllers\AdminPerformanceController::class, 'publish'])->whereNumber('employee')->middleware('throttle:work-order');
     Route::post('/admin/performance/{employee}/bonus-decision', [\App\Http\Controllers\AdminPerformanceController::class, 'decide'])->whereNumber('employee')->middleware('throttle:work-order');
     // How many AI uses a day an agency's plan includes (empty = the general limit).
+    Route::patch('/admin/agencies/{agency}/staff-alias', [\App\Http\Controllers\AdminAgencyController::class, 'updateStaffAlias'])->whereNumber('agency')->middleware('throttle:work-order');
     Route::patch('/admin/agencies/{agency}/ai-limit', [\App\Http\Controllers\AdminAgencyController::class, 'updateAiLimit'])->whereNumber('agency')->middleware('throttle:work-order');
     // Agencies that need a look, with the reasons (read only).
     Route::get('/admin/agency-health', \App\Http\Controllers\AdminAgencyHealthController::class);

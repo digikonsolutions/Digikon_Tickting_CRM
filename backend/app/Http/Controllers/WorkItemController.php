@@ -784,6 +784,14 @@ class WorkItemController extends Controller
         foreach (array_diff(WorkItem::BRIEF_FIELDS, ['access_details']) as $field) {
             $brief[$field] = $item->getAttribute($field);
         }
+        // Employees get no way to reach the agency's people: the brief's contact name and email stay with the agency.
+        if (\App\Support\StaffPrivacy::hides(auth()->user(), $item->agency_id)) {
+            foreach (['contact_name', 'contact_email'] as $field) {
+                if (array_key_exists($field, $brief)) {
+                    $brief[$field] = null;
+                }
+            }
+        }
         $brief['has_access_details'] = $item->getRawOriginal('access_details') !== null;
         if ($withAccess) {
             $brief['access_details'] = $item->access_details;
@@ -813,13 +821,13 @@ class WorkItemController extends Controller
             'schedule_state' => $item->scheduleState(),
             'planned_hours' => $item->scheduledHours(),
             'assignment_status' => $item->assignment?->status,
-            'agency_name' => $item->agency && auth()->user()?->role->isAgencyRole() ? \App\Services\AgencyBrandingPresenter::displayName($item->agency) : $item->agency?->name,
-            'client' => $item->client ? [
+            'agency_name' => $item->agency && auth()->user()?->role->isAgencyRole() ? \App\Services\AgencyBrandingPresenter::displayName($item->agency) : \App\Support\StaffPrivacy::agencyName($item->agency, auth()->user()),
+            'client' => $item->client ? (\App\Support\StaffPrivacy::agencyPerson($item->client, auth()->user()) ?? [
                 'id' => $item->client->id,
                 'name' => $item->client->name,
                 // Owner and clients share every project; this tells the agency who created it.
                 'role' => $item->client->role->value,
-            ] : null,
+            ]) : null,
             'employee' => $item->employee ? [
                 'id' => $item->employee->id,
                 'name' => $item->employee->name,
@@ -831,7 +839,7 @@ class WorkItemController extends Controller
             'ghl_work' => $item->isGhlWork(),
             'details' => $item->details,
             'brief' => $this->briefPayload($item, $withAccess),
-            'brief_summary' => app(ProjectBriefService::class)->summary($item),
+            'brief_summary' => app(ProjectBriefService::class)->summary($item, auth()->user()),
             // Every service the project asks for. Lists carry the label and answer count; show pages carry the answers too.
             'services' => $item->services->map(fn (\App\Models\ProjectService $s): array => [
                 'id' => $s->id, 'key' => $s->service_key, 'label' => $s->label(), 'estimated_hours' => $s->estimated_hours, 'answers' => count($s->details ?? []),

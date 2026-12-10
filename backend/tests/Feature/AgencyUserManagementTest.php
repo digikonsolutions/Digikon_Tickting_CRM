@@ -551,6 +551,10 @@ class AgencyUserManagementTest extends TestCase
         $anotherSharedEmployee = User::factory()->create(['role' => Role::Employee, 'agency_id' => null]);
         User::factory()->create(['role' => Role::AgencyClient, 'agency_id' => $agency->id]);
         $owner = User::factory()->create(['role' => Role::AgencyOwner, 'agency_id' => $agency->id]);
+        // The team lists only the people actually working for this agency.
+        foreach ([$sharedEmployee, $anotherSharedEmployee] as $held) {
+            \App\Models\EmployeeAssignment::create(['holder_id' => $owner->id, 'employee_id' => $held->id, 'agency_id' => $agency->id, 'status' => 'active', 'started_at' => now()]);
+        }
 
         $this->actingAs($client)
             ->getJson('/api/agency/team')
