@@ -416,7 +416,7 @@ class ChatTest extends TestCase
         $answer = $this->say($this->owner, 'where is alph-1?')['answer'];
         $stats = collect($answer['blocks'][0]['items'])->pluck('value', 'label');
         $this->assertSame('ALPH-1 · Fix header', $answer['title']);
-        $this->assertSame(['In progress', 'Eve One', '2 Mar 2026', 'Website'], [$stats['Status'], $stats['Employee'], $stats['Due'], $stats['Project']]);
+        $this->assertSame(['In progress', 'Eve', '2 Mar 2026', 'Website'], [$stats['Status'], $stats['Employee'], $stats['Due'], $stats['Project']]);
         $this->assertSame('/tickets/ALPH-1', $answer['blocks'][1]['items'][0]['href']);
 
         $support = $this->say($this->owner, 'ALPH-1001')['answer'];

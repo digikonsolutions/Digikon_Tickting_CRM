@@ -83,6 +83,8 @@ class AttachmentController extends Controller
             abort_if($comment === '', 422, 'An internal upload needs a note.');
         }
 
+        app(\App\Services\Conversation\ClientConversation::class)->screen($user, $ticket, 'comment', 'upload', $internal ? null : $comment);
+
         $stored = [];
         try {
             $result = DB::transaction(function () use ($ticket, $user, $files, $comment, $internal, &$stored) {
@@ -148,6 +150,7 @@ class AttachmentController extends Controller
         if ($internal) {
             abort_unless($this->access->canSeeInternal($user, $ticket), 403, 'Only staff can add internal links.');
         }
+        app(\App\Services\Conversation\ClientConversation::class)->screen($user, $ticket, 'url', 'link', $internal ? null : $data['url'], $internal ? null : ($data['title'] ?? null));
         $link = DB::transaction(function () use ($ticket, $user, $data, $internal): TicketAttachment {
             $row = TicketAttachment::create([
                 'ticket_id' => $ticket->id, 'uploaded_by' => $user->id, 'uploader_name' => $user->name, 'original_name' => $data['title'] ?? 'Link',

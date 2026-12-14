@@ -36,6 +36,8 @@ class TicketReviewController extends Controller
             'access_note' => ['nullable', 'string', 'max:1000'],
             'time_minutes' => ['nullable', 'integer', 'min:0', 'max:100000'],
         ]);
+        app(\App\Services\Conversation\ClientConversation::class)->screen($request->user(), $ticket, 'summary', 'review package',
+            $data['summary'], $data['test_steps'], $data['limitations'] ?? null, $data['ghl_changes'] ?? null, $data['access_note'] ?? null, ...$data['links']);
         $submission = $this->reviews->submit($ticket, $request->user(), $data);
 
         return response()->json(['submission' => $submission->only(['id', 'version']), 'ticket_status' => $ticket->fresh()->status], 201);
@@ -60,6 +62,8 @@ class TicketReviewController extends Controller
             $review = $this->reviews->internalReview($ticket, $user, $data['decision'], $data['feedback'] ?? null, $items);
         } else {
             abort_unless(app(TicketAccess::class)->isAgencyParticipant($user, $ticket), 403);
+            app(\App\Services\Conversation\ClientConversation::class)->screen($user, $ticket, 'feedback', 'review feedback',
+                $data['feedback'] ?? null, ...array_merge(array_column($items, 'point'), array_column($items, 'note')));
             $review = $this->reviews->agencyReview($ticket, $user, $data['decision'], $data['feedback'] ?? null, $items);
         }
 

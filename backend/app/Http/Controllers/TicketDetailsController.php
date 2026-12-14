@@ -34,6 +34,14 @@ class TicketDetailsController extends Controller
     public function delivery(UpdateTicketDeliveryRequest $request, Ticket $ticket, TicketDetailsService $details): JsonResponse
     {
         $this->authorizeAssignedEmployee($request->user(), $ticket);
+        $texts = [];
+        $delivery = $request->validated();
+        array_walk_recursive($delivery, function ($value) use (&$texts): void {
+            if (is_string($value)) {
+                $texts[] = $value;
+            }
+        });
+        app(\App\Services\Conversation\ClientConversation::class)->screen($request->user(), $ticket, 'delivery', 'delivery', ...$texts);
         DB::transaction(fn () => $details->deliver($ticket, $request->validated()));
 
         return $this->respond($ticket, $request->user(), $details);
@@ -43,6 +51,7 @@ class TicketDetailsController extends Controller
     {
         $this->authorizeAssignedEmployee($request->user(), $ticket);
         $data = $request->validated();
+        app(\App\Services\Conversation\ClientConversation::class)->screen($request->user(), $ticket, 'reason', 'blocked note', $data['reason'] ?? null);
         DB::transaction(fn () => $details->setBlocked($ticket, (bool) $data['blocked'], $data['reason'] ?? null, $data['waiting_on'] ?? null));
 
         return $this->respond($ticket, $request->user(), $details);

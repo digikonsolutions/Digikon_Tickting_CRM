@@ -275,19 +275,19 @@ class ReportsTest extends TestCase
     public function test_employee_scoping_for_owner_and_client(): void
     {
         $owner = $this->report('ownerA', 'agency', 'employees', ['sort' => 'name'])->assertOk()->json();
-        $this->assertEquals(['Eli Two', 'Eve One'], array_column($owner['rows'], 'name'));
+        $this->assertEquals(['Eli', 'Eve'], array_column($owner['rows'], 'name'));
         $this->assertNotContains('Eva Four', array_column($owner['rows'], 'name'));
-        $this->assertEquals(30.0, collect($owner['rows'])->firstWhere('name', 'Eve One')['scheduled_hours']);
+        $this->assertEquals(30.0, collect($owner['rows'])->firstWhere('name', 'Eve')['scheduled_hours']);
 
         // a client only counts hours on their own projects, and only sees themselves as holder
         $client = $this->report('clientA1', 'agency', 'employees', ['sort' => 'name'])->assertOk()->json();
         $rows = collect($client['rows'])->keyBy('name');
-        $this->assertEquals(['Eli Two', 'Eve One'], array_column($client['rows'], 'name'));
-        $this->assertEquals(24.0, $rows['Eve One']['scheduled_hours']); // P1 only, not P2 (another client's)
-        $this->assertEquals('Carl One', $rows['Eli Two']['holder']);
-        $this->assertNull($rows['Eve One']['holder']); // held by the owner: not visible to this client
+        $this->assertEquals(['Eli', 'Eve'], array_column($client['rows'], 'name'));
+        $this->assertEquals(24.0, $rows['Eve']['scheduled_hours']); // P1 only, not P2 (another client's)
+        $this->assertEquals('Carl One', $rows['Eli']['holder']);
+        $this->assertNull($rows['Eve']['holder']); // held by the owner: not visible to this client
 
-        $this->assertEquals(['Eva Four'], array_column($this->report('ownerB', 'agency', 'employees')->json('rows'), 'name'));
+        $this->assertEquals(['Eva'], array_column($this->report('ownerB', 'agency', 'employees')->json('rows'), 'name'));
     }
 
     public function test_employee_filter_and_admin_agency_filter(): void

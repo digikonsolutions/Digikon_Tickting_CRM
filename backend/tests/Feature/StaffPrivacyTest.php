@@ -88,7 +88,10 @@ class StaffPrivacyTest extends TestCase
             $body = $this->getJson($path)->assertOk()->getContent();
             $this->assertStringNotContainsString('sam.staffer@staff.test', $body, "{$path} leaks an employee email");
         }
-        $this->assertStringContainsString('Sam Staffer', $this->getJson('/api/agency/team')->getContent());
+        // Agencies know our people by first name only.
+        $team = $this->getJson('/api/agency/team')->getContent();
+        $this->assertStringContainsString('"Sam"', $team);
+        $this->assertStringNotContainsString('Sam Staffer', $team);
     }
 
     public function test_the_agency_team_lists_only_its_own_people(): void

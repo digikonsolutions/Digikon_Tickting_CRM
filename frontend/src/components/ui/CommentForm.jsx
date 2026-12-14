@@ -12,6 +12,7 @@ const MAX_COMMENT_LENGTH = 10000
 export function CommentForm({
   onSubmit,
   label = 'Add a comment',
+  submitLabel = 'Post comment',
   disabled = false,
   allowInternal = false,
   allowAttachments = false,
@@ -126,7 +127,7 @@ export function CommentForm({
         </label>
       )}
       <Button type="submit" size="sm" disabled={!canSend} loading={isSending} loadingText="Posting…">
-        Post comment
+        {submitLabel}
       </Button>
     </form>
   )

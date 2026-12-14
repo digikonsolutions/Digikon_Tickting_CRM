@@ -46,11 +46,13 @@ class TicketNotifier
         $brand = \App\Services\AgencyBrandingPresenter::displayName($agency);
         $support = $brand.' Support';
         $staff = User::query()->whereIn('role', ['admin', 'team_lead', 'qa'])->pluck('name')->filter()->unique()->sortByDesc(fn (string $name): int => strlen($name))->values()->all();
-        $clean = function (?string $text) use ($staff, $support, $agency, $brand): ?string {
+        $short = \App\Support\StaffNames::short($agency->id);
+        $clean = function (?string $text) use ($staff, $support, $agency, $brand, $short): ?string {
             if ($text === null) {
                 return null;
             }
             $text = $staff === [] ? $text : str_replace($staff, $support, $text);
+            $text = str_replace(array_keys($short), array_values($short), $text);
 
             return $agency->name !== $brand ? str_replace($agency->name, $brand, $text) : $text;
         };

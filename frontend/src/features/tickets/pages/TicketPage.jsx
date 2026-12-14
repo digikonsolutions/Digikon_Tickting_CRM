@@ -17,6 +17,7 @@ import { TicketBriefView } from '../../briefs'
 import { GhlBriefView } from '../../workorder/BriefView'
 import { WorkOrderBadges, WorkOrderPanel } from '../../workorder/WorkOrderView'
 import { TimeProgress, TimeTab, TimerButton, useTimerChanged } from '../../time'
+import { TicketComments } from '../../comments'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -150,11 +151,15 @@ function TicketActivity({ ticket, role, onPosted }) {
   }
 
   // With files, the comment and the files go up together as one multipart request.
+  const { showToast } = useToast()
   const post = useCallback(async (body, { isInternal, files = [] }) => {
     if (files.length) await authService.uploadTicketAttachments(ticket.id, { files, comment: body, isInternal })
-    else await authService.createTicketComment(ticket.id, body, { isInternal })
+    else {
+      const result = await authService.createTicketComment(ticket.id, body, { isInternal })
+      if (result?.held) return showToast(result.message)
+    }
     await onPosted()
-  }, [ticket.id, onPosted])
+  }, [ticket.id, onPosted, showToast])
 
   return (
     <div className="ticket-activity">
@@ -280,6 +285,10 @@ export function TicketPage() {
     await refresh()
   }
 
+  const messagesLabel = isAgencyUser ? 'Messages' : 'Client conversation'
+  const tabs = [TABS[0], { id: 'messages', label: messagesLabel }, ...TABS.slice(1)]
+  if (ticket.details_summary || isAssignedEmployee) tabs.splice(1, 0, { id: 'workorder', label: 'Work order' })
+
   const actionButtons = <ActionButtons actions={ticket.allowed_actions} busyAction={busyAction} onRun={runAction} />
 
   return (
@@ -302,6 +311,7 @@ export function TicketPage() {
         {((!banner && ticket.allowed_actions.length > 0) || isAssignedEmployee) && (
           <div className="ticket-header-actions">
             {isAssignedEmployee && <TimerButton ticket={ticket} />}
+            {isAssignedEmployee && <Button type="button" size="sm" variant="secondary" onClick={() => setTab('messages')}>Message client</Button>}
             {!banner && actionButtons}
           </div>
         )}
@@ -334,7 +344,7 @@ export function TicketPage() {
 
       <div className="ticket-layout">
         <div className="ticket-main">
-          <Tabs tabs={(ticket.details_summary || isAssignedEmployee) ? [TABS[0], { id: 'workorder', label: 'Work order' }, ...TABS.slice(1)] : TABS} activeTab={tab} onChange={setTab} />
+          <Tabs tabs={tabs} activeTab={tab} onChange={setTab} />
           <Card>
             {tab === 'overview' && (
               <div className="ticket-overview">
@@ -359,6 +369,7 @@ export function TicketPage() {
                 {project.ghl_brief && <details className="tk-context"><summary>Project brief</summary><GhlBriefView brief={project.ghl_brief} /></details>}
               </div>
             )}
+            {tab === 'messages' && <TicketComments key={version} ticketId={ticket.id} conversation />}
             {tab === 'review' && <ReviewPanel ghlWork={project.ghl_work !== false} key={version} ticket={ticket} role={user.role} onChanged={refresh} />}
             {tab === 'activity' && <TicketActivity key={version} ticket={ticket} role={user.role} onPosted={commentPosted} />}
             {tab === 'files' && <FilesTab ticket={ticket} readOnly={['done', 'cancelled'].includes(ticket.status)} onChanged={() => setVersion((value) => value + 1)} />}

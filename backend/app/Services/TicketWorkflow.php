@@ -194,6 +194,8 @@ class TicketWorkflow
                     'user_id' => $actor->id,
                     'body' => trim($commentBody),
                     'is_internal' => false,
+                    // A question to the client is chased like any other if nobody answers.
+                    'topic' => $action === 'request_client_input' ? 'need_information' : null,
                 ]);
                 $commentId = $comment->id;
             }

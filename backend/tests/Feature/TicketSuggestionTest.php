@@ -49,7 +49,7 @@ class TicketSuggestionTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('suggestions.0.project.id', $this->dentist->id)
-            ->assertJsonPath('suggestions.0.employee.name', 'Alice Able')
+            ->assertJsonPath('suggestions.0.employee.name', 'Alice')
             ->assertJsonPath('suggestions.0.can_create', true)
             ->assertJsonPath('suggestions.1.project.id', $this->gym->id)
             ->assertJsonPath('clear', true)

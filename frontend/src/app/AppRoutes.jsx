@@ -1,4 +1,5 @@
 import { ManagerDayPage } from '../features/manager/ManagerDayPage'
+import { ClientMessagesPage } from '../features/conversation/ClientMessagesPage'
 import { AdminManagerPage, AdminManagersPage } from '../features/manager/AdminManagersPage'
 import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
@@ -123,6 +124,7 @@ export function AppRoutes() {
           <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
           <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN, ROLES.EMPLOYEE]} />}>
             <Route path="/manager" element={<ManagerDayPage />} />
+            <Route path="/client-messages" element={<ClientMessagesPage />} />
             <Route path="/staff/tickets" element={<StaffQueuePage />} />
             <Route path="/staff/tickets/:ref" element={<StaffTicketPage />} />
             <Route path="/ads" element={<StaffAdsPage />} />

@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Agency users see employees by first name only.
+        $middleware->api(append: [\App\Http\Middleware\ShortStaffNames::class]);
+        $middleware->web(append: [\App\Http\Middleware\ShortStaffNames::class]);
         $middleware->alias([
             'role' => EnsureRole::class,
             'agency.active' => EnsureActiveAgency::class,

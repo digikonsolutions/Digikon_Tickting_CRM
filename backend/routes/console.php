@@ -45,6 +45,9 @@ Schedule::command('app:send-work-reminders')->everyThirtyMinutes()->withoutOverl
 // The daily database copy, when it is switched on.
 Schedule::command('backup:database')->dailyAt('02:00')->timezone(config('support.timezone'))->when(fn (): bool => (bool) config('operations.backup.enabled'))->withoutOverlapping();
 
+// Questions to agencies that nobody answered. Needs `php artisan schedule:work` (or a cron entry).
+Schedule::command('conversation:chase')->hourly()->withoutOverlapping();
+
 // Support module: SLA clocks, unassigned escalation, waiting-for-agency reminders and auto-close. Needs `php artisan schedule:work` (or a cron entry).
 Schedule::command('tickets:sla-sweep')->everyMinute()->withoutOverlapping();
 Schedule::command('tickets:run-recurring')->dailyAt('06:00')->timezone(config('support.timezone'))->withoutOverlapping();

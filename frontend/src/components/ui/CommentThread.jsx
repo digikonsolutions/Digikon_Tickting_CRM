@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ROLE_LABELS } from '../../auth/roles'
+import { topicLabel } from '../../lib/conversation'
 import { formatDateTime, formatRelativeTime } from '../../lib/format'
 import { Alert } from './Alert'
 import { Avatar } from './Avatar'
@@ -59,6 +60,7 @@ export function CommentThread({ comments, isLoading = false, error = null, onRet
               <div className="ui-comment-meta">
                 <strong>{isOwn ? `${comment.user?.name ?? 'You'} (you)` : (comment.user?.name ?? 'Deleted user')}</strong>
                 {comment.user?.role && <span className="ui-comment-role">{ROLE_LABELS[comment.user.role] ?? comment.user.role}</span>}
+                {topicLabel(comment.topic) && <span className="ui-comment-role">{topicLabel(comment.topic)}</span>}
                 {comment.is_internal && <span className="ui-comment-internal-tag">Internal, not visible to the client</span>}
                 <time dateTime={comment.created_at} title={formatDateTime(comment.created_at)}>
                   {formatRelativeTime(comment.created_at, now)}

@@ -24,6 +24,8 @@ class HoursRequestController extends Controller
             'reason' => ['required', 'string', 'min:3', 'max:1000'],
         ]);
 
+        app(\App\Services\Conversation\ClientConversation::class)->screen($user, $ticket, 'reason', 'hours request', $data['reason']);
+
         return response()->json(['hours_request' => $this->payload($service->request($ticket, $user, (float) $data['hours'], trim($data['reason'])))], 201);
     }
 

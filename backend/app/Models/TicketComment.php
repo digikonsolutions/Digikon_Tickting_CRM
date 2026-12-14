@@ -12,6 +12,7 @@ class TicketComment extends Model
         'user_id',
         'body',
         'is_internal',
+        'topic',
     ];
 
     protected function casts(): array

@@ -606,6 +606,10 @@ Route::middleware('web')->group(function () {
         ->middleware(['auth', 'role:agency_owner,agency_client,employee,admin']);
     Route::post('/tickets/{ticket}/comments', [TicketController::class, 'comment'])
         ->middleware(['auth', 'role:agency_owner,agency_client,employee,admin']);
+    // Client conversations: the admin and account managers read them and check held messages.
+    Route::get('/client-conversations', [\App\Http\Controllers\ClientConversationController::class, 'index'])->middleware(['auth', 'role:admin,employee']);
+    Route::post('/client-conversations/{check}/approve', [\App\Http\Controllers\ClientConversationController::class, 'approve'])->whereNumber('check')->middleware(['auth', 'role:admin,employee']);
+    Route::post('/client-conversations/{check}/reject', [\App\Http\Controllers\ClientConversationController::class, 'reject'])->whereNumber('check')->middleware(['auth', 'role:admin,employee']);
     Route::patch('/tickets/{ticket}/status', [TicketController::class, 'updateStatus'])
         ->middleware(['auth', 'role:employee']);
     // Work order: the assigned employee delivers and flags a blocker; the employee or the agency ticks the checklist.

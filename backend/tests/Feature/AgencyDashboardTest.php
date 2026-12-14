@@ -130,7 +130,7 @@ class AgencyDashboardTest extends TestCase
         $response = $this->dash($carla)->assertJsonPath('dashboard.role', 'agency_client');
         $d = $response->json('dashboard');
 
-        $this->assertSame(['Carla Employee'], array_column($d['employees'], 'name'));
+        $this->assertSame(['Carla'], array_column($d['employees'], 'name'));
         $this->assertSame(['Carla project'], array_column($d['recent_projects'], 'title'));
         $this->assertSame(1, $d['limits']['employees']['used']);
         $this->assertSame([1, 3, false], [$d['limits']['open_projects']['used'], $d['limits']['open_projects']['allowed'], $d['limits']['open_projects']['reached']]);
@@ -145,7 +145,7 @@ class AgencyDashboardTest extends TestCase
         }
         // The owner sees both clients' employees and projects.
         $owner = $this->dash($this->owner)->json('dashboard');
-        $this->assertEqualsCanonicalizing(['Carla Employee', 'Dan Employee'], array_column($owner['employees'], 'name'));
+        $this->assertEqualsCanonicalizing(['Carla', 'Dan'], array_column($owner['employees'], 'name'));
     }
 
     public function test_a_client_at_the_open_project_limit_is_told_so(): void
@@ -182,7 +182,7 @@ class AgencyDashboardTest extends TestCase
                 $this->assertStringNotContainsString($leak, $body, "{$viewer->role->value} saw '{$leak}'");
             }
             $d = $response->json('dashboard');
-            $this->assertSame(['Our Employee'], array_column($d['employees'], 'name'));
+            $this->assertSame(['Our'], array_column($d['employees'], 'name'));
             $this->assertSame(['Our project'], array_column($d['recent_projects'], 'title'));
             $this->assertSame([], $d['attention']);                                    // the rival's overdue project is not ours
             $this->assertSame(1, $d['limits']['open_projects']['used']);

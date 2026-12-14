@@ -109,7 +109,10 @@ class SendTicketNotifications
                     'class' => TicketCommented::class,
                     'recipients' => $fromAgency
                         ? collect([$ticket->worker()])
-                        : $this->creatorAndOwners($ticket),
+                        // When the account manager steps in, the person doing the work hears about it too.
+                        : $this->creatorAndOwners($ticket)->when(
+                            $event->actor_id === app(\App\Services\Conversation\ClientConversation::class)->managerId($ticket),
+                            fn (Collection $users) => $users->push($ticket->worker())),
                     'title' => 'New comment',
                     'body' => "{$actor} commented on {$key}.",
                     'excerpt' => $excerpt,

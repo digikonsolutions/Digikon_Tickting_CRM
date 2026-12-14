@@ -445,6 +445,8 @@ class TicketController extends Controller
             'comment' => ['nullable', 'string', 'max:10000'],
         ]);
 
+        app(\App\Services\Conversation\ClientConversation::class)->screen($request->user(), $ticket, 'comment', 'action', $data['comment'] ?? null);
+
         $updatedTicket = $workflow->transition(
             $ticket,
             $data['action'],
@@ -620,8 +622,10 @@ class TicketController extends Controller
         $user = $request->user();
         $this->authorizeComments($user, $ticket);
 
+        $conversation = app(\App\Services\Conversation\ClientConversation::class);
         $isInternal = (bool) ($request->validated('is_internal') ?? false);
         if ($isInternal) {
+            abort_if($conversation->isManager($user, $ticket) && ! app(TicketAccess::class)->canSeeInternal($user, $ticket), 403, 'Account managers write to the client conversation.');
             abort_unless(
                 in_array($user->role, [Role::Admin, Role::Employee], true),
                 403,
@@ -629,24 +633,12 @@ class TicketController extends Controller
             );
         }
 
-        $comment = TicketComment::create([
-            'ticket_id' => $ticket->id,
-            'user_id' => $user->id,
-            'body' => $request->validated('body'),
-            'is_internal' => $isInternal,
-        ]);
+        $comment = $conversation->send($ticket, $user, $request->validated('body'), $isInternal, $request->validated('topic'));
+        if ($comment === null) {
+            return response()->json(['held' => true, 'message' => 'Your message is waiting for the account manager to check it, because it may contain contact details.'], 202);
+        }
 
-        $recorder->record(
-            $ticket,
-            'comment',
-            ['comment_id' => $comment->id],
-            $user,
-            $isInternal ? 'internal' : 'public'
-        );
-        app(ActivityLogger::class)->ticketCommented($user, $ticket, $isInternal);
-        app(\App\Services\Support\SupportConversation::class)->afterComment($ticket, $user, $comment);
-
-        return response()->json(['comment' => $this->commentPayload($comment->setRelation('user', $user), $user)], 201);
+        return response()->json(['comment' => $this->commentPayload($comment, $user)], 201);
     }
 
     /**
@@ -831,7 +823,8 @@ class TicketController extends Controller
         $isAssignedEmployee = $user->role === Role::Employee && ($workItem->employee_id === $user->id || $ticket->helper_id === $user->id);
         $isAgencyParticipant = in_array($user->role, [Role::AgencyOwner, Role::AgencyClient], true)
             && $this->canAccessProject($user, $workItem);
-        abort_unless($isAdmin || $isAssignedEmployee || $isAgencyParticipant, 403);
+        abort_unless($isAdmin || $isAssignedEmployee || $isAgencyParticipant
+            || app(\App\Services\Conversation\ClientConversation::class)->isManager($user, $ticket), 403);
     }
 
     /**
@@ -874,6 +867,7 @@ class TicketController extends Controller
             'user' => $this->presentAuthor($viewer, $comment->user->id, $comment->user->name, $comment->user->role->value, $comment->user),
             'body' => \App\Support\StaffPrivacy::applies($viewer) ? \App\Support\StaffPrivacy::redact($comment->body, $viewer) : $comment->body,
             'is_internal' => (bool) $comment->is_internal,
+            'topic' => $comment->topic,
             'created_at' => $comment->created_at?->toISOString(),
             'updated_at' => $comment->updated_at?->toISOString(),
         ];

@@ -201,12 +201,12 @@ class AssistantTest extends TestCase
     {
         $all = $this->ask('ownerA', 'owner_employee_capacity')->assertOk()->json();
         $items = collect($this->block($all, 'progress')['items'])->keyBy('label');
-        $this->assertEquals(18, $items['Eve One']['used']);
-        $this->assertEquals(36, $items['Eve One']['capacity']);
-        $this->assertEquals(50, $items['Eve One']['percent']);
-        $this->assertSame('healthy', $items['Eve One']['band']);
-        $this->assertEquals(4, $items['Eli Two']['used']);
-        $this->assertArrayNotHasKey('Eva Three', $items->all());
+        $this->assertEquals(18, $items['Eve']['used']);
+        $this->assertEquals(36, $items['Eve']['capacity']);
+        $this->assertEquals(50, $items['Eve']['percent']);
+        $this->assertSame('healthy', $items['Eve']['band']);
+        $this->assertEquals(4, $items['Eli']['used']);
+        $this->assertArrayNotHasKey('Eva', $items->all());
 
         $one = $this->ask('ownerA', 'owner_employee_capacity', ['employee_id' => $this->u['e1']->id])->assertOk()->json();
         $this->assertCount(1, $this->block($one, 'progress')['items']);
@@ -215,7 +215,7 @@ class AssistantTest extends TestCase
         // the options are the owner's own employees; another agency's is refused
         $options = collect($this->actingAs($this->u['ownerA'])->getJson('/api/assistant/questions')->json('categories'))
             ->flatMap(fn ($c) => $c['questions'])->firstWhere('key', 'owner_employee_capacity')['params'][0]['options'];
-        $this->assertEqualsCanonicalizing(['Eve One', 'Eli Two'], array_column($options, 'label'));
+        $this->assertEqualsCanonicalizing(['Eve', 'Eli'], array_column($options, 'label'));
         $this->ask('ownerA', 'owner_employee_capacity', ['employee_id' => $this->u['e3']->id])->assertStatus(422)->assertJsonValidationErrors('params.employee_id');
     }
 
@@ -251,8 +251,8 @@ class AssistantTest extends TestCase
         $this->assertSame('P2 Landing page', $deadlines[0][0]);
 
         $specialists = collect($this->block($this->ask('clientA1', 'client_my_specialists')->assertOk()->json(), 'progress')['items'])->keyBy('label');
-        $this->assertEquals(18, $specialists['Eve One']['used']); // only hours on this client's projects
-        $this->assertArrayNotHasKey('Eva Three', $specialists->all());
+        $this->assertEquals(18, $specialists['Eve']['used']); // only hours on this client's projects
+        $this->assertArrayNotHasKey('Eva', $specialists->all());
     }
 
     public function test_client_progress_questions_only_show_their_own_tickets(): void

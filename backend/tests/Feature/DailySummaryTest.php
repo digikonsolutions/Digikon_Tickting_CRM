@@ -65,8 +65,8 @@ class DailySummaryTest extends TestCase
 
         $this->assertSame(['support_reply', 'review', 'hours', 'confirm', 'overdue', 'blocked'], array_column($response->json('sections'), 'key'));
         $this->assertSame('Waiting 2 days: We need the login page link', $response->json('sections.0.items.0.detail'));
-        $this->assertSame('Emma Employee · 2 more hours asked for', $response->json('sections.2.items.0.detail'));
-        $this->assertSame(['Late one', 'Emma Employee · Due 27 Nov'], [$response->json('sections.4.items.0.title'), $response->json('sections.4.items.0.detail')]);
+        $this->assertSame('Emma · 2 more hours asked for', $response->json('sections.2.items.0.detail'));
+        $this->assertSame(['Late one', 'Emma · Due 27 Nov'], [$response->json('sections.4.items.0.title'), $response->json('sections.4.items.0.detail')]);
         $this->assertSame("/agency/projects/{$this->project->id}", $response->json('sections.4.items.0.link'));
         $this->assertNotNull($late);
     }
@@ -147,7 +147,7 @@ class DailySummaryTest extends TestCase
         $section = collect($response->json('sections'))->firstWhere('key', 'at_risk');
         $this->assertSame(1, $section['count']);
         $this->assertSame('Dentist site', $section['items'][0]['title']);
-        $this->assertSame('Emma Employee · Due 11 Dec: about 2 h more work than is scheduled', $section['items'][0]['detail']);
+        $this->assertSame('Emma · Due 11 Dec: about 2 h more work than is scheduled', $section['items'][0]['detail']);
         $this->assertFalse($section['waiting_on_you']);
         $this->assertNull(collect($this->read($this->otherClient)->json('sections'))->firstWhere('key', 'at_risk'), 'Another client never sees this project');
     }

@@ -1417,12 +1417,21 @@ export const authService = {
     return request(`/tickets/${encodeURIComponent(id)}/comments`)
   },
   // `isInternal` posts an internal note (admin and the assigned employee only).
-  async createTicketComment(id, body, { isInternal = false } = {}) {
+  // Resolves to { comment }, or { held: true, message } when the account manager has to check it first.
+  async createTicketComment(id, body, { isInternal = false, topic = '' } = {}) {
     if (AUTH_MODE === 'mock') return { comment: { id: Date.now(), ticket_id: id, body, is_internal: isInternal } }
     return request(`/tickets/${encodeURIComponent(id)}/comments`, {
       method: 'POST',
-      body: JSON.stringify({ body, ...(isInternal ? { is_internal: true } : {}) }),
+      body: JSON.stringify({ body, ...(isInternal ? { is_internal: true } : {}), ...(topic ? { topic } : {}) }),
     })
+  },
+  async getClientConversations() {
+    if (AUTH_MODE === 'mock') return { threads: [], held: [], blocked: [] }
+    return request('/client-conversations')
+  },
+  async decideClientMessage(id, approve) {
+    if (AUTH_MODE === 'mock') return { status: approve ? 'approved' : 'rejected' }
+    return request(`/client-conversations/${encodeURIComponent(id)}/${approve ? 'approve' : 'reject'}`, { method: 'POST' })
   },
   // Resolves to { ticket, project: {id, title, status, agency_name}, timeline: [first page of events] }.
   async getTicketByKey(key) {
