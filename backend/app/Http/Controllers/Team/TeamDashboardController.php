@@ -32,6 +32,7 @@ class TeamDashboardController extends Controller
             'priority' => ['sometimes', Rule::in(['low', 'normal', 'high', 'urgent'])],
             'q' => ['sometimes', 'nullable', 'string', 'max:80'],
             'led' => ['sometimes', 'boolean'],
+            'sort' => ['sometimes', Rule::in(['newest', 'due'])],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 

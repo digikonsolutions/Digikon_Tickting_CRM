@@ -78,7 +78,6 @@ export function TeamPeoplePage() {
             </select>
             <select className="ui-select" aria-label="Role" value={filters.role} onChange={change('role')}>
               <option value="">All roles</option>
-              <option value="admin">Admin</option>
               <option value="lead">Lead</option>
               <option value="member">Member</option>
             </select>

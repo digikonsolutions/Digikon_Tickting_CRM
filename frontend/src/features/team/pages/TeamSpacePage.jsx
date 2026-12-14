@@ -22,7 +22,6 @@ import { SavedViews } from '../components/SavedViews'
 import { DepartmentGoals, DepartmentSprints } from '../components/DepartmentPlanning'
 import { StatusSelect } from '../components/StatusSelect'
 import { StatusModal } from '../components/StatusModal'
-import { TeamAssistant } from '../components/TeamAssistant'
 import { TaskPanel } from '../components/TaskPanel'
 import { TaskTags } from '../components/TaskTags'
 import { TeamBoard } from '../components/TeamBoard'
@@ -261,7 +260,6 @@ function Space({ id }) {
           <Button type="button" variant="secondary" size="sm" loading={loadingMore} onClick={loadMore}>Load more</Button>
         </div>
       )}
-      {space.permissions.create_list && <TeamAssistant spaceId={space.id} onChanged={reload} />}
       <div className="team-controls">
       <div className="team-actions team-segment" role="group" aria-label="View">
         {[['summary', 'Summary'], ['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar'], ['timeline', 'Timeline'], ['sprints', 'Sprints'], ['goals', 'Goals'], ['people', 'People']].map(([key, label]) => (

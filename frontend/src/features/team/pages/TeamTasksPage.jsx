@@ -13,7 +13,7 @@ const TASK_VIEWS = [
   ['open', 'Open'], ['due_today', 'Due today'], ['overdue', 'Overdue'], ['in_review', 'In review'],
   ['blocked', 'Blocked'], ['unassigned', 'Unassigned'], ['done', 'Done'], ['all', 'All'],
 ]
-const FILTERS = ['view', 'space', 'assignee', 'priority', 'q', 'led', 'page']
+const FILTERS = ['view', 'space', 'assignee', 'priority', 'q', 'led', 'sort', 'page']
 
 function People({ people }) {
   if (people.length === 0) return <span className="ttasks-none">Nobody</span>
@@ -85,6 +85,10 @@ export function TeamTasksPage() {
         <Select aria-label="Priority" value={filters.priority} onChange={(event) => change('priority', event.target.value)}>
           <option value="">Any priority</option>
           {[...PRIORITIES].reverse().map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </Select>
+        <Select aria-label="Sort by" value={filters.sort} onChange={(event) => change('sort', event.target.value)}>
+          <option value="">Newest first</option>
+          <option value="due">Due date first</option>
         </Select>
       </div>
       {filters.led && (

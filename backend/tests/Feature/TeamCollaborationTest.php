@@ -229,10 +229,12 @@ class TeamCollaborationTest extends TestCase
         $this->assertSame('lead', collect($asLead->json('employees'))->firstWhere('name', 'Lena Lead')['role']);
 
         $all = $this->actingAs($this->admin)->getJson('/api/team/employees?per_page=2')->assertOk()->assertJsonCount(2, 'employees');
-        $this->assertGreaterThanOrEqual(5, $all->json('meta.total'));
+        $this->assertGreaterThanOrEqual(4, $all->json('meta.total'));
         $this->assertContains('Zed Stranger', array_column($this->actingAs($this->admin)->getJson('/api/team/employees?q=Stranger')->json('employees'), 'name'));
         $this->actingAs($this->admin)->getJson('/api/team/employees?role=lead')->assertJsonPath('employees.0.name', 'Lena Lead');
         $this->actingAs($this->admin)->getJson("/api/team/employees?department={$this->spaceId}")->assertJsonCount(3, 'employees');
+        // Administrators manage the team; they are not in the list of employees.
+        $this->assertNotContains($this->admin->id, array_column($this->actingAs($this->admin)->getJson('/api/team/employees?per_page=100')->json('employees'), 'id'));
         $this->actingAs($this->admin)->getJson('/api/team/employees?per_page=101')->assertUnprocessable();
         // Most open work first.
         $this->actingAs($this->admin)->getJson('/api/team/employees?sort=open')->assertOk()->assertJsonPath('employees.0.name', 'Mo')->assertJsonPath('employees.0.open_tasks', 1);

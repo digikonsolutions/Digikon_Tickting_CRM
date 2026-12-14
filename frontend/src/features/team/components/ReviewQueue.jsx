@@ -54,7 +54,8 @@ export function ReviewQueue({ tasks, onChanged }) {
             <div className="team-actions">
               <PriorityBadge priority={task.priority} />
               {task.due_date && <DueText dueDate={task.due_date} status={task.status} />}
-              <Button type="button" size="sm" disabled={busy} aria-label={`Approve ${task.title}`} onClick={() => askApprove(task)}>Approve</Button>
+              <Link className="ui-button ui-button-primary ui-button-sm" to={taskLink(task.space.id, task.id)} aria-label={`Review ${task.title}`}>Review</Link>
+              <Button type="button" size="sm" variant="secondary" disabled={busy} aria-label={`Approve ${task.title}`} onClick={() => askApprove(task)}>Approve</Button>
               <Button type="button" size="sm" variant="secondary" disabled={busy} aria-label={`Send back ${task.title}`} onClick={() => { setFailure(null); setSending(task) }}>Send back</Button>
             </div>
           </li>

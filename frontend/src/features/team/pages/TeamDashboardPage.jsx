@@ -7,7 +7,6 @@ import { formatMinutes } from '../../time/timeEvents'
 import { ManagerFocus } from '../components/ManagerFocus'
 import { ReviewQueue } from '../components/ReviewQueue'
 import { ShiftWorkModal } from '../components/ShiftWorkModal'
-import { TeamAssistant } from '../components/TeamAssistant'
 import { TeamHeader } from '../components/TeamHeader'
 import { TeamToday } from '../components/TeamToday'
 import { loadOf, taskLink } from '../teamTasks'
@@ -125,8 +124,6 @@ export function TeamDashboardPage() {
           )}
 
           {data.sees_team && <ManagerFocus data={data} onShift={(from) => setShifting(from)} />}
-
-          {data.sees_team && <TeamAssistant onChanged={reload} />}
 
           <NeedsYou data={data} />
 

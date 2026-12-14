@@ -32,13 +32,14 @@ class TeamEmployeeController extends Controller
             'q' => ['nullable', 'string', 'max:80'],
             'department' => ['nullable', 'integer'],
             'discipline' => ['nullable', 'string', 'in:'.implode(',', EmployeeProfile::DEPARTMENTS)],
-            'role' => ['nullable', 'in:admin,lead,member'],
+            'role' => ['nullable', 'in:lead,member'],
             'sort' => ['nullable', 'in:name,open'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PER_PAGE],
         ]);
 
-        $query = User::query()->whereIn('role', [Role::Admin->value, Role::Employee->value])->where('is_active', true);
+        // Administrators manage the team; they are not listed as employees.
+        $query = User::query()->where('role', Role::Employee->value)->where('is_active', true);
         if (! $admin) {
             $query->whereIn('id', DB::table('team_space_members')->whereIn('team_space_id', $led)->select('user_id'));
         }
@@ -56,9 +57,8 @@ class TeamEmployeeController extends Controller
         }
         $leaders = DB::table('team_space_members')->where('is_lead', true)->select('user_id');
         match ($data['role'] ?? null) {
-            'admin' => $query->where('role', Role::Admin->value),
-            'lead' => $query->where('role', '!=', Role::Admin->value)->whereIn('id', $leaders),
-            'member' => $query->where('role', '!=', Role::Admin->value)->whereNotIn('id', $leaders),
+            'lead' => $query->whereIn('id', $leaders),
+            'member' => $query->whereNotIn('id', $leaders),
             default => null,
         };
 
@@ -93,7 +93,7 @@ class TeamEmployeeController extends Controller
 
                 return [
                     'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
-                    'role' => $user->role === Role::Admin ? 'admin' : ($leading->has($user->id) ? 'lead' : 'member'),
+                    'role' => $leading->has($user->id) ? 'lead' : 'member',
                     'code' => $profile?->employee_code, 'headline' => $profile?->headline, 'discipline' => $profile?->department,
                     'reports_to' => $profile?->team_lead_id ? ($reportsTo[$profile->team_lead_id] ?? null) : null,
                     'departments' => $departments->take(3)->all(), 'department_count' => $departments->count(),

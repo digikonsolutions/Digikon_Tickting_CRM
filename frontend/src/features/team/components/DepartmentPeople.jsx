@@ -76,7 +76,7 @@ export function DepartmentPeople({ spaceId }) {
                   <td className="temp-num">{person.done_30}</td>
                   {data.can_see_load && <td><Load person={person} /></td>}
                   {data.can_see_attendance && (
-                    <td>{ATTENDANCE[person.attendance_today] ? <Badge variant={ATTENDANCE[person.attendance_today][1]}>{ATTENDANCE[person.attendance_today][0]}</Badge> : <span className="team-meta">Not in yet</span>}</td>
+                    <td>{ATTENDANCE[person.attendance_today] ? <Badge variant={ATTENDANCE[person.attendance_today][1]}>{ATTENDANCE[person.attendance_today][0]}</Badge> : <span className="team-meta">{person.role === 'admin' ? '-' : 'Not in yet'}</span>}</td>
                   )}
                 </tr>
               )

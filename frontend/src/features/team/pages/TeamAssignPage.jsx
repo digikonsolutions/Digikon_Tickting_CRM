@@ -93,6 +93,7 @@ function AssignInDepartment({ spaceId, defaultAssignee, workload }) {
       <Card title={`New task in ${space.name}`}>
         {made && (
           <Alert variant="success" title={`“${made.title}” was created`}>
+            {made.warning && <p>{made.warning}</p>}
             <Link to={taskLink(space.id, made.id)}>Open the task</Link> or fill in the form again for the next one.
           </Alert>
         )}
@@ -109,7 +110,7 @@ function AssignInDepartment({ spaceId, defaultAssignee, workload }) {
           kinds={data.kinds ?? []}
           loads={loads}
           submitLabel="Assign task"
-          onCreated={(task, title) => { showToast(`“${title}” created.`); setMade({ id: task.id, title }); setRound((value) => value + 1) }}
+          onCreated={(task, title, warning) => { showToast(`“${title}” created.`); setMade({ id: task.id, title, warning }); setRound((value) => value + 1) }}
         />
       </Card>
       <WhoHasRoom rows={rows} />

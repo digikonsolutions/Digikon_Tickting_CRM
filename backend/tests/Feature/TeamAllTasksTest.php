@@ -47,7 +47,9 @@ class TeamAllTasksTest extends TestCase
         $all = $this->actingAs($admin)->getJson('/api/team/tasks')->assertOk();
         $all->assertJsonPath('counts.open', 3)->assertJsonPath('counts.overdue', 1)->assertJsonPath('counts.due_today', 1)
             ->assertJsonPath('counts.unassigned', 1)->assertJsonPath('counts.blocked', 1)->assertJsonPath('counts.done', 1)->assertJsonPath('counts.all', 4);
-        $this->assertSame(['Late page', 'Nobody has this', 'Campaign'], array_column($all->json('tasks'), 'title'));
+        // The task added last is first; by due date on request.
+        $this->assertSame(['Campaign', 'Nobody has this', 'Late page'], array_column($all->json('tasks'), 'title'));
+        $this->assertSame(['Late page', 'Nobody has this', 'Campaign'], array_column($this->getJson('/api/team/tasks?sort=due')->json('tasks'), 'title'));
 
         $this->getJson('/api/team/tasks?view=unassigned')->assertJsonPath('tasks.0.title', 'Nobody has this')->assertJsonCount(1, 'tasks');
         $this->getJson("/api/team/tasks?assignee={$member->id}&view=all")->assertJsonCount(2, 'tasks');

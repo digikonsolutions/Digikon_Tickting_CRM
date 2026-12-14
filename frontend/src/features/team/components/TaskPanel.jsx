@@ -12,6 +12,7 @@ import { AssignmentWarnings } from './AssignmentWarnings'
 import { TaskPlanningFields } from './DepartmentPlanning'
 import { MoveTask, SaveTemplate, TaskWaits } from './TaskPlanning'
 import { TaskTime } from './TaskTime'
+import { TaskReview } from './TaskReview'
 import { ROLE_SUGGESTIONS, baseOf, draftChanges, openSubtasks, PRIORITIES, REPEATS, repeatLabel, STATUSES, stepsFor, taskRecordsLink, toDraft } from '../teamTasks'
 
 /** One task: every field, its subtasks and its history. */
@@ -25,7 +26,8 @@ export function TaskPanel({ taskId, space, lists, kinds, tags, setup, tasks, use
       <ApiErrorMessage error={error} />
       {!task && !error && <Skeleton />}
       {task && (
-        <TaskDetail key={task.id} task={task} space={space} lists={lists} kinds={kinds} tags={tags} setup={setup} tasks={tasks} userId={userId} onOpen={onOpen} onClose={onClose}
+        // A new status starts the form afresh, so a review decision shows at once.
+        <TaskDetail key={`${task.id}-${task.status}`} task={task} space={space} lists={lists} kinds={kinds} tags={tags} setup={setup} tasks={tasks} userId={userId} onOpen={onOpen} onClose={onClose}
           onChanged={() => { reload(); onChanged() }} />
       )}
     </Drawer>
@@ -133,6 +135,7 @@ function TaskDetail({ task, space, lists, kinds, tags = [], setup, tasks = [], u
     <div className="team-panel">
       {task.parent && <p><button type="button" className="team-link" onClick={() => onOpen(task.parent.id)}>Back to “{task.parent.title}”</button></p>}
       {closed && <Alert variant="warning">This is archived. Restore it before changing it.</Alert>}
+      <TaskReview task={task} userId={userId} closed={closed} onChanged={onChanged} />
       <form className="ui-form" onSubmit={save} noValidate>
         <fieldset className="team-fields" disabled={closed}>
           <Input label="Title" required maxLength={160} value={draft.title} onChange={set('title')} />

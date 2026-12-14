@@ -105,11 +105,14 @@ class TeamDashboard
 
         $view = $filters['view'] ?? 'open';
         $query = (clone $base)->whereRaw(self::VIEWS[$view], array_fill(0, substr_count(self::VIEWS[$view], '?'), $today));
-        $view === 'done'
-            ? $query->orderByDesc('completed_at')
-            : $query->orderByRaw('due_date is null')->orderBy('due_date');
+        // Newest first, so a task that was just added is at the top; `sort=due` puts the most urgent date first.
+        if (($filters['sort'] ?? 'newest') === 'due') {
+            $query->orderByRaw('due_date is null')->orderBy('due_date');
+        } elseif ($view === 'done') {
+            $query->orderByDesc('completed_at');
+        }
         $page = (int) ($filters['page'] ?? 1);
-        $tasks = $this->withRow($query->orderBy('id')->forPage($page, self::PER_PAGE))->get();
+        $tasks = $this->withRow($query->orderByDesc('id')->forPage($page, self::PER_PAGE))->get();
 
         $members = fn (int $id) => $spaces[$id]->members->where('is_active', true);
 
@@ -460,7 +463,7 @@ class TeamDashboard
             ->pluck('hours', 'user_id');
         $capacity = $this->capacity->for($hours->keys());
         $over = $hours->filter(fn ($h, $id): bool => (float) $h > $capacity[$id]['capacity']);
-        $names = User::query()->whereIn('id', $over->keys())->where('is_active', true)->pluck('name', 'id');
+        $names = User::query()->whereIn('id', $over->keys())->where('is_active', true)->where('role', Role::Employee->value)->pluck('name', 'id');
 
         return [
             'empty_spaces' => $spaces->filter(fn (TeamSpace $s): bool => $s->members->where('is_active', true)->isEmpty())->map(fn (TeamSpace $s): array => ['id' => $s->id, 'name' => $s->name])->values()->all(),
@@ -528,7 +531,7 @@ class TeamDashboard
     private function capacityTotals(Collection $spaces, array $led): array
     {
         $totals = ['over_capacity' => 0, 'capacity_hours' => 0.0, 'planned_hours' => 0.0, 'free_hours' => 0.0, 'overload_hours' => 0.0];
-        $people = $spaces->only($led)->flatMap(fn (TeamSpace $s) => $s->members->where('is_active', true))->unique('id')->pluck('id');
+        $people = $this->employees($spaces, $led)->pluck('id');
         if ($people->isEmpty()) {
             return $totals;
         }
@@ -548,10 +551,23 @@ class TeamDashboard
         return array_map(fn ($v) => is_float($v) ? round($v, 1) : $v, $totals);
     }
 
+    /**
+     * Whose time is counted: the active employees of these departments. An administrator manages the team, so their
+     * hours are not free capacity even when they are a member of a department.
+     *
+     * @param  Collection<int, TeamSpace>  $spaces
+     * @param  list<int>  $led
+     * @return Collection<int, User>
+     */
+    private function employees(Collection $spaces, array $led): Collection
+    {
+        return collect($spaces->only($led)->all())->flatMap(fn (TeamSpace $s) => $s->members->where('is_active', true)->where('role', Role::Employee))->unique('id')->values();
+    }
+
     /** Open tasks and estimated hours per person. An estimate shared by several people is split between them. @param Collection<int, TeamSpace> $spaces @param list<int> $led @return list<array<string, mixed>> */
     private function workload(Collection $spaces, array $led): array
     {
-        $people = $spaces->only($led)->flatMap(fn (TeamSpace $s) => $s->members->where('is_active', true))->unique('id')->sortBy('name');
+        $people = $this->employees($spaces, $led)->sortBy('name');
         // The same tasks the summary and the progress table count: subtasks are steps of their task, not tasks of their own.
         $totals = $this->unfinished($led)->toBase()
             ->join('team_task_assignees as a', 'a.team_task_id', '=', 'team_tasks.id')

@@ -102,6 +102,31 @@ class TeamShiftTest extends TestCase
         $this->assertSame([], $load[$this->calm->id]['work_in']);
     }
 
+    public function test_an_administrator_in_a_department_is_not_counted_as_workload(): void
+    {
+        $this->ads->space->members()->attach($this->admin->id, ['is_lead' => false]);
+        $dashboard = $this->actingAs($this->admin)->getJson('/api/team/dashboard')->assertOk();
+
+        $people = array_column(array_column($dashboard->json('workload'), 'user'), 'id');
+        $this->assertContains($this->busy->id, $people);
+        $this->assertNotContains($this->admin->id, $people);
+        // The owner's hours are not team capacity.
+        $this->assertEquals(array_sum(array_column($dashboard->json('workload'), 'capacity_hours')), $dashboard->json('summary.capacity_hours'));
+    }
+
+    public function test_an_administrator_is_shown_as_the_owner_and_not_as_staff(): void
+    {
+        $this->ads->space->members()->attach($this->admin->id, ['is_lead' => false]);
+
+        $roster = collect($this->actingAs($this->admin)->getJson("/api/team/spaces/{$this->ads->team_space_id}/people")->assertOk()->json('people'))->keyBy('id');
+        $this->assertSame('admin', $roster[$this->admin->id]['role']);
+        $this->assertArrayNotHasKey('load', $roster[$this->admin->id]);
+        $this->assertArrayHasKey('load', $roster[$this->busy->id]);
+
+        $found = $this->actingAs($this->admin)->getJson('/api/team/search?q='.urlencode($this->admin->email))->assertOk()->json('people');
+        $this->assertSame([], $found);
+    }
+
     public function test_a_plain_member_cannot_shift_work(): void
     {
         $page = $this->task($this->web, 'Fix the footer', [$this->busy]);

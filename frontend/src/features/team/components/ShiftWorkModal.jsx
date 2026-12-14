@@ -19,7 +19,7 @@ function roomText(row) {
  * departments they lead, and for the administrator everywhere. A task goes only to someone in its department.
  */
 export function ShiftWorkModal({ from, people, initialTo = '', onClose, onDone }) {
-  const { data, error, isLoading } = useAsync(useCallback(() => authService.getTeamTasks({ assignee: from.user.id, led: 1 }), [from.user.id]))
+  const { data, error, isLoading } = useAsync(useCallback(() => authService.getTeamTasks({ assignee: from.user.id, led: 1, sort: 'due' }), [from.user.id]))
   const takers = people.filter((row) => row.user.id !== from.user.id && !row.away).sort((a, b) => a.percent - b.percent)
   // Starts on the person with the most room who is in a department where this work is.
   const [to, setTo] = useState(String(initialTo || (takers.find((row) => canTakeFrom(from, row)) ?? takers[0])?.user.id || ''))

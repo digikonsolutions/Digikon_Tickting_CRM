@@ -265,6 +265,8 @@ class TeamSpaceController extends Controller
                 $profile = $person->employeeProfile;
                 $capacity = $capacities[$person->id]['capacity'] ?? 0.0;
                 $hours = round((float) ($row->hours ?? 0), 1);
+                // The administrator is the owner, not staff: no load against a working week and no attendance.
+                $staff = $person->role !== Role::Admin;
 
                 return [
                     'id' => $person->id, 'name' => $person->name, 'email' => $person->email, 'photo_url' => $person->photoUrl(), 'is_active' => (bool) $person->is_active,
@@ -272,8 +274,8 @@ class TeamSpaceController extends Controller
                     'headline' => $profile?->headline, 'discipline' => $profile?->department,
                     'open_tasks' => (int) ($row->open_tasks ?? 0), 'overdue' => (int) ($row->overdue ?? 0), 'done_30' => (int) ($row->done_30 ?? 0),
                     'other_departments' => (int) ($elsewhere[$person->id] ?? 0),
-                    ...($leads ? ['estimated_hours' => $hours, 'capacity_hours' => $capacity, 'days_off' => $capacities[$person->id]['days_off'], 'load' => $capacity > 0 ? (int) round($hours / $capacity * 100) : null] : []),
-                    ...($admin ? ['attendance_today' => $attendance[$person->id] ?? null] : []),
+                    ...($leads && $staff ? ['estimated_hours' => $hours, 'capacity_hours' => $capacity, 'days_off' => $capacities[$person->id]['days_off'], 'load' => $capacity > 0 ? (int) round($hours / $capacity * 100) : null] : []),
+                    ...($admin && $staff ? ['attendance_today' => $attendance[$person->id] ?? null] : []),
                 ];
             })->values()->all(),
         ]);

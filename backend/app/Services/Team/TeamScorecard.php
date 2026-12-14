@@ -56,7 +56,9 @@ class TeamScorecard
         $blocks = $this->stays($moves, 'Blocked', $from);
         $sentBack = $reviews->where('to', '!=', 'Done')->count();
 
-        $people = $space->members->where('is_active', true);
+        $members = $space->members->where('is_active', true);
+        // Work balance is about staff; the administrator is the owner.
+        $people = $members->where('role', '!=', \App\Enums\Role::Admin);
         $open = DB::table('team_task_assignees as a')->join('team_tasks as t', 't.id', '=', 'a.team_task_id')->join('team_lists as l', 'l.id', '=', 't.team_list_id')
             ->where('l.team_space_id', $space->id)->whereIn('a.user_id', $people->pluck('id'))->whereNull('t.deleted_at')->whereNull('t.parent_id')->whereNull('l.archived_at')->where('t.status', '!=', 'done')
             ->groupBy('a.user_id')->selectRaw('a.user_id, sum(coalesce(t.estimate_hours, 0) / (select count(*) from team_task_assignees a2 where a2.team_task_id = t.id)) as hours')->pluck('hours', 'user_id');
@@ -64,7 +66,7 @@ class TeamScorecard
 
         return [
             'id' => $space->id, 'name' => $space->name,
-            'managers' => $people->filter(fn (User $p): bool => (bool) $p->pivot->is_lead)->pluck('name')->values()->all(),
+            'managers' => $members->filter(fn (User $p): bool => (bool) $p->pivot->is_lead)->pluck('name')->values()->all(),
             'on_time' => ['finished' => $done->count(), 'with_due_date' => $dated->count(), 'on_time' => $onTime, 'rate' => $this->percent($onTime, $dated->count())],
             'overdue' => ['count' => $late->count(), 'average_days' => $late->isEmpty() ? null : round($late->avg(), 1), 'oldest_days' => $late->isEmpty() ? null : $late->max()],
             'rework' => ['reviewed' => $reviews->count(), 'sent_back' => $sentBack, 'rate' => $this->percent($sentBack, $reviews->count())],

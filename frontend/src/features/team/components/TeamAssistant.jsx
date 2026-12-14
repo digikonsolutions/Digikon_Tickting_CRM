@@ -1,10 +1,18 @@
 import { useCallback, useState } from 'react'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
-import { Alert, Button, Card, Select, Textarea } from '../../../components/ui'
+import { Alert, Button, Select, Textarea } from '../../../components/ui'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { announceTimerChanged } from '../../time/timeEvents'
-import '../../agency/components/ticketSuggestions.css'
+import '../teamAi.css'
+
+const MAX_PROMPT = 2000
+
+const EXAMPLES = [
+  ['Add a task', 'Create a task “Landing page copy” for Sara, due Friday, high priority, 4 hours.'],
+  ['Plan a project', 'Create a list “Website launch” with tasks for design, copy, build and testing, due over the next two weeks.'],
+  ['Clear reviews', 'Approve “Home banner”. Send “Pricing page” back because the prices are old.'],
+]
 
 const reasonOf = (error) => Object.values(error?.errors ?? {})[0]?.[0] ?? error?.message ?? 'It could not be done.'
 
@@ -38,8 +46,23 @@ async function carryOut(spaceId, step, lists) {
   }
 }
 
-// "Tell the assistant what to do": it lists the steps it understood, and nothing happens until Confirm. Without a
-// spaceId the person chooses among the departments they lead. Not drawn unless the server offers it for this one.
+// What the assistant is told when it is asked to repair: the first request, what already worked and what did not.
+function repairPrompt(asked, steps, results) {
+  const line = (step) => [step.summary, ...step.details].join('; ')
+  const worked = steps.filter((step) => results[step.key]?.ok).map((step) => `- ${line(step)}`)
+  const failed = steps.filter((step) => results[step.key]?.ok === false).map((step) => `- ${line(step)}. ${results[step.key].text}`)
+  return [
+    'Some steps failed. Prepare corrected steps for these only.', 'Failed:', ...failed,
+    ...(worked.length > 0 ? ['Already done, do not repeat:', ...worked] : []),
+    `The first request was: ${asked}`,
+  ].join('\n').slice(0, MAX_PROMPT)
+}
+
+/**
+ * The AI builder of the Team area: say what you need, read the steps it built, run them, and let it fix whatever
+ * failed. Nothing changes until Run. Without a spaceId the person chooses among the departments they lead. Not drawn
+ * unless the server offers it.
+ */
 export function TeamAssistant({ spaceId, onChanged }) {
   const status = useAsync(useCallback(async () => (await authService.getTeamAssistantStatus?.()) ?? { available: false }, [])).data
   const [isOpen, setOpen] = useState(false)
@@ -62,6 +85,8 @@ export function TeamAssistant({ spaceId, onChanged }) {
   const steps = answer?.steps ?? []
   const isOff = (step) => off.includes(step.key) || (step.needs !== null && off.includes(step.needs))
   const selected = steps.filter((step) => !isOff(step))
+  const failures = stage === 'finished' ? steps.filter((step) => results[step.key]?.ok === false).length : 0
+  const phase = steps.length === 0 ? 1 : stage === 'review' ? 2 : 3
 
   function reset() {
     setAnswer(null)
@@ -71,13 +96,13 @@ export function TeamAssistant({ spaceId, onChanged }) {
     setStage('review')
   }
 
-  async function ask() {
-    if (loading || prompt.trim() === '') return
+  async function ask(text, asked = text) {
+    if (loading || text === '') return
     reset()
     setLoading(true)
     try {
-      const result = await authService.askTeamAssistant(target, prompt.trim())
-      setAnswer({ ...result, space: target })
+      const result = await authService.askTeamAssistant(target, text)
+      setAnswer({ ...result, space: target, asked })
       if (result.usage) setUsed(result.usage)
     } catch (reason) {
       setError(reason)
@@ -86,7 +111,7 @@ export function TeamAssistant({ spaceId, onChanged }) {
     }
   }
 
-  async function confirm() {
+  async function run() {
     if (stage !== 'review' || selected.length === 0) return
     setStage('working')
     const lists = {}
@@ -99,74 +124,113 @@ export function TeamAssistant({ spaceId, onChanged }) {
     onChanged?.()
   }
 
+  const open = (text) => {
+    if (text) setPrompt(text)
+    setOpen(true)
+  }
+
   if (!isOpen) {
-    return <div className="team-actions"><Button type="button" variant="secondary" onClick={() => setOpen(true)}>Ask the assistant</Button></div>
+    return (
+      <section className="tai tai-closed" aria-label="AI assistant">
+        <button type="button" className="tai-ask" aria-label="Ask AI" onClick={() => open()}>
+          <span className="tai-spark" aria-hidden="true">✦</span>
+          <span><b>Ask AI</b><small>Say what you need. AI builds the steps, you press run.</small></span>
+        </button>
+        <div className="tai-chips">
+          {EXAMPLES.map(([label, text]) => <button key={label} type="button" className="tai-chip" onClick={() => open(text)}>{label}</button>)}
+        </div>
+      </section>
+    )
   }
 
   return (
-    <Card title="Tell the assistant what to do">
-      <div className="tk-suggest">
-        {!spaceId && (
-          <Select label="Department" value={String(target)} disabled={stage === 'working'} onChange={(event) => { setChosen(event.target.value); reset() }}>
-            {spaces.map((space) => <option key={space.id} value={space.id}>{space.name}</option>)}
-          </Select>
-        )}
-        <Textarea
-          label="Instruction" rows={3} maxLength={2000} value={prompt} onChange={(event) => setPrompt(event.target.value)}
-          placeholder="Create a task “Landing page copy” in This week for Sara, due Friday, high priority, 4 hours. Approve “Home banner”."
-          helperText="Tasks, lists, people, dates, priority, estimates, status, reviews, comments and checklists. Never include passwords."
-          error={error?.errors?.prompt?.[0]}
-        />
-        <div className="tk-suggest-ask">
-          <Button type="button" onClick={ask} disabled={prompt.trim() === '' || stage === 'working'} loading={loading} loadingText="Reading…">Show the steps</Button>
-          <Button type="button" variant="ghost" disabled={stage === 'working'} onClick={() => { reset(); setOpen(false) }}>Close</Button>
-        </div>
-        <p className="ui-field-help">
-          {status.test_mode
-            ? 'Test mode: replies are samples made by simple rules, not by AI. Write one instruction per line.'
-            : 'Pressing the button sends your instruction, this department’s member names, list names and task titles with their status and dates to Anthropic, an AI company.'}
-        </p>
-        {usage && <p className="tk-usage" role="status">{usage.paused ? 'AI help is paused for now.' : `AI help today: ${usage.used} used, ${usage.left} left (limit ${usage.limit} a day).`}</p>}
-        {!error?.errors?.prompt && <ApiErrorMessage error={error} />}
-        <div aria-live="polite">
-          {answer?.message && <Alert variant="info">{answer.message}</Alert>}
-          {steps.length > 0 && (
-            <>
-              <strong>{stage === 'review' ? 'Check these steps. Nothing has changed yet.' : stage === 'working' ? 'Working…' : 'Finished.'}</strong>
-              <ul className="tk-suggest-list" aria-label="Steps">
-                {steps.map((step) => (
-                  <li key={step.key} className="tk-suggest-item">
-                    <label className="tk-suggest-head">
-                      <input
-                        type="checkbox" checked={!isOff(step)} disabled={stage !== 'review' || (step.needs !== null && off.includes(step.needs))}
-                        onChange={() => setOff(off.includes(step.key) ? off.filter((key) => key !== step.key) : [...off, step.key])}
-                      />
-                      <strong>{step.summary}</strong>
-                    </label>
-                    {step.details.length > 0 && <ul className="tk-suggest-reasons">{step.details.map((text, index) => <li key={index}>{text}</li>)}</ul>}
-                    {results[step.key] && <p className="tk-draft-text" role="status">{results[step.key].ok ? 'Done.' : results[step.key].text}</p>}
-                  </li>
-                ))}
-              </ul>
-              {stage !== 'finished' && (
-                <div className="tk-suggest-ask">
-                  <Button type="button" onClick={confirm} disabled={selected.length === 0} loading={stage === 'working'} loadingText="Working…">
-                    Confirm and do {selected.length} {selected.length === 1 ? 'step' : 'steps'}
-                  </Button>
-                  <Button type="button" variant="secondary" disabled={stage === 'working'} onClick={reset}>Dismiss</Button>
-                </div>
-              )}
-            </>
-          )}
-          {answer?.skipped?.length > 0 && (
-            <>
-              <strong>Left out</strong>
-              <ul className="tk-suggest-warnings" aria-label="Left out">{answer.skipped.map((text, index) => <li key={index}>{text}</li>)}</ul>
-            </>
-          )}
-          {answer?.questions?.length > 0 && <ul className="tk-suggest-reasons" aria-label="Questions">{answer.questions.map((text, index) => <li key={index}>{text}</li>)}</ul>}
-        </div>
+    <section className="tai tai-open" aria-label="AI assistant">
+      <header className="tai-head">
+        <span className="tai-spark" aria-hidden="true">✦</span>
+        <h2>AI builder</h2>
+        <ol className="tai-phases" aria-label="Progress">
+          {['Describe', 'Review', 'Run'].map((label, index) => <li key={label} className={phase === index + 1 ? 'is-now' : phase > index + 1 ? 'is-past' : ''} aria-current={phase === index + 1 ? 'step' : undefined}>{label}</li>)}
+        </ol>
+        <Button type="button" variant="ghost" disabled={stage === 'working'} onClick={() => { reset(); setOpen(false) }}>Close</Button>
+      </header>
+      {!spaceId && (
+        <Select label="Department" value={String(target)} disabled={stage === 'working'} onChange={(event) => { setChosen(event.target.value); reset() }}>
+          {spaces.map((space) => <option key={space.id} value={space.id}>{space.name}</option>)}
+        </Select>
+      )}
+      <Textarea
+        label="What do you need?" rows={3} maxLength={MAX_PROMPT} value={prompt} onChange={(event) => setPrompt(event.target.value)}
+        placeholder={EXAMPLES[0][1]}
+        helperText="Tasks, lists, people, dates, priority, hours, status, reviews, comments and checklists. Never include passwords."
+        error={error?.errors?.prompt?.[0]}
+      />
+      <div className="tai-actions">
+        <button type="button" className="tai-go" onClick={() => ask(prompt.trim())} disabled={prompt.trim() === '' || stage === 'working' || loading}>
+          <span aria-hidden="true">✦</span> {loading ? 'Building…' : 'Build the steps'}
+        </button>
+        {usage && <span className="tai-usage" role="status">{usage.paused ? 'AI help is paused for now.' : `${usage.left} of ${usage.limit} AI uses left today`}</span>}
       </div>
-    </Card>
+      <p className="tai-note">
+        {status.test_mode
+          ? 'Test mode: replies are samples made by simple rules, not by AI. Write one instruction per line.'
+          : 'Building sends your request, this department’s member names, list names and task titles with their status and dates to Anthropic, an AI company.'}
+      </p>
+      {!error?.errors?.prompt && <ApiErrorMessage error={error} />}
+      <div aria-live="polite">
+        {answer?.message && <Alert variant="info">{answer.message}</Alert>}
+        {steps.length > 0 && (
+          <>
+            <strong className="tai-title">{stage === 'review' ? 'Check these steps. Nothing has changed yet.' : stage === 'working' ? 'Running…' : failures > 0 ? `${failures} ${failures === 1 ? 'step' : 'steps'} failed.` : 'All done.'}</strong>
+            <ol className="tai-flow" aria-label="Steps">
+              {steps.map((step, index) => {
+                const result = results[step.key]
+                return (
+                  <li key={step.key} className={`tai-step${result ? (result.ok ? ' is-done' : ' is-failed') : isOff(step) ? ' is-off' : ''}`}>
+                    <span className="tai-node" aria-hidden="true">{result ? (result.ok ? '✓' : '!') : index + 1}</span>
+                    <div className="tai-card">
+                      <label>
+                        <input
+                          type="checkbox" checked={!isOff(step)} disabled={stage !== 'review' || (step.needs !== null && off.includes(step.needs))}
+                          onChange={() => setOff(off.includes(step.key) ? off.filter((key) => key !== step.key) : [...off, step.key])}
+                        />
+                        <strong>{step.summary}</strong>
+                      </label>
+                      {step.details.length > 0 && <ul className="tai-details">{step.details.map((text, line) => <li key={line}>{text}</li>)}</ul>}
+                      {result && <p className="tai-result" role="status">{result.ok ? 'Done.' : result.text}</p>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+            {stage !== 'finished' && (
+              <div className="tai-actions">
+                <button type="button" className="tai-go" onClick={run} disabled={selected.length === 0 || stage === 'working'}>
+                  {stage === 'working' ? 'Running…' : `Run ${selected.length} ${selected.length === 1 ? 'step' : 'steps'}`}
+                </button>
+                <Button type="button" variant="secondary" disabled={stage === 'working'} onClick={reset}>Dismiss</Button>
+              </div>
+            )}
+            {failures > 0 && (
+              <div className="tai-fix">
+                <p>AI can read why it failed and build corrected steps for you to check.</p>
+                <button type="button" className="tai-go" onClick={() => ask(repairPrompt(answer.asked, steps, results), answer.asked)}><span aria-hidden="true">✦</span> Fix with AI</button>
+              </div>
+            )}
+          </>
+        )}
+        {answer?.skipped?.length > 0 && (
+          <>
+            <strong className="tai-title">Left out</strong>
+            <ul className="tai-warnings" aria-label="Left out">{answer.skipped.map((text, index) => <li key={index}>{text}</li>)}</ul>
+          </>
+        )}
+        {answer?.questions?.length > 0 && (
+          <>
+            <strong className="tai-title">AI needs to know</strong>
+            <ul className="tai-warnings" aria-label="Questions">{answer.questions.map((text, index) => <li key={index}>{text}</li>)}</ul>
+          </>
+        )}
+      </div>
+    </section>
   )
 }

@@ -6,6 +6,7 @@ import { ROLES } from '../../../auth/roles'
 import { useAsync } from '../../../hooks/useAsync'
 import { Avatar, Icon } from '../../../components/ui'
 import { BrandMark } from '../../../branding/BrandMark'
+import { TeamAssistant } from './TeamAssistant'
 import { TeamMoreMenu } from './TeamMoreMenu'
 import { TeamSearch, useSearchShortcut } from './TeamSearch'
 import { TeamUserMenu, useTeamLook } from './TeamUserMenu'
@@ -174,6 +175,8 @@ export function TeamShell() {
   const location = useLocation()
   const [isNavOpen, setNavOpen] = useState(false)
   const [isSearching, setSearching] = useState(false)
+  // Bumped after AI changed something, so the page underneath loads again.
+  const [round, setRound] = useState(0)
   useSearchShortcut(useCallback(() => setSearching((value) => !value), []))
   // The silent presence signal of employees keeps running here, as everywhere else they work.
   useHeartbeat(user.role === ROLES.EMPLOYEE)
@@ -184,6 +187,7 @@ export function TeamShell() {
   }, [reload])
   useEffect(() => setNavOpen(false), [location.pathname])
   const departments = data?.departments ?? []
+  const departmentInView = Number(location.pathname.match(/^\/team\/spaces\/(\d+)/)?.[1]) || undefined
   const canSeePeople = Boolean(data?.can_manage || data?.leads || user.role === ROLES.ADMIN)
   const sections = [
     { to: '/team', label: 'Home', icon: 'dashboard', end: true },
@@ -227,7 +231,13 @@ export function TeamShell() {
           <NotificationBell />
           <TeamUserMenu user={user} look={look} onSignOut={() => signOut?.()} />
         </header>
-        <main className="tshell-main"><Outlet /></main>
+        <main className="tshell-main">
+          {/* The AI builder is on every Team page; the Assign page has its own "Fill with AI" in the form. */}
+          {location.pathname !== '/team/assign' && (
+            <TeamAssistant key={departmentInView ?? 'any'} spaceId={departmentInView} onChanged={() => { setRound((value) => value + 1); announceDepartmentsChanged() }} />
+          )}
+          <div key={round}><Outlet /></div>
+        </main>
         <TeamSearch open={isSearching} onClose={() => setSearching(false)} />
       </div>
       {isNavOpen && <button type="button" className="tshell-scrim" aria-label="Close the Team menu" onClick={() => setNavOpen(false)} />}

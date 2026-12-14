@@ -18,9 +18,9 @@ const steps = [
 ]
 
 async function showSteps(user) {
-  await user.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
-  await user.type(screen.getByRole('textbox', { name: 'Instruction' }), 'do it')
-  await user.click(screen.getByRole('button', { name: 'Show the steps' }))
+  await user.click(await screen.findByRole('button', { name: 'Ask AI' }))
+  await user.type(screen.getByRole('textbox', { name: 'What do you need?' }), 'do it')
+  await user.click(screen.getByRole('button', { name: 'Build the steps' }))
   await screen.findByRole('list', { name: 'Steps' })
 }
 
@@ -33,7 +33,7 @@ describe('TeamAssistant', () => {
     api.createTeamTask.mockResolvedValue({ task: { id: 70 } })
   })
 
-  it('changes nothing until Confirm, then sends the steps in order', async () => {
+  it('changes nothing until Run, then sends the steps in order', async () => {
     const user = userEvent.setup()
     const onChanged = vi.fn()
     render(<TeamAssistant spaceId={5} onChanged={onChanged} />)
@@ -44,7 +44,7 @@ describe('TeamAssistant', () => {
     expect(api.createTeamList).not.toHaveBeenCalled()
     expect(api.updateTeamTask).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole('button', { name: 'Confirm and do 3 steps' }))
+    await user.click(screen.getByRole('button', { name: 'Run 3 steps' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(api.createTeamList).toHaveBeenCalledWith(5, { name: 'Launch' })
     expect(api.createTeamTask).toHaveBeenCalledWith(40, { title: 'Write copy', assignee_ids: [3] })
@@ -52,7 +52,8 @@ describe('TeamAssistant', () => {
     expect(api.addTeamComment).toHaveBeenCalledWith(9, 'Blurred')
     expect(api.updateTeamTask).toHaveBeenCalledWith(9, { status: 'in_progress' })
     expect(screen.getAllByText('Done.')).toHaveLength(3)
-    expect(screen.queryByRole('button', { name: /Confirm/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Run/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fix with AI' })).not.toBeInTheDocument()
   })
 
   it('leaves out an unticked step and what depends on it, and says what failed', async () => {
@@ -63,16 +64,25 @@ describe('TeamAssistant', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'Create the list "Launch"' }))
     expect(screen.getByRole('checkbox', { name: 'Create the task "Write copy" in Launch' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Confirm and do 1 step' }))
+    await user.click(screen.getByRole('button', { name: 'Run 1 step' }))
 
     expect(await screen.findByText('Only partly done: This task waits for: Logo.')).toBeInTheDocument()
     expect(api.createTeamList).not.toHaveBeenCalled()
     expect(api.createTeamTask).not.toHaveBeenCalled()
+
+    // Fix with AI sends back what failed and why, and shows new steps to check before anything runs.
+    api.askTeamAssistant.mockResolvedValue({ steps: [{ ...steps[2], summary: 'Finish "Logo" first' }], skipped: [], questions: [], message: null, usage })
+    await user.click(screen.getByRole('button', { name: 'Fix with AI' }))
+    expect(await screen.findByRole('checkbox', { name: 'Finish "Logo" first' })).toBeChecked()
+    const [, repair] = api.askTeamAssistant.mock.calls.at(-1)
+    expect(repair).toContain('This task waits for: Logo.')
+    expect(repair).toContain('The first request was: do it')
+    expect(api.updateTeamTask).toHaveBeenCalledTimes(1)
   })
 
   it('is not drawn for a department the person does not lead', async () => {
     render(<TeamAssistant spaceId={8} />)
     await waitFor(() => expect(api.getTeamAssistantStatus).toHaveBeenCalled())
-    expect(screen.queryByRole('button', { name: 'Ask the assistant' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask AI' })).not.toBeInTheDocument()
   })
 })

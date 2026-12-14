@@ -32,7 +32,7 @@ class TeamSearchController extends Controller
         $departments = TeamSpace::query()->whereIn('id', $spaces)->where('name', 'like', $like)->orderBy('name')->limit(self::EACH)->get(['id', 'name']);
 
         // People are for the administrator and for leads, and a lead only finds people of the departments they lead.
-        $people = $led === [] ? collect() : User::query()->whereIn('role', [Role::Admin->value, Role::Employee->value])->where('is_active', true)
+        $people = $led === [] ? collect() : User::query()->where('role', Role::Employee->value)->where('is_active', true)
             ->when(! $this->access->isAdmin($viewer), fn ($w) => $w->whereIn('id', DB::table('team_space_members')->whereIn('team_space_id', $led)->select('user_id')))
             ->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('email', 'like', $like))->orderBy('name')->limit(self::EACH)->get(['id', 'name', 'email']);
 
