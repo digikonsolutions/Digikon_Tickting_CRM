@@ -98,7 +98,7 @@ class ManagerDay
     }
 
     /** One line for each manager, and the agencies nobody manages. @return array<string, mixed> */
-    public function overview(CarbonImmutable $date): array
+    public function overview(CarbonImmutable $date, array $filters = []): array
     {
         $assigned = DB::table('agency_profiles')->whereNotNull('account_manager_id')->distinct()->pluck('account_manager_id');
         $managers = User::query()
@@ -110,23 +110,50 @@ class ManagerDay
         $people = $this->people($agencyIds->flatten()->all());
         $figures = $this->figures($people->pluck('employee_id')->merge($managers->pluck('id'))->unique()->values()->all(), $date, $date);
 
-        $rows = $managers->map(function (User $manager) use ($agencyIds, $people, $figures, $date): array {
+        $rows = $managers->map(function (User $manager) use ($agencyIds, $people, $figures, $date, $filters): array {
             $members = $people->whereIn('agency_id', $agencyIds[$manager->id])->where('employee_id', '!=', $manager->id)->values();
             $team = $members->map(fn (EmployeeAssignment $a): array => $this->sinceJoining($a, $date->toDateString(), $figures[$a->employee_id][$date->toDateString()]));
+            $attention = $members->zip($team)
+                ->filter(fn ($pair): bool => in_array($pair[1]['state'], ['room', 'no_tickets', 'clash'], true))
+                ->map(fn ($pair): array => [
+                    'employee' => $this->person($pair[0]->employee), 'state' => $pair[1]['state'],
+                    'free' => $pair[1]['free'], 'without_ticket' => $pair[1]['without_ticket'], 'over' => $pair[1]['over'],
+                ])->values()->all();
 
             return [
-                'manager' => [...$this->person($manager), 'can_open_screen' => StaffCapability::managesAgencies($manager)],
+                'manager' => [...$this->person($manager), 'created_at' => $manager->created_at?->toDateString(), 'can_open_screen' => StaffCapability::managesAgencies($manager)],
                 'agencies' => $this->agencies($manager->id),
                 'own' => $this->doesOwnWork($manager) ? $figures[$manager->id][$date->toDateString()] : null,
                 'totals' => $this->totals($team),
-                // Who still needs the manager today, so the admin does not have to open each screen to find out.
-                'attention' => $members->zip($team)
-                    ->filter(fn ($pair): bool => in_array($pair[1]['state'], ['room', 'no_tickets', 'clash'], true))
-                    ->map(fn ($pair): array => [
-                        'employee' => $this->person($pair[0]->employee), 'state' => $pair[1]['state'],
-                        'free' => $pair[1]['free'], 'without_ticket' => $pair[1]['without_ticket'], 'over' => $pair[1]['over'],
-                    ])->values()->all(),
+                // Employee names are held only for filtering; detail rows load on demand.
+                '_employee_names' => $members->pluck('employee.name')->all(),
+                'attention' => $attention,
             ];
+        })->filter(function (array $row) use ($filters): bool {
+            $search = mb_strtolower(trim((string) ($filters['search'] ?? '')));
+            $agency = mb_strtolower(trim((string) ($filters['agency'] ?? '')));
+            $names = implode(' ', $row['_employee_names']);
+            $matchesSearch = $search === '' || str_contains(mb_strtolower($row['manager']['name'].' '.$names), $search);
+            $matchesAgency = $agency === '' || collect($row['agencies'])->contains(fn ($item) => mb_strtolower($item['name']) === $agency);
+            $attention = count($row['attention']);
+            $matchesWorkload = !isset($filters['workload']) || ($filters['workload'] === 'attention' ? $attention > 0 : $attention === 0);
+            $size = $row['totals']['people'];
+            $matchesSize = !isset($filters['team_size']) || ($filters['team_size'] === 'small' ? $size <= 5 : ($filters['team_size'] === 'medium' ? $size <= 15 : $size > 15));
+            return $matchesSearch && $matchesAgency && $matchesWorkload && $matchesSize && (!($filters['attention_only'] ?? false) || $attention > 0);
+        })->sortBy(function (array $row) use ($filters): array {
+            $sort = $filters['sort'] ?? 'attention'; $totals = $row['totals'];
+            return match ($sort) {
+                'name' => [0, mb_strtolower($row['manager']['name'])],
+                'team' => [-$totals['people'], mb_strtolower($row['manager']['name'])],
+                'workload' => [-($totals['clashes'] * 10000 + count($row['attention']) * 100 + $totals['free']), mb_strtolower($row['manager']['name'])],
+                default => [-count($row['attention']), -$totals['clashes'], -$totals['free'], mb_strtolower($row['manager']['name'])],
+            };
+        })->values();
+
+        $perPage = (int) ($filters['per_page'] ?? 10);
+        $page = min(max(1, (int) ($filters['page'] ?? 1)), max(1, (int) ceil($rows->count() / $perPage)));
+        $pageRows = $rows->slice(($page - 1) * $perPage, $perPage)->map(function (array $row): array {
+            unset($row['_employee_names']); return $row;
         })->values();
 
         $unmanaged = Agency::query()->where('status', 'active')
@@ -137,7 +164,8 @@ class ManagerDay
         return [
             'date' => $date->toDateString(),
             'today' => $this->today()->toDateString(),
-            'managers' => $rows->all(),
+            'managers' => $pageRows->all(),
+            'pagination' => ['current_page' => $page, 'per_page' => $perPage, 'total' => $rows->count(), 'last_page' => max(1, (int) ceil($rows->count() / $perPage))],
             'unmanaged' => $unmanaged->map(fn (Agency $a): array => ['id' => $a->id, 'name' => $a->name, 'people' => $held[$a->id] ?? 0])->values()->all(),
         ];
     }

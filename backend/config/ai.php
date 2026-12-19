@@ -73,11 +73,46 @@ return [
     | "Write the update for my client" (App\Services\Ai\ProjectUpdates): a progress update from a project's real facts, for the
     | owner to read and change. Off unless switched on. Only ticket titles, statuses, hours and the planned finish are sent.
     */
+    /*
+    | The note an employee gets when the owner asks for an update on a late project (App\Services\Ai\ProjectAlerts): off
+    | unless switched on here AND by the owner (Projects > Automation). Falls back to a plain sentence when it cannot run.
+    */
+    'alert' => [
+        'enabled' => filter_var(env('AI_ALERT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_output_tokens' => 150,
+        'prompt_overhead_tokens' => 350,
+    ],
+
     'update' => [
         'enabled' => filter_var(env('AI_UPDATE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
         'max_output_tokens' => 400,
         'prompt_overhead_tokens' => 500,
         'tickets' => 25,
+    ],
+
+    /*
+    | "Today's brief" on the owner dashboard (App\Services\Brief\AgencyBriefs): plain rules pick the day's facts (hours
+    | forecast, overdue work, waiting tickets, overloaded days, last week's output) and the AI only rewords them. Every
+    | number in its reply must appear in the facts, or the rules' own sentence is shown instead. Only counts, hours and
+    | dates are sent, with people as [P1], [P2]… never names. Written once a day per agency; "Refresh" is one more use.
+    | Off unless switched on; without it the brief still shows, written by the rules.
+    */
+    'brief' => [
+        'enabled' => filter_var(env('AI_BRIEF_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_output_tokens' => 500,
+        'prompt_overhead_tokens' => 600,
+    ],
+
+    /*
+    | "Summarize with AI" on a report tab (App\Services\Reports\ReportSummaries): the tab's facts for the chosen period
+    | (numbers against the period before, forecasts) reworded, with the same number check and [P1] names as the brief.
+    | A button press is one use; the same tab, period and numbers again reuse the saved summary. Off unless switched on;
+    | without it the facts still show, written by the rules.
+    */
+    'report' => [
+        'enabled' => filter_var(env('AI_REPORT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'max_output_tokens' => 500,
+        'prompt_overhead_tokens' => 600,
     ],
 
     /*

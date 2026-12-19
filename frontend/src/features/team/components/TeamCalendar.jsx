@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Button } from '../../../components/ui'
 import { calendarWeeks, isOverdue, shiftMonth, statusLabel, today } from '../teamTasks'
+import { appLocale } from '../../../lib/locale'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 // Dates are plain days, so they are read and written in UTC to keep the viewer's time zone out of them.
-const written = (date, options) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', ...options })
+const written = (date, options) => new Date(`${date}T00:00:00Z`).toLocaleDateString(appLocale(), { timeZone: 'UTC', ...options })
 
 /** A month of tasks on their due dates. On a phone it becomes a list of the days that have something. */
 export function TeamCalendar({ tasks, onOpen }) {

@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react'
 import { authService } from '../../../../../auth/authService'
 import { useAsync } from '../../../../../hooks/useAsync'
-import { Button } from '../../../../../components/ui'
+import { Button, Panel } from '../../../../../components/ui'
 import { ApiErrorMessage } from '../../../../auth/components/ApiErrorMessage'
-import { Panel } from './DashboardParts'
 
 // The owner's own switch for the AI helpers (ticket drafts, chat, smart fill), with a plain list of what is sent while
 // they are on. Hidden where the helpers are not offered to this agency at all.

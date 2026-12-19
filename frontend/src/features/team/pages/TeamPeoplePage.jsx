@@ -6,6 +6,7 @@ import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Avatar, Badge, Button, EmptyState, Skeleton } from '../../../components/ui'
 import { awayText } from '../teamTasks'
 import '../team.css'
+import { appLocale } from '../../../lib/locale'
 
 const ROLE = { admin: ['Admin', 'violet'], lead: ['Lead', 'info'], member: ['Member', 'slate'] }
 const DISCIPLINE = { ghl: 'GHL', web: 'Web', ads: 'Ads', software: 'Software', design: 'Design', qa: 'QA', other: 'Other' }
@@ -62,7 +63,7 @@ export function TeamPeoplePage() {
     <section className="team-page">
       <header className="temp-head">
         <div>
-          <h1>Employees {meta && <small>{meta.total.toLocaleString()}</small>}</h1>
+          <h1>Employees {meta && <small>{meta.total.toLocaleString(appLocale())}</small>}</h1>
           <p className="team-meta">Who is on the team, where they work and how full their week is.</p>
         </div>
       </header>
@@ -121,7 +122,7 @@ export function TeamPeoplePage() {
           )}
           {meta && meta.total > 0 && (
             <div className="temp-pager">
-              <span className="team-meta">Showing {first.toLocaleString()}-{last.toLocaleString()} of {meta.total.toLocaleString()}</span>
+              <span className="team-meta">Showing {first.toLocaleString(appLocale())}-{last.toLocaleString(appLocale())} of {meta.total.toLocaleString(appLocale())}</span>
               <span className="team-actions">
                 <Button type="button" variant="secondary" size="sm" disabled={meta.page <= 1} onClick={() => setPage(meta.page - 1)}>Previous</Button>
                 <span className="team-meta">Page {meta.page} of {meta.last_page}</span>

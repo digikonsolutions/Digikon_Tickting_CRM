@@ -116,6 +116,60 @@ class PlanCatalogueTest extends TestCase
         $this->assertSame(['Agency AI Automation Partner', 1499.0], [$contract->plan_name, (float) $contract->price]);
     }
 
+    public function test_the_renewal_pay_link_is_found_for_any_contract_and_an_admin_can_set_one(): void
+    {
+        Notification::fake();
+        $this->seed(PlanSeeder::class);
+        $builder = Plan::where('name', 'Digikon Dedicated Builder')->firstOrFail();
+        $this->create(['contract' => ['plan_id' => $builder->id]])->assertCreated();
+        $contract = AgencyContract::firstOrFail();
+        $pay = fn (): ?string => \App\Services\AgencyContracts::payLink($contract->fresh());
+
+        // The plan was renamed and the contract no longer names it: its id still finds the link.
+        $builder->update(['name' => 'Builder (renamed)']);
+        $this->assertSame('https://whop.com/checkout/plan_PcMMVNaRrteqG', $pay());
+        // A custom contract with no plan, but the same price, currency and cycle as a plan: that plan's link.
+        $contract->update(['plan_id' => null, 'plan_name' => 'Custom', 'price' => 799, 'currency' => 'USD', 'billing_cycle' => 'monthly']);
+        $this->assertSame('https://whop.com/checkout/plan_PcMMVNaRrteqG', $pay());
+        // Nothing fits: no link, and the owner asks instead.
+        $contract->update(['price' => 2500]);
+        $this->assertNull($pay());
+
+        // The admin pastes a link on the contract itself; it wins over everything else.
+        $agency = Agency::query()->firstOrFail();
+        $this->actingAs($this->admin)->putJson("/api/admin/agencies/{$agency->id}/contract", ['payment_url' => 'http://not-secure.example'])->assertUnprocessable()->assertJsonValidationErrors('payment_url');
+        $this->actingAs($this->admin)->putJson("/api/admin/agencies/{$agency->id}/contract", ['payment_url' => 'https://whop.com/checkout/plan_custom'])->assertOk();
+        $this->assertSame('https://whop.com/checkout/plan_custom', $pay());
+        // And on a plan, from the plan catalogue.
+        $pod = Plan::where('name', 'White Label AI Systems Pod')->firstOrFail();
+        $this->actingAs($this->admin)->patchJson("/api/admin/plans/{$pod->id}", ['payment_url' => 'https://whop.com/checkout/plan_pod'])->assertOk()->assertJsonPath('plan.payment_url', 'https://whop.com/checkout/plan_pod');
+    }
+
+    public function test_the_contract_offers_the_next_plan_up_that_the_agency_can_pay_for_itself(): void
+    {
+        Notification::fake();
+        $this->seed(PlanSeeder::class);
+        $builder = Plan::where('name', 'Digikon Dedicated Builder')->firstOrFail();
+
+        $this->create(['contract' => ['plan_id' => $builder->id]])->assertCreated()
+            ->assertJsonPath('contract.upgrade.name', 'Agency AI Automation Partner')
+            ->assertJsonPath('contract.upgrade.price', 1499)
+            ->assertJsonPath('contract.upgrade.employees', 2)
+            ->assertJsonPath('contract.upgrade.payment_url', 'https://whop.com/checkout/plan_bQmBCjDJJgT7P');
+
+        // The plan above that borrows the $1,499 checkout for now (see the temporary migration), so it can be bought too.
+        $contract = AgencyContract::firstOrFail();
+        $contract->update(['plan_name' => 'Agency AI Automation Partner']);
+        $this->assertSame('White Label AI Systems Pod', \App\Services\AgencyContracts::nextPlan($contract->fresh())['name']);
+
+        // Without any link there is nothing to buy: the agency asks instead.
+        Plan::where('name', 'White Label AI Systems Pod')->update(['payment_url' => null]);
+        $this->assertNull(\App\Services\AgencyContracts::nextPlan($contract->fresh()));
+        // A custom deal is never "upgraded" through a checkout.
+        $contract->update(['plan_name' => 'Custom plan']);
+        $this->assertNull(\App\Services\AgencyContracts::nextPlan($contract->fresh()));
+    }
+
     public function test_the_admin_can_override_the_inclusions_for_one_agency(): void
     {
         Notification::fake();

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { authService } from '../../../auth/authService'
-import { Alert, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from '../../../components/ui'
+import { Alert, Button, Card, DownloadMenu, EmptyState, Input, PageHeader, Select, Skeleton } from '../../../components/ui'
 import { useAsync } from '../../../hooks/useAsync'
 import { addDays, formatHours, mondayOf, toDateStr, todayStr } from '../../../lib/format'
 
@@ -38,6 +38,13 @@ export function TimeSummaryPage({ scope }) {
         eyebrow={scope === 'admin' ? 'Admin' : 'Agency'}
         title="Time summary"
         subtitle="Hours logged by employees against what was scheduled and estimated."
+        action={(
+          <DownloadMenu
+            disabled={!valid || !data || data.rows.length === 0}
+            onCsv={() => authService.downloadFile(`/${scope === 'admin' ? 'admin' : 'agency'}/time-summary?${new URLSearchParams({ ...range, group_by: groupBy, format: 'csv' })}`, 'time-summary.csv')}
+            csvHint={`Hours by ${groupLabel.toLowerCase()} for the dates chosen`}
+          />
+        )}
       />
 
       <Card>
@@ -69,9 +76,6 @@ export function TimeSummaryPage({ scope }) {
           header={(
             <div className="time-summary-header">
               <h2>{groupLabel} totals</h2>
-              <a className="ui-button ui-button-secondary ui-button-sm" href={authService.timeSummaryCsvUrl(scope, { ...range, groupBy })} download>
-                Download CSV
-              </a>
             </div>
           )}
         >

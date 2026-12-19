@@ -1,3 +1,4 @@
+import { appLocale } from '../../../lib/locale'
 // Form model for the "Create agency owner" wizard: steps, options, defaults, validation and the API payload.
 
 export const STEPS = [
@@ -250,6 +251,6 @@ const PER = { monthly: 'month', quarterly: 'quarter', yearly: 'year' }
 
 export function planPrice(plan) {
   if (plan.price === null || plan.price === undefined) return null
-  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: plan.currency ?? 'USD', maximumFractionDigits: Number.isInteger(Number(plan.price)) ? 0 : 2 }).format(plan.price)
+  const money = new Intl.NumberFormat(appLocale(), { style: 'currency', currency: plan.currency ?? 'USD', maximumFractionDigits: Number.isInteger(Number(plan.price)) ? 0 : 2 }).format(plan.price)
   return { money, per: PER[plan.billing_cycle] ?? 'month' }
 }

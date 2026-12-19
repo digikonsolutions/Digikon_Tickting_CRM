@@ -1,0 +1,54 @@
+/* The top of each report tab: compared numbers, what stands out, forecasts. Uses the shared tokens only. */
+.rpi { display: grid; gap: var(--space-4, 16px); margin-bottom: var(--space-5, 20px); }
+.rpi-loading { min-height: 120px; border-radius: var(--radius-md, 8px); background: var(--color-surface-muted, #f4f5f7); }
+
+.rpi-compare {
+  border: 1px solid var(--color-border, #e3e5e8);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-surface, #fff);
+  padding: var(--space-4, 16px);
+}
+.rpi-compare-label { margin: 0 0 var(--space-3, 12px); font-size: var(--text-sm, 13px); font-weight: 600; color: var(--color-text, #172b4d); }
+.rpi-compare-label span { font-weight: 400; color: var(--color-text-muted, #626f86); }
+
+.rpi-metrics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3, 12px); }
+.rpi-metric { display: grid; gap: 2px; padding-left: var(--space-3, 12px); border-left: 2px solid var(--color-border, #e3e5e8); }
+.rpi-metric-label { font-size: var(--text-xs, 12px); color: var(--color-text-muted, #626f86); }
+.rpi-metric strong { font-size: var(--text-xl, 22px); font-variant-numeric: tabular-nums; color: var(--color-text, #172b4d); }
+.rpi-delta { font-size: var(--text-xs, 12px); font-variant-numeric: tabular-nums; color: var(--color-text-muted, #626f86); }
+.rpi-delta.is-good { color: var(--color-success, #1f845a); }
+.rpi-delta.is-bad { color: var(--color-danger, #c9372c); }
+
+.rpi-hours { display: flex; align-items: center; gap: 6px; margin: var(--space-3, 12px) 0 0; font-size: var(--text-sm, 13px); color: var(--color-text-muted, #626f86); }
+.rpi-hours.is-bad { color: var(--color-danger, #c9372c); }
+
+.rpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-4, 16px); align-items: start; }
+.rpi-summary { grid-column: 1 / -1; }
+
+.rpi-headline { margin: 0 0 var(--space-3, 12px); font-weight: 600; color: var(--color-text, #172b4d); }
+.rpi-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2, 8px); }
+.rpi-facts li { display: grid; grid-template-columns: .55rem 1fr; gap: var(--space-3, 12px); align-items: baseline; font-size: var(--text-sm, 13px); line-height: 1.5; color: var(--color-text, #172b4d); }
+.rpi-facts .apr-dot { transform: translateY(-1px); }
+.rpi-fact.is-danger > span:last-child { font-weight: 600; color: var(--color-heading, #172b4d); }
+.rpi-summary-foot { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); margin-top: var(--space-4, 16px); padding-top: var(--space-3, 12px); border-top: 1px solid var(--color-border-soft, #ebecf0); }
+.rpi-project { font-weight: 600; color: var(--color-heading, #172b4d); text-decoration: none; }
+.rpi-project:hover { color: var(--color-primary, #0c66e4); text-decoration: underline; }
+.rpi-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rpi-foot { display: flex; align-items: center; gap: 4px; margin: var(--space-3, 12px) 0 0; font-size: var(--text-xs, 12px); color: var(--color-text-muted, #626f86); }
+.rpi-muted { margin: 0; font-size: var(--text-sm, 13px); color: var(--color-text-muted, #626f86); }
+.rpi-error { margin: var(--space-2, 8px) 0 0; font-size: var(--text-sm, 13px); color: var(--color-danger, #c9372c); }
+
+.rpi-table td { vertical-align: top; }
+.rpi-sub { display: block; font-size: var(--text-xs, 12px); color: var(--color-text-muted, #626f86); }
+.rpi-sub.is-bad { color: var(--color-danger, #c9372c); }
+
+.rpi-capacity { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2, 8px); }
+.rpi-capacity li { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr auto; gap: var(--space-3, 12px); align-items: center; font-size: var(--text-sm, 13px); }
+.rpi-capacity small { color: var(--color-text-muted, #626f86); font-variant-numeric: tabular-nums; }
+.rpi-bar { height: 8px; border-radius: 4px; background: var(--color-surface-muted, #f1f2f4); overflow: hidden; }
+.rpi-bar i { display: block; height: 100%; background: var(--color-primary, #0c66e4); }
+.rpi-bar i.is-full { background: var(--color-warning, #e2b203); }
+
+@media (max-width: 640px) {
+  .rpi-grid { grid-template-columns: 1fr; }
+}

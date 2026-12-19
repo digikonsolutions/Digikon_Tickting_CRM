@@ -15,9 +15,9 @@
   flex-direction: column;
   padding: clamp(1.5rem, 5vw, 2.5rem);
   border: 1px solid var(--color-border);
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--color-card, var(--color-white));
-  box-shadow: 0 16px 48px rgb(15 23 42 / 8%);
+  box-shadow: var(--shadow-overlay);
   animation: auth-card-entrance 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -35,22 +35,22 @@
   align-self: center;
   margin-bottom: 1.75rem;
   color: var(--color-heading);
-  font-size: 1.15rem;
+  font-size: var(--text-xl);
   font-weight: 800;
   letter-spacing: -0.02em;
   text-decoration: none;
 }
-.auth-brand:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 8px; }
+.auth-brand:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--radius-card); }
 .auth-brand img { display: block; width: auto; height: auto; max-width: 12rem; max-height: 3.25rem; object-fit: contain; }
 .auth-brand-mark {
   display: inline-grid;
   width: 2.5rem;
   height: 2.5rem;
   place-items: center;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-card);
   background: var(--brand);
   color: var(--color-on-brand, #fff);
-  font-size: 1.2rem;
+  font-size: var(--text-2xl);
   font-weight: 900;
 }
 
@@ -59,14 +59,14 @@
 .auth-heading h1 {
   margin: 0;
   color: var(--color-heading);
-  font-size: 1.6rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.auth-heading p { margin: 0.5rem 0 0; color: var(--color-text-soft); font-size: 0.95rem; line-height: 1.5; }
-.auth-heading .portal-tagline { color: var(--brand-hover); font-size: 0.85rem; font-weight: 600; }
+.auth-heading p { margin: 0.5rem 0 0; color: var(--color-text-soft); font-size: var(--text-md); line-height: 1.5; }
+.auth-heading .portal-tagline { color: var(--brand-hover); font-size: var(--text-base); font-weight: 600; }
 
 /* ---------- Form ---------- */
 .auth-card form { display: grid; gap: 20px; }
@@ -78,24 +78,24 @@
 .auth-card .inline-link,
 .auth-card .auth-footer a {
   color: var(--brand-hover);
-  font-size: 0.85rem;
+  font-size: var(--text-base);
   font-weight: 600;
   text-decoration: none;
 }
 .auth-card .inline-link:hover,
 .auth-card .auth-footer a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .auth-card .inline-link:focus-visible,
-.auth-card .auth-footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.auth-card .auth-footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 
 .auth-alert-area { display: grid; gap: 0.65rem; }
 .auth-alert-area:empty { display: none; }
 
-.auth-card .auth-footer { margin: 1rem 0 0; color: var(--color-muted); font-size: 0.85rem; text-align: center; }
+.auth-card .auth-footer { margin: 1rem 0 0; color: var(--color-muted); font-size: var(--text-base); text-align: center; }
 
 .auth-form-footer { margin-top: 1.75rem; display: grid; gap: 0.4rem; text-align: center; }
-.portal-help { margin: 0; color: var(--color-muted); font-size: 0.85rem; }
+.portal-help { margin: 0; color: var(--color-muted); font-size: var(--text-base); }
 .portal-help a { color: var(--brand-hover); font-weight: 600; }
-.auth-copyright { margin: 0; color: var(--color-muted); font-size: 0.75rem; }
+.auth-copyright { margin: 0; color: var(--color-muted); font-size: var(--text-xs); }
 
 /* ---------- Digikon Solutions (default and admin sign-in) ----------
    Colours read from the logo: ink #1d3338, green #7dd77f. The green is decoration only (too light for text or focus on
@@ -127,7 +127,7 @@
 :root[data-theme="dark"] .auth-page.is-digikon .auth-heading h1,
 :root[data-theme="dark"] .auth-page.is-digikon .auth-card .inline-link,
 :root[data-theme="dark"] .auth-page.is-digikon .auth-card .auth-footer a { color: var(--dk-green); }
-:root[data-theme="dark"] .auth-page.is-digikon .auth-brand img { padding: 0.5rem 0.75rem; border-radius: 10px; background: #fff; }
+:root[data-theme="dark"] .auth-page.is-digikon .auth-brand img { padding: 0.5rem 0.75rem; border-radius: var(--radius-card); background: #fff; }
 
 /* ---------- Agency sign-in: the agency's own colour is the accent ---------- */
 .auth-page.is-agency { --color-auth-bg: color-mix(in srgb, var(--brand) 6%, var(--color-page)); }
@@ -136,7 +136,7 @@
 @media (max-width: 380px) {
   .auth-page { padding: 1rem 0.75rem; }
   .auth-card { padding: 1.25rem; }
-  .auth-heading h1 { font-size: 1.4rem; }
+  .auth-heading h1 { font-size: var(--text-3xl); }
 }
 
 @media (prefers-reduced-motion: reduce) {

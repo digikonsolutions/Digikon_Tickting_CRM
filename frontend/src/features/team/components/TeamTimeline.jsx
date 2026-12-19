@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Button, EmptyState } from '../../../components/ui'
 import { addDays, daysBetween, isOverdue, statusLabel, today, weekStart } from '../teamTasks'
+import { appLocale } from '../../../lib/locale'
 
 const WEEKS = 4
 const DAYS = WEEKS * 7
-const short = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+const short = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString(appLocale(), { timeZone: 'UTC', day: 'numeric', month: 'short' })
 const LEGEND = [['todo', 'To do'], ['in_progress', 'In progress'], ['in_review', 'In review'], ['blocked', 'Blocked'], ['done', 'Done']]
 
 /** Tasks as bars from their start to their due date, coloured by status. A task with only one of the two is a single day. */

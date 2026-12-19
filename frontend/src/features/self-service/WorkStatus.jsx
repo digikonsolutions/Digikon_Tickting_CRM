@@ -4,9 +4,10 @@ import { useAsync } from '../../hooks/useAsync'
 import { Button, Input, Select } from '../../components/ui'
 import { Problem } from './shared'
 import { useAction } from './useAction'
+import { appLocale } from '../../lib/locale'
 
 const REFRESH_MS = 20_000
-const time = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+const time = (iso) => new Date(iso).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
 const length = (minutes) => (minutes < 60 ? `${minutes} minutes` : `${minutes / 60} hour${minutes === 60 ? '' : 's'}`)
 
 // "In a meeting" or "working outside the app", for a while. Shown only while checked in.

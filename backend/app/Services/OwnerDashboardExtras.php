@@ -112,12 +112,24 @@ class OwnerDashboardExtras
         $items = [];
         $plural = fn (int $n, string $one, string $many): string => $n.' '.($n === 1 ? $one : $many);
 
+        // A plan with a checkout link is paid by the agency itself: renewing means paying, not asking.
+        $payUrl = $contract['payment_url'] ?? null;
         foreach (AgencyInsights::contractAttention($contract, $hoursUsed) as $item) {
             $isHours = str_starts_with($item['type'], 'hours');
+            $planEnded = $item['type'] === 'hours_used_up' && ! empty($contract['hours_used_up']);
+            $renews = ! $isHours || $planEnded;
+            $label = $item['type'] === 'hours_nearly_used' ? 'Fewer than 20% of your included hours are left' : $item['label'];
+            if ($planEnded && $payUrl) {
+                $label = 'Your plan has ended: all hours are used. Pay to renew and keep working.';
+            }
             $items[] = [
                 ...$item,
-                'label' => $item['type'] === 'hours_nearly_used' ? 'Fewer than 20% of your included hours are left' : $item['label'],
-                'action' => $isHours ? ['label' => 'Request more hours', 'request' => 'more_hours'] : ['label' => 'Request renewal', 'request' => 'renewal'],
+                'label' => $label,
+                'action' => match (true) {
+                    $renews && $payUrl !== null => ['label' => 'Pay to renew', 'href' => $payUrl],
+                    $renews => ['label' => 'Request renewal', 'request' => 'renewal'],
+                    default => ['label' => 'Request more hours', 'request' => 'more_hours'],
+                },
             ];
         }
 
@@ -189,16 +201,25 @@ class OwnerDashboardExtras
             ->where('w.agency_id', $agencyId)->where('e.visibility', 'public')->whereNotIn('e.type', ['reordered', 'time_logged', 'attachment_removed'])
             ->orderByDesc('e.id')->limit($limit)
             ->get(['e.id', 'e.type', 'e.actor_name', 'e.actor_role', 'e.created_at', 't.number', 'a.ticket_prefix', 't.title'])
-            ->map(fn (object $e): array => [
-                'key' => 'event-'.$e->id,
-                'type' => $e->type,
+            ->map(function (object $e) use ($labels, $support): array {
                 // Platform staff appear as the agency's own support, never by name.
-                'text' => (in_array($e->actor_role, ['admin', 'team_lead', 'qa'], true) ? $support : ($e->actor_name ?? 'Someone')).' '.($labels[$e->type] ?? 'updated').' “'.$e->title.'”',
-                'at' => CarbonImmutable::parse($e->created_at)->toISOString(),
-                'to' => $e->ticket_prefix && $e->number ? "/tickets/{$e->ticket_prefix}-{$e->number}" : null,
-            ]);
+                $actor = in_array($e->actor_role, ['admin', 'team_lead', 'qa'], true) ? $support : ($e->actor_name ?? 'Someone');
+                $action = ($labels[$e->type] ?? 'updated').' “'.$e->title.'”';
+
+                return [
+                    'key' => 'event-'.$e->id,
+                    'type' => $e->type,
+                    // "actor" and "action" let the feed show who did it (with an avatar) apart from what they did.
+                    'actor' => $actor,
+                    'action' => $action,
+                    'ticket_key' => $e->ticket_prefix && $e->number ? "{$e->ticket_prefix}-{$e->number}" : null,
+                    'text' => $actor.' '.$action,
+                    'at' => CarbonImmutable::parse($e->created_at)->toISOString(),
+                    'to' => $e->ticket_prefix && $e->number ? "/tickets/{$e->ticket_prefix}-{$e->number}" : null,
+                ];
+            });
         $clients = User::query()->where('agency_id', $agencyId)->where('role', Role::AgencyClient->value)->latest('id')->limit($limit)->get(['id', 'name', 'created_at'])
-            ->map(fn (User $c): array => ['key' => 'client-'.$c->id, 'type' => 'client_added', 'text' => $c->name.' was added as a client', 'at' => $c->created_at->toISOString(), 'to' => "/agency/clients?client={$c->id}"]);
+            ->map(fn (User $c): array => ['key' => 'client-'.$c->id, 'type' => 'client_added', 'actor' => $c->name, 'action' => 'was added as a client', 'ticket_key' => null, 'text' => $c->name.' was added as a client', 'at' => $c->created_at->toISOString(), 'to' => "/agency/clients?client={$c->id}"]);
 
         return $events->concat($clients)->sortByDesc('at')->take($limit)->values()->all();
     }

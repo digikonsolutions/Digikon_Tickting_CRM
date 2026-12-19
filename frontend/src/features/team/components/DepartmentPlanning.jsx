@@ -4,8 +4,9 @@ import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Badge, Button, EmptyState, Input, Modal, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { addDays, daysBetween, statusLabel, today } from '../teamTasks'
+import { appLocale } from '../../../lib/locale'
 
-const day = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+const day = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString(appLocale(), { timeZone: 'UTC', day: 'numeric', month: 'short' })
 const percent = (done, total) => (total > 0 ? Math.round((done / total) * 100) : 0)
 
 function Progress({ done, total, label }) {

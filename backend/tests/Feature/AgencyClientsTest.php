@@ -87,7 +87,7 @@ class AgencyClientsTest extends TestCase
         $agency = $this->makeAgency('Northwind');
         $owner = $this->makeOwner($agency);
         $ada = $this->makeClient($agency, 'Ada Lovelace');
-        $ada->clientProfile()->create(['company_name' => 'Analytical Engines']);
+        $ada->clientProfile()->create(['company_name' => 'Analytical Engines', 'invited_at' => $this->today]);
         $bob = $this->makeClient($agency, 'Bob Builder');
         $bob->update(['is_active' => false]);
         $this->book($this->hold($this->makeEmployee('Emp'), $agency, $ada), 'in_progress', [[$this->today->addDays(2), 2]]);
@@ -96,10 +96,13 @@ class AgencyClientsTest extends TestCase
         $this->assertSame(['Ada Lovelace', 'Bob Builder'], array_column($all->json('clients'), 'name'));
         $this->assertSame(1, $all->json('clients.0.projects_count'));
         $this->assertNotNull($all->json('clients.0.last_activity_at'));
+        $this->assertSame(['total' => 2, 'active' => 1, 'inactive' => 1, 'with_projects' => 1, 'invited' => 1], $all->json('summary'));
 
         $this->getJson('/api/agency/clients?search=Analytical')->assertJsonCount(1, 'clients')->assertJsonPath('clients.0.name', 'Ada Lovelace');
         $this->getJson('/api/agency/clients?search=bob@')->assertJsonCount(0, 'clients');
         $this->getJson('/api/agency/clients?status=inactive')->assertJsonCount(1, 'clients')->assertJsonPath('clients.0.name', 'Bob Builder');
+        $this->getJson('/api/agency/clients?has_projects=1')->assertJsonCount(1, 'clients')->assertJsonPath('clients.0.name', 'Ada Lovelace');
+        $this->getJson('/api/agency/clients?invited=1')->assertJsonCount(1, 'clients')->assertJsonPath('clients.0.name', 'Ada Lovelace');
         $this->getJson('/api/agency/clients?per_page=1&page=2')->assertJsonPath('pagination.last_page', 2)->assertJsonPath('clients.0.name', 'Bob Builder');
         $this->getJson('/api/agency/clients?search=%25')->assertJsonCount(0, 'clients');       // wildcards are literal
     }
@@ -113,7 +116,13 @@ class AgencyClientsTest extends TestCase
         $first = $this->actingAs($owner)->postJson('/api/agency/clients', $this->payload())->assertCreated()->json('client.id');
 
         $this->postJson('/api/agency/clients', $this->payload(['email' => 'two@example.com']))->assertUnprocessable()->assertJsonValidationErrors('limit');
-        $this->getJson('/api/agency/clients')->assertJsonPath('limit', ['used' => 1, 'allowed' => 1, 'reached' => true]);
+        // "Small" is not a catalogue plan, so there is no checkout to offer: the owner asks instead.
+        $this->getJson('/api/agency/clients')->assertJsonPath('limit', ['used' => 1, 'allowed' => 1, 'reached' => true, 'upgrade' => null]);
+
+        // On a catalogue plan with a bigger plan above it, the full limit comes with that plan's checkout.
+        \App\Models\Plan::create(['name' => 'Small', 'price' => 799, 'currency' => 'USD', 'billing_cycle' => 'monthly', 'is_active' => true, 'is_custom' => false, 'features' => []]);
+        \App\Models\Plan::create(['name' => 'Bigger', 'price' => 1499, 'currency' => 'USD', 'billing_cycle' => 'monthly', 'is_active' => true, 'is_custom' => false, 'features' => [], 'payment_url' => 'https://whop.com/checkout/plan_bQmBCjDJJgT7P']);
+        $this->getJson('/api/agency/clients')->assertJsonPath('limit.upgrade.name', 'Bigger')->assertJsonPath('limit.upgrade.payment_url', 'https://whop.com/checkout/plan_bQmBCjDJJgT7P');
 
         // Deactivating frees the seat; reactivating is blocked again once it is taken.
         $this->patchJson("/api/agency/clients/{$first}", ['is_active' => false])->assertOk()->assertJsonPath('client.status', 'inactive');

@@ -21,7 +21,8 @@ describe('salary section', () => {
     expect(container.textContent).not.toContain('46,000')
     expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toBe('/x/3.pdf')
     fireEvent.click(screen.getByRole('button', { name: 'Show amounts' }))
-    expect(container.textContent).toContain('PKR 46,000.00')
+    // Intl puts a no-break space between the currency code and the amount.
+    expect(container.textContent.replace(/ /g, ' ')).toContain('PKR 46,000.00')
     expect(screen.getByText('Net salary')).toBeTruthy()
   })
 

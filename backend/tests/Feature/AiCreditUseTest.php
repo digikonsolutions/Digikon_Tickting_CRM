@@ -44,6 +44,7 @@ class AiCreditUseTest extends TestCase
             'app/Http/Controllers/AiSettingsController.php', // only asks whether the helpers are on; it spends nothing
             'app/Http/Controllers/ChatAiController.php',
             'app/Http/Controllers/DeskOwnerController.php', // the owner's "Suggest a reply" button
+            'app/Http/Controllers/ProjectActionController.php', // the owner's Automation settings: only asks whether AI wording is available
             'app/Http/Controllers/ProjectUpdateController.php', // the owner's "write the update" button
             'app/Http/Controllers/StaffTicketController.php', // the staff copilot buttons
             'app/Http/Controllers/TalkController.php',
@@ -51,7 +52,12 @@ class AiCreditUseTest extends TestCase
             'app/Http/Controllers/TicketDraftController.php',
             'app/Models/AiUsage.php', // only names the budget class in its comment
             'app/Providers/AppServiceProvider.php', // only says which writer a setting means
+            // "Today's brief": written once a day on the owner's first dashboard visit, or on Refresh; behind its own switch.
+            'app/Services/Brief/AgencyBriefs.php',
             'app/Services/Performance/Reviews.php', // the admin's "draft a review" button, behind its own switches
+            'app/Services/ProjectNextAction.php', // the owner's "Ask for an update" button, only if they chose AI wording; the automatic daily run never uses it
+            'app/Services/Reports/ReportSummaries.php', // the owner's "Summarize with AI" button on a report
+            'app/Services/TicketNextAction.php', // the owner's "Ask for an update" button on a ticket, only if they chose AI wording; the automatic daily run never uses it
         ], $users);
     }
 
@@ -83,6 +89,14 @@ class AiCreditUseTest extends TestCase
         ]);
 
         $this->actingAs($owner)->getJson('/api/agency/daily-summary')->assertOk()->assertJsonPath('total', 1);
+        // Reading today's brief (its facts and any saved wording) never writes one; the nightly numbers never do either.
+        config(['ai.brief.enabled' => true]);
+        $this->app->bind(\App\Services\Ai\BriefWriter::class, $touched);
+        $this->actingAs($owner)->getJson('/api/agency/brief')->assertOk();
+        // Reading a report's insights (comparison, forecasts, facts, any saved summary) never writes a summary.
+        config(['ai.report.enabled' => true]);
+        $this->actingAs($owner)->getJson('/api/agency/reports/overview/insights')->assertOk();
+        $this->artisan('agencies:snapshot')->assertSuccessful();
         $this->actingAs($owner)->postJson('/api/agency/ticket-suggestions', ['title' => 'Booking form'])->assertOk();
         $this->actingAs($admin)->postJson('/api/staff/tickets/DG-1/assignee-suggestion')->assertOk();
         // Typed chat questions, understood or not, and the preset buttons.

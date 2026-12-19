@@ -13,8 +13,10 @@ use App\Models\User;
 use App\Models\WorkItem;
 use App\Services\Conversation\ContactGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -130,6 +132,45 @@ class ClientConversationTest extends TestCase
         $this->travel(49)->hours();
         $this->artisan('conversation:chase')->assertSuccessful();
         $this->assertSame(0, TicketComment::query()->whereNotNull('reminded_at')->count());
+    }
+
+    public function test_agency_forms_refuse_contact_details_on_the_field_that_holds_them(): void
+    {
+        [$owner, , , $ticket] = $this->fixture();
+
+
+        $this->actingAs($owner)->patchJson("/api/agency/tickets/{$ticket->id}", ['description' => 'Call me on 0300 1234567'])
+            ->assertStatus(422)->assertJsonValidationErrors('description');
+        $this->assertSame('Refresh it', $ticket->fresh()->description);
+        $this->assertSame(1, MessageCheck::query()->where('source', 'form')->count());
+    }
+
+    public function test_access_details_are_shared_by_the_agency_and_read_by_the_people_doing_the_work(): void
+    {
+        [$owner, $employee, $manager, $ticket] = $this->fixture();
+        $url = "/api/tickets/{$ticket->id}/access";
+
+        $this->actingAs($employee)->postJson($url, ['service' => 'Mail me', 'login' => 'me@example.com'])->assertForbidden();
+        $this->actingAs($owner)->postJson($url, ['service' => 'Call 0300 1234567', 'login' => 'x'])->assertStatus(422);
+        $id = $this->postJson($url, ['service' => 'Website admin', 'login' => 'site@example.com', 'secret' => 'not-a-real-secret'])->assertCreated()->json('entry.id');
+        $this->assertNotSame('not-a-real-secret', DB::table('ticket_access_entries')->value('secret'));
+
+        foreach ([$employee, $manager] as $reader) {
+            $this->actingAs($reader)->getJson($url)->assertOk()->assertJsonPath('entries.0.secret', 'not-a-real-secret')->assertJsonPath('can_edit', false);
+        }
+        $this->actingAs(User::factory()->create(['role' => Role::Employee]))->getJson($url)->assertNotFound();
+        $this->actingAs($employee)->deleteJson("{$url}/{$id}")->assertForbidden();
+        $this->actingAs($owner)->deleteJson("{$url}/{$id}")->assertOk();
+    }
+
+    public function test_the_manager_sees_shared_files_and_can_open_them(): void
+    {
+        Storage::fake(config('attachments.disk', 'local'));
+        [$owner, , $manager, $ticket] = $this->fixture();
+        $this->actingAs($owner)->post("/api/tickets/{$ticket->id}/attachments", ['files' => [UploadedFile::fake()->createWithContent('notes.txt', 'Brand notes')]], ['Accept' => 'application/json'])->assertCreated();
+
+        $id = $this->actingAs($manager)->getJson('/api/client-conversations')->assertOk()->assertJsonPath('files.0.name', 'notes.txt')->assertJsonPath('files.0.from_agency', true)->json('files.0.id');
+        $this->get("/api/attachments/{$id}/download")->assertOk();
     }
 
     private function fixture(): array

@@ -3,12 +3,13 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { authService, getErrorMessage } from '../../../auth/authService'
 import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, Select, Spinner, Textarea } from '../../../components/ui'
 import { useAsync } from '../../../hooks/useAsync'
+import { formatMoney } from '../../../lib/format'
 
 const CONFIDENCE = { high: 'High', medium: 'Medium', low: 'Low', none: 'Not enough data' }
 const BONUS = { eligible: ['Eligible', 'green'], review: ['Needs a look', 'warning'], not_eligible: ['Not eligible', 'slate'] }
 const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean)
-const money = (minor, currency) => `${(minor / 100).toFixed(2)} ${currency}`
+const money = (minor, currency) => formatMoney(minor / 100, currency, { cents: true })
 
 function Switched({ error }) {
   return error?.status === 404

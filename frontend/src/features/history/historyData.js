@@ -1,4 +1,5 @@
 import { addDays, todayStr } from '../../lib/format'
+import { appLocale } from '../../lib/locale'
 
 export const PRESETS = [
   { value: 'today', label: 'Today' },
@@ -67,7 +68,7 @@ export function groupByDay(events) {
 
 export function formatClock(iso) {
   const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(date)
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(appLocale(), { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(date)
 }
 
 // Only an https favicon the extension reported is ever used; anything else shows the first letter.

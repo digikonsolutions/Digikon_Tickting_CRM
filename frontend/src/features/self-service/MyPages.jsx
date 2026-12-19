@@ -6,9 +6,10 @@ import { Badge, Card, PageHeader, Skeleton } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 import { Problem } from './shared'
 import { SalarySection } from './SalarySection'
+import { appLocale } from '../../lib/locale'
 
 const TYPE_LABELS = { payslip: 'Payslip', contract: 'Contract', experience_letter: 'Experience letter', nda: 'NDA', degree: 'Degree', cv: 'CV', cnic_front: 'CNIC (front)', cnic_back: 'CNIC (back)', other: 'Document' }
-const month = (period) => (period ? new Date(`${period}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '')
+const month = (period) => (period ? new Date(`${period}-01T00:00:00`).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' }) : '')
 const size = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 
 function useLoaded(call) {
@@ -83,7 +84,7 @@ export function TeamPage() {
           </Card>
           <Card title="Busy right now">
             {data.busy?.length ? (
-              <ul className="ss-list">{data.busy.map((row) => <li key={`${row.name}-${row.until}`}><span className="ss-main"><strong>{row.name}</strong><span className="ss-muted">{row.label}</span></span><span>until {new Date(row.until).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span></li>)}</ul>
+              <ul className="ss-list">{data.busy.map((row) => <li key={`${row.name}-${row.until}`}><span className="ss-main"><strong>{row.name}</strong><span className="ss-muted">{row.label}</span></span><span>until {new Date(row.until).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</span></li>)}</ul>
             ) : <p className="ss-muted">Nobody has set a status.</p>}
           </Card>
           <Card title="Whom to contact">

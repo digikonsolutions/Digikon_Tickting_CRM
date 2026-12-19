@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { authService } from '../../../auth/authService'
 import { Alert, Badge, Card, EmptyState, PageHeader, Spinner } from '../../../components/ui'
 import { useAsync } from '../../../hooks/useAsync'
+import { appLocale } from '../../../lib/locale'
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -44,7 +45,7 @@ export function AdminAssistantLogPage() {
                   {turn.used_ai && <Badge variant="info">Used AI</Badge>}
                 </p>
                 <p className="ui-field-help">
-                  {turn.person ?? 'Someone'} ({turn.role}{turn.agency ? `, ${turn.agency}` : ''}) · {new Date(turn.at).toLocaleString()}
+                  {turn.person ?? 'Someone'} ({turn.role}{turn.agency ? `, ${turn.agency}` : ''}) · {new Date(turn.at).toLocaleString(appLocale())}
                 </p>
                 <p>Answer: {turn.answer_title ?? 'none'}</p>
                 {turn.comment && <p>Comment: {turn.comment}</p>}

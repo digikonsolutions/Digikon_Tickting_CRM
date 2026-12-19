@@ -97,10 +97,28 @@ class AgencyOwnerDashboardTest extends TestCase
         $this->assertSame($severities, collect($severities)->sortBy(fn ($s) => ['danger' => 0, 'warning' => 1, 'info' => 2][$s])->values()->all());
         foreach ($d['needs_attention'] as $item) {
             $this->assertNotEmpty($item['label']);
-            $this->assertTrue(isset($item['action']['to']) xor isset($item['action']['request']), $item['type'].' needs exactly one action');
+            $this->assertSame(1, count(array_intersect(['to', 'request', 'href'], array_keys($item['action']))), $item['type'].' needs exactly one action');
         }
         $renewal = collect($d['needs_attention'])->firstWhere('type', 'contract_ends_soon');
+        // A plan without a checkout link (here a contract not made from a catalogue plan) still asks.
         $this->assertSame('renewal', $renewal['action']['request']);
+    }
+
+    public function test_a_plan_with_a_checkout_link_is_paid_by_the_agency_instead_of_requested(): void
+    {
+        $extras = app(\App\Services\OwnerDashboardExtras::class);
+        $agency = $this->makeAgency('Northwind');
+        $url = 'https://whop.com/checkout/plan_PcMMVNaRrteqG';
+        $contract = ['payment_url' => $url, 'hours_used_up' => false, 'ends_on' => $this->today->addDays(5)->toDateString(), 'renews_on' => null, 'hours_included' => null];
+
+        $items = collect($extras->needsAttention($agency->id, $contract, 0.0, [], 0, null));
+        $this->assertSame(['label' => 'Pay to renew', 'href' => $url], $items->firstWhere('type', 'contract_ends_soon')['action']);
+
+        // A plan that ended because its hours ran out is renewed the same way.
+        $ended = collect($extras->needsAttention($agency->id, [...$contract, 'hours_used_up' => true, 'ends_on' => null], 0.0, [], 0, null));
+        $item = $ended->firstWhere('type', 'hours_used_up');
+        $this->assertSame($url, $item['action']['href']);
+        $this->assertStringContainsString('Pay to renew', $item['label']);
     }
 
     public function test_an_agency_without_employees_is_told_to_request_one(): void
@@ -153,6 +171,12 @@ class AgencyOwnerDashboardTest extends TestCase
 
         $this->assertContains('Ann commented on “Fix the form”', $texts);
         $this->assertContains('Newest Client was added as a client', $texts);
+        // Who acted, apart from what they did, so the feed can show their avatar.
+        $comment = collect($d['activity'])->firstWhere('text', 'Ann commented on “Fix the form”');
+        $this->assertSame('Ann', $comment['actor']);
+        $this->assertSame('commented on “Fix the form”', $comment['action']);
+        $this->assertSame($comment['to'], $comment['ticket_key'] === null ? null : '/tickets/'.$comment['ticket_key']);
+        $this->assertSame('Newest Client', collect($d['activity'])->firstWhere('type', 'client_added')['actor']);
         $this->assertSame(1, count(array_filter($texts, fn ($t) => str_contains($t, 'Fix the form'))), 'internal events stay out');
         $this->assertStringNotContainsString('Secret', json_encode($d));
         $this->assertStringNotContainsString('Rival', json_encode($d));

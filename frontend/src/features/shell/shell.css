@@ -1,0 +1,27 @@
+/* App shell additions (shell-*): the header search button, the Create menu and the Ctrl+K command palette. */
+
+/* Header search: looks like a field, opens the palette. Shrinks to an icon on narrow screens. */
+.shell-search { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 15rem; height: 2.5rem; padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-sunken); color: var(--color-muted); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.shell-search:hover { border-color: var(--color-border-strong); color: var(--color-text); }
+.shell-search:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.shell-search-label { flex: 1 1 auto; text-align: left; }
+.shell-search kbd, .shell-palette kbd { display: inline-grid; min-width: 1.5rem; padding: 0 .35rem; place-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-card); color: var(--color-muted); font-family: inherit; font-size: var(--text-2xs); font-weight: 600; line-height: 1.6; }
+@media (max-width: 64rem) { .shell-search { min-width: 0; } .shell-search-label, .shell-search kbd { display: none; } }
+
+.shell-create .ui-action-menu-trigger { min-height: 2.5rem; gap: var(--space-1); }
+
+/* Command palette */
+.shell-palette-backdrop { position: fixed; z-index: 80; inset: 0; display: grid; align-items: start; justify-items: center; padding: 12vh var(--space-4) var(--space-4); background: rgb(15 23 42 / 40%); }
+.shell-palette { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(40rem, 100%); max-height: 70vh; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); box-shadow: var(--shadow-overlay); }
+.shell-palette-input { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border-soft); color: var(--color-muted); }
+.shell-palette-input input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--color-heading); font: inherit; font-size: var(--text-md); }
+.shell-palette-results { overflow-y: auto; padding: var(--space-2); }
+.shell-palette-group { margin: var(--space-2) var(--space-2) var(--space-1); color: var(--color-muted); font-size: var(--text-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.shell-palette-item { display: flex; align-items: center; gap: var(--space-2); min-height: 2.5rem; padding: 0 var(--space-3); border-radius: var(--radius-control); color: var(--color-text); font-size: var(--text-base); cursor: pointer; }
+.shell-palette-item > svg { flex: 0 0 auto; color: var(--color-muted); }
+.shell-palette-item.is-active { background: var(--color-surface-sunken); color: var(--color-heading); }
+.shell-palette-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell-palette-item small { margin-left: auto; padding-left: var(--space-3); overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.shell-palette-empty { margin: var(--space-4); color: var(--color-muted); font-size: var(--text-sm); text-align: center; }
+.shell-palette-foot { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: var(--space-2) var(--space-4); border-top: 1px solid var(--color-border-soft); color: var(--color-muted); font-size: var(--text-xs); }
+.shell-palette-foot span { display: inline-flex; align-items: center; gap: .2rem; }

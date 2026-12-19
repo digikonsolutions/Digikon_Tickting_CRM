@@ -9,6 +9,7 @@ import { BrandingPreview } from '../components/branding/BrandingPreview'
 import { ColorField } from '../components/branding/ColorField'
 import { contrastOnWhite } from '../components/branding/colorPresets'
 import { ImageUploadField } from '../components/branding/ImageUploadField'
+import { AiHelperSwitch } from '../../dashboard/pages/roles/agency/AiHelperSwitch'
 
 const TEXT_FIELDS = ['display_name', 'tagline', 'welcome_message', 'support_email', 'email_from_name']
 const COLOR_FIELDS = ['primary_color', 'accent_color']
@@ -407,9 +408,9 @@ export function AgencyBrandingPage() {
   return (
     <section className="page ab-page">
       <PageHeader
-        eyebrow="Agency"
-        title="Branding"
-        subtitle="Make the workspace yours. Everyone in your agency sees these changes after they save."
+        eyebrow="Settings"
+        title="Branding and workspace"
+        subtitle="Your logo, colours and AI helpers. Everyone in your agency sees branding changes after you save."
       />
       {branding.isLoading && !branding.data ? (
         <div className="ab-layout" aria-busy="true" aria-label="Loading branding">
@@ -423,6 +424,8 @@ export function AgencyBrandingPage() {
       ) : branding.data ? (
         <BrandingForm initial={branding.data} />
       ) : null}
+      {/* A workspace setting, kept with the other workspace settings instead of on the dashboard. Hidden where not offered. */}
+      <div className="ab-ai-helpers"><AiHelperSwitch /></div>
     </section>
   )
 }

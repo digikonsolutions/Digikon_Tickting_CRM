@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureRole::class,
             'agency.active' => EnsureActiveAgency::class,
             'team' => EnsureTeamMember::class,
+            'contacts.guard' => \App\Http\Middleware\BlockContactDetails::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

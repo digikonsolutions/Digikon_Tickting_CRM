@@ -1,9 +1,10 @@
 import { MIN_TEXT_CONTRAST, contrastRatio, meetsAAOnWhite, darken, ensureContrast, generateScale, lighten, isHex, mix, readableTextOn, withAlpha } from './colorUtils'
 
+// "rounded" is the stylesheet default (index.css). Softer agencies get a smaller step; sharp is almost square.
 export const CORNER_RADII = {
-  soft: { card: '.75rem', control: '.5rem', sm: '.375rem' },
-  rounded: { card: '1rem', control: '.75rem', sm: '.5rem' },
-  sharp: { card: '.25rem', control: '.25rem', sm: '.125rem' },
+  soft: { card: '.375rem', control: '.25rem', sm: '.1875rem' },
+  rounded: { card: '.5rem', control: '.375rem', sm: '.25rem' },
+  sharp: { card: '.125rem', control: '.125rem', sm: '.125rem' },
 }
 
 /**

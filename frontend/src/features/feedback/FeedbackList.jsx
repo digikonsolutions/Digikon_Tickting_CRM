@@ -4,6 +4,7 @@ import { ApiErrorMessage } from '../auth/components/ApiErrorMessage'
 import { Badge, Button, Card, FormActions, RelativeTime, Textarea } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 import { StarRating } from './Stars'
+import { appLocale } from '../../lib/locale'
 
 const AGAIN = { yes: { label: 'Would work together again', variant: 'success' }, maybe: { label: 'Maybe again', variant: 'warning' }, no: { label: 'Would not work together again', variant: 'danger' } }
 
@@ -41,7 +42,7 @@ export function FeedbackItem({ item, showAgency = false, canReply = false, onEdi
         {item.status === 'removed' && <Badge variant="danger">Removed</Badge>}
         <small className="fb-muted fb-item-when">{showAgency && item.agency_name ? `${item.agency_name} · ` : ''}{item.author ? `${item.author} · ` : ''}{formatDate(item.created_at?.slice(0, 10))}</small>
       </header>
-      {item.period && <p className="fb-project">About: <strong>{new Date(`${item.period}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong></p>}
+      {item.period && <p className="fb-project">About: <strong>{new Date(`${item.period}-01T00:00:00`).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' })}</strong></p>}
       {item.project && <p className="fb-project">On project: <strong>{item.project.title}</strong></p>}
       {(item.highlights.length > 0 || item.concerns.length > 0) && (
         <ul className="fb-chips" aria-label="Highlights and concerns">

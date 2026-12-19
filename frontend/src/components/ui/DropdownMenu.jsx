@@ -4,7 +4,10 @@ import { Link } from 'react-router-dom'
 // Accessible dropdown menu. Default trigger is a "⋮" icon button; pass triggerLabel for a text button ("+ New"). Items are { label, to?, onClick?, danger?, separator?, disabled?, title? }.
 // Keyboard: Enter/Space/ArrowDown opens, arrows move, Home/End jump, Escape closes and returns focus.
 // The menu is positioned with fixed coordinates so a scrolling table never clips it.
-export function DropdownMenu({ label = 'Actions', items, triggerLabel, triggerIcon }) {
+// An item may carry a short hint under its label ("Branded, ready to print").
+const text = (item) => (item.hint ? <span className="ui-action-menu-text"><span>{item.label}</span><small>{item.hint}</small></span> : item.label)
+
+export function DropdownMenu({ label = 'Actions', items, triggerLabel, triggerIcon, triggerVariant = 'primary', disabled = false }) {
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState({ top: 0, right: 0 })
   const buttonRef = useRef(null)
@@ -67,7 +70,8 @@ export function DropdownMenu({ label = 'Actions', items, triggerLabel, triggerIc
       <button
         ref={buttonRef}
         type="button"
-        className={triggerLabel ? 'ui-button ui-button-primary ui-button-md ui-action-menu-trigger' : 'ui-action-menu-button'}
+        className={triggerLabel ? `ui-button ui-button-${triggerVariant} ui-button-md ui-action-menu-trigger` : 'ui-action-menu-button'}
+        disabled={disabled}
         aria-label={triggerLabel ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -88,15 +92,15 @@ export function DropdownMenu({ label = 'Actions', items, triggerLabel, triggerIc
       {open && (
         <div ref={menuRef} id={menuId} className="ui-action-menu-list" role="menu" aria-label={label} style={{ top: position.top, right: position.right }} onKeyDown={onMenuKeyDown}>
           {items.map((item) => {
-            const className = `ui-action-menu-item${item.danger ? ' is-danger' : ''}`
+            const className = `ui-action-menu-item${item.danger ? ' is-danger' : ''}${item.hint ? ' has-hint' : ''}`
             return (
               <div key={item.label} role="none">
                 {item.separator && <hr className="ui-action-menu-separator" />}
                 {item.href
-                  ? <a role="menuitem" className={className} href={item.href} target="_blank" rel="noreferrer noopener" onClick={() => close(false)}>{item.label}</a>
+                  ? <a role="menuitem" className={className} href={item.href} target="_blank" rel="noreferrer noopener" onClick={() => close(false)}>{text(item)}</a>
                   : item.to
-                  ? <Link role="menuitem" className={className} to={item.to} onClick={() => close(false)}>{item.label}</Link>
-                  : <button type="button" role="menuitem" className={className} disabled={item.disabled} title={item.title} onClick={() => { close(false); item.onClick?.() }}>{item.label}</button>}
+                  ? <Link role="menuitem" className={className} to={item.to} onClick={() => close(false)}>{text(item)}</Link>
+                  : <button type="button" role="menuitem" className={className} disabled={item.disabled} title={item.title} onClick={() => { close(false); item.onClick?.() }}>{text(item)}</button>}
               </div>
             )
           })}

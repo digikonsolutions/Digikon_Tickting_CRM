@@ -4,9 +4,11 @@ import { useAsync } from '../../../hooks/useAsync'
 import { Alert, Button, FieldRow, FormSection, Input, Modal, Select, Skeleton, Textarea, useToast } from '../../../components/ui'
 import { Icon } from '../../../components/ui/Icon'
 import { LETTER_TYPES, toForm, toPayload } from './letterForm'
+import { appLocale } from '../../../lib/locale'
+import { formatMoney } from '../../../lib/format'
 
 const TAB_NAMES = { personal: 'Personal', professional: 'Professional', employment: 'Employment' }
-const salaryText = (salary) => (salary ? `${salary.currency} ${Number(salary.amount).toLocaleString('en-US')}` : 'no salary')
+const salaryText = (salary) => (salary ? formatMoney(salary.amount, salary.currency) : 'no salary')
 
 function saveFile(blob, name) {
   const url = URL.createObjectURL(blob)
@@ -163,7 +165,7 @@ function LettersEditor({ initial, employeeId, employeeCode, profileDirty, onGoTo
           <FieldRow>
             <Input
               label="Monthly salary"
-              helperText={view.pay_rate === null ? 'Whole amount for one month.' : `Whole amount for one month. Pay rate on the Employment tab: ${view.pay_rate.toLocaleString('en-US')}.`}
+              helperText={view.pay_rate === null ? 'Whole amount for one month.' : `Whole amount for one month. Pay rate on the Employment tab: ${view.pay_rate.toLocaleString(appLocale())}.`}
               {...number('monthly_salary')}
             />
             <Select label="Currency" {...field('currency')}>
@@ -241,7 +243,7 @@ function LettersEditor({ initial, employeeId, employeeCode, profileDirty, onGoTo
           <ul className="emp-letter-notes" aria-label="Salary changes">
             {view.salary_history.map((change) => (
               <li key={change.id}>
-                {salaryText(change.from)} to {salaryText(change.to)}, by {change.changed_by ?? 'a removed account'} on {new Date(change.changed_at).toLocaleString()}
+                {salaryText(change.from)} to {salaryText(change.to)}, by {change.changed_by ?? 'a removed account'} on {new Date(change.changed_at).toLocaleString(appLocale())}
               </li>
             ))}
           </ul>

@@ -17,7 +17,7 @@ function toForm(stored) {
   const base = {
     plan_id: '', employees: '', hours_per_month: '', max_open_projects: '', max_client_accounts: '', price: '', currency: 'USD',
     billing_cycle: 'monthly', overage_rate: '', start_date: todayString(), end_date: '', auto_renew: false, notice_period_days: '',
-    status: 'active', trial_end_date: '', payment_terms_days: '', discount_percent: '', features: '',
+    status: 'active', trial_end_date: '', payment_terms_days: '', discount_percent: '', features: '', payment_url: '',
   }
   if (!stored) return base
   return {
@@ -90,6 +90,7 @@ export function AgencyContractModal({ agency, open, onClose, onDone }) {
           plansError={plans.error}
           statuses={STATUSES}
           hideDocument
+          showPayLink
         />
       </form>
       <ApiErrorMessage error={error} />

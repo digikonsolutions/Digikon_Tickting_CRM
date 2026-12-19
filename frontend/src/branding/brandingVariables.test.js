@@ -40,11 +40,11 @@ describe('brandingVariables', () => {
     const vars = brandingVariables({ primary_color: null, corner_style: 'sharp' }, { complete: true })
 
     expect(vars['--brand']).toBeTruthy()
-    expect(vars['--radius-card']).toBe('.25rem')
+    expect(vars['--radius-card']).toBe('.125rem')
   })
 
   it('maps the corner style to radii and leaves the default style to the stylesheet', () => {
-    expect(brandingVariables({ corner_style: 'soft' })['--radius-card']).toBe('.75rem')
+    expect(brandingVariables({ corner_style: 'soft' })['--radius-card']).toBe('.375rem')
     expect(brandingVariables({ corner_style: 'rounded' })['--radius-card']).toBeUndefined()
   })
 })

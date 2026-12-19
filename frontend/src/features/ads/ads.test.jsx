@@ -25,7 +25,7 @@ describe('ad results', () => {
     const { container } = render(<AgencyAdsPage />)
     expect(await screen.findByText(/invite ads@example.test/)).toBeInTheDocument()
     expect(screen.getByText('February 2027')).toBeInTheDocument()
-    expect(screen.getByText('USD 450 of USD 400 (over budget)')).toBeInTheDocument()
+    expect(screen.getByText('$450 of $400 (over budget)')).toBeInTheDocument()
     expect(container.querySelector('input[type="password"]')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'I sent the invitation' }))
     await waitFor(() => expect(api.setAgencyAdAccess).toHaveBeenCalledWith(1, 'invited'))

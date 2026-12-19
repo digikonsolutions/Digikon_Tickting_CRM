@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { Alert, Button, EmptyState, FieldRow, FormSection, Input, Select, Skeleton, Textarea } from '../../../components/ui'
 import { Icon } from '../../../components/ui/Icon'
 import { PlanCards } from './PlanCards'
+import { formatMoney } from '../../../lib/format'
 import {
   BILLING_CYCLES, CONTRACT_STATUSES, CURRENCIES, DOCUMENT_RULES, applyPlan, contractSummary, endDateFor, featuresOf, firstError, formatBytes, labelOf,
 } from './onboardingForm'
@@ -11,7 +12,7 @@ import {
 // Picking a plan fills the limits (all still editable). The end date follows start date and billing cycle for as
 // long as it still equals the calculated value, and stops following once the admin types their own.
 export function ContractFields({
-  value, onChange, errors, plans, plansLoading, plansError, document: contractDocument, onDocument, documentNotice, prefix = 'contract.', statuses = CONTRACT_STATUSES, hideDocument = false,
+  value, onChange, errors, plans, plansLoading, plansError, document: contractDocument, onDocument, documentNotice, prefix = 'contract.', statuses = CONTRACT_STATUSES, hideDocument = false, showPayLink = false,
 }) {
   const fileRef = useRef(null)
   const field = (name, extra = {}) => ({
@@ -29,7 +30,7 @@ export function ContractFields({
     onChange({ ...value, billing_cycle: cycle, ...(endFollowsDates ? { end_date: endDateFor(value.start_date, cycle) } : {}) })
   }
   const summary = contractSummary(value)
-  const price = value.price !== '' ? `${value.currency} ${Number(value.price).toLocaleString()} ${labelOf(BILLING_CYCLES, value.billing_cycle).toLowerCase()}` : null
+  const price = value.price !== '' ? `${formatMoney(value.price, value.currency)} ${labelOf(BILLING_CYCLES, value.billing_cycle).toLowerCase()}` : null
 
   return (
     <>
@@ -61,6 +62,9 @@ export function ContractFields({
           <Input id="contract-clients" label="Max client accounts" type="number" min="0" max="1000" inputMode="numeric" {...field('max_client_accounts')} />
           <Input id="contract-overage" label="Overage rate (per extra hour)" type="number" min="0" step="0.01" inputMode="decimal" {...field('overage_rate')} />
         </FieldRow>
+        {showPayLink && (
+          <Input id="contract-pay-link" label="Pay link for renewal" type="url" placeholder="https://whop.com/checkout/…" helperText="Optional. The agency's “Pay to renew” button opens this. Leave empty to use the plan's own pay link." {...field('payment_url')} />
+        )}
         {summary.length > 0 && (
           <p className="onb-summary" aria-live="polite"><Icon name="check" size={16} /> This agency will get <strong>{summary.join(' · ')}</strong>{price ? <> for <strong>{price}</strong></> : null}.</p>
         )}

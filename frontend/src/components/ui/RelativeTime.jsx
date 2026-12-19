@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { formatDateTime } from '../../lib/format'
 
 const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 
@@ -37,10 +38,8 @@ export function RelativeTime({ date, className = '' }) {
   if (!parsed || Number.isNaN(parsed.getTime())) return null
 
   const relative = formatRelative(parsed)
-  const absolute = parsed.toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  // The exact time on hover, with the reader's time zone ("Fri, Nov 14, 3:05 PM GMT+5").
+  const absolute = formatDateTime(parsed.toISOString())
 
   return (
     <time

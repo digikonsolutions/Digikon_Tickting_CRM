@@ -1,0 +1,95 @@
+/* Monthly client report: the page around it (crp-) and the branded document itself (crd-), which also prints. */
+.crp-page { display: grid; gap: var(--space-4, 16px); }
+.crp-head { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); justify-content: space-between; align-items: flex-start; }
+.crp-actions { display: flex; gap: var(--space-2, 8px); }
+.crp-pickers { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); }
+.crp-pickers > * { min-width: 220px; }
+.crp-note, .crp-muted { margin: 0; font-size: var(--text-sm, 13px); color: var(--color-text-muted, #626f86); display: flex; align-items: center; gap: 4px; }
+.crp-share-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3, 12px); }
+.crp-share-list small { display: block; margin-top: 4px; color: var(--color-text-muted, #626f86); font-size: var(--text-xs, 12px); }
+.crp-share-url { display: flex; gap: var(--space-2, 8px); align-items: center; }
+.crp-share-url input { flex: 1; min-width: 0; font: inherit; font-size: var(--text-sm, 13px); padding: 6px 8px; border: 1px solid var(--color-border, #dcdfe4); border-radius: var(--radius-sm, 6px); background: var(--color-surface-muted, #f7f8f9); }
+
+.crp-shared { min-height: 100vh; padding: 32px 16px; background: #f4f5f7; }
+.crp-shared-bar { max-width: 900px; margin: 0 auto 12px; display: flex; justify-content: flex-end; }
+.crp-shared-error { max-width: 560px; margin: 80px auto; text-align: center; color: #44546f; }
+
+.crd {
+  --crd-brand: #0c66e4;
+  --crd-ink: #fff;
+  max-width: 900px; width: 100%; margin: 0 auto;
+  background: #fff; color: #172b4d;
+  border: 1px solid #dcdfe4; border-radius: 10px; overflow: hidden;
+  font-size: 14px; line-height: 1.5;
+}
+.crd-head { display: grid; gap: 16px; padding: 24px 32px; background: var(--crd-brand); color: var(--crd-ink); }
+.crd-brand { display: flex; align-items: center; gap: 12px; }
+.crd-brand img { max-height: 40px; max-width: 200px; object-fit: contain; background: #fff; padding: 4px 8px; border-radius: 6px; }
+.crd-brand strong { font-size: 18px; }
+.crd-brand span { opacity: 0.85; font-size: 13px; }
+.crd-title h1 { margin: 2px 0; font-size: 28px; line-height: 1.2; color: inherit; }
+.crd-title p { margin: 0; opacity: 0.9; font-size: 13px; }
+
+.crd-section { padding: 20px 32px; border-top: 1px solid #ebecf0; }
+.crd-head + .crd-section { border-top: 0; }
+.crd-section h2 { margin: 0 0 12px; font-size: 16px; color: #172b4d; display: flex; align-items: center; gap: 8px; }
+.crd-section h3 { margin: 16px 0 8px; font-size: 14px; }
+.crd-count { font-size: 12px; font-weight: 600; padding: 0 8px; border-radius: 10px; background: #f1f2f4; color: #44546f; }
+.crd-summary ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.crd-summary { background: #fafbfc; }
+
+.crd-numbers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.crd-numbers li { display: grid; gap: 2px; border-left: 3px solid var(--crd-brand); padding-left: 12px; }
+.crd-numbers span, .crd-numbers small { color: #626f86; font-size: 12px; }
+.crd-numbers strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+
+.crd-columns { display: grid; grid-template-columns: 3fr 2fr; border-top: 1px solid #ebecf0; }
+.crd-columns > * { min-width: 0; }
+.crd-columns .crd-section { border-top: 0; }
+.crd-columns > :last-child { border-left: 1px solid #ebecf0; }
+.crd-columns > :last-child .crd-section + .crd-section { border-top: 1px solid #ebecf0; }
+
+.crd-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.crd-table th { text-align: left; font-size: 12px; font-weight: 600; color: #626f86; padding: 6px 8px 6px 0; border-bottom: 1px solid #dcdfe4; }
+.crd-table td { padding: 6px 8px 6px 0; border-bottom: 1px solid #f1f2f4; vertical-align: top; }
+.crd-table td:last-child { white-space: nowrap; }
+.crd-key { display: inline-block; margin-right: 6px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; color: #626f86; }
+.crd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.crd-list span, .crd-muted { color: #626f86; }
+.crd-muted { margin: 0; font-size: 13px; }
+
+.crd-hours, .crd-next { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
+.crd-hours li { display: grid; grid-template-columns: minmax(0, 1fr) 80px auto; gap: 8px; align-items: center; }
+.crd-hours li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crd-next li { display: grid; gap: 4px; }
+.crd-next li > div { display: flex; justify-content: space-between; gap: 8px; }
+.crd-next li > div span, .crd-next small { color: #626f86; font-size: 12px; }
+.crd-bar { display: block; height: 6px; border-radius: 3px; background: #f1f2f4; overflow: hidden; }
+.crd-bar i { display: block; height: 100%; background: var(--crd-brand); }
+.crd-bar-wide { margin-top: 16px; height: 8px; }
+.crd-schedule { font-size: 18px !important; }
+.crd-schedule.is-good { color: #1f845a; }
+.crd-schedule.is-warn { color: #a54800; }
+.crd-schedule.is-bad { color: #c9372c; }
+.crd-schedule.is-muted { color: #626f86; }
+
+.crd-foot { display: flex; justify-content: space-between; gap: 12px; padding: 14px 32px; border-top: 1px solid #ebecf0; color: #626f86; font-size: 12px; }
+
+@media (max-width: 720px) {
+  .crd-head, .crd-section, .crd-foot { padding-left: 16px; padding-right: 16px; }
+  .crd-columns { grid-template-columns: 1fr; }
+  .crd-columns > :last-child { border-left: 0; border-top: 1px solid #ebecf0; }
+}
+
+/* Printing: only the document, in colour, on clean pages. */
+@media print {
+  body * { visibility: hidden; }
+  .crd, .crd * { visibility: visible; }
+  .crd { position: absolute; left: 0; top: 0; max-width: none; border: 0; border-radius: 0; }
+  .crd-head, .crd-bar i, .crd-summary { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .crd-section, .crd-table tr, .crd-next li { break-inside: avoid; }
+  @page { margin: 12mm; }
+}
+.crp-back { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; }
+.crp-back svg { transform: rotate(180deg); }
+.crp-back:hover { text-decoration: underline; }

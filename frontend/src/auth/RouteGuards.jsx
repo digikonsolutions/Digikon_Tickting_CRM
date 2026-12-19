@@ -15,6 +15,9 @@ import { SignOutGuard } from '../features/attendance/components/SignOutGuard'
 import { AssistantWidget } from '../features/assistant'
 import { useUrgentCounts } from '../features/admin/pages/useUrgentCounts'
 import { useOpenRushCount } from '../features/queue/useOpenRushCount'
+import { CommandPalette } from '../features/shell/CommandPalette'
+import { CreateMenu } from '../features/shell/CreateMenu'
+import '../features/shell/shell.css'
 
 export function ProtectedRoute() {
   const { user, isLoading, authError, refreshSession } = useAuth()
@@ -53,20 +56,23 @@ export function RoleRoute({ allowedRoles }) {
 // share the same sections, order, icons and labels and only the visible items differ. Hidden items are also blocked
 // at the route level (see AppRoutes) and by the API. `also` keeps the item highlighted on pages that belong to it.
 const AGENCY_NAV = Object.freeze([
-  { to: '/agency/dashboard', label: 'Dashboard', icon: 'dashboard', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
-  { to: '/agency/clients', label: 'Clients', icon: 'user', section: 'Workspace', roles: [ROLES.AGENCY_OWNER] },
-  { to: '/agency/projects', label: 'Projects', icon: 'briefcase', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
-  { to: '/agency/tickets', label: 'Project tickets', icon: 'ticket', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], also: ['/tickets/'] },
-  { to: '/agency/support', label: 'Support', icon: 'chat', section: 'Workspace', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
-  // One address, two screens: the owner's away desk, and a client's conversation with their agency.
-  { to: '/agency/messages', label: 'Away desk', icon: 'inbox', section: 'Workspace', roles: [ROLES.AGENCY_OWNER] },
-  { to: '/agency/messages', label: 'Messages', icon: 'inbox', section: 'Workspace', roles: [ROLES.AGENCY_CLIENT] },
-  { to: '/agency/employees', label: 'Employees', icon: 'users', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], badgeKey: 'rush' },
-  { to: '/agency/reports', label: 'Reports', icon: 'chart', section: 'Manage', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
-  { to: '/agency/work-history', label: 'Work history', icon: 'image', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
-  { to: '/agency/time', label: 'Time summary', icon: 'clock', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
-  { to: '/agency/ads', label: 'Ad results', icon: 'chart', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
-  { to: '/agency/branding', label: 'Branding', icon: 'palette', section: 'Manage', roles: [ROLES.AGENCY_OWNER] },
+// Standard names a client from any country recognises (Projects, Tickets, Messages, Reports, Settings), grouped the
+// way ClickUp and Jira group them: the work, the people, the numbers, then settings.
+  { to: '/agency/dashboard', label: 'Dashboard', icon: 'dashboard', section: 'Work', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  { to: '/agency/projects', label: 'Projects', icon: 'briefcase', section: 'Work', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  { to: '/agency/tickets', label: 'Tickets', icon: 'ticket', section: 'Work', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], also: ['/tickets/'] },
+  // One address, two screens: the owner's inbox of client conversations (with the away assistant), and a client's
+  // conversation with their agency. Both are "Messages".
+  { to: '/agency/messages', label: 'Messages', icon: 'inbox', section: 'Work', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  { to: '/agency/support', label: 'Support', icon: 'chat', section: 'Work', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  { to: '/agency/clients', label: 'Clients', icon: 'user', section: 'People', roles: [ROLES.AGENCY_OWNER] },
+  { to: '/agency/employees', label: 'Employees', icon: 'users', section: 'People', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT], badgeKey: 'rush' },
+  { to: '/agency/reports', label: 'Reports', icon: 'chart', section: 'Insights', roles: [ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT] },
+  { to: '/agency/client-reports', label: 'Client reports', icon: 'file', section: 'Insights', roles: [ROLES.AGENCY_OWNER] },
+  { to: '/agency/client-reports', label: 'Monthly report', icon: 'file', section: 'Insights', roles: [ROLES.AGENCY_CLIENT] },
+  { to: '/agency/time', label: 'Time summary', icon: 'clock', section: 'Insights', roles: [ROLES.AGENCY_OWNER] },
+  { to: '/agency/work-history', label: 'Work history', icon: 'image', section: 'Insights', roles: [ROLES.AGENCY_OWNER] },
+  { to: '/agency/branding', label: 'Settings', icon: 'settings', section: 'Settings', roles: [ROLES.AGENCY_OWNER] },
 ])
 const agencyNav = (role) => AGENCY_NAV.filter((item) => item.roles.includes(role)).map(({ roles: _roles, ...item }) => item)
 const SIDEBAR_ITEMS = Object.freeze({
@@ -288,9 +294,11 @@ export function AppLayout() {
       '/agency/dashboard': 'Dashboard',
       '/agency/projects': 'Projects',
       '/agency/reports': 'Reports',
+      '/agency/client-reports': 'Client reports',
       '/agency/employees': 'Employees',
       '/agency/clients': 'Clients',
-      '/agency/tickets': 'Project tickets',
+      '/agency/tickets': 'Tickets',
+      '/agency/messages': 'Messages',
       '/agency/support': 'Support',
       '/agency/support/new': 'New ticket',
       '/agency/support/help': 'Get support',
@@ -299,7 +307,7 @@ export function AppLayout() {
       '/staff/settings': 'Support settings',
       '/staff/workload': 'Support workload',
       '/agency/support/recurring': 'Recurring tickets',
-      '/agency/branding': 'Branding',
+      '/agency/branding': 'Settings',
       '/agency/directory': 'Agency directory',
     }[location.pathname] ?? 'Workspace'))
 
@@ -501,6 +509,8 @@ export function AppLayout() {
               : <p className="dashboard-page-title">{pageTitle}</p>}
           </div>
           <div className="dashboard-header-tools">
+            <CommandPalette role={user.role} pages={visibleItems} />
+            <CreateMenu role={user.role} />
             {user.role === ROLES.EMPLOYEE && <TimerPill />}
             <NotificationBell />
             <details className="header-user-menu">

@@ -58,6 +58,11 @@ import { MyDataPage, MyDocumentsPage, TeamPage } from '../features/self-service/
 import { AdminPresencePage, NoticesPage } from '../features/self-service/NoticesPage'
 import { AgencyRecurringPage, AgencySupportHelpPage, AgencySupportDetailPage, AgencySupportListPage, AgencySupportNewPage, StaffQueuePage, StaffReportsPage, StaffSettingsPage, StaffTicketPage, StaffWorkloadPage } from '../features/support'
 import { AdminReportsPage, AgencyReportsPage } from '../features/reports'
+import { ClientReportsPage } from '../features/reports/clientReport/ClientReportsPage'
+import { SharedReportPage } from '../features/reports/clientReport/SharedReportPage'
+import { ProjectReportPage } from '../features/reports/clientReport/ProjectReportPage'
+import { ProjectListReportPage } from '../features/agency/pages/ProjectListReportPage'
+import { TicketListReportPage } from '../features/agency/pages/TicketListReportPage'
 import { AgencyAdsPage } from '../features/ads/AgencyAdsPage'
 import { StaffAdsPage } from '../features/ads/StaffAdsPage'
 import { TeamShell } from '../features/team/components/TeamShell'
@@ -86,6 +91,8 @@ export function AppRoutes() {
       {import.meta.env.DEV && (
         <Route path="/dev/ui" element={<Suspense fallback={<Loader />}><DevUiPage /></Suspense>} />
       )}
+      {/* A client report shared as a link: open to anyone with the link, signed in or not. */}
+      <Route path="/report/:token" element={<SharedReportPage />} />
       <Route path="/a/:slug" element={<PortalRoute />}>
         <Route element={<PortalGate />}>
           <Route index element={<LoginPage />} />
@@ -232,9 +239,13 @@ export function AppRoutes() {
           <Route element={<RoleRoute allowedRoles={[ROLES.AGENCY_OWNER, ROLES.AGENCY_CLIENT]} />}>
             <Route path="/agency/messages" element={<AgencyMessagesPage />} />
             <Route path="/agency/reports" element={<AgencyReportsPage />} />
+            <Route path="/agency/client-reports" element={<ClientReportsPage />} />
+            <Route path="/agency/projects/:id/report" element={<ProjectReportPage />} />
+            <Route path="/agency/projects/print" element={<ProjectListReportPage />} />
             <Route path="/agency/projects" element={<AgencyProjectsPage />} />
             <Route path="/agency/projects/new" element={<AgencyProjectCreatePage />} />
             <Route path="/agency/projects/:id" element={<ProjectDetailPage />} />
+            <Route path="/agency/tickets/print" element={<TicketListReportPage />} />
             <Route path="/agency/tickets" element={<AgencyTicketsPage />} />
             <Route path="/agency/support" element={<AgencySupportListPage />} />
             <Route path="/agency/support/help" element={<AgencySupportHelpPage />} />

@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { Alert, Avatar, Badge, Button, CapacityBar, Card, EmptyState, Icon, PageHeader, Skeleton, StatusBadge, Table, Tabs } from '../../../components/ui'
-import { formatDate, formatHours } from '../../../lib/format'
+import { formatDate, formatHours, formatMoney } from '../../../lib/format'
 import { AgencyBrandingModal } from '../agencies/AgencyBrandingModal'
 import { AgencyContractModal } from '../agencies/AgencyContractModal'
 import { AgencyEditModal } from '../agencies/AgencyEditModal'
@@ -146,7 +146,7 @@ export function AdminAgencyDetailPage() {
                 <Fact label="Days remaining">{agency.contract.days_remaining ?? null}</Fact>
                 <Fact label="Auto renew">{agency.contract.auto_renew === undefined ? null : agency.contract.auto_renew ? 'Yes' : 'No'}</Fact>
                 <Fact label="Payment terms">{agency.contract.payment_terms}</Fact>
-                <Fact label="Price">{agency.contract.price != null ? `${agency.contract.price} ${agency.contract.currency ?? ''}` : null}</Fact>
+                <Fact label="Price">{agency.contract.price != null ? formatMoney(agency.contract.price, agency.contract.currency) : null}</Fact>
                 <Fact label="Seats">{agency.limits.seats}</Fact>
                 <Fact label="Included hours">{agency.limits.hours}</Fact>
               </dl>

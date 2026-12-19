@@ -41,6 +41,22 @@ class AiSettingsController extends Controller
             'enabled' => AiAccess::allows($user),
             'sent' => [
                 ['what' => 'Ticket drafts', 'items' => ['The title, description and service you typed on the ticket form', 'The kinds of work and their usual hours']],
+                ['what' => "Today's brief", 'items' => [
+                    'Short sentences of counts, hours and dates from your dashboard, such as overdue projects and hours used',
+                    'People are replaced by placeholders such as [P1], so no names are sent',
+                ]],
+                ['what' => 'Report summaries', 'items' => [
+                    'The same kind of sentences for the report and period you chose: counts, hours, dates and changes',
+                    'Sent only when you press “Summarize with AI”; people are replaced by placeholders',
+                ]],
+                ['what' => 'Client report summaries', 'items' => [
+                    'The month and counts for one client: tasks completed, projects delivered, hours worked, what is in progress',
+                    'No client, project or ticket names; sent only when you press “Summarize with AI”',
+                ]],
+                ['what' => 'Project report summaries', 'items' => [
+                    'One project’s counts and dates: tasks finished, hours against the estimate, due date and schedule',
+                    'No project, client or ticket names; sent only when you press “Summarize with AI”',
+                ]],
                 ['what' => 'Chat and smart fill', 'items' => [
                     'What you type, and up to 8 earlier lines of the conversation',
                     'The answers already filled in on the open form',

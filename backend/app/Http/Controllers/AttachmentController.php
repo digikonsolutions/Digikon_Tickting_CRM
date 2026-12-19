@@ -168,7 +168,8 @@ class AttachmentController extends Controller
     {
         $user = $request->user();
         $ticket = $attachment->ticket;
-        $this->access->authorizeView($user, $ticket);
+        // The account manager looks over what was shared; internal files stay closed to them below.
+        abort_unless($this->access->canView($user, $ticket) || app(\App\Services\Conversation\ClientConversation::class)->isManager($user, $ticket), 404);
         abort_if($attachment->kind === 'link', 404);
         // Internal files do not exist as far as agency users are concerned.
         abort_if($attachment->is_internal && ! $this->access->canSeeInternal($user, $ticket), 404);

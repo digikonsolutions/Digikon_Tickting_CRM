@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { authService } from '../../auth/authService'
 import { useAsync } from '../../hooks/useAsync'
 import { Alert, Badge, Button, Card, Skeleton } from '../../components/ui'
-import { formatDate, formatHours } from '../../lib/format'
+import { formatDate, formatHours, formatMoney } from '../../lib/format'
 import { Problem } from './shared'
+import { appLocale } from '../../lib/locale'
 
-const monthName = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
-const money = (currency, value) => `${currency} ${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const monthName = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' })
+const money = (currency, value) => formatMoney(value, currency, { cents: true })
 // Per state of a month without an invoice: badge text, badge colour, and what happens next.
 const STATE = {
   in_progress: ['This month so far', 'info', 'An estimate. The final invoice appears when the month is closed.'],

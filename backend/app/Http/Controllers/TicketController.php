@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TicketHealth;
 use App\Enums\Role;
 use App\Http\Controllers\Concerns\GuardsProjectAccess;
 use App\Http\Requests\AssignTicketRequest;
@@ -464,49 +465,41 @@ class TicketController extends Controller
         $filters = $request->validated();
 
         // Project tickets only. Support-module tickets have no project and live in the support queue.
-        $tickets = Ticket::query()
-            ->whereNotNull('work_item_id')
-            ->with(['agency', 'allocations', 'workItem.agency', 'workItem.assignment', 'creator', 'latestStatusEvent', 'pendingHoursRequest', 'detail', 'projectService'])
+        $today = \App\Services\AdminTicketQuery::today();
+        $tickets = \App\Services\AdminTicketQuery::filtered($filters)
+            ->with(['agency.profile.accountManager', 'allocations', 'workItem.agency', 'workItem.assignment', 'workItem.employee', 'helper', 'creator', 'latestStatusEvent', 'pendingHoursRequest', 'detail', 'projectService'])
             ->withCount(['comments' => $this->commentVisibility($request->user())])
             ->withSum(['timeEntries as logged_minutes' => fn ($query) => $query->whereNotNull('minutes')], 'minutes')
-            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->when($filters['agency_id'] ?? null, fn ($query, $agencyId) => $query->where('agency_id', $agencyId))
-            ->when($filters['employee_id'] ?? null, fn ($query, $employeeId) => $query->whereHas('workItem', fn ($q) => $q->where('employee_id', $employeeId)))
-            ->when($filters['waiting_on'] ?? null, function ($query, $waitingOn): void {
-                if ($waitingOn === 'client') {
-                    $query->whereIn('status', ['in_review', 'waiting_on_client']);
-                } elseif ($waitingOn === 'employee') {
-                    $query->whereIn('status', ['todo', 'in_progress', 'changes_requested']);
-                } elseif ($waitingOn === 'team') {
-                    $query->whereIn('status', ['blocked', 'in_internal_review']);
+            ->when($filters['sort'] ?? null, function ($query, $sort): void {
+                // To do first, Done and Cancelled last; inside each status, newest or soonest due first.
+                \App\Services\AdminTicketQuery::orderByStatus($query);
+                if ($sort === 'recent') {
+                    $query->orderByDesc('tickets.created_at')->orderByDesc('tickets.id');
+                } else {
+                    $query->orderByRaw('CASE WHEN tickets.due_date IS NULL THEN 1 ELSE 0 END')->orderBy('tickets.due_date')->orderBy('tickets.id');
                 }
-            })
-            ->when($filters['search'] ?? null, function ($query, $search): void {
-                $query->where(function ($q) use ($search): void {
-                    $q->where('title', 'like', "%{$search}%");
-                    $lastHyphenPos = strrpos($search, '-');
-                    if ($lastHyphenPos !== false) {
-                        $prefix = substr($search, 0, $lastHyphenPos);
-                        $num = substr($search, $lastHyphenPos + 1);
-                        if (ctype_digit($num)) {
-                            $q->orWhere(function ($sub) use ($prefix, $num): void {
-                                $sub->where('number', (int) $num)
-                                    ->whereHas('agency', fn ($agencyQ) => $agencyQ->where('ticket_prefix', $prefix));
-                            });
-                        }
-                    }
-                });
-            })
-            ->orderBy('work_item_id')
-            ->orderBy('position')
+            }, fn ($query) => $query->orderBy('work_item_id')->orderBy('position'))
             ->paginate($filters['per_page'] ?? 25);
 
         return response()->json([
-            'tickets' => collect($tickets->items())->map(fn (Ticket $ticket): array => [
-                ...$this->ticketPayload($ticket, $request->user()),
-                'project_title' => $ticket->workItem?->title ?? $ticket->relatedProject?->title,
-                'agency_name' => \App\Support\StaffPrivacy::agencyName($ticket->workItem?->agency ?? $ticket->agency, $request->user()),
-            ]),
+            'tickets' => collect($tickets->items())->map(function (Ticket $ticket) use ($request, $today): array {
+                $worker = $ticket->worker();
+
+                return [
+                    ...$this->ticketPayload($ticket, $request->user()),
+                    'project_title' => $ticket->workItem?->title ?? $ticket->relatedProject?->title,
+                    'agency_name' => \App\Support\StaffPrivacy::agencyName($ticket->workItem?->agency ?? $ticket->agency, $request->user()),
+                    // Who is doing the work right now (a helper it was lent to, otherwise the project's employee).
+                    'assignee' => $worker ? ['id' => $worker->id, 'name' => $worker->name] : null,
+                    // The agency's account manager, who looks after this client relationship.
+                    'manager' => ($manager = $ticket->agency?->profile?->accountManager) ? ['id' => $manager->id, 'name' => $manager->name] : null,
+                    'created_at' => $ticket->created_at?->toIso8601String(),
+                    'completed_at' => \App\Services\AdminTicketQuery::completedAt($ticket)?->toIso8601String(),
+                    'is_overdue' => $ticket->due_date !== null
+                        && ! in_array($ticket->status, \App\Services\AdminTicketQuery::OPEN_EXCLUDED, true)
+                        && $ticket->due_date->toDateString() < $today,
+                ];
+            }),
             'pagination' => [
                 'current_page' => $tickets->currentPage(),
                 'last_page' => $tickets->lastPage(),
@@ -523,31 +516,199 @@ class TicketController extends Controller
     public function agencyIndex(Request $request): JsonResponse
     {
         $user = $request->user();
-        $filters = $request->validate([
+        $filters = $this->agencyTicketFilters($request);
+        $today = TicketHealth::today();
+        $owner = $user->role === Role::AgencyOwner;
+        $tickets = $this->agencyTicketQuery($request, $filters)
+            ->with($owner ? ['workItem.employee'] : [])
+            ->paginate($filters['per_page'] ?? 25);
+
+        $healths = collect($tickets->items())->mapWithKeys(fn (Ticket $ticket): array => [$ticket->id => $this->healthFor($ticket, $today, $owner)])->all();
+        // The one thing to do about each ticket is the owner's: clients are shown no actions.
+        $actions = $owner ? app(\App\Services\TicketNextAction::class)->forMany($tickets->items(), $healths) : [];
+
+        return response()->json([
+            'tickets' => collect($tickets->items())->map(fn (Ticket $ticket): array => [
+                ...$this->ticketPayload($ticket, $user),
+                'project_id' => $ticket->work_item_id,
+                'project_title' => $ticket->workItem?->title ?? $ticket->relatedProject?->title,
+                'client_name' => $ticket->workItem?->client?->name ?? $ticket->submitter?->name,
+                'assignee' => $owner && $ticket->workItem?->employee ? ['id' => $ticket->workItem->employee->id, 'name' => $ticket->workItem->employee->name] : null,
+                'logged_hours' => round((int) ($ticket->logged_minutes ?? 0) / 60, 2),
+                'health' => $healths[$ticket->id],
+                'next_action' => $actions[$ticket->id] ?? null,
+            ])->values(),
+            'pagination' => [
+                'current_page' => $tickets->currentPage(),
+                'last_page' => $tickets->lastPage(),
+                'per_page' => $tickets->perPage(),
+                'total' => $tickets->total(),
+            ],
+            // Counts the whole scope (every ticket the viewer may see), regardless of filters or page.
+            'summary' => $this->agencyTicketSummary($request, $today, $owner),
+            'filter_options' => $this->agencyTicketOptions($request, $owner),
+        ]);
+    }
+
+    /**
+     * The agency's tickets as a download, with the same filters and scope as the list (a client gets only their own
+     * projects' tickets): a CSV for Excel, or JSON for the printable report. At most CsvExport::MAX_ROWS rows.
+     */
+    public function agencyExport(Request $request): \Symfony\Component\HttpFoundation\Response
+    {
+        $user = $request->user();
+        $filters = $this->agencyTicketFilters($request, export: true);
+        $owner = $user->role === Role::AgencyOwner;
+        $today = TicketHealth::today();
+        $limit = \App\Services\Reports\CsvExport::MAX_ROWS;
+        $tickets = $this->agencyTicketQuery($request, $filters)->with('workItem.employee')->limit($limit + 1)->get();
+        $label = fn (?string $value): string => $value ? ucfirst(str_replace('_', ' ', $value)) : '';
+        $schedule = ['on_track' => 'On track', 'at_risk' => 'At risk', 'late' => 'Late', 'stuck' => 'Stuck'];
+        $rows = $tickets->take($limit)->map(function (Ticket $ticket) use ($today, $owner): array {
+            $health = $this->healthFor($ticket, $today, $owner);
+
+            return [
+                'key' => $ticket->agency?->ticket_prefix && $ticket->number ? $ticket->agency->ticket_prefix.'-'.$ticket->number : '',
+                'title' => $ticket->title,
+                'project' => $ticket->workItem?->title,
+                'client' => $ticket->workItem?->client?->name,
+                'assignee' => $owner ? $ticket->workItem?->employee?->name : null,
+                'status' => $ticket->status,
+                'priority' => $ticket->priority,
+                'health' => $health['state'] ?? null,
+                'health_reason' => $health['reason'] ?? null,
+                'health_days' => $health['days'] ?? null,
+                'due_date' => $ticket->due_date ? CarbonImmutable::parse($ticket->due_date)->toDateString() : null,
+                'estimated_hours' => $ticket->estimated_hours !== null ? (float) $ticket->estimated_hours : null,
+                'logged_hours' => round((int) ($ticket->logged_minutes ?? 0) / 60, 2),
+                'created_on' => $ticket->created_at?->toDateString(),
+                'updated_on' => $ticket->updated_at?->toDateString(),
+            ];
+        });
+
+        if (($filters['format'] ?? 'csv') === 'json') {
+            $agency = $user->agency;
+            $brand = \App\Services\AgencyBrandingPresenter::present($agency);
+
+            return response()->json([
+                'agency' => ['name' => $brand['display_name'], 'tagline' => $brand['tagline'], 'logo_url' => $brand['logo_url'], 'color' => $brand['primary_color'], 'email' => $brand['support_email']],
+                'tickets' => $rows->values(),
+                'summary' => $this->agencyTicketSummary($request, $today, $owner),
+                // Names for the filters in the report's heading, only for people and projects of this agency.
+                'names' => [
+                    'client' => $owner && isset($filters['client_id']) ? \App\Models\User::query()->where('agency_id', $agency->id)->whereKey($filters['client_id'])->value('name') : null,
+                    'employee' => $owner && isset($filters['employee_id']) ? \App\Models\User::query()->whereKey($filters['employee_id'])
+                        ->whereIn('id', WorkItem::query()->where('agency_id', $agency->id)->select('employee_id'))->value('name') : null,
+                    'project' => isset($filters['project_id']) ? WorkItem::query()->where('agency_id', $agency->id)->whereKey($filters['project_id'])->value('title') : null,
+                ],
+                'truncated' => $tickets->count() > $limit,
+                'generated_at' => now()->toISOString(),
+            ]);
+        }
+
+        return \App\Services\Reports\CsvExport::response(
+            'tickets-'.now(config('app.timezone'))->format('Y-m-d').'.csv',
+            ['Ticket', 'Title', 'Project', 'Client', 'Assigned to', 'Status', 'Priority', 'Schedule', 'Due date', 'Estimated hours', 'Logged hours', 'Created on', 'Last updated'],
+            $rows->map(fn (array $r): array => [$r['key'], $r['title'], $r['project'], $r['client'], $r['assignee'], $label($r['status']), $label($r['priority']), $schedule[$r['health']] ?? '', $r['due_date'], $r['estimated_hours'] ?? '', $r['logged_hours'], $r['created_on'], $r['updated_on']])->all(),
+            $tickets->count() > $limit,
+        );
+    }
+
+    /**
+     * What a viewer is told about a ticket's schedule. Owners get the full picture; a client only learns whether a ticket is
+     * late (never that it is "stuck" or close to its hours, which are the agency's own business).
+     *
+     * @return array{state: string|null, reason: string|null, days: int|null, percent: int|null}
+     */
+    private function healthFor(Ticket $ticket, CarbonImmutable $today, bool $owner): array
+    {
+        $health = TicketHealth::of($ticket, $today);
+        if ($owner || $health['state'] === null) {
+            return $health;
+        }
+
+        return $health['state'] === 'late'
+            ? $health
+            : ['state' => 'on_track', 'reason' => $health['reason'] === 'waiting_on_you' ? 'waiting_on_you' : null, 'days' => $health['reason'] === 'waiting_on_you' ? $health['days'] : null, 'percent' => null];
+    }
+
+    /** @return array<string, mixed> */
+    private function agencyTicketFilters(Request $request, bool $export = false): array
+    {
+        $owner = $request->user()->role === Role::AgencyOwner;
+
+        return $request->validate([
+            ...($export ? ['format' => ['sometimes', 'in:csv,json']] : []),
             'project_id' => ['sometimes', 'nullable', 'integer'],
             'client_id' => ['sometimes', 'nullable', 'integer'],
-            'status' => ['sometimes', 'nullable', 'string', 'in:todo,in_progress,in_review,waiting_on_client,changes_requested,blocked,done,cancelled'],
+            'status' => ['sometimes', 'nullable', 'string', 'in:open,todo,in_progress,in_review,waiting_on_client,changes_requested,blocked,done,cancelled'],
             'priority' => ['sometimes', 'nullable', 'string', 'max:20'],
             'waiting' => ['sometimes', 'nullable', 'in:you'],
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            // Schedule (TicketHealth) and who does the work are the agency's own view: a client may not filter by them.
+            'health' => $owner ? ['sometimes', 'nullable', 'in:on_track,at_risk,late,stuck,attention'] : ['prohibited'],
+            'employee_id' => $owner ? ['sometimes', 'nullable', 'integer', 'min:1'] : ['prohibited'],
+            'deadline' => ['sometimes', 'nullable', 'in:overdue,today,this_week,later,none'],
+            'due_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'due_to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:due_from'],
+            'created_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'created_to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:created_from'],
+            'sort' => ['sometimes', 'nullable', 'in:updated,oldest,due,title'],
         ]);
+    }
+
+    /** Every ticket the viewer may see: their agency's, and for a client only the projects that are theirs. */
+    private function agencyTicketScope(Request $request): \Illuminate\Database\Eloquent\Builder
+    {
+        $user = $request->user();
+        $isOwner = $user->role === Role::AgencyOwner;
+
+        return Ticket::query()
+            ->where('agency_id', $user->agency_id)
+            ->whereHas('workItem', fn ($q) => $q->where('agency_id', $user->agency_id)->when(! $isOwner, fn ($q) => $q->where('client_id', $user->id)));
+    }
+
+    private function agencyTicketQuery(Request $request, array $filters): \Illuminate\Database\Eloquent\Builder
+    {
+        $user = $request->user();
         $isOwner = $user->role === Role::AgencyOwner;
         $search = trim((string) ($filters['search'] ?? ''));
+        $today = TicketHealth::today()->toDateString();
+        $weekEnd = TicketHealth::today()->addDays(7)->toDateString();
+        $closed = TicketHealth::CLOSED;
+        $sort = $filters['sort'] ?? 'updated';
 
-        $tickets = Ticket::query()
+        return $this->agencyTicketScope($request)
             ->with(['agency', 'allocations', 'workItem.agency', 'workItem.assignment', 'workItem.client', 'creator', 'latestStatusEvent', 'pendingHoursRequest', 'detail', 'projectService'])
             ->withCount(['comments' => $this->commentVisibility($user)])
             ->withSum(['timeEntries as logged_minutes' => fn ($query) => $query->whereNotNull('minutes')], 'minutes')
-            ->where('agency_id', $user->agency_id)
-            ->whereHas('workItem', fn ($q) => $q->where('agency_id', $user->agency_id)
-                ->when(! $isOwner, fn ($q) => $q->where('client_id', $user->id))
-                ->when(($filters['project_id'] ?? null) !== null, fn ($q) => $q->whereKey($filters['project_id']))
-                ->when($isOwner && ($filters['client_id'] ?? null) !== null, fn ($q) => $q->where('client_id', $filters['client_id'])))
-            ->when($filters['status'] ?? null, fn ($query, $status) => $status === 'in_progress' ? $query->whereIn('status', ['in_progress', 'in_internal_review']) : $query->where('status', $status))
+            ->withMax('timeEntries as last_time_at', 'created_at')
+            ->withMax('comments as last_comment_at', 'created_at')
+            ->when(($filters['project_id'] ?? null) !== null, fn ($q) => $q->whereHas('workItem', fn ($w) => $w->whereKey($filters['project_id'])))
+            ->when($isOwner && ($filters['client_id'] ?? null) !== null, fn ($q) => $q->whereHas('workItem', fn ($w) => $w->where('client_id', $filters['client_id'])))
+            ->when($isOwner && ($filters['employee_id'] ?? null) !== null, fn ($q) => $q->whereHas('workItem', fn ($w) => $w->where('employee_id', $filters['employee_id'])))
+            ->when($filters['status'] ?? null, fn ($query, $status) => match ($status) {
+                'open' => $query->whereNotIn('status', $closed),
+                'in_progress' => $query->whereIn('status', ['in_progress', 'in_internal_review']),
+                default => $query->where('status', $status),
+            })
             ->when($filters['priority'] ?? null, fn ($query, $priority) => $query->where('priority', $priority))
-            ->when(($filters['waiting'] ?? null) === 'you', fn ($query) => $query->whereIn('status', ['in_review', 'waiting_on_client']))
+            ->when(($filters['waiting'] ?? null) === 'you', fn ($query) => $query->whereIn('status', TicketHealth::WAITING))
+            ->when($isOwner ? ($filters['health'] ?? null) : null, fn ($query, $health) => TicketHealth::apply($query, $health))
+            // Deadlines only mean something for open work.
+            ->when($filters['deadline'] ?? null, fn ($query, $deadline) => match ($deadline) {
+                'overdue' => $query->whereNotIn('status', $closed)->whereDate('due_date', '<', $today),
+                'today' => $query->whereNotIn('status', $closed)->whereDate('due_date', $today),
+                'this_week' => $query->whereNotIn('status', $closed)->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $weekEnd),
+                'later' => $query->whereNotIn('status', $closed)->whereDate('due_date', '>', $weekEnd),
+                'none' => $query->whereNull('due_date'),
+            })
+            ->when($filters['due_from'] ?? null, fn ($query, $date) => $query->whereDate('due_date', '>=', $date))
+            ->when($filters['due_to'] ?? null, fn ($query, $date) => $query->whereDate('due_date', '<=', $date))
+            ->when($filters['created_from'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '>=', $date))
+            ->when($filters['created_to'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '<=', $date))
             ->when($search !== '', function ($query) use ($search): void {
                 $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
                 $query->where(function ($q) use ($like, $search): void {
@@ -559,23 +720,66 @@ class TicketController extends Controller
                     }
                 });
             })
-            ->orderByDesc('updated_at')->orderByDesc('id')
-            ->paginate($filters['per_page'] ?? 25);
+            ->when($sort === 'oldest', fn ($q) => $q->orderBy('created_at')->orderBy('id'))
+            ->when($sort === 'due', fn ($q) => $q->orderByRaw('due_date IS NULL')->orderBy('due_date')->orderBy('id'))
+            ->when($sort === 'title', fn ($q) => $q->orderBy('title')->orderBy('id'))
+            ->orderByDesc('updated_at')->orderByDesc('id');
+    }
 
-        return response()->json([
-            'tickets' => collect($tickets->items())->map(fn (Ticket $ticket): array => [
-                ...$this->ticketPayload($ticket, $user),
-                'project_id' => $ticket->work_item_id,
-                'project_title' => $ticket->workItem?->title ?? $ticket->relatedProject?->title,
-                'client_name' => $ticket->workItem?->client?->name ?? $ticket->submitter?->name,
-            ])->values(),
-            'pagination' => [
-                'current_page' => $tickets->currentPage(),
-                'last_page' => $tickets->lastPage(),
-                'per_page' => $tickets->perPage(),
-                'total' => $tickets->total(),
-            ],
-        ]);
+    /**
+     * Tab and KPI numbers for the whole scope. A client is told nothing about schedule problems other than late.
+     *
+     * @return array<string, int>
+     */
+    private function agencyTicketSummary(Request $request, CarbonImmutable $today, bool $owner): array
+    {
+        $scope = fn () => $this->agencyTicketScope($request);
+        $open = fn () => $scope()->whereNotIn('status', TicketHealth::CLOSED);
+        $day = $today->toDateString();
+        $count = fn (string $health): int => TicketHealth::apply($scope(), $health, $today)->count();
+
+        return [
+            'total' => $scope()->count(),
+            'open' => $open()->count(),
+            'waiting' => $scope()->whereIn('status', TicketHealth::WAITING)->count(),
+            // How many of them have waited past the owner's own review target (TicketHealth::REVIEW_TARGET_DAYS).
+            'waiting_overdue' => $owner ? TicketHealth::reviewOverdue($scope(), $today)->count() : 0,
+            'late' => $count('late'),
+            'stuck' => $owner ? $count('stuck') : 0,
+            'at_risk' => $owner ? $count('at_risk') : 0,
+            'on_track' => $owner ? $count('on_track') : $open()->count() - $count('late'),
+            'due_this_week' => $open()->whereDate('due_date', '>=', $day)->whereDate('due_date', '<=', $today->addDays(7)->toDateString())->count(),
+            'done' => $scope()->where('status', 'done')->count(),
+            'done_this_week' => $scope()->where('status', 'done')->where('updated_at', '>=', $today->startOfWeek())->count(),
+        ];
+    }
+
+    /**
+     * Who and what can be picked in the filters, for this viewer's scope: its projects, the agency's clients and the people
+     * on its projects (with their open tickets), busiest first.
+     *
+     * @return array<string, mixed>
+     */
+    private function agencyTicketOptions(Request $request, bool $owner): array
+    {
+        $user = $request->user();
+        $projects = WorkItem::query()->where('agency_id', $user->agency_id)->when(! $owner, fn ($q) => $q->where('client_id', $user->id))
+            ->orderBy('title')->limit(200)->get(['id', 'title', 'client_id', 'employee_id']);
+        if (! $owner) {
+            return ['projects' => $projects->map(fn ($p): array => ['id' => $p->id, 'title' => $p->title])->values(), 'clients' => [], 'employees' => []];
+        }
+        $openByEmployee = Ticket::query()->where('tickets.agency_id', $user->agency_id)->whereNotIn('tickets.status', TicketHealth::CLOSED)
+            ->join('work_items', 'work_items.id', '=', 'tickets.work_item_id')->whereNotNull('work_items.employee_id')
+            ->selectRaw('work_items.employee_id AS employee_id, COUNT(*) AS n')->groupBy('work_items.employee_id')->pluck('n', 'employee_id');
+
+        return [
+            'projects' => $projects->map(fn ($p): array => ['id' => $p->id, 'title' => $p->title])->values(),
+            'clients' => \App\Models\User::query()->where('agency_id', $user->agency_id)->where('role', Role::AgencyClient->value)->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($u): array => ['id' => $u->id, 'name' => $u->name])->values(),
+            'employees' => \App\Models\User::query()->whereIn('id', $projects->pluck('employee_id')->filter()->unique())->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($u): array => ['id' => $u->id, 'name' => $u->name, 'open' => (int) ($openByEmployee[$u->id] ?? 0)])
+                ->sortBy([['open', 'desc'], ['name', 'asc']])->values(),
+        ];
     }
 
     /**

@@ -4,8 +4,13 @@ import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import { formatShortDate, pluralize } from '../../../lib/format'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
-import { Alert, Badge, Button, Drawer, EmptyState, Input, Modal, PageHeader, Pagination, Select, Skeleton, StatusBadge, Table, useToast } from '../../../components/ui'
+import { Alert, Badge, Button, Drawer, DropdownMenu, EmptyState, Icon, Modal, PageHeader, Pagination, Skeleton, StatusBadge, Table, useToast } from '../../../components/ui'
 import { ClientFormModal } from '../components/ClientFormModal'
+import { UpgradeLink } from '../components/UpgradeLink'
+import { Kpi } from '../components/ProjectsOverview'
+import { FilterBarShell, OptionList } from '../components/ProjectFilterBar'
+import './agencyProjects.css'
+import '../../admin/pages/adminTickets.css'
 
 const PER_PAGE = 25
 const METHOD_LABELS = { email: 'Email', phone: 'Phone', whatsapp: 'WhatsApp' }
@@ -144,9 +149,12 @@ export function AgencyClientsPage() {
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
   const status = params.get('status') ?? ''
+  const hasProjects = params.get('has_projects') ?? ''
+  const invited = params.get('invited') ?? ''
   const page = Math.max(1, Number(params.get('page')) || 1)
   const selectedId = params.get('client')
   const [searchInput, setSearchInput] = useState(search)
+  const [barOpen, setBarOpen] = useState(null)
   const [form, setForm] = useState({ open: false, client: null })
 
   const update = useCallback((changes) => {
@@ -164,12 +172,13 @@ export function AgencyClientsPage() {
     return () => window.clearTimeout(timer)
   }, [searchInput, search, update])
 
-  const load = useCallback(() => authService.listAgencyClients({ search, status, page, perPage: PER_PAGE }), [search, status, page])
+  const load = useCallback(() => authService.listAgencyClients({ search, status, hasProjects, invited, page, perPage: PER_PAGE }), [search, status, hasProjects, invited, page])
   const { data, error, isLoading, reload } = useAsync(load)
   const clients = data?.clients ?? []
   const pagination = data?.pagination ?? { current_page: page, last_page: 1, total: 0 }
+  const summary = data?.summary
   const limit = data?.limit
-  const hasFilters = Boolean(search || status)
+  const hasFilters = Boolean(search || status || hasProjects || invited)
   const full = Boolean(limit?.reached)
 
   function saved(client, { created, invited, emailChanged }) {
@@ -177,6 +186,27 @@ export function AgencyClientsPage() {
     if (created) showToast(invited ? `${client.name} was added and invited.` : `${client.name} was added. Send the invitation when you are ready.`)
     else showToast(emailChanged ? `${client.name} was updated and a password setup email was sent.` : `${client.name} was updated.`)
     reload()
+  }
+
+  const filterFields = [
+    { id: 'status', label: 'Status', icon: 'queue' },
+    { id: 'projects', label: 'Projects', icon: 'briefcase' },
+    { id: 'invited', label: 'Invitation', icon: 'mail' },
+  ]
+  const filterApplied = [
+    status && { field: 'status', label: 'Status', value: status === 'active' ? 'Active' : 'Inactive', remove: { status: '' } },
+    hasProjects && { field: 'projects', label: 'Projects', value: hasProjects === '1' ? 'With projects' : 'No projects', remove: { has_projects: '' } },
+    invited && { field: 'invited', label: 'Invitation', value: invited === '1' ? 'Invited' : 'Not invited', remove: { invited: '' } },
+  ].filter(Boolean)
+
+  function filterValues(field, apply) {
+    if (field === 'status') {
+      return <OptionList options={[{ id: 'active', label: 'Active' }, { id: 'inactive', label: 'Inactive' }]} selected={status} onPick={(choice) => apply({ status: choice.id, page: '' })} />
+    }
+    if (field === 'projects') {
+      return <OptionList options={[{ id: '1', label: 'With projects' }, { id: '0', label: 'No projects' }]} selected={hasProjects} onPick={(choice) => apply({ has_projects: choice.id, page: '' })} />
+    }
+    return <OptionList options={[{ id: '1', label: 'Invited' }, { id: '0', label: 'Not invited' }]} selected={invited} onPick={(choice) => apply({ invited: choice.id, page: '' })} />
   }
 
   const columns = [
@@ -188,10 +218,13 @@ export function AgencyClientsPage() {
     { key: 'projects_count', label: 'Projects' },
     { key: 'last_activity_at', label: 'Last activity', render: (value) => formatShortDate(value) },
     { key: 'actions', label: 'Actions', render: (_value, client) => (
-      <div className="agency-user-actions">
-        <Button type="button" variant="secondary" size="sm" onClick={() => update({ client: String(client.id) })}>View</Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setForm({ open: true, client })}>Edit</Button>
-      </div>
+      <DropdownMenu
+        label={`Actions for ${client.name}`}
+        items={[
+          { label: 'View client', onClick: () => update({ client: String(client.id) }) },
+          { label: 'Edit client', onClick: () => setForm({ open: true, client }) },
+        ]}
+      />
     ) },
   ]
 
@@ -210,16 +243,34 @@ export function AgencyClientsPage() {
           {limit.allowed === null ? `${limit.used} active ${pluralize(limit.used, 'client')}` : `${limit.used} of ${limit.allowed} client accounts used`}
         </p>
       )}
-      {full && <Alert variant="warning">Your plan includes {limit.allowed} client {pluralize(limit.allowed, 'account')} and all are in use. Deactivate a client or ask your account manager for an upgrade.</Alert>}
+      {full && (
+        <Alert variant="warning">
+          Your plan includes {limit.allowed} client {pluralize(limit.allowed, 'account')} and all are in use.{' '}
+          {limit.upgrade
+            ? <>Deactivate a client, or upgrade to {limit.upgrade.name} for more room. <UpgradeLink upgrade={limit.upgrade} /></>
+            : 'Deactivate a client or ask your account manager for an upgrade.'}
+        </Alert>
+      )}
 
-      <div className="client-filters" role="search">
-        <Input id="client-search" label="Search clients" type="search" placeholder="Name, email or company" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
-        <Select id="client-status" label="Status" value={status} onChange={(event) => update({ status: event.target.value, page: '' })}>
-          <option value="">All</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </Select>
-        {hasFilters && <Button type="button" variant="secondary" size="sm" onClick={() => { setSearchInput(''); setParams({}, { replace: true }) }}>Clear filters</Button>}
+      <section className="pov pov-no-outline agency-kpi-section" aria-label="Client overview">
+        <ul className="pov-kpis" aria-label="Key numbers">
+          <Kpi label="All clients" icon="users" value={summary?.total ?? '—'} hint="Across your agency" active={!status && !hasProjects && !invited} onClick={() => { setSearchInput(''); setParams({}, { replace: true }) }} />
+          <Kpi label="Active" icon="check" value={summary?.active ?? '—'} hint="Can sign in" tone="teal" active={status === 'active'} onClick={() => update({ status: status === 'active' ? '' : 'active', has_projects: '', invited: '', page: '' })} />
+          <Kpi label="Inactive" icon="user" value={summary?.inactive ?? '—'} hint="Signed out" tone={summary?.inactive > 0 ? 'warning' : undefined} active={status === 'inactive'} onClick={() => update({ status: status === 'inactive' ? '' : 'inactive', has_projects: '', invited: '', page: '' })} />
+          <Kpi label="With projects" icon="briefcase" value={summary?.with_projects ?? '—'} hint="Clients with work" active={hasProjects === '1'} onClick={() => update({ status: '', invited: '', has_projects: hasProjects === '1' ? '' : '1', page: '' })} />
+          <Kpi label="Invited" icon="mail" value={summary?.invited ?? '—'} hint="Set-password invite sent" active={invited === '1'} onClick={() => update({ status: '', has_projects: '', invited: invited === '1' ? '' : '1', page: '' })} />
+        </ul>
+      </section>
+
+      <div className="atk-filter-top agency-filter-bar">
+        <FilterBarShell fields={filterFields} applied={filterApplied} values={filterValues} onChange={update} onClear={() => { setSearchInput(''); setParams({}, { replace: true }) }} open={barOpen} onOpen={setBarOpen} />
+        <div className="atk-filter-right">
+          <label className="atk-search" role="search">
+            <Icon name="search" size={15} />
+            <span className="sr-only">Search clients</span>
+            <input type="search" placeholder="Name, email or company" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
+          </label>
+        </div>
       </div>
 
       {error

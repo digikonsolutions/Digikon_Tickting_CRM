@@ -7,7 +7,7 @@
 .sup-view-tab { display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-text-soft); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .sup-view-tab.is-active { color: var(--brand); border-bottom-color: var(--brand); }
 .sup-view-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.sup-view-count { background: var(--color-border); border-radius: 999px; padding: 0 .5rem; font-size: var(--text-xs); color: var(--color-text); }
+.sup-view-count { background: var(--color-border); border-radius: var(--radius-pill); padding: 0 .5rem; font-size: var(--text-xs); color: var(--color-text); }
 .sup-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-2); align-items: end; margin-bottom: var(--space-3); }
 .sup-list { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
 .sup-row { display: grid; grid-template-columns: 7rem 1fr auto; gap: var(--space-3); align-items: center; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); }
@@ -21,7 +21,7 @@
 .sup-queue tr.is-critical { background: color-mix(in srgb, var(--color-danger-600) 7%, transparent); }
 .sup-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
 .sup-kpi { text-align: left; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); padding: var(--space-3); cursor: pointer; font: inherit; }
-.sup-kpi strong { display: block; font-size: var(--text-xl); }
+.sup-kpi strong { display: block; font-size: var(--text-2xl); }
 .sup-kpi:focus-visible { outline: 2px solid var(--brand); }
 @media (max-width: 48rem) { .sup-row { grid-template-columns: 1fr; } }
 
@@ -38,9 +38,9 @@
 .sup-rail ul { margin: 0; padding-left: 1.1rem; font-size: var(--text-sm); }
 .sup-secret { border-left: 3px solid var(--color-warning-500); background: var(--color-warning-50); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); font-size: var(--text-sm); }
 .sup-done { text-align: center; padding: var(--space-6, 3rem) var(--space-3); display: grid; gap: var(--space-3); justify-items: center; }
-.sup-done .sup-ref { font-size: var(--text-2xl); }
+.sup-done .sup-ref { font-size: var(--text-3xl); }
 .sup-steps { display: flex; gap: var(--space-3); list-style: none; padding: 0; flex-wrap: wrap; justify-content: center; }
-.sup-steps li { padding: .25rem .75rem; border-radius: 999px; background: var(--brand-soft); }
+.sup-steps li { padding: .25rem .75rem; border-radius: var(--radius-pill); background: var(--brand-soft); }
 @media (max-width: 60rem) { .sup-new { grid-template-columns: 1fr; } .sup-rail { position: static; } }
 
 /* Ticket detail */
@@ -93,7 +93,7 @@
 .sup-sla-done { color: var(--color-text-soft); font-weight: 500; }
 .sup-bars { display: grid; gap: .25rem; margin-bottom: var(--space-3); }
 .sup-bar { display: grid; grid-template-columns: 9rem 1fr 2.5rem; gap: var(--space-2); align-items: center; font-size: var(--text-sm); }
-.sup-bar i { display: block; height: .625rem; border-radius: 999px; background: var(--brand); min-width: 2px; }
+.sup-bar i { display: block; height: .625rem; border-radius: var(--radius-pill); background: var(--brand); min-width: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .sup-qa { display: grid; gap: var(--space-3); }

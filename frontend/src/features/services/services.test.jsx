@@ -108,6 +108,17 @@ describe('ServiceFields', () => {
     expect(screen.getByText('Pick one.')).toBeInTheDocument()
   })
 
+  it('marks a required field on the project form', () => {
+    wrap(<ServiceFields catalog={catalog} scope="project" serviceType="workflow" details={{}} onChange={() => {}} />)
+    expect(screen.getByLabelText(/What starts it/)).toBeRequired()
+  })
+
+  it('never marks a field required on a ticket, even one the project form requires', () => {
+    wrap(<ServiceFields catalog={catalog} scope="ticket" serviceType="workflow" details={{}} onChange={() => {}} />)
+    expect(screen.getByLabelText(/What starts it/)).not.toBeRequired()
+    expect(screen.queryByText('*')).not.toBeInTheDocument()
+  })
+
   it('clears the answers when the service changes', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

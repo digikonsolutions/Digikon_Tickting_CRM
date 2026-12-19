@@ -40,6 +40,12 @@ final class ReportScope
         };
     }
 
+    /** One client's projects in one agency, as their agency sees them (the monthly client report). */
+    public static function forClient(int $agencyId, int $clientId): self
+    {
+        return new self(self::OWNER, $clientId, $agencyId, $clientId, null);
+    }
+
     /** Applies the optional filters. Admin may pick an agency; admin and owner may pick a client. */
     public function narrow(ReportFilters $filters): self
     {

@@ -33,6 +33,7 @@ class Agency extends Model
         return [
             'ticket_sequence' => 'integer',
             'ai_helper_enabled' => 'boolean',
+            'project_automation' => 'array',
         ];
     }
 

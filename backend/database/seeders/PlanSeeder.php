@@ -80,6 +80,8 @@ class PlanSeeder extends Seeder
                 'description' => 'Scale white-label automation delivery with a dedicated team supporting multiple client systems and complex integrations. Monthly plan, cancel anytime.',
                 'best_for' => 'Best for agencies managing 20+ sub-accounts.',
                 'price' => 3499,
+                // TEMPORARY: the $3,499 plan has no checkout of its own yet, so it uses the $1,499 one. Replace it with its own link.
+                'payment_url' => 'https://whop.com/checkout/plan_bQmBCjDJJgT7P',
                 'employees' => 3,
                 'is_custom' => false,
                 'features' => [

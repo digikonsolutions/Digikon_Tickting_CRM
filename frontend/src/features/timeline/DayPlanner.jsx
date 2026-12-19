@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { formatDate, formatHours, formatShortDate } from '../../lib/format'
 import { planWeeks } from './scheduleDraft'
+import { appLocale } from '../../lib/locale'
 
-const weekday = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
+const weekday = (date) => new Date(`${date}T00:00:00`).toLocaleDateString(appLocale(), { weekday: 'short' })
 
 // Step 1: the project's total is the sum of these days. One input per day, with what is still free that day.
 export function DayPlanner({ days, hours, dueDate, savedDueDate, capacity, locked, errorFor, onHours, onDueDate }) {

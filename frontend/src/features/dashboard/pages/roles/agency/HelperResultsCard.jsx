@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { authService } from '../../../../../auth/authService'
 import { useAsync } from '../../../../../hooks/useAsync'
-import { Panel } from './DashboardParts'
+import { Panel } from '../../../../../components/ui'
 
 const PARTS = { title: 'title', description: 'description', priority: 'priority', hours: 'hours', checklist: 'checklist' }
 

@@ -18,7 +18,7 @@
 .brief-subgroup h5 { margin: 0 0 var(--space-1); }
 .brief-text { white-space: pre-wrap; }
 .brief-chips { display: flex; flex-wrap: wrap; gap: .25rem; list-style: none; margin: 0; padding: 0; }
-.brief-chips li { background: var(--brand-soft); color: var(--brand-hover); border-radius: 999px; padding: .0625rem .5rem; font-size: var(--text-sm); }
+.brief-chips li { background: var(--brand-soft); color: var(--brand-hover); border-radius: var(--radius-pill); padding: .0625rem .5rem; font-size: var(--text-sm); }
 @media (max-width: 40rem) { .brief-ghl-section .brief-row { grid-template-columns: 1fr; } }
 
 /* Ticket work order */

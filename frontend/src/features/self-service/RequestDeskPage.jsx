@@ -7,6 +7,7 @@ import { Badge, Button, Card, EmptyState, Input, PageHeader, RelativeTime, Selec
 import { formatDate } from '../../lib/format'
 import { FilePicker, Problem, StatusChip, Thread, WriteBox } from './shared'
 import { useAction } from './useAction'
+import { appLocale } from '../../lib/locale'
 
 const DECISIONS = { needs_info: 'Ask for more information', approved: 'Approve', refused: 'Refuse', done: 'Mark as done' }
 const when = (row) => [row.date_from && formatDate(row.date_from), row.date_to && row.date_to !== row.date_from && `to ${formatDate(row.date_to)}`].filter(Boolean).join(' ')
@@ -147,7 +148,7 @@ function RequestThread({ id, scope, base }) {
         <StatusChip status={row.status} />
         {row.overdue && <Badge variant="warning">Reply overdue</Badge>}
         {when(row) && <span>{when(row)}</span>}
-        {row.amount != null && <span>Amount: {row.amount.toLocaleString()}</span>}
+        {row.amount != null && <span>Amount: {row.amount.toLocaleString(appLocale())}</span>}
       </div>
       <Card title="Request">
         <p className="ss-text">{row.details}</p>

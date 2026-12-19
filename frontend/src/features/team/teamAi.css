@@ -1,37 +1,37 @@
 /* Everything AI in the Team area shares one look, so people always know what is AI: a violet edge and a sparkle. */
-.tai { --tai: #6d4aff; --tai-2: #b04ae8; display: grid; gap: .75rem; padding: .9rem 1rem; border: 2px solid transparent; border-radius: 14px; background: linear-gradient(var(--color-card), var(--color-card)) padding-box, linear-gradient(110deg, var(--tai), var(--tai-2) 55%, #2fb6d6) border-box; box-shadow: 0 6px 22px rgba(109, 74, 255, .14); }
+.tai { --tai: #6d4aff; --tai-2: #b04ae8; display: grid; gap: .75rem; padding: .9rem 1rem; border: 2px solid transparent; border-radius: var(--radius-card); background: linear-gradient(var(--color-card), var(--color-card)) padding-box, linear-gradient(110deg, var(--tai), var(--tai-2) 55%, #2fb6d6) border-box; box-shadow: 0 6px 22px rgba(109, 74, 255, .14); }
 .tshell-main > .tai { margin-bottom: 1.25rem; }
-.tai-spark { display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 10px; background: linear-gradient(135deg, var(--tai), var(--tai-2)); color: #fff; font-size: 1rem; }
+.tai-spark { display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: var(--radius-card); background: linear-gradient(135deg, var(--tai), var(--tai-2)); color: #fff; font-size: var(--text-lg); }
 
 .tai-closed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .tai-ask { display: flex; flex: 1 1 18rem; align-items: center; gap: .75rem; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-.tai-ask b { display: block; color: var(--color-heading); font-size: 1rem; }
+.tai-ask b { display: block; color: var(--color-heading); font-size: var(--text-lg); }
 .tai-ask small { display: block; color: var(--color-muted); font-size: var(--text-sm); }
 .tai-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
-.tai-chip { padding: .35rem .75rem; border: 1px solid color-mix(in srgb, var(--tai) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--tai) 8%, var(--color-card)); color: var(--color-heading); font-size: var(--text-sm); cursor: pointer; }
+.tai-chip { padding: .35rem .75rem; border: 1px solid color-mix(in srgb, var(--tai) 35%, transparent); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--tai) 8%, var(--color-card)); color: var(--color-heading); font-size: var(--text-sm); cursor: pointer; }
 .tai-chip:hover { background: color-mix(in srgb, var(--tai) 18%, var(--color-card)); }
 
 .tai-head { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
-.tai-head h2 { margin: 0; font-size: 1.05rem; }
+.tai-head h2 { margin: 0; font-size: var(--text-lg); }
 .tai-head > button { margin-left: auto; }
 .tai-phases { display: flex; gap: .3rem; margin: 0; padding: 0; list-style: none; }
-.tai-phases li { padding: .15rem .6rem; border-radius: 999px; background: var(--color-border-soft); color: var(--color-muted); font-size: .75rem; font-weight: 600; }
+.tai-phases li { padding: .15rem .6rem; border-radius: var(--radius-pill); background: var(--color-border-soft); color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
 .tai-phases li.is-past { background: color-mix(in srgb, var(--tai) 16%, var(--color-card)); color: var(--color-heading); }
 .tai-phases li.is-now { background: var(--tai); color: #fff; }
 
 .tai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-.tai-go { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: .5rem 1.1rem; border: 0; border-radius: 10px; background: linear-gradient(135deg, var(--tai), var(--tai-2)); color: #fff; font-weight: 700; cursor: pointer; }
+.tai-go { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: .5rem 1.1rem; border: 0; border-radius: var(--radius-card); background: linear-gradient(135deg, var(--tai), var(--tai-2)); color: #fff; font-weight: 700; cursor: pointer; }
 .tai-go:hover:not(:disabled) { filter: brightness(1.08); }
 .tai-go:disabled { opacity: .5; cursor: not-allowed; }
-.tai-usage, .tai-note { margin: 0; color: var(--color-muted); font-size: .8rem; }
+.tai-usage, .tai-note { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
 .tai-title { display: block; margin: .5rem 0; color: var(--color-heading); }
 
 /* The steps as a workflow: numbered nodes joined by a line. */
 .tai-flow { margin: 0 0 .75rem; padding: 0; list-style: none; }
 .tai-step { position: relative; display: flex; gap: .75rem; padding-bottom: .75rem; }
 .tai-step:not(:last-child)::before { content: ''; position: absolute; left: calc(1rem - 1px); top: 2rem; bottom: 0; width: 2px; background: color-mix(in srgb, var(--tai) 35%, transparent); }
-.tai-node { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border: 2px solid var(--tai); border-radius: 50%; background: var(--color-card); color: var(--tai); font-size: .8rem; font-weight: 800; }
-.tai-card { flex: 1; min-width: 0; padding: .65rem .8rem; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-card); }
+.tai-node { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border: 2px solid var(--tai); border-radius: 50%; background: var(--color-card); color: var(--tai); font-size: var(--text-sm); font-weight: 800; }
+.tai-card { flex: 1; min-width: 0; padding: .65rem .8rem; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-card); }
 .tai-card label { display: flex; align-items: flex-start; gap: .5rem; cursor: pointer; }
 .tai-card label input { margin-top: .2rem; accent-color: var(--tai); }
 .tai-details { margin: .35rem 0 0; padding-left: 1.6rem; color: var(--color-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
@@ -42,7 +42,7 @@
 .tai-step.is-failed .tai-node { border-color: #c62f2f; background: #c62f2f; color: #fff; }
 .tai-step.is-failed .tai-card { border-color: #c62f2f; }
 .tai-step.is-failed .tai-result { color: #c62f2f; }
-.tai-fix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem .85rem; border-radius: 10px; background: color-mix(in srgb, var(--tai) 10%, var(--color-card)); }
+.tai-fix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem .85rem; border-radius: var(--radius-card); background: color-mix(in srgb, var(--tai) 10%, var(--color-card)); }
 .tai-fix p { margin: 0; font-size: var(--text-sm); }
 .tai-warnings { margin: 0; padding-left: 1.2rem; font-size: var(--text-sm); }
 

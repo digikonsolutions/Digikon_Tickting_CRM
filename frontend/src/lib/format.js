@@ -1,4 +1,5 @@
 import { AT_RISK_DAYS } from './constants'
+import { appLocale } from './locale'
 
 // All date strings are `YYYY-MM-DD` and are parsed as LOCAL dates.
 // Never use `new Date('2026-11-14')`: that is parsed as UTC and shifts by timezone.
@@ -69,13 +70,13 @@ export function isoWeekday(dateStr) {
 // "Mon" for a `YYYY-MM-DD` date.
 export function weekdayLabel(dateStr) {
   const date = parseLocal(dateStr)
-  return date ? new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(date) : ''
+  return date ? new Intl.DateTimeFormat(appLocale(), { weekday: 'short' }).format(date) : ''
 }
 
 // "Week of Dec 7, 2026" for the Monday of a week.
 export function formatWeekOf(mondayStr) {
   const date = parseLocal(mondayStr)
-  return date ? `Week of ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date)}` : ''
+  return date ? `Week of ${new Intl.DateTimeFormat(appLocale(), { month: 'short', day: 'numeric', year: 'numeric' }).format(date)}` : ''
 }
 
 // `YYYY-MM-DD` shifted by `days` (may be negative).
@@ -89,7 +90,7 @@ function shortDate(date, { weekday }) {
   const options = { month: 'short', day: 'numeric' }
   if (weekday) options.weekday = 'short'
   if (date.getFullYear() !== new Date().getFullYear()) options.year = 'numeric'
-  return new Intl.DateTimeFormat('en-US', options).format(date)
+  return new Intl.DateTimeFormat(appLocale(), options).format(date)
 }
 
 // "Fri, Nov 14"; the year is added only when it is not the current year.
@@ -159,13 +160,28 @@ export function formatTicketProgress(project) {
   return `${Number(project.tickets_done) || 0}/${total} ticket${total === 1 ? '' : 's'} done`
 }
 
-// Full local date and time for tooltips, e.g. "Fri, Nov 14, 3:05 PM".
+// Full local date and time with the reader's time zone: "Fri, Nov 14, 3:05 PM GMT+5" or "Fri 14 Nov, 15:05 GMT+5".
+// People in different countries read the same timestamp, so the zone is always written out.
 export function formatDateTime(value) {
   const date = value ? new Date(value) : null
   if (!date || Number.isNaN(date.getTime())) return ''
-  const options = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+  const options = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }
   if (date.getFullYear() !== new Date().getFullYear()) options.year = 'numeric'
-  return new Intl.DateTimeFormat('en-US', options).format(date)
+  return new Intl.DateTimeFormat(appLocale(), options).format(date)
+}
+
+// "$1,200", "€99.50", "PKR 46,000.00" in the reader's number format. Whole amounts drop the cents unless `cents` is
+// set. An unknown currency code falls back to "XYZ 1,200" instead of failing.
+export function formatMoney(amount, currency, { cents = null } = {}) {
+  if (amount === null || amount === undefined || amount === '') return '—'
+  const number = Number(amount)
+  if (!Number.isFinite(number)) return '—'
+  const digits = (cents ?? !Number.isInteger(number)) ? 2 : 0
+  try {
+    return new Intl.NumberFormat(appLocale(), { style: 'currency', currency: String(currency || 'USD').toUpperCase(), minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)
+  } catch {
+    return `${currency ?? ''} ${number.toLocaleString(appLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })}`.trim()
+  }
 }
 
 // "just now", "5 min ago", "3 h ago", "yesterday", otherwise the date. `value` is an ISO timestamp.

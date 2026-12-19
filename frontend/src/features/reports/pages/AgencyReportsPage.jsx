@@ -1,15 +1,19 @@
-import { useCallback, useState } from 'react'
-import { authService, getErrorMessage } from '../../../auth/authService'
+import { useCallback } from 'react'
+import { authService } from '../../../auth/authService'
 import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
-import { Button, Icon, PageHeader, Tabs, useToast } from '../../../components/ui'
+import { DownloadMenu, PageHeader, Tabs } from '../../../components/ui'
 import { ReportFilterBar } from '../components/ReportFilterBar'
 import { OverviewTab } from '../components/OverviewTab'
 import { EmployeesTab } from '../components/EmployeesTab'
 import { ProjectsTab } from '../components/ProjectsTab'
 import { TicketsTab } from '../components/TicketsTab'
+import { ReportInsights } from '../components/ReportInsights'
+import '../components/reportInsights.css'
 import { loadFilterOptions } from '../loadFilterOptions'
 import { useReportFilters } from '../useReportFilters'
+import { ROLES } from '../../../auth/roles'
+import { HelperResultsCard } from '../../dashboard/pages/roles/agency/HelperResultsCard'
 
 const AGENCY_TABS = [
   { id: 'overview', label: 'Overview' },
@@ -29,8 +33,6 @@ const TAB_STATUSES = {
 
 export function AgencyReportsPage() {
   const { user } = useAuth()
-  const { showToast } = useToast()
-  const [isExporting, setIsExporting] = useState(false)
 
   const filters = useReportFilters({
     initialTab: 'overview',
@@ -52,16 +54,9 @@ export function AgencyReportsPage() {
     reload: reloadReport,
   } = useAsync(loadReportData)
 
-  async function handleExport() {
-    setIsExporting(true)
-    try {
-      await authService.downloadReport('agency', filters.tab, filters.apiParams)
-      showToast(`Exported the ${filters.tab} report as CSV.`, 'success')
-    } catch (err) {
-      showToast(getErrorMessage(err), 'error')
-    } finally {
-      setIsExporting(false)
-    }
+  // The Download menu shows its own progress and errors.
+  function handleExport() {
+    return authService.downloadReport('agency', filters.tab, filters.apiParams)
   }
 
   function handlePrint() {
@@ -77,16 +72,12 @@ export function AgencyReportsPage() {
           subtitle="View project delivery trends, employee allocation, and ticket throughput."
         />
         <div className="rp-header-actions">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handlePrint}
-            aria-label="Print or save as PDF"
-          >
-            <Icon name="file" size={15} />
-            <span>Print / PDF</span>
-          </Button>
+          <DownloadMenu
+            onPdf={handlePrint}
+            onCsv={handleExport}
+            pdfHint="This report as it is on screen"
+            csvHint={`The ${filters.tab} rows, with your filters`}
+          />
         </div>
       </div>
 
@@ -103,8 +94,6 @@ export function AgencyReportsPage() {
         role={user?.role}
         tabStatuses={TAB_STATUSES[filters.tab] ?? []}
         filterOptions={filterOptions ?? EMPTY_OPTIONS}
-        onExport={handleExport}
-        isExporting={isExporting}
       />
 
       {/* Live announcement region for screen readers */}
@@ -116,6 +105,7 @@ export function AgencyReportsPage() {
 
       {/* Report tab container */}
       <div id="rp-tab-panel" role="tabpanel" aria-label={`${filters.tab} report`}>
+        <ReportInsights tab={filters.tab} params={filters.apiParams} />
         {filters.tab === 'overview' && (
           <OverviewTab
             data={reportData}
@@ -125,6 +115,8 @@ export function AgencyReportsPage() {
             scope="agency"
           />
         )}
+        {/* How the AI helpers did: an owner's report, so it lives here rather than on the dashboard. */}
+        {filters.tab === 'overview' && user?.role === ROLES.AGENCY_OWNER && <div className="rp-helper-results"><HelperResultsCard /></div>}
         {filters.tab === 'employees' && (
           <EmployeesTab
             data={reportData}

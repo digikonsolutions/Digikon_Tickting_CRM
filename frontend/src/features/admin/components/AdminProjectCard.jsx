@@ -1,61 +1,33 @@
 import { Link } from 'react-router-dom'
-import { Avatar, Badge, DueText, ProjectStatusBadge, ScheduleSummary } from '../../../components/ui'
-import { formatHours, formatTicketProgress, projectHoursTotal } from '../../../lib/format'
+import { Avatar, Badge, DropdownMenu, DueText, ProjectStatusBadge } from '../../../components/ui'
+import { formatDate, formatHours, formatTicketProgress, projectHoursTotal } from '../../../lib/format'
 
-const SERVICES_SHOWN = 2
+const firstValue = (...values) => values.find((value) => value !== null && value !== undefined && value !== '')
 
-// One project in the admin grid: state and due date, what it is and for whom, how far it is, then who is on it.
-// The title link covers the whole card; "Daily hours" sits above it so it can still be opened.
-export function AdminProjectCard({ project }) {
-  const parties = [project.agency_name, project.client?.name ?? 'Account removed'].filter(Boolean).join(' · ')
-  const employee = project.employee?.name
-  const services = project.services ?? []
-  // Dates and the day-by-day hours only exist once the schedule is confirmed.
-  const confirmed = (project.schedule_state ?? 'confirmed') === 'confirmed'
+export function projectDates(project) {
+  const dates = (project.schedule ?? []).map((day) => day.work_date).filter(Boolean).sort()
+  return { start: firstValue(project.start_date, dates[0]), end: firstValue(project.end_date, project.due_date, dates.at(-1)) }
+}
+
+export function projectLoggedHours(project) { return firstValue(project.logged_hours, project.hours?.logged, project.hours_logged, project.time_logged) }
+
+export function projectProgress(project) {
   const total = Number(project.tickets_total) || 0
-  const done = Number(project.tickets_done) || 0
-  // What the agency estimated; without an estimate, what has been planned since.
-  const estimated = Number(project.estimated_hours) > 0 ? formatHours(project.estimated_hours) : null
-  const planned = projectHoursTotal(project)
+  const done = Math.min(total, Number(project.tickets_done) || 0)
+  return { total, done, percent: total ? Math.round((done / total) * 100) : 0 }
+}
 
-  return (
-    <article className={`apj-card is-${project.status}`}>
-      <div className="apj-card-top">
-        <ProjectStatusBadge project={project} />
-        <span className="apj-due">{confirmed ? <DueText dueDate={project.due_date} status={project.status} /> : 'Due date to be confirmed'}</span>
-      </div>
-
-      <div className="apj-card-title">
-        <h2><Link to={`/admin/projects/${project.id}`}>{project.title}</Link></h2>
-        <p>{parties}</p>
-      </div>
-
-      {services.length > 0 && (
-        <ul className="apj-services" aria-label="Services">
-          {services.slice(0, SERVICES_SHOWN).map((service) => <li key={service.id}><Badge variant="slate">{service.label}</Badge></li>)}
-          {services.length > SERVICES_SHOWN && <li><Badge variant="slate" title={services.slice(SERVICES_SHOWN).map((service) => service.label).join(', ')}>+{services.length - SERVICES_SHOWN} more</Badge></li>}
-        </ul>
-      )}
-
-      <div className="apj-progress">
-        <span>{formatTicketProgress(project)}</span>
-        <span className="apj-bar" role="progressbar" aria-label={`Ticket progress for ${project.title}`} aria-valuemin="0" aria-valuemax={total || 1} aria-valuenow={done} aria-valuetext={formatTicketProgress(project)}>
-          <span style={{ width: `${total ? Math.min(100, (done / total) * 100) : 0}%` }} />
-        </span>
-      </div>
-
-      {confirmed
-        ? <ScheduleSummary schedule={project.schedule} />
-        : <p className="apj-pending">Schedule to be confirmed</p>}
-
-      <footer className="apj-card-foot">
-        <span className="apj-person">
-          {employee
-            ? <><Avatar name={employee} size="sm" /><span>{employee}</span></>
-            : <span className="apj-muted">Unassigned</span>}
-        </span>
-        <span className="apj-muted">{estimated ? `Estimate ${estimated}` : planned ? `Planned ${formatHours(planned)}` : 'No estimate'}</span>
-      </footer>
-    </article>
-  )
+export function AdminProjectCard({ project }) {
+  const employee = project.employee?.name
+  const owner = firstValue(project.agency_owner?.name, project.agency?.owner?.name, project.owner?.name)
+  const dates = projectDates(project); const logged = projectLoggedHours(project); const estimate = projectHoursTotal(project)
+  const { total, done, percent } = projectProgress(project); const remaining = Math.max(0, total - done)
+  return <article className={`apj-card is-${project.status}`}>
+    <header className="apj-card-top"><div className="apj-card-statuses"><ProjectStatusBadge project={project} /><span className="apj-due"><DueText dueDate={project.due_date} status={project.status} /></span></div><div className="apj-card-menu"><DropdownMenu label={`Actions for ${project.title}`} items={[{ label: 'Open project', to: `/admin/projects/${project.id}` }]} /></div></header>
+    <div className="apj-card-title"><h2><Link to={`/admin/projects/${project.id}`}>{project.title}</Link></h2><p>{project.client?.name ?? 'Account removed'} <span aria-hidden="true">·</span> {project.agency_name ?? 'Agency unavailable'}</p></div>
+    <dl className="apj-project-parties"><div><dt>Agency owner</dt><dd>{owner ?? 'Not provided'}</dd></div><div><dt>Assigned to</dt><dd>{employee ? <><Avatar name={employee} size="sm" /><span>{employee}</span></> : 'Unassigned'}</dd></div></dl>
+    {(project.services ?? []).length > 0 && <div className="apj-services" aria-label="Services">{project.services.slice(0, 3).map((service) => <Badge key={service.id} variant="slate">{service.label}</Badge>)}</div>}
+    <div className="apj-progress"><div className="apj-progress-title"><strong>Progress</strong><strong>{percent}%</strong></div><span className="apj-bar" role="progressbar" aria-label={`Ticket progress for ${project.title}`} aria-valuemin="0" aria-valuemax={total || 1} aria-valuenow={done} aria-valuetext={formatTicketProgress(project)}><span style={{ width: `${percent}%` }} /></span><div className="apj-progress-meta"><span>{formatTicketProgress(project)}</span><span>{remaining} remaining</span></div></div>
+    <dl className="apj-details"><div><dt>Start</dt><dd>{formatDate(dates.start)}</dd></div><div><dt>End</dt><dd>{formatDate(dates.end)}</dd></div><div><dt>Logged</dt><dd>{logged == null ? 'Not provided' : formatHours(logged)}</dd></div><div><dt>Estimated</dt><dd>{estimate == null ? 'Not provided' : formatHours(estimate)}</dd></div></dl>
+  </article>
 }

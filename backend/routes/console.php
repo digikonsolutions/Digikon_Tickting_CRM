@@ -27,6 +27,12 @@ Schedule::command('snapshots:prune')->dailyAt('03:30');
 // Emails admins about timelines that have waited 24 h and 48 h for review. Needs `php artisan schedule:work` (or a cron entry).
 Schedule::command('timeline:remind')->hourly();
 
+// Agencies that set "Ask for an update" to Auto: a note on each late project, once a day, early in the working morning.
+Schedule::command('projects:automate')->dailyAt('08:00')->timezone(config('app.timezone'))->withoutOverlapping();
+
+// Agencies that chose a scheduled project report (every Monday, or the 1st of the month): counts to the owner, and optionally a plain status to each client.
+Schedule::command('projects:report')->dailyAt('07:30')->timezone(config('app.timezone'))->withoutOverlapping();
+
 // Urgent-request quotes past their expiry are marked expired. Needs `php artisan schedule:work` (or a cron entry).
 Schedule::command('rush:expire-quotes')->everyFiveMinutes();
 
@@ -67,6 +73,9 @@ Schedule::command('digest:weekly')->weeklyOn(1, config('daily_summary.time'))->t
 
 // Last month's employee scorecards, kept so a trend exists (does nothing unless performance reviews are switched on).
 Schedule::command('performance:compute')->monthlyOn(1, '04:30')->withoutOverlapping();
+
+// Each agency's key numbers for the day, late in the evening, so the brief and reports can compare with last week.
+Schedule::command('agencies:snapshot')->dailyAt('23:50')->timezone(config('app.timezone'))->withoutOverlapping();
 
 // Away desk messages past their retention period.
 Schedule::command('away-desk:prune')->dailyAt('03:45');

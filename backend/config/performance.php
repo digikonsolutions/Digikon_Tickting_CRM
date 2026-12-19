@@ -10,7 +10,7 @@
 */
 
 return [
-    'enabled' => filter_var(env('PERFORMANCE_REVIEWS_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+    'enabled' => filter_var(env('PERFORMANCE_REVIEWS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
 
     // How much each part counts. Parts with too little data are left out and the rest share the weight.
     'weights' => ['reliability' => 25, 'delivery' => 25, 'quality' => 20, 'estimating' => 10, 'activity' => 10, 'client' => 10],

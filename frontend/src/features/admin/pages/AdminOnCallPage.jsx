@@ -2,8 +2,9 @@ import { useCallback, useState } from 'react'
 import { authService, getErrorMessage } from '../../../auth/authService'
 import { Alert, Badge, Button, Card, Input, PageHeader, Select, Spinner } from '../../../components/ui'
 import { useAsync } from '../../../hooks/useAsync'
+import { appLocale } from '../../../lib/locale'
 
-const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const when = (iso) => new Date(iso).toLocaleString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const local = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
 // Who on our team is told first about a critical support ticket, and who is the backup. With nobody on shift the managers

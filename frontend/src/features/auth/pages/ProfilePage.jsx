@@ -5,6 +5,7 @@ import { ROLE_LABELS } from '../../../auth/roles'
 import { authService } from '../../../auth/authService'
 import { ApiErrorMessage } from '../components/ApiErrorMessage'
 import { TwoFactorCard } from '../components/TwoFactorCard'
+import { RegionalFormatCard } from '../components/RegionalFormatCard'
 import { Alert, Avatar, Badge, Button, Card, FormActions, FormSection, Input, PageHeader, useToast } from '../../../components/ui'
 import { normalizeName, PASSWORD_HINT } from '../../../lib/password'
 
@@ -292,6 +293,7 @@ export function ProfilePage() {
       <NameCard user={user} updateUser={updateUser} />
       <PasswordCard />
       {user?.role === 'admin' && <TwoFactorCard />}
+      <RegionalFormatCard />
       <Card title="Notifications" description="Choose which updates reach you in the app and by email.">
         <Link className="ui-button ui-button-secondary ui-button-sm" to="/settings/notifications">Notification settings</Link>
       </Card>

@@ -9,6 +9,7 @@ import { NeedsYou } from './NeedsYou'
 import { WeekFigures } from './WeekFigures'
 import { AWAY, STATES, hours, longDate, shiftDate, shortDay } from './managerFormat'
 import './manager.css'
+import { formatMoney } from '../../lib/format'
 
 /** The date being looked at lives in the address, so a reload or a shared link shows the same days. */
 export function useBoardAddress() {
@@ -227,7 +228,7 @@ export function TeamSalaries() {
             {state.people.length === 0 ? <p>Nobody in your team yet.</p> : (
               <ul className="mgr-salaries">
                 {state.people.map((row) => (
-                  <li key={row.employee.id}><span><b>{row.employee.name}</b> · {row.agency.name}</span><span>{row.salary ? `${row.salary.currency} ${Number(row.salary.amount).toLocaleString('en-US')}` : 'Not set'}</span></li>
+                  <li key={row.employee.id}><span><b>{row.employee.name}</b> · {row.agency.name}</span><span>{row.salary ? formatMoney(row.salary.amount, row.salary.currency) : 'Not set'}</span></li>
                 ))}
               </ul>
             )}

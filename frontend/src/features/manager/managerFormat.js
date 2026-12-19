@@ -1,3 +1,4 @@
+import { appLocale } from '../../lib/locale'
 // Labels and date helpers for the manager screens. Dates are plain YYYY-MM-DD strings, read as UTC so the viewer's
 // timezone never moves them to another day.
 export const STATES = {
@@ -13,7 +14,7 @@ export const AWAY = { holiday: 'Holiday', leave: 'On leave', half_leave: 'Half-d
 export const hours = (value) => `${Math.round(Number(value) * 100) / 100} h`
 
 const asDate = (date) => new Date(`${date}T00:00:00Z`)
-const format = (date, options) => asDate(date).toLocaleDateString('en-GB', { timeZone: 'UTC', ...options })
+const format = (date, options) => asDate(date).toLocaleDateString(appLocale(), { timeZone: 'UTC', ...options })
 
 export const longDate = (date) => format(date, { weekday: 'long', day: 'numeric', month: 'long' })
 export const shortDay = (date) => format(date, { weekday: 'short', day: 'numeric', month: 'short' })

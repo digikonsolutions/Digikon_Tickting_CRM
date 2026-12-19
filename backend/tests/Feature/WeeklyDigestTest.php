@@ -78,15 +78,37 @@ class WeeklyDigestTest extends TestCase
         $this->artisan('digest:weekly')->expectsOutput('Sent: 1')->assertSuccessful();
     }
 
-    public function test_the_digest_never_uses_email_and_clients_do_not_get_it(): void
+    public function test_the_digest_is_emailed_only_when_the_owner_turns_it_on_and_clients_do_not_get_it(): void
     {
         Notification::fake();
+        $this->ticket('done', now()->subDay());
         $this->ticket('done', now()->subDay());
 
         $this->artisan('digest:weekly')->assertSuccessful();
 
-        Notification::assertSentTo($this->owner, \App\Notifications\DailyReminder::class, fn ($notice, array $channels): bool => $channels === ['database']);
-        Notification::assertNotSentTo($this->client, \App\Notifications\DailyReminder::class);
+        Notification::assertSentTo($this->owner, \App\Notifications\WeeklyDigestNotice::class, fn ($notice, array $channels): bool => $channels === ['database']);
+        Notification::assertNotSentTo($this->client, \App\Notifications\WeeklyDigestNotice::class);
+    }
+
+    public function test_with_email_on_the_owner_gets_the_week_and_its_numbers_by_email(): void
+    {
+        Notification::fake();
+        app(\App\Services\NotificationPreferences::class)->update($this->owner, [['type' => 'weekly_digest', 'email' => true, 'in_app' => false]]);
+        $done = $this->ticket('done', now()->subDay());
+        DB::table('ticket_events')->insert(['ticket_id' => $done->id, 'work_item_id' => $this->project->id, 'actor_name' => 'Ann', 'type' => 'status_changed', 'visibility' => 'public', 'payload' => json_encode(['from' => 'in_review', 'to' => 'done']), 'created_at' => now()->subDay()]);
+
+        $this->artisan('digest:weekly')->assertSuccessful();
+
+        Notification::assertSentTo($this->owner, \App\Notifications\WeeklyDigestNotice::class, function ($notice, array $channels): bool {
+            // In the app stays on (it is what stops a week being told twice).
+            $this->assertSame(['database', 'mail'], $channels);
+            $mail = $notice->toMail($this->owner);
+            $this->assertSame('Your week at Northwind', $mail->subject);
+            $this->assertContains('- Tickets finished: 1 (0 the week before)', $mail->introLines);
+            $this->assertStringEndsWith('/agency/reports', $mail->actionUrl);
+
+            return true;
+        });
     }
 
     public function test_a_big_estimate_gets_a_nudge_to_split_and_a_normal_one_does_not(): void

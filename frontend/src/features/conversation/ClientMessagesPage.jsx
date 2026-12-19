@@ -5,6 +5,7 @@ import { useAsync } from '../../hooks/useAsync'
 import { Alert, Avatar, Button, EmptyState, PageHeader, RelativeTime, Skeleton, useToast } from '../../components/ui'
 import { topicLabel } from '../../lib/conversation'
 import { TicketComments } from '../comments'
+import { AccessBox } from './AccessBox'
 import './conversation.css'
 
 const awaiting = (thread) => thread.waiting_on_client && Boolean(thread.topic)
@@ -60,6 +61,7 @@ function Inbox({ threads }) {
           </div>
           <Link className="ui-button ui-button-secondary ui-button-sm" to={`/tickets/${current.key}`}>Open ticket</Link>
         </header>
+        <AccessBox key={`access-${current.ticket_id}`} ticketId={current.ticket_id} />
         <TicketComments key={current.ticket_id} ticketId={current.ticket_id} conversation />
       </div>
     </div>
@@ -104,6 +106,7 @@ export function ClientMessagesPage() {
               ['threads', 'Conversations', data.threads.length],
               ['held', 'Waiting for your check', data.held.length],
               ['blocked', 'Stopped', data.blocked.length],
+              ['files', 'Files shared', data.files?.length ?? 0],
             ].map(([id, label, count]) => (
               <button key={id} type="button" aria-pressed={view === id} onClick={() => setChosen(id)}><strong>{count}</strong>{label}</button>
             ))}
@@ -124,6 +127,19 @@ export function ClientMessagesPage() {
                       </div>
                     )}
                 </CaughtMessage>
+              ))}
+            </ul>
+          ))}
+
+          {view === 'files' && (!data.files?.length ? <EmptyState title="No files yet">Files and links shared on tickets are listed here for a look.</EmptyState> : (
+            <ul className="file-list">
+              {data.files.map((file) => (
+                <li key={file.id}>
+                  <div>
+                    <a href={file.link ?? authService.attachmentUrl(file.id)} target="_blank" rel="noreferrer">{file.name}</a>
+                    <small>{file.author}{file.from_agency ? ' (agency)' : ''} · <Link to={`/tickets/${file.key}`}>{file.key}</Link> · {file.agency} · <RelativeTime date={file.at} /></small>
+                  </div>
+                </li>
               ))}
             </ul>
           ))}

@@ -155,7 +155,7 @@ class AdminAgencyController extends Controller
         $contract = $this->currentContract($agency);
 
         return $contract === null ? null : [
-            ...$contract->only(['plan_id', 'status', 'employees', 'max_open_projects', 'max_client_accounts', 'currency', 'billing_cycle', 'notice_period_days', 'payment_terms_days']),
+            ...$contract->only(['plan_id', 'status', 'employees', 'max_open_projects', 'max_client_accounts', 'currency', 'billing_cycle', 'notice_period_days', 'payment_terms_days', 'payment_url']),
             'hours_per_month' => $contract->hours_per_month !== null ? (float) $contract->hours_per_month : null,
             'price' => $contract->price !== null ? (float) $contract->price : null,
             'overage_rate' => $contract->overage_rate !== null ? (float) $contract->overage_rate : null,

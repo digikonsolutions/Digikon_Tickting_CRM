@@ -44,6 +44,8 @@ class AdminUpdateAgencyContractRequest extends FormRequest
             'start_date' => ['sometimes', 'required', 'date'],
             'end_date' => [...$optional, 'date', 'after_or_equal:start_date'],
             'auto_renew' => ['sometimes', 'boolean'],
+            // Where the agency pays to renew, when its plan has no checkout link of its own (or to override it).
+            'payment_url' => [...$optional, 'string', 'max:500', 'url:https'],
             'notice_period_days' => [...$optional, 'integer', 'min:0', 'max:365'],
             'trial_end_date' => ['sometimes', 'nullable', 'date', 'required_if:status,trial'],
             'payment_terms_days' => [...$optional, 'integer', 'min:0', 'max:365'],

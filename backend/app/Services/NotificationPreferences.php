@@ -150,6 +150,22 @@ class NotificationPreferences
             'locked' => false,
             'agency_only' => true,
         ],
+        'weekly_digest' => [
+            'label' => 'Weekly digest',
+            'description' => 'Each Monday: last week against the week before, and what is due next. Email only if you turn it on.',
+            'email_default' => false,
+            // The in-app notice is what stops a week being told twice, so it stays on.
+            'locked' => true,
+            'agency_only' => true,
+        ],
+        'projects_report' => [
+            'label' => 'Project reports',
+            'description' => 'Your agency\'s scheduled summary of where projects stand: how many are on schedule, at risk or late.',
+            'email_default' => true,
+            'locked' => false,
+            // The agency's owner and its clients; not our own team.
+            'agency_people' => true,
+        ],
         'assignment' => [
             'label' => 'Team assignments',
             'description' => 'Employee holds and assignment updates.',
@@ -171,6 +187,9 @@ class NotificationPreferences
                 continue;
             }
             if (($meta['agency_only'] ?? false) && $user->role !== Role::AgencyOwner) {
+                continue;
+            }
+            if (($meta['agency_people'] ?? false) && ! in_array($user->role, [Role::AgencyOwner, Role::AgencyClient], true)) {
                 continue;
             }
             $row = $stored->get($type);

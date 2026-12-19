@@ -1,5 +1,6 @@
 import { Avatar, Button } from '../../../components/ui'
 import { LIST_COLORS } from './ListModal'
+import { appLocale } from '../../../lib/locale'
 
 const colorOf = (list) => list.color ?? LIST_COLORS[list.id % LIST_COLORS.length]
 const isOpen = (task) => task.status !== 'done' && !task.parent_id
@@ -43,7 +44,7 @@ export function ListBanner({ list, tasks, members, canEdit, canArchive, busy, on
       </div>
       <dl className="tlist-banner-facts">
         <div><dt>Owner</dt><dd>{owner ? <><Avatar name={owner.name} size="sm" /> {owner.name}</> : 'No owner'}</dd></div>
-        <div><dt>Target</dt><dd className={late ? 'is-late' : ''}>{target ? target.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'No date'}</dd></div>
+        <div><dt>Target</dt><dd className={late ? 'is-late' : ''}>{target ? target.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : 'No date'}</dd></div>
         <div className="tlist-progress"><dt>Progress</dt><dd><span className="tlist-bar" role="img" aria-label={`${percent}% done`}><b style={{ width: `${percent}%` }} /></span>{done} of {own.length} done</dd></div>
       </dl>
       {(canEdit || canArchive) && (

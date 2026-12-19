@@ -34,7 +34,7 @@ class AiSettingsTest extends TestCase
         $response = $this->actingAs($this->owner)->getJson('/api/agency/ai-settings')->assertOk()
             ->assertJsonPath('available', true)->assertJsonPath('enabled', true);
 
-        $this->assertSame(['Ticket drafts', 'Chat and smart fill'], array_column($response->json('sent'), 'what'));
+        $this->assertSame(['Ticket drafts', "Today's brief", 'Report summaries', 'Client report summaries', 'Project report summaries', 'Chat and smart fill'], array_column($response->json('sent'), 'what'));
         $this->assertNotEmpty($response->json('never'));
         $this->assertStringNotContainsString('Digikon', $response->getContent());
     }

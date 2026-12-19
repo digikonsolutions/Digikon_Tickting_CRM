@@ -5,9 +5,10 @@ import { Badge, Button, Card, EmptyState, Input, PageHeader, RelativeTime, Selec
 import { formatDate } from '../../lib/format'
 import { Problem, StatusChip, Thread, WriteBox } from './shared'
 import { useAction } from './useAction'
+import { appLocale } from '../../lib/locale'
 
 const TIMES = { computer_active_at: 'Computer last in use', portal_active_at: 'App last in use', check_in_at: 'Checked in', check_out_at: 'Checked out', seen_at: 'Noticed' }
-const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+const clock = (iso) => new Date(iso).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
 
 function Evidence({ evidence }) {
   const rows = Object.entries(TIMES).filter(([key]) => evidence?.[key])

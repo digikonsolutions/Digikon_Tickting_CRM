@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BrandingProvider } from '../branding/BrandingProvider'
@@ -27,8 +27,12 @@ const mocks = vi.hoisted(() => {
       { type: 'no_employee', severity: 'warning', count: 1, label: 'No employee is assigned to your agency yet', action: { label: 'Request an employee', request: 'employee' } },
     ],
     active_projects: [{ id: 2, title: 'Website', status: 'in_progress', client_name: 'Cara Client', employee: { id: 5, name: 'Sam Team' }, due_date: '2026-12-01', estimated_hours: 6, ticket_hours_total: 2, ticket_hours_done: 1, progress_percent: 50, health: 'on_track' }],
-    activity: [{ key: 'e1', type: 'comment', text: 'Northwind Support commented on “Header”', at: '2026-11-23T06:00:00Z', to: null }],
+    activity: [
+      { key: 'e1', type: 'comment', text: 'Northwind Support commented on “Header”', at: '2026-11-23T06:00:00Z', to: null },
+      { key: 'e2', type: 'status_changed', actor: 'Cara Client', action: 'moved “Footer”', ticket_key: 'NW-7', text: 'Cara Client moved “Footer”', at: '2026-11-23T05:00:00Z', to: '/tickets/NW-7' },
+    ],
   }
+  dashboard.employees[0].days = [{ date: '2026-11-23', hours: 6 }, { date: '2026-11-24', hours: 9 }, { date: '2026-11-25', hours: 0 }]
   const queueFixture = {
     employee: { id: 5, name: 'Sam Team', photo_url: null },
     now: { kind: 'ticket', ticket_id: 1, ticket_key: 'NW-4', title: 'Build header', work_item_id: 2, project_title: 'Website', started_at: '2026-11-23T06:00:00Z', hours_logged: 1, hours_estimated: 4 },
@@ -48,14 +52,21 @@ const mocks = vi.hoisted(() => {
     listMyAssignments: () => Promise.resolve({ assignments: [{ id: 3, employee: { id: 5, name: 'Sam Team', email: 'sam@example.test' }, status: 'active', capacity: { weekly_hours: 36, daily_hours: 6 }, weekly_usage: { used: '6.00', days: [] } }] }),
     listAvailableEmployees: () => Promise.resolve({ employees: [{ id: 6, name: 'Pat Team', email: 'pat@example.test', role: 'team_member', headline: null, top_skills: [], availability: 'available' }] }),
     listAgencyDirectory: () => Promise.resolve({ users: [{ id: 5, name: 'Sam Team', email: 'sam@example.test', role: 'team_member', agency_name: 'Northwind', is_active: true }, { id: 9, name: 'Olive Owner', email: 'olive@example.test', role: 'agency_owner', agency_name: 'Northwind', is_active: true }] }),
-    listAgencyClients: () => Promise.resolve({ clients: [{ id: 2, name: 'Cara Client', email: 'cara@example.test', status: 'active', is_active: true, projects_count: 1, last_activity_at: null, company_name: 'Cara Co', phone: null }], pagination: { current_page: 1, last_page: 1, per_page: 25, total: 1 }, limit: { used: 1, allowed: 3, reached: false } }),
+    listAgencyClients: () => Promise.resolve({ clients: [{ id: 2, name: 'Cara Client', email: 'cara@example.test', status: 'active', is_active: true, projects_count: 1, last_activity_at: null, company_name: 'Cara Co', phone: null }], pagination: { current_page: 1, last_page: 1, per_page: 25, total: 1 }, limit: { used: 1, allowed: 3, reached: false }, summary: { total: 1, active: 1, inactive: 0, with_projects: 1, invited: 1 } }),
     listAgencyTickets: () => Promise.resolve({ tickets: [], pagination: { current_page: 1, last_page: 1, per_page: 25, total: 0 } }),
     listAgencyProjects: () => Promise.resolve({ projects: [], pagination: { current_page: 1, last_page: 1, total: 0 }, summary: {} }),
+    getProjectAutomation: () => Promise.resolve({ ask_update: 'ask', ai_notes: false, ai_available: false, max_per_run: 10 }),
+    getProjectActionFeed: () => Promise.resolve({ decisions: [], activity: [] }),
     listAgencyRequests: () => Promise.resolve({ requests: [] }),
     getAssignmentQueue: () => Promise.resolve(queueFixture),
     listRushRequests: () => Promise.resolve({ rush_requests: rushFixture }),
     getRushRequest: () => Promise.resolve({ rush_request: { ...rushFixture[0], impact: { fits: true, requires_confirmation: true, new_project: { planned_start: '2026-12-08', planned_end: '2026-12-08', due_date: '2026-12-10', slips_by_days: 0 }, affected: [{ work_item_id: 12, title: 'Landing page', due_date: '2026-12-10', planned_end: '2026-12-11', slips_by_days: 1 }] } } }),
     getAgencyBranding: () => Promise.resolve({ branding: null }),
+    getAgencyBrief: () => Promise.resolve({ brief: {
+      date: '2026-11-23', headline: '1 thing needs you today.',
+      facts: [{ key: 'waiting', severity: 'warning', text: '1 ticket waits for your review or answer.', link: '/agency/tickets?waiting=you' }],
+      ai: { available: false, brief: null, message: null },
+    } }),
     // One employee who has accepted the work notice and one who has not, so every label of the work history shows.
     getAgencyMonitoring: () => Promise.resolve({
       range: { from: '2026-11-20', to: '2026-11-26' }, snapshots_enabled: true,
@@ -79,6 +90,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('../auth/authService', () => ({
   authService: new Proxy({}, { get: (_target, name) => mocks.handlers[name] ?? (() => Promise.resolve({})) }),
   isKnownRole: () => true,
+  getErrorMessage: (error) => error?.message ?? 'Error',
 }))
 vi.mock('../auth/useAuth', () => ({ useAuth: () => ({ user: mocks.current.user, isLoading: false, signOut: vi.fn(), updateUser: vi.fn(), updateBranding: vi.fn(), refreshSession: vi.fn() }) }))
 
@@ -132,9 +144,15 @@ describe('agency-facing copy', () => {
     const text = await visible(<AgencyDashboard />)
 
     expect(text).toMatch(/Northwind/)
-    expect(text).toMatch(/Needs attention/)
+    expect(text).toMatch(/Needs action/)
     expect(text).toMatch(/Sam Team/)
     expect(screen.queryByText(/Northwind Support commented/)).toBeInTheDocument()
+    // Projects as a table with an assignee, the team as a heatmap, and activity that names who acted.
+    expect(screen.getByRole('columnheader', { name: 'Assignee' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Website' })).toHaveAttribute('href', '/agency/projects/2')
+    expect(screen.getByRole('table', { name: /Hours booked per person and day/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Cara Client moved “Footer”' })).toHaveAttribute('href', '/tickets/NW-7')
+    expect(screen.getByText('NW-7')).toBeInTheDocument()
   })
 
   it('the employees page really renders the team queue and the employee card, so its copy check is not passing on an empty page', async () => {
@@ -148,6 +166,34 @@ describe('agency-facing copy', () => {
     expect(text).toMatch(/Up next/)
     expect(text).toMatch(/Brochure/)
     expect(text).toMatch(/Request urgent help/)
+    const overview = screen.getByRole('region', { name: 'Employee overview' })
+    expect(within(overview).getByText('Team members').closest('button')).toHaveTextContent('1')
+    expect(within(overview).getByText('Working now').closest('button')).toHaveTextContent('1')
+    expect(within(overview).getByText('Waiting').closest('button')).toHaveTextContent('1')
+    expect(within(overview).getByText('Open rush requests').closest('button')).toHaveTextContent('1')
+  })
+
+  it('the clients page renders agency-wide KPI cards', async () => {
+    mocks.current.user = mocks.user
+    const { AgencyClientsPage } = await import('../features/agency/pages/AgencyClientsPage')
+
+    await visible(<AgencyClientsPage />)
+
+    const overview = screen.getByRole('region', { name: 'Client overview' })
+    expect(within(overview).getByText('All clients').closest('button')).toHaveTextContent('1')
+    expect(within(overview).getByText('Active').closest('button')).toHaveTextContent('1')
+    expect(within(overview).getByText('With projects').closest('article')).toHaveTextContent('1')
+  })
+
+  it('the clients page uses a dropdown for row actions', async () => {
+    mocks.current.user = mocks.user
+    const { AgencyClientsPage } = await import('../features/agency/pages/AgencyClientsPage')
+
+    await visible(<AgencyClientsPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Cara Client' }))
+    expect(screen.getByRole('menuitem', { name: 'View client' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Edit client' })).toBeInTheDocument()
   })
 
   it('the pattern itself catches the words it is meant to catch', () => {

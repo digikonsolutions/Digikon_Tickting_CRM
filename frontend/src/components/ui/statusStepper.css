@@ -1,0 +1,264 @@
+/* Executive milestone workflow tracker for international client portals. */
+
+.ui-status-stepper {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-status-stepper-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ui-status-stepper-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.ui-status-stepper-eyebrow {
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.ui-status-stepper-current {
+  color: var(--color-heading);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.ui-status-stepper-stage {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-status-stepper-rail {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+}
+
+.ui-status-stepper-rail > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  transition: width .25s ease;
+}
+
+.ui-status-stepper-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-status-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: .55rem .7rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-control);
+  background: var(--color-page);
+  transition: border-color .15s, background .15s;
+}
+
+.ui-status-step-indicator {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-card);
+  color: var(--color-muted);
+}
+
+.ui-status-step-dot {
+  width: .375rem;
+  height: .375rem;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.ui-status-step-body {
+  display: grid;
+  min-width: 0;
+  gap: .05rem;
+}
+
+.ui-status-step-label {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-status-step-caption {
+  color: var(--color-subtle);
+  font-size: var(--text-2xs);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-status-step.is-done {
+  border-color: var(--color-border);
+  background: var(--color-card);
+}
+
+.ui-status-step.is-done .ui-status-step-indicator {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--color-white);
+}
+
+.ui-status-step.is-done .ui-status-step-label {
+  color: var(--color-heading);
+}
+
+.ui-status-step.is-done .ui-status-step-caption {
+  color: var(--color-muted);
+}
+
+.ui-status-step.is-current {
+  border-color: color-mix(in srgb, var(--brand) 32%, var(--color-border));
+  background: var(--brand-soft);
+}
+
+.ui-status-step.is-current .ui-status-step-indicator {
+  border-color: var(--brand);
+  background: var(--color-card);
+  box-shadow: 0 0 0 3px var(--brand-ring);
+}
+
+.ui-status-step.is-current .ui-status-step-dot {
+  background: var(--brand);
+}
+
+.ui-status-step.is-current .ui-status-step-label {
+  color: var(--color-heading);
+  font-weight: 700;
+}
+
+.ui-status-step.is-current .ui-status-step-caption {
+  color: var(--brand-hover);
+  font-weight: 600;
+}
+
+.ui-status-step.is-paused {
+  border-color: var(--color-warning-200);
+  background: var(--color-warning-50);
+}
+
+.ui-status-step.is-paused .ui-status-step-indicator {
+  border-color: var(--color-warning-700);
+}
+
+.ui-status-step.is-paused .ui-status-step-dot {
+  background: var(--color-warning-700);
+}
+
+.ui-status-step.is-paused.is-side-danger {
+  border-color: var(--color-danger-200);
+  background: var(--color-danger-50);
+}
+
+.ui-status-step.is-paused.is-side-danger .ui-status-step-indicator {
+  border-color: var(--color-danger-600);
+}
+
+.ui-status-step.is-paused.is-side-danger .ui-status-step-dot {
+  background: var(--color-danger-600);
+}
+
+.ui-status-step.is-paused.is-side-orange {
+  border-color: var(--color-orange-200);
+  background: var(--color-orange-50);
+}
+
+.ui-status-step.is-paused.is-side-orange .ui-status-step-indicator {
+  border-color: var(--color-orange-700);
+}
+
+.ui-status-step.is-paused.is-side-orange .ui-status-step-dot {
+  background: var(--color-orange-700);
+}
+
+.ui-status-step.is-paused .ui-status-step-label {
+  color: var(--color-heading);
+  font-weight: 700;
+}
+
+.ui-status-stepper-side-branch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border-soft);
+  background: var(--color-page);
+}
+
+.ui-status-stepper-side.is-warning .ui-status-stepper-side-branch {
+  border-color: var(--color-warning-200);
+  background: var(--color-warning-50);
+}
+
+.ui-status-stepper-side.is-danger .ui-status-stepper-side-branch {
+  border-color: var(--color-danger-200);
+  background: var(--color-danger-50);
+}
+
+.ui-status-stepper-side.is-orange .ui-status-stepper-side-branch {
+  border-color: var(--color-orange-200);
+  background: var(--color-orange-50);
+}
+
+.ui-status-stepper-side-desc {
+  color: var(--color-text-soft);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+@media (max-width: 48rem) {
+  .ui-status-stepper {
+    padding: var(--space-3);
+  }
+
+  .ui-status-stepper-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-status-stepper-rail > span,
+  .ui-status-step {
+    transition: none;
+  }
+}

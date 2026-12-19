@@ -42,6 +42,20 @@ class AppServiceProvider extends ServiceProvider
             'fake' => $app->make(\App\Services\Ai\FakeUpdateWriter::class),
             default => new \App\Services\Ai\NullUpdateWriter(),
         });
+        // The AI-worded check-in sent when an owner asks for an update on a late project.
+        $this->app->bind(\App\Services\Ai\ClaudeAlertWriter::class, fn () => new \App\Services\Ai\ClaudeAlertWriter());
+        $this->app->bind(\App\Services\Ai\AlertWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeAlertWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeAlertWriter::class),
+            default => new \App\Services\Ai\NullAlertWriter(),
+        });
+        // "Today's brief" on the owner dashboard, with the same driver setting.
+        $this->app->bind(\App\Services\Ai\ClaudeBriefWriter::class, fn () => new \App\Services\Ai\ClaudeBriefWriter());
+        $this->app->bind(\App\Services\Ai\BriefWriter::class, fn ($app) => match (config('ai.driver')) {
+            'claude' => $app->make(\App\Services\Ai\ClaudeBriefWriter::class),
+            'fake' => $app->make(\App\Services\Ai\FakeBriefWriter::class),
+            default => new \App\Services\Ai\NullBriefWriter(),
+        });
         // The support copilot for our own staff, with the same driver setting.
         $this->app->bind(\App\Services\Ai\ClaudeThreadAssistant::class, fn () => new \App\Services\Ai\ClaudeThreadAssistant());
         $this->app->bind(\App\Services\Ai\ThreadAssistant::class, fn ($app) => match (config('ai.driver')) {

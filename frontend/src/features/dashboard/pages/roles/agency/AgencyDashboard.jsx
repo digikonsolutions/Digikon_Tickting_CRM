@@ -4,7 +4,6 @@ import { ROLES, ROLE_LABELS } from '../../../../../auth/roles'
 import { WelcomeBanner } from '../../../components'
 import { ClientDashboard } from './ClientDashboard'
 import { OwnerDashboard } from './OwnerDashboard'
-import './agencyDashboard.css'
 
 // Legacy agency members only get a welcome card and the directory: they have no projects or holds.
 function AgencyMemberDashboard() {

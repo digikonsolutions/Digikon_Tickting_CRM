@@ -1,0 +1,242 @@
+/* The owner's Projects page: delivery overview (pov-) and the filtered list (apr-). Shared tokens only. */
+
+/* One column that never grows past the screen: wide tables scroll inside their own box. */
+.apr-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5, 20px); }
+.apr-page > *, .pov > * { min-width: 0; }
+
+/* KPI tiles: one row, each a button that filters the list. */
+.pov { display: grid; gap: var(--space-4, 16px); }
+.pov-kpis { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-4, 16px); }
+.pov-kpis > li { display: grid; min-width: 0; }
+.pov-kpis .ui-kpi-card { height: 100%; }
+.pov-kpi-button { display: grid; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-card, 10px); }
+.pov-kpi-button:hover .ui-kpi-card { border-color: var(--color-primary, #0c66e4); }
+.pov-kpi-button:focus-visible { outline: 2px solid var(--focus-ring, #0c66e4); outline-offset: 2px; }
+.pov-kpis > li.is-active .ui-kpi-card { border-color: var(--color-primary, #0c66e4); box-shadow: 0 0 0 1px var(--color-primary, #0c66e4); }
+@media (max-width: 80rem) { .pov-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 40rem) { .pov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pov-trend { font-size: var(--text-xs, 12px); color: var(--color-text-muted, #626f86); }
+.pov-trend.is-good { color: var(--color-success, #1f845a); }
+.pov-trend.is-bad { color: var(--color-danger, #c9372c); }
+/* One summary panel under the numbers; its foot holds the button that opens the projects needing attention. */
+.pov .rpi-summary .ui-button { gap: .45rem; }
+.pov-foot-note { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--text-sm); color: var(--color-muted); }
+.pov-error { margin: 0; font-size: var(--text-sm, 13px); color: var(--color-danger, #c9372c); }
+.pov-no-outline .pov-kpi-button:hover .ui-kpi-card,
+.pov-no-outline .pov-kpis > li.is-active .ui-kpi-card { border-color: var(--color-border); box-shadow: none; }
+.agency-kpi-section { margin-top: var(--space-5, 20px); }
+.agency-kpi-section + .agency-filter-bar { margin-top: var(--space-4, 16px); }
+
+/* Standalone list filters should read as one compact card, not as a loose row of controls. */
+.agency-filter-bar {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card, 10px);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  margin-bottom: var(--space-4, 16px);
+}
+.agency-filter-bar .atk-filter-right { min-width: 0; }
+.agency-filter-bar .atk-search { width: 17rem; }
+@media (max-width: 820px) {
+  .agency-filter-bar { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .agency-filter-bar .atk-filter-right { width: 100%; }
+  .agency-filter-bar .atk-search { flex: 1 1 auto; width: auto; }
+}
+@media (max-width: 640px) {
+  .agency-filter-bar { padding: var(--space-3); }
+  .agency-filter-bar .atk-filter-right { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .agency-filter-bar .atk-search { width: 100%; min-height: 2.75rem; }
+}
+
+/* The list, framed as one card like admin Tickets: views, filter pills, quick chips, result line, then rows. */
+.apr-page { --atk-accent: var(--color-accent-700); }
+:root[data-theme="dark"] .apr-page { --atk-accent: var(--color-accent-300); }
+.apr-board { container: atk-card / inline-size; overflow: visible; }
+.apr-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3, 12px); padding: var(--space-3, 12px) var(--space-4, 16px); border-bottom: 1px solid var(--color-border-soft); }
+.apr-viewbar .atk-tabs { flex-wrap: wrap; min-width: 0; }
+.atk-tab.is-alert .atk-tab-count { background: var(--color-danger-50); color: var(--color-danger-700); }
+.apr-saved { position: relative; display: inline-flex; align-items: center; }
+.apr-saved .atk-tab { padding-right: 1.6rem; font-style: italic; }
+.apr-saved-x { position: absolute; right: .35rem; display: grid; width: 1.1rem; height: 1.1rem; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--color-muted); cursor: pointer; opacity: .6; }
+.apr-saved-x:hover, .apr-saved-x:focus-visible { opacity: 1; background: var(--color-danger-50); color: var(--color-danger-700); }
+.apr-save .tfb-add:disabled { opacity: .5; cursor: not-allowed; border-style: dashed; color: var(--color-muted); background: none; }
+.apr-save-pop { right: 0; left: auto; width: 16rem; }
+.apr-save-pop .ui-input { min-height: 2.25rem; }
+.apr-layout { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-control); background: var(--color-surface-sunken); }
+.apr-layout-btn { min-height: 1.9rem; padding: 0 var(--space-3, 12px); border: 0; border-radius: calc(var(--radius-control) - 3px); background: transparent; color: var(--color-muted); cursor: pointer; font: inherit; font-size: var(--text-sm); font-weight: 600; }
+.apr-layout-btn.is-active { background: var(--color-card); color: var(--color-heading); box-shadow: var(--shadow-sm); }
+.apr-layout-btn:focus-visible { outline: 2px solid var(--atk-accent); outline-offset: 1px; }
+.apr-results { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px) var(--space-3, 12px); justify-content: space-between; align-items: center; padding: var(--space-2, 8px) var(--space-4, 16px); }
+.apr-results p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px); font-size: var(--text-sm); color: var(--color-muted); }
+.apr-results strong { color: var(--color-heading); }
+.apr-results-what { min-width: 0; }
+.apr-created { display: grid; gap: 2px; white-space: nowrap; }
+.apr-created small { font-size: var(--text-xs, 12px); color: var(--color-text-muted, #626f86); }
+.apr-state { padding: var(--space-4, 16px); }
+.apr-board > .ui-table-scroll { border-top: 1px solid var(--color-border-soft); }
+.apr-board > .ui-pagination, .apr-board > nav { padding: var(--space-3, 12px) var(--space-4, 16px); border-top: 1px solid var(--color-border-soft); }
+.apr-board > .project-card-list, .apr-board > ul, .apr-board > .ui-empty-state { padding: var(--space-3, 12px) var(--space-4, 16px); }
+
+.apr-table th { white-space: nowrap; }
+.apr-table th:first-child, .apr-table td:first-child { padding-left: var(--space-4, 16px); }
+.apr-table td { vertical-align: middle; }
+.apr-title { display: block; font-weight: 600; color: var(--color-heading, #172b4d); text-decoration: none; }
+.apr-title:hover { color: var(--color-primary, #0c66e4); text-decoration: underline; }
+.apr-sub { display: block; margin-top: 2px; font-size: var(--text-xs, 12px); color: var(--color-text-muted, #626f86); max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apr-person { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.apr-progress { display: grid; grid-template-columns: 90px auto; gap: 8px; align-items: center; }
+.apr-progress small { font-size: var(--text-xs, 12px); color: var(--color-text-muted, #626f86); font-variant-numeric: tabular-nums; }
+.apr-due { display: grid; gap: 2px; white-space: nowrap; }
+.apr-due .due-tone { font-size: var(--text-xs, 12px); }
+.apr-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.apr-muted { color: var(--color-text-muted, #626f86); }
+.apr-actions { text-align: right; white-space: nowrap; width: 1%; padding-right: var(--space-3, 12px); }
+.apr-actions > * + * { margin-left: 6px; }
+
+
+
+/* The printable list report (ProjectListReportPage). */
+.apr-print-table td { vertical-align: top; }
+.apr-print-sub { display: block; font-size: 11px; color: #626f86; }
+.crd-numbers:has(> li:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.crp-shared-bar { gap: 8px; }
+
+/* Next action: one button (or note) and the reason under it. */
+
+/* ---- Small screens ---- */
+/* Tablets and phones: the header stacks, its buttons fill the row, and the filter row wraps. */
+@media (max-width: 760px) {
+  .apr-page .ui-page-header { flex-direction: column; align-items: stretch; gap: var(--space-3, 12px); margin-bottom: 0; }
+  .apr-page .ui-page-header-action, .apr-page .ui-header-actions { width: 100%; }
+  .apr-page .ui-header-actions > * { flex: 1 1 auto; }
+  .apr-page .ui-header-actions .ui-download-menu, .apr-page .ui-header-actions .ui-action-menu { display: block; }
+  .apr-page .ui-header-actions .ui-action-menu-trigger { width: 100%; justify-content: center; }
+  .apr-viewbar { padding: var(--space-3, 12px); }
+  .apr-viewbar .atk-tabs { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .apr-viewbar .atk-tabs::-webkit-scrollbar { display: none; }
+  .apr-viewbar .atk-tab, .apr-saved { flex: none; }
+  .apr-save { margin-left: auto; }
+  .apr-results { padding: var(--space-2, 8px) var(--space-3, 12px); }
+  .apr-board > .ui-pagination, .apr-board > nav, .apr-board > .project-card-list, .apr-board > ul, .apr-board > .ui-empty-state { padding-left: var(--space-3, 12px); padding-right: var(--space-3, 12px); }
+}
+
+/* Search, sort and layout never squeeze each other: the search takes its own row once the card is narrow. */
+@container atk-card (max-width: 640px) {
+  .apr-board .atk-filter-right { flex-wrap: wrap; }
+  .apr-board .atk-filter-right .atk-search { flex: 1 1 100%; width: 100%; }
+  .apr-board .atk-filter-right .atk-sort { flex: 1 1 auto; }
+}
+
+/* Phones: the table is already shown as one card per project, so the Table/Cards switch has no use. */
+@media (max-width: 640px) {
+  .apr-layout { display: none; }
+  .apr-save-pop { position: fixed; top: auto; right: var(--space-3, 12px); bottom: var(--space-3, 12px); left: var(--space-3, 12px); width: auto; z-index: 70; }
+  .apr-table td:first-child { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; text-align: left; padding-left: var(--space-4, 16px); }
+  .apr-table td:first-child::before { display: none; }
+  .apr-table td > .apr-title, .apr-table td:first-child { font-size: var(--text-base); }
+  /* Long lines wrap inside the card instead of pushing it wider than the screen. */
+  .apr-sub, .apr-health small, .apr-next small, .apr-created, .apr-person { max-width: none; white-space: normal; }
+  .apr-health, .apr-next, .apr-created, .apr-due { min-width: 0; justify-items: end; text-align: right; }
+  .apr-progress { grid-template-columns: minmax(70px, 120px) auto; }
+  .apr-actions { width: auto; padding-right: var(--space-4, 16px); }
+  .apr-table td.apr-actions { justify-content: flex-end; }
+  .apr-table td.apr-actions::before { display: none; }
+  .apr-table td.apr-num { text-align: right; }
+}
+/* Needs your decision / Recent activity */
+.apd { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4, 16px); }
+.apd-col { padding: var(--space-4, 16px); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); min-width: 0; }
+.apd-col h2 { display: flex; align-items: center; gap: .5rem; margin: 0 0 var(--space-3, 12px); font-size: var(--text-md); }
+.apd-count { padding: 0 .5rem; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: var(--text-xs); font-weight: 700; }
+.apd-list { display: grid; gap: var(--space-2, 8px); margin: 0; padding: 0; list-style: none; }
+.apd-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3, 12px); padding: var(--space-2, 8px) 0; border-top: 1px solid var(--color-border-soft); }
+.apd-list li:first-child { border-top: 0; padding-top: 0; }
+.apd-list li.is-undone { opacity: .6; text-decoration: line-through; }
+.apd-what { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.apd-what small { color: var(--color-muted); font-size: var(--text-xs); }
+.apd-empty { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+@media (max-width: 760px) {
+  .apd { grid-template-columns: 1fr; }
+  .apd-list li { flex-wrap: wrap; }
+}
+
+/* Automation settings: a quiet line that opens into three choices. */
+.apa { border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); }
+.apa > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3, 12px); padding: var(--space-3, 12px) var(--space-4, 16px); cursor: pointer; list-style: none; }
+.apa > summary::-webkit-details-marker { display: none; }
+.apa > summary::after { content: ''; width: .5rem; height: .5rem; margin-left: auto; border-right: 2px solid var(--color-muted); border-bottom: 2px solid var(--color-muted); transform: rotate(45deg); transition: transform .15s; }
+.apa[open] > summary::after { transform: rotate(-135deg); }
+.apa-title { font-weight: 700; }
+.apa-chip { order: 1; padding: .15rem .6rem; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: var(--text-xs); font-weight: 700; }
+.apa-chip.is-auto { background: #e7f5ee; color: #216e4e; }
+.apa-chip.is-off { background: var(--color-page); color: var(--color-muted); }
+.apa > summary::after { order: 2; }
+.apa-body { display: grid; gap: var(--space-4, 16px); padding: 0 var(--space-4, 16px) var(--space-4, 16px); }
+.apa-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3, 12px); margin: 0; padding: 0; border: 0; min-width: 0; }
+.apa-modes legend { grid-column: 1 / -1; padding: 0; margin-bottom: var(--space-2, 8px); color: var(--color-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.apa-mode { position: relative; display: flex; align-items: flex-start; gap: .7rem; padding: var(--space-3, 12px) var(--space-4, 16px); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
+.apa-mode:hover { border-color: var(--brand); }
+.apa-mode.is-selected { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 1px var(--brand); }
+.apa-mode input, .apa-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.apa-mode:has(input:focus-visible), .apa-switch:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.apa-dot { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .15rem; border: 2px solid var(--color-border); border-radius: 50%; background: var(--color-card); }
+.apa-mode.is-selected .apa-dot { border-color: var(--brand); background: radial-gradient(circle, var(--brand) 0 45%, var(--color-card) 50%); }
+.apa-mode-text { display: grid; gap: 3px; min-width: 0; }
+.apa-mode-text strong { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: var(--text-base); }
+.apa-mode-text em { padding: 0 .45rem; border-radius: 999px; background: var(--brand); color: #fff; font-size: var(--text-xs); font-style: normal; font-weight: 600; }
+.apa-mode-text small { color: var(--color-muted); font-size: var(--text-sm); line-height: 1.4; }
+.apa-switch { position: relative; display: flex; align-items: flex-start; gap: .8rem; padding-top: var(--space-3, 12px); border-top: 1px solid var(--color-border-soft); cursor: pointer; }
+.apa-track { flex: none; position: relative; width: 2.3rem; height: 1.3rem; margin-top: .1rem; border-radius: 999px; background: var(--color-border); transition: background .15s; }
+.apa-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: calc(1.3rem - 4px); height: calc(1.3rem - 4px); border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.apa-switch input:checked + .apa-track { background: var(--brand); }
+.apa-switch input:checked + .apa-track::after { transform: translateX(1rem); }
+@media (max-width: 860px) { .apa-modes { grid-template-columns: 1fr; } }.apa-chip.is-report { background: var(--color-page); color: var(--color-muted); }
+.apa-title { margin-right: auto; }
+.apa > summary .apa-chip.is-report + ::after { order: 3; }
+
+/* Next action: one pill, with the reason under it. */
+.apr-next { display: grid; justify-items: start; gap: 4px; min-width: 12rem; max-width: 18rem; }
+.apr-next small { font-size: var(--text-xs); color: var(--color-muted); line-height: 1.35; }
+.apr-next-btn { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .3rem .75rem; border: 1px solid var(--brand); border-radius: 999px; background: var(--brand-soft); color: var(--brand); font: inherit; font-size: var(--text-sm); font-weight: 600; line-height: 1.3; text-decoration: none; cursor: pointer; transition: background .15s, color .15s; }
+.apr-next-btn:hover:not(:disabled):not(.is-done) { background: var(--brand); color: #fff; }
+.apr-next-btn:disabled { opacity: .6; cursor: progress; }
+.apr-next-btn.is-done { border-color: #b7dfca; background: #e7f5ee; color: #216e4e; cursor: default; }
+
+/* Asked-for-update note: read what was sent, and how. */
+.apd-note { margin-top: 4px; font-size: var(--text-xs); }
+.apd-note summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.apd-note blockquote { margin: 6px 0 4px; padding: 6px 10px; border-left: 3px solid var(--brand); background: var(--color-page); border-radius: 0 6px 6px 0; color: var(--color-text); font-size: var(--text-sm); }
+.apd-note p { margin: 0; color: var(--color-muted); }
+.apd-list li.is-undone .apd-note { text-decoration: none; }
+
+/* ---- Width: the page answers to the space it has, not to the screen ---- */
+/* Less table space than 1180px: drop what the project page already shows. */
+@container atk-card (max-width: 1180px) {
+  .apr-col-created, .apr-col-hours { display: none; }
+}
+@container atk-card (max-width: 940px) {
+  .apr-col-assignee { display: none; }
+  .apr-next { min-width: 10rem; }
+}
+/* Less than 760px: one card per project, whatever the screen size (an open sidebar takes space too). */
+@container atk-card (max-width: 760px) {
+  .apr-col-created, .apr-col-hours, .apr-col-assignee { display: flex; }
+  .apr-board .ui-table-scroll { overflow: visible; border: 0; background: transparent; padding: var(--space-3, 12px); }
+  .apr-table, .apr-table tbody, .apr-table tr, .apr-table td { display: block; width: 100%; }
+  .apr-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .apr-table tbody { display: grid; gap: var(--space-3, 12px); }
+  .apr-table tr { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-card); box-shadow: var(--shadow-sm); }
+  .apr-table td { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4, 16px); border-top: 1px solid var(--color-border-soft); text-align: right; overflow-wrap: anywhere; }
+  .apr-table td:first-child { border-top: 0; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; text-align: left; }
+  .apr-table td::before { content: attr(data-label); flex: 0 0 auto; color: var(--color-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
+  .apr-table td:first-child::before, .apr-table td[data-label=""]::before { display: none; }
+  .apr-health, .apr-next, .apr-created, .apr-due { min-width: 0; justify-items: end; text-align: right; }
+  .apr-next { max-width: none; }
+  .apr-sub, .apr-health small, .apr-next small, .apr-created, .apr-person { max-width: none; white-space: normal; }
+}
+/* Ask-for-an-update dialog */
+.aud { display: grid; gap: var(--space-3, 12px); }
+.aud-lead { margin: 0; color: var(--color-muted); font-size: var(--text-sm); line-height: 1.5; }
+.aud-lead strong { display: block; color: var(--color-text); font-size: var(--text-base); }
+.aud-tools { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+.pov-triage { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px); margin: var(--space-3, 12px) 0 0; font-size: var(--text-sm); color: var(--color-text-muted, #626f86); }

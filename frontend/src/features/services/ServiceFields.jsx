@@ -76,8 +76,10 @@ export function ServiceFields({ catalog, scope, serviceType, details, onChange, 
         <option value="">{scope === 'project' ? 'Choose a service' : 'No specific service'}</option>
         {(catalog?.types ?? []).map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
       </Select>
+      {/* Tickets never require an answer (App\Support\ServiceCatalog::detailRules): a select or text field must not carry
+          a native "required" here either, or the browser blocks the ticket on a field only the project form enforces. */}
       {type && fields.map((field) => (
-        <Answer key={`${type.key}-${field.key}`} field={field} value={details?.[field.key]} error={errors(field.key)} idPrefix={idPrefix} onChange={setAnswer(field.key)} />
+        <Answer key={`${type.key}-${field.key}`} field={scope === 'project' ? field : { ...field, required: false }} value={details?.[field.key]} error={errors(field.key)} idPrefix={idPrefix} onChange={setAnswer(field.key)} />
       ))}
       {type && (
         <Textarea

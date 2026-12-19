@@ -2,8 +2,10 @@ import { useCallback, useState } from 'react'
 import { authService } from '../../../../auth/authService'
 import { useAsync } from '../../../../hooks/useAsync'
 import { Alert, Badge, Button, Card, Input, Skeleton, useToast } from '../../../../components/ui'
+import { appLocale } from '../../../../lib/locale'
+import { formatMoney } from '../../../../lib/format'
 
-const monthName = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+const monthName = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' })
 
 /**
  * The salary invoices of one closed month: who has one, who is held for review, who has no salary recorded, and
@@ -40,7 +42,7 @@ function Invoices({ month, initial = null }) {
       {data.invoices.length === 0 ? <small>No invoices yet.</small> : (
         <ul>
           {data.invoices.map((invoice) => (
-            <li key={invoice.id}><a className="adm-link" href={authService.adminInvoiceUrl(invoice.id)}>{invoice.number}</a> {invoice.employee} · {invoice.currency} {Number(invoice.net).toLocaleString()}</li>
+            <li key={invoice.id}><a className="adm-link" href={authService.adminInvoiceUrl(invoice.id)}>{invoice.number}</a> {invoice.employee} · {formatMoney(invoice.net, invoice.currency)}</li>
           ))}
         </ul>
       )}
@@ -50,7 +52,7 @@ function Invoices({ month, initial = null }) {
           <ul>
             {data.held.map((person) => (
               <li key={person.employee_id}>
-                {person.employee} · {person.absent_days} absent day{person.absent_days === 1 ? '' : 's'} · {person.currency} {Number(person.net).toLocaleString()}{' '}
+                {person.employee} · {person.absent_days} absent day{person.absent_days === 1 ? '' : 's'} · {formatMoney(person.net, person.currency)}{' '}
                 <Button type="button" size="sm" variant="secondary" loading={busy} aria-label={`Issue the invoice for ${person.employee} as calculated`} onClick={() => run(() => authService.issueMonthInvoices(month, [person.employee_id]))}>Issue as calculated</Button>
               </li>
             ))}

@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
  */
 class HelperReport
 {
-    private const PURPOSES = ['ticket_draft' => 'Ticket drafts', 'chat_question' => 'Chat: understanding a message', 'chat_talk' => 'Chat conversation', 'desk_reply' => 'Suggested replies'];
+    private const PURPOSES = ['ticket_draft' => 'Ticket drafts', 'chat_question' => 'Chat: understanding a message', 'chat_talk' => 'Chat conversation', 'desk_reply' => 'Suggested replies', 'agency_brief' => "Today's brief", 'report_summary' => 'Report summaries', 'client_report' => 'Client report summaries', 'project_report' => 'Project report summaries'];
 
     public function __construct(private SuggestionOutcomes $outcomes) {}
 

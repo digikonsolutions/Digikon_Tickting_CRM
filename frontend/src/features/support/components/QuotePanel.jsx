@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { authService } from '../../../auth/authService'
 import { Button, Card, FieldRow, Icon, Input, Textarea, useToast } from '../../../components/ui'
-import { formatDate } from '../../../lib/format'
+import { formatDate, formatMoney } from '../../../lib/format'
 
-const money = (amount, currency) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
+const money = (amount, currency) => formatMoney(amount, currency, { cents: true })
 
 // Staff: send a price for new scope, see the answers, withdraw an open quote. Delivery managers and finance only.
 export function QuotePanel({ ticket, canSend, onChanged }) {

@@ -1,26 +1,23 @@
+import { TICKET_STATUSES } from '../../lib/ticketStatus'
+
+// One status vocabulary for the whole app, in sentence case ("In progress", not "In Progress"), each with one colour.
+// Ticket statuses come from lib/ticketStatus so a ticket reads the same in a badge, a filter and a stepper.
+const TICKET_PRESETS = Object.fromEntries(Object.entries(TICKET_STATUSES).flatMap(([key, meta]) => [
+  [key, [meta.label, meta.variant]],
+  [key.replace(/_/g, ' '), [meta.label, meta.variant]],
+]))
+
 const PRESETS = {
+  ...TICKET_PRESETS,
   new: ['New', 'info'],
   assigned: ['Assigned', 'primary'],
-  'in progress': ['In Progress', 'primary'],
-  in_progress: ['In Progress', 'primary'],
-  todo: ['To do', 'slate'],
-  'to do': ['To do', 'slate'],
-  in_review: ['In Review', 'violet'],
-  'in review': ['In Review', 'violet'],
-  done: ['Done', 'success'],
   scheduled: ['Scheduled', 'info'],
   completed: ['Completed', 'success'],
-  cancelled: ['Cancelled', 'slate'],
   active: ['Active', 'success'],
   inactive: ['Inactive', 'slate'],
-  'waiting for agency': ['Waiting for Agency', 'warning'],
-  waiting_on_client: ['Waiting on Client', 'warning'],
-  'waiting on client': ['Waiting on Client', 'warning'],
-  'waiting on you': ['Waiting on You', 'warning'],
-  changes_requested: ['Changes Requested', 'orange'],
-  'changes requested': ['Changes Requested', 'orange'],
-  blocked: ['Blocked', 'danger'],
-  'qa review': ['QA Review', 'violet'],
+  'waiting for agency': ['Waiting for agency', 'warning'],
+  'waiting on you': ['Waiting on you', 'warning'],
+  'qa review': ['QA review', 'violet'],
   resolved: ['Resolved', 'success'],
   closed: ['Closed', 'slate'],
   reopened: ['Reopened', 'orange'],
@@ -28,9 +25,10 @@ const PRESETS = {
   normal: ['Normal', 'info'],
   high: ['High', 'warning'],
   urgent: ['Urgent', 'danger'],
-  'on track': ['On Track', 'success'],
-  'at risk': ['At Risk', 'warning'],
-  at_risk: ['At Risk', 'warning'],
+  on_track: ['On track', 'success'],
+  'on track': ['On track', 'success'],
+  at_risk: ['At risk', 'warning'],
+  'at risk': ['At risk', 'warning'],
   overdue: ['Overdue', 'danger'],
   breached: ['Breached', 'danger'],
   paused: ['Paused', 'slate'],

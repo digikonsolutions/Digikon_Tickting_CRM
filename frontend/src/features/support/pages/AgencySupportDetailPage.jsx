@@ -5,7 +5,7 @@ import { useAuth } from '../../../auth/useAuth'
 import { useAsync } from '../../../hooks/useAsync'
 import { ApiErrorMessage } from '../../auth/components/ApiErrorMessage'
 import { Alert, Button, Card, CopyButton, EmptyState, FormActions, LifecyclePriorityBadge, LifecycleStatusBadge, Modal, PageHeader, PlainText, RelativeTime, Skeleton, Tabs, Textarea, TypeBadge, useToast } from '../../../components/ui'
-import { formatDate } from '../../../lib/format'
+import { formatDate, formatMoney } from '../../../lib/format'
 import { FilesTab } from '../../tickets/components/FilesTab'
 import { RequestCard } from '../components/RequestCard'
 import { TicketActivityTab } from '../components/TicketActivityTab'
@@ -71,7 +71,7 @@ function QuoteCard({ ticket, onAnswered }) {
   }
   return (
     <div className={`sup-banner${quote.status === 'pending' ? ' is-waiting' : ''}`} role="region" aria-label="Quote">
-      <strong>Quote: {new Intl.NumberFormat(undefined, { style: 'currency', currency: quote.currency }).format(quote.amount)}</strong>
+      <strong>Quote: {formatMoney(quote.amount, quote.currency, { cents: true })}</strong>
       <PlainText text={quote.description} />
       {quote.valid_until && <span>Valid until {formatDate(quote.valid_until)}.</span>}
       {quote.status !== 'pending' && <span>Status: {quote.status}.</span>}

@@ -95,8 +95,8 @@ export function OwnerDesk() {
   if (!data) {
     return (
       <section className="page">
-        <PageHeader title="Away desk" />
-        {error ? <Alert variant="error">Could not load the away desk. <Button type="button" size="sm" variant="secondary" onClick={reload}>Try again</Button></Alert> : <Spinner label="Loading the away desk" />}
+        <PageHeader eyebrow="Client conversations" title="Messages" />
+        {error ? <Alert variant="error">Could not load your messages. <Button type="button" size="sm" variant="secondary" onClick={reload}>Try again</Button></Alert> : <Spinner label="Loading messages" />}
       </section>
     )
   }
@@ -106,7 +106,8 @@ export function OwnerDesk() {
   return (
     <section className="page desk-page">
       <PageHeader
-        title="Away desk"
+        eyebrow="Client conversations"
+        title="Messages"
         subtitle={!settings.enabled ? 'Client messages are switched off.' : settings.away ? 'You are away now: the assistant replies to clients.' : 'You are available now: messages wait for you.'}
       />
       <Report report={report} />

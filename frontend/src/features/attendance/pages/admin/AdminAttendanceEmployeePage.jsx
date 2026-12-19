@@ -8,6 +8,7 @@ import { MonthCalendar, StatusLegend, SummaryTiles } from '../../components/Atte
 import { AdminRecordModal } from '../../components/AdminModals'
 import { DayDetail } from '../../components/DayDetail'
 import '../../attendance.css'
+import { appLocale } from '../../../../lib/locale'
 
 const ACTION_TEXT = { admin_edit: 'Edited by an administrator', correction_approved: 'Correction approved', admin_delete: 'Record removed' }
 
@@ -64,7 +65,7 @@ export function AdminAttendanceEmployeePage() {
                 <strong>{dateLabel(audit.work_date)} · {ACTION_TEXT[audit.action] ?? audit.action}</strong>
                 <span>{audit.before ? `${timeLabel(audit.before.check_in_at, tz)} – ${audit.before.check_out_at ? timeLabel(audit.before.check_out_at, tz) : 'open'}` : 'No record'} → {audit.after ? `${timeLabel(audit.after.check_in_at, tz)} – ${audit.after.check_out_at ? timeLabel(audit.after.check_out_at, tz) : 'open'}` : 'removed'}</span>
                 {audit.reason && <span>{audit.reason}</span>}
-                <small>{audit.actor ?? 'System'} · {new Date(audit.created_at).toLocaleString()}</small>
+                <small>{audit.actor ?? 'System'} · {new Date(audit.created_at).toLocaleString(appLocale())}</small>
               </li>
             ))}
           </ul>

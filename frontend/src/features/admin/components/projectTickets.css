@@ -23,8 +23,8 @@
 
 .apt-hours { display: grid; gap: .3rem; min-width: 7rem; }
 .apt-hours small { color: var(--color-muted); }
-.apt-bar { display: block; height: .35rem; border-radius: 999px; background: var(--color-border); overflow: hidden; }
-.apt-bar i { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.apt-bar { display: block; height: .35rem; border-radius: var(--radius-pill); background: var(--color-border); overflow: hidden; }
+.apt-bar i { display: block; height: 100%; background: var(--brand); border-radius: var(--radius-pill); }
 .apt-bar.is-over i { background: var(--color-danger-600); }
 .apt-over { color: var(--color-danger-700); font-weight: 600; }
 

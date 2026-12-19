@@ -35,19 +35,168 @@ class WorkItemController extends Controller
     {
         $viewer = $request->user();
         $agency = $viewer->agency;
-        $filters = $request->validate([
+        $filters = $this->agencyListFilters($request);
+        $today = now(config('app.timezone'))->toDateString();
+        $weekEnd = now(config('app.timezone'))->addDays(7)->toDateString();
+        $open = ['scheduled', 'in_progress'];
+
+        $items = $this->agencyListQuery($request, $filters)->paginate($filters['per_page'] ?? 25);
+        $healthToday = \App\Services\ProjectHealth::today();
+
+        $counts = WorkItem::query()
+            ->where('agency_id', $agency->id)
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+        $openQuery = fn () => WorkItem::query()->where('agency_id', $agency->id)->whereIn('status', $open);
+        $healthCount = fn (string $health): int => \App\Services\ProjectHealth::apply(WorkItem::query()->where('agency_id', $agency->id), $health, $healthToday)->count();
+        $owner = $viewer->role === \App\Enums\Role::AgencyOwner;
+
+        $healths = collect($items->items())->mapWithKeys(fn (WorkItem $item): array => [$item->id => \App\Services\ProjectHealth::of($item, $healthToday)])->all();
+        // The one thing to do about each project is the owner's: clients are shown no actions.
+        $actions = $owner ? app(\App\Services\ProjectNextAction::class)->forMany($items->items(), $healths, $healthToday) : [];
+
+        return response()->json([
+            'projects' => collect($items->items())->map(fn (WorkItem $item): array => [...$this->payload($item), 'health' => $healths[$item->id], 'next_action' => $actions[$item->id] ?? null])->values(),
+            'pagination' => [
+                'current_page' => $items->currentPage(),
+                'last_page' => $items->lastPage(),
+                'per_page' => $items->perPage(),
+                'total' => $items->total(),
+            ],
+            // Counts the whole agency, regardless of filters or page.
+            'summary' => [
+                'total' => (int) $counts->sum(),
+                'scheduled' => (int) ($counts['scheduled'] ?? 0),
+                'in_progress' => (int) ($counts['in_progress'] ?? 0),
+                'completed' => (int) ($counts['completed'] ?? 0),
+                'cancelled' => (int) ($counts['cancelled'] ?? 0),
+                'active' => (int) (($counts['scheduled'] ?? 0) + ($counts['in_progress'] ?? 0)),
+                'overdue' => (int) $openQuery()->whereDate('due_date', '<', $today)->count(),
+                'due_this_week' => (int) $openQuery()->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $weekEnd)->count(),
+                'on_track' => $healthCount('on_track'),
+                'at_risk' => $healthCount('at_risk'),
+                'late' => $healthCount('late'),
+            ],
+            // Who can be picked in the filters: the agency's clients (owners only) and the employees on its projects,
+            // with how many open projects each has (the busiest show as quick filters).
+            'filter_options' => [
+                'clients' => $owner ? \App\Models\User::query()->where('agency_id', $agency->id)->where('role', \App\Enums\Role::AgencyClient->value)
+                    ->orderBy('name')->get(['id', 'name'])->map(fn ($u): array => ['id' => $u->id, 'name' => $u->name])->values() : [],
+                'employees' => $this->employeeOptions($agency->id),
+            ],
+        ]);
+    }
+
+    /**
+     * The filtered project list as a download: CSV (every matching row) or JSON for the printable report.
+     * Same filters and scope as the list; at most EXPORT_LIMIT rows.
+     */
+    public function agencyExport(Request $request): \Symfony\Component\HttpFoundation\Response
+    {
+        $filters = $this->agencyListFilters($request, export: true);
+        $agency = $request->user()->agency;
+        $today = \App\Services\ProjectHealth::today();
+        $items = $this->agencyListQuery($request, $filters)->limit(self::EXPORT_LIMIT)->get();
+        $minutes = DB::table('time_entries')->whereIn('work_item_id', $items->modelKeys())
+            ->selectRaw('work_item_id, SUM(minutes) AS m')->groupBy('work_item_id')->pluck('m', 'work_item_id');
+        $rows = $items->map(function (WorkItem $item) use ($today, $minutes): array {
+            $health = \App\Services\ProjectHealth::of($item, $today);
+            $logged = round((int) ($minutes[$item->id] ?? 0) / 60, 1);
+
+            return [
+                'id' => $item->id,
+                'title' => $item->title,
+                'client' => $item->client?->name,
+                'assignee' => $item->employee?->name,
+                'services' => $item->services->map(fn ($s): string => $s->label())->values()->all(),
+                'status' => $item->status,
+                'health' => $health['state'],
+                'health_reason' => $health['reason'],
+                'health_days' => $health['days'],
+                'booked_until' => $health['booked_until'],
+                'tickets_done' => (int) ($item->tickets_done ?? 0),
+                'tickets_total' => (int) ($item->tickets_total ?? 0),
+                'start_date' => $item->start_date?->toDateString(),
+                'due_date' => $item->due_date?->toDateString(),
+                'completed_on' => $item->completed_at?->toDateString(),
+                'created_on' => $item->created_at?->toDateString(),
+                'created_by' => $item->client?->name,
+                'hours_planned' => (float) $item->scheduledHours(),
+                'hours_logged' => $logged,
+                'hours_estimated' => $item->estimated_hours !== null ? (float) $item->estimated_hours : null,
+            ];
+        });
+
+        if (($filters['format'] ?? 'csv') === 'json') {
+            $brand = \App\Services\AgencyBrandingPresenter::present($agency);
+
+            return response()->json([
+                'agency' => ['name' => $brand['display_name'], 'tagline' => $brand['tagline'], 'logo_url' => $brand['logo_url'], 'color' => $brand['primary_color'], 'email' => $brand['support_email']],
+                'projects' => $rows->values(),
+                // Names for the filters in the report's heading ("Client: Acme"), only for people of this agency.
+                'names' => [
+                    'client' => isset($filters['client_id']) ? \App\Models\User::query()->where('agency_id', $agency->id)->whereKey($filters['client_id'])->value('name') : null,
+                    'employee' => isset($filters['employee_id']) ? \App\Models\User::query()->whereKey($filters['employee_id'])
+                        ->whereIn('id', WorkItem::query()->where('agency_id', $agency->id)->select('employee_id'))->value('name') : null,
+                ],
+                'truncated' => $items->count() >= self::EXPORT_LIMIT,
+                'generated_at' => now()->toISOString(),
+            ]);
+        }
+
+        $health = ['on_track' => 'On track', 'at_risk' => 'At risk', 'late' => 'Late'];
+        $headings = ['Project', 'Client', 'Assignee', 'Services', 'Status', 'Schedule', 'Tasks done', 'Tasks total', 'Start date', 'Due date', 'Completed on', 'Created on', 'Created by', 'Hours planned', 'Hours logged', 'Hours estimated'];
+        $name = 'projects-'.now(config('app.timezone'))->format('Y-m-d').'.csv';
+
+        return \App\Services\Reports\CsvExport::response($name, $headings, $rows->map(fn (array $row): array => [
+            $row['title'], $row['client'], $row['assignee'], implode(', ', $row['services']), ucwords(str_replace('_', ' ', $row['status'])),
+            $health[$row['health']] ?? '', $row['tickets_done'], $row['tickets_total'], $row['start_date'], $row['due_date'], $row['completed_on'],
+            $row['created_on'], $row['created_by'], $row['hours_planned'], $row['hours_logged'], $row['hours_estimated'],
+        ])->all(), $items->count() >= self::EXPORT_LIMIT);
+    }
+
+    public const EXPORT_LIMIT = 2000;
+
+    /** @return array<string, mixed> */
+    private function agencyListFilters(Request $request, bool $export = false): array
+    {
+        $viewer = $request->user();
+
+        return $request->validate([
+            ...($export ? ['format' => ['sometimes', 'in:csv,json']] : []),
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'status' => ['sometimes', 'in:open,scheduled,in_progress,completed,cancelled'],
             'assignment_id' => ['sometimes', 'integer'],
             'mine' => ['sometimes', 'boolean'],
             'search' => ['sometimes', 'string', 'max:120'],
+            // Owners pick a client; a client sees the whole agency's list or only their own ("mine").
+            'client_id' => $viewer->role === \App\Enums\Role::AgencyOwner ? ['sometimes', 'integer', 'min:1'] : ['prohibited'],
+            'employee_id' => ['sometimes', 'integer', 'min:1'],
+            'deadline' => ['sometimes', 'in:overdue,this_week,later,none'],
+            'due_from' => ['sometimes', 'date_format:Y-m-d'],
+            'due_to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:due_from'],
+            'sort' => ['sometimes', 'in:newest,oldest,due,title'],
+            // Health (ProjectHealth): on_track, at_risk, late, or "attention" for the last two together.
+            'health' => ['sometimes', 'in:on_track,at_risk,late,attention,overdue'],
+            'created_from' => ['sometimes', 'date_format:Y-m-d'],
+            'created_to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:created_from'],
         ]);
+    }
 
-        $items = WorkItem::query()
+    /** The agency's projects with every list filter applied, sorted; the list pages it and the export takes it all. */
+    private function agencyListQuery(Request $request, array $filters): \Illuminate\Database\Eloquent\Builder
+    {
+        $viewer = $request->user();
+        $today = now(config('app.timezone'))->toDateString();
+        $weekEnd = now(config('app.timezone'))->addDays(7)->toDateString();
+        $open = ['scheduled', 'in_progress'];
+
+        return WorkItem::query()
             ->with(['agency', 'client', 'employee', 'assignment', 'allocations', 'ghlBrief', 'services'])
             ->withTicketProgress()
-            ->where('agency_id', $agency->id)
+            ->where('agency_id', $viewer->agency_id)
             ->when($request->boolean('mine'), fn ($query) => $query->where('client_id', $viewer->id))
             ->when($filters['status'] ?? null, function ($query, string $status): void {
                 $status === 'open'
@@ -62,33 +211,39 @@ class WorkItemController extends Controller
                         ->orWhereHas('employee', fn ($query) => $query->where('name', 'like', '%'.$search.'%'));
                 });
             })
+            ->when($filters['client_id'] ?? null, fn ($query, int $id) => $query->where('client_id', $id))
+            ->when($filters['employee_id'] ?? null, fn ($query, int $id) => $query->where('employee_id', $id))
+            // Deadlines only mean something for open work: overdue, due in the next 7 days, due later, or no date.
+            ->when($filters['deadline'] ?? null, function ($query, string $deadline) use ($today, $weekEnd, $open): void {
+                match ($deadline) {
+                    'overdue' => $query->whereIn('status', $open)->whereDate('due_date', '<', $today),
+                    'this_week' => $query->whereIn('status', $open)->whereDate('due_date', '>=', $today)->whereDate('due_date', '<=', $weekEnd),
+                    'later' => $query->whereIn('status', $open)->whereDate('due_date', '>', $weekEnd),
+                    'none' => $query->whereNull('due_date'),
+                };
+            })
+            ->when($filters['due_from'] ?? null, fn ($query, string $date) => $query->whereDate('due_date', '>=', $date))
+            ->when($filters['due_to'] ?? null, fn ($query, string $date) => $query->whereDate('due_date', '<=', $date))
+            ->when($filters['created_from'] ?? null, fn ($query, string $date) => $query->whereDate('created_at', '>=', $date))
+            ->when($filters['created_to'] ?? null, fn ($query, string $date) => $query->whereDate('created_at', '<=', $date))
+            ->when($filters['health'] ?? null, fn ($query, string $health) => \App\Services\ProjectHealth::apply($query, $health))
+            ->when(($filters['sort'] ?? 'newest') === 'oldest', fn ($query) => $query->orderBy('created_at')->orderBy('id'))
+            ->when(($filters['sort'] ?? 'newest') === 'due', fn ($query) => $query->orderByRaw('due_date IS NULL')->orderBy('due_date')->orderBy('id'))
+            ->when(($filters['sort'] ?? 'newest') === 'title', fn ($query) => $query->orderBy('title')->orderBy('id'))
             ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->paginate($filters['per_page'] ?? 25);
+            ->orderByDesc('id');
+    }
 
-        $counts = WorkItem::query()
-            ->where('agency_id', $agency->id)
-            ->selectRaw('status, COUNT(*) AS aggregate')
-            ->groupBy('status')
-            ->pluck('aggregate', 'status');
+    /** @return \Illuminate\Support\Collection<int, array{id: int, name: string, open: int}> busiest first, then by name */
+    private function employeeOptions(int $agencyId): \Illuminate\Support\Collection
+    {
+        $open = WorkItem::query()->where('agency_id', $agencyId)->whereIn('status', ['scheduled', 'in_progress'])->whereNotNull('employee_id')
+            ->selectRaw('employee_id, COUNT(*) AS n')->groupBy('employee_id')->pluck('n', 'employee_id');
 
-        return response()->json([
-            'projects' => collect($items->items())->map(fn (WorkItem $item): array => $this->payload($item))->values(),
-            'pagination' => [
-                'current_page' => $items->currentPage(),
-                'last_page' => $items->lastPage(),
-                'per_page' => $items->perPage(),
-                'total' => $items->total(),
-            ],
-            // Counts the whole agency, regardless of filters or page.
-            'summary' => [
-                'total' => (int) $counts->sum(),
-                'scheduled' => (int) ($counts['scheduled'] ?? 0),
-                'in_progress' => (int) ($counts['in_progress'] ?? 0),
-                'completed' => (int) ($counts['completed'] ?? 0),
-                'cancelled' => (int) ($counts['cancelled'] ?? 0),
-            ],
-        ]);
+        return \App\Models\User::query()->whereIn('id', WorkItem::query()->where('agency_id', $agencyId)->whereNotNull('employee_id')->select('employee_id'))
+            ->orderBy('name')->get(['id', 'name'])
+            ->map(fn ($u): array => ['id' => $u->id, 'name' => $u->name, 'open' => (int) ($open[$u->id] ?? 0)])
+            ->sortBy([['open', 'desc'], ['name', 'asc']])->values();
     }
 
     /**
@@ -816,6 +971,7 @@ class WorkItemController extends Controller
             'agency_id' => $item->agency_id,
             'assignment_id' => $item->assignment_id,
             'timeline_status' => $item->timeline_status,
+            'created_at' => $item->created_at?->toISOString(),
             'started_at' => $item->started_at?->toISOString(),
             'completed_at' => $item->completed_at?->toISOString(),
             'schedule_state' => $item->scheduleState(),

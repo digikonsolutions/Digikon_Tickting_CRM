@@ -28,6 +28,8 @@ class AgencyClientController extends Controller
         $filters = $request->validate([
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'status' => ['sometimes', 'nullable', 'in:active,inactive'],
+            'has_projects' => ['sometimes', 'boolean'],
+            'invited' => ['sometimes', 'boolean'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
@@ -46,6 +48,13 @@ class AgencyClientController extends Controller
                     ->orWhereHas('clientProfile', fn ($p) => $p->where('company_name', 'like', $like)));
             })
             ->when(($filters['status'] ?? null) !== null, fn ($query) => $query->where('is_active', $filters['status'] === 'active'))
+            ->when(array_key_exists('has_projects', $filters), function ($query) use ($filters): void {
+                $method = $filters['has_projects'] ? 'whereExists' : 'whereNotExists';
+                $query->{$method}(fn ($q) => $q->select(DB::raw(1))->from('work_items')
+                    ->whereColumn('work_items.client_id', 'users.id'));
+            })
+            ->when(array_key_exists('invited', $filters), fn ($query) => $query->whereHas('clientProfile',
+                fn ($q) => $filters['invited'] ? $q->whereNotNull('invited_at') : $q->whereNull('invited_at')))
             ->orderBy('users.name')->orderBy('users.id')
             ->paginate($filters['per_page'] ?? 25);
 
@@ -58,6 +67,7 @@ class AgencyClientController extends Controller
                 'total' => $clients->total(),
             ],
             'limit' => $this->limit($agencyId),
+            'summary' => $this->summary($agencyId),
         ]);
     }
 
@@ -158,6 +168,21 @@ class AgencyClientController extends Controller
         return User::query()->where('agency_id', $agencyId)->where('role', Role::AgencyClient->value);
     }
 
+    /** Agency-wide counts for the KPI row; filters only change the table below. */
+    private function summary(int $agencyId): array
+    {
+        $base = $this->scoped($agencyId);
+
+        return [
+            'total' => (clone $base)->count(),
+            'active' => (clone $base)->where('is_active', true)->count(),
+            'inactive' => (clone $base)->where('is_active', false)->count(),
+            'with_projects' => (clone $base)->whereExists(fn ($query) => $query->select(DB::raw(1))->from('work_items')
+                ->whereColumn('work_items.client_id', 'users.id'))->count(),
+            'invited' => (clone $base)->whereHas('clientProfile', fn ($query) => $query->whereNotNull('invited_at'))->count(),
+        ];
+    }
+
     private function find(Request $request, int $id): User
     {
         return $this->scoped($request->user()->agency_id)->findOrFail($id);
@@ -166,10 +191,13 @@ class AgencyClientController extends Controller
     /** @return array{used: int, allowed: int|null, reached: bool} */
     private function limit(int $agencyId): array
     {
-        $allowed = AgencyContracts::limits(app(AgencyContracts::class)->forAgency($agencyId))['client_accounts'];
+        $contract = app(AgencyContracts::class)->forAgency($agencyId);
+        $allowed = AgencyContracts::limits($contract)['client_accounts'];
         $used = $this->scoped($agencyId)->where('is_active', true)->count();
+        $reached = $allowed !== null && $used >= $allowed;
 
-        return ['used' => $used, 'allowed' => $allowed, 'reached' => $allowed !== null && $used >= $allowed];
+        // When the plan is full, the next plan up the owner can buy straight away (null when there is none).
+        return ['used' => $used, 'allowed' => $allowed, 'reached' => $reached, 'upgrade' => $reached ? ($contract['upgrade'] ?? null) : null];
     }
 
     private function assertRoom(int $agencyId): void

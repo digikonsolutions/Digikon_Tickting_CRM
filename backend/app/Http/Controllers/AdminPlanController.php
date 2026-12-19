@@ -60,6 +60,8 @@ class AdminPlanController extends Controller
             'currency' => ['sometimes', 'regex:/^[A-Za-z]{3}$/'],
             'billing_cycle' => ['sometimes', Rule::in(Plan::BILLING_CYCLES)],
             'overage_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:99999'],
+            // The checkout link agencies on this plan pay through (renewals and upgrades).
+            'payment_url' => ['sometimes', 'nullable', 'string', 'max:500', 'url:https'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
     }
@@ -84,6 +86,7 @@ class AdminPlanController extends Controller
             'currency' => $plan->currency,
             'billing_cycle' => $plan->billing_cycle,
             'overage_rate' => $plan->overage_rate !== null ? (float) $plan->overage_rate : null,
+            'payment_url' => $plan->payment_url,
             'is_active' => $plan->is_active,
         ];
     }

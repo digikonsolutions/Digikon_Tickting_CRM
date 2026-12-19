@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\AgencyProfile;
 use App\Models\MessageCheck;
 use App\Models\Ticket;
+use App\Models\TicketAttachment;
 use App\Models\TicketComment;
 use App\Models\User;
 use App\Services\Conversation\ClientConversation;
@@ -37,7 +38,20 @@ class ClientConversationController extends Controller
 
         $checks = fn () => MessageCheck::query()->whereHas('ticket', $mine)->with(['user', 'ticket.agency'])->orderByDesc('id');
 
+        // Pictures and documents cannot be read by the contact check, so both sides' files are listed for a look.
+        $files = TicketAttachment::query()->where('is_internal', false)->whereHas('ticket', $mine)->with(['ticket.agency', 'uploader'])->orderByDesc('id')->limit(50)->get()
+            ->map(fn (TicketAttachment $file): array => [
+                ...$this->ticket($file->ticket),
+                'id' => $file->id,
+                'name' => $file->original_name,
+                'link' => $file->kind === 'link' ? $file->url : null,
+                'author' => $file->uploader?->name ?? $file->uploader_name,
+                'from_agency' => (bool) $file->uploader?->role->isAgencyRole(),
+                'at' => $file->created_at?->toISOString(),
+            ])->values();
+
         return response()->json([
+            'files' => $files,
             'threads' => $threads,
             'held' => $checks()->where('status', 'pending')->get()->map(fn (MessageCheck $check): array => $this->check($check, $request->user()))->values(),
             'blocked' => $checks()->where('outcome', 'blocked')->limit(30)->get()->map(fn (MessageCheck $check): array => $this->check($check, $request->user()))->values(),

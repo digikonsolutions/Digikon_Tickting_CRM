@@ -42,7 +42,14 @@ class ManagerController extends Controller
 
     public function overview(Request $request): JsonResponse
     {
-        return response()->json($this->days->overview($this->date($request)));
+        $filters = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'in:10,25,50'],
+            'search' => ['sometimes', 'string', 'max:100'], 'agency' => ['sometimes', 'string', 'max:100'],
+            'workload' => ['sometimes', 'in:attention,balanced'], 'team_size' => ['sometimes', 'in:small,medium,large'],
+            'attention_only' => ['sometimes', 'boolean'], 'sort' => ['sometimes', 'in:attention,workload,name,team'],
+        ]);
+
+        return response()->json($this->days->overview($this->date($request), $filters));
     }
 
     public function managerDay(Request $request, int $manager): JsonResponse

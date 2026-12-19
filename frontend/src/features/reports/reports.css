@@ -19,6 +19,7 @@
 }
 
 .rp-page-head > .ui-page-header { min-width: 0; flex: 1 1 18rem; }
+.rp-helper-results:not(:empty) { margin-top: var(--space-5); }
 
 .rp-header-actions {
   display: flex;
@@ -35,9 +36,9 @@
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   padding: 0.875rem 1rem;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--shadow-md);
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -70,10 +71,10 @@
   border: 1px solid var(--color-border);
   background: var(--color-white);
   color: var(--color-text);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   padding: 0.3125rem 0.625rem;
-  border-radius: 0.375rem;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition: all 0.15s ease;
   line-height: 1.25;
@@ -106,15 +107,15 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-soft);
 }
 
 .rp-date-input {
   border: 1px solid var(--color-border-strong);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-control);
   padding: 0.3125rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-heading);
   background: var(--color-white);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -141,9 +142,9 @@
 .rp-select {
   width: 100%;
   border: 1px solid var(--color-border-strong);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-control);
   padding: 0.3125rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-heading);
   background: var(--color-white);
   cursor: pointer;
@@ -178,7 +179,7 @@
 }
 
 .rp-mobile-summary {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -199,7 +200,7 @@
 }
 
 .rp-drawer-label {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-heading);
 }
@@ -242,9 +243,9 @@
 .rp-chart-container {
   background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   padding: 1.25rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -256,7 +257,7 @@
 }
 
 .rp-chart-title {
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-heading);
   margin: 0;
@@ -270,7 +271,7 @@
 }
 
 .rp-chart-tick-label {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   fill: var(--color-muted);
   font-family: inherit;
 }
@@ -285,7 +286,7 @@
 }
 
 .rp-chart-bar-val {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   fill: var(--color-heading);
   font-weight: 600;
   font-family: inherit;
@@ -320,14 +321,14 @@
 }
 
 .rp-donut-center-val {
-  font-size: 24px;
+  font-size: var(--text-3xl);
   font-weight: 700;
   fill: var(--color-heading);
   font-family: inherit;
 }
 
 .rp-donut-center-lbl {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   font-weight: 500;
   fill: var(--color-muted);
   font-family: inherit;
@@ -354,7 +355,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .rp-legend-dot {
@@ -381,7 +382,7 @@
 
 .rp-legend-pct {
   color: var(--color-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 /* Needs Attention Section */
@@ -407,8 +408,8 @@
   padding: 0.625rem 0.75rem;
   background: var(--color-page);
   border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
-  font-size: 0.8125rem;
+  border-radius: var(--radius-card);
+  font-size: var(--text-sm);
   gap: 0.5rem;
 }
 
@@ -428,12 +429,12 @@
 }
 
 .rp-attention-item-sub {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
 
 .rp-attention-empty {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-muted);
   font-style: italic;
   padding: 0.5rem 0;
@@ -452,9 +453,9 @@
 .rp-table-wrap {
   background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   overflow-x: auto;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .rp-sort-btn {
@@ -476,7 +477,7 @@
 }
 
 .rp-sort-indicator {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   line-height: 1;
   color: var(--brand);
 }
@@ -510,7 +511,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .rp-utilization-pct {
@@ -519,10 +520,10 @@
 
 .rp-band-badge {
   display: inline-block;
-  font-size: 0.6875rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   padding: 0.1rem 0.375rem;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-sm);
   text-transform: capitalize;
 }
 
@@ -548,7 +549,7 @@
 .rp-matrix-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .rp-matrix-table th,

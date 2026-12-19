@@ -87,6 +87,11 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Tickets that need the agency today, by plain rules (no AI).
     Route::get('/daily-summary', \App\Http\Controllers\DailySummaryController::class)
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
+    // "Today's brief": the day's facts by plain rules, and (when the AI is on) the AI's wording of them. Owner only.
+    Route::middleware(['auth', 'role:agency_owner', 'agency.active'])->prefix('brief')->group(function () {
+        Route::get('/', [\App\Http\Controllers\AgencyBriefController::class, 'show'])->middleware('throttle:insights');
+        Route::post('/', [\App\Http\Controllers\AgencyBriefController::class, 'write'])->middleware('throttle:work-order');
+    });
     // "Write the update for my client": a draft for the owner to read and change. Owner only.
     Route::middleware(['auth', 'role:agency_owner', 'agency.active'])->prefix('project-update')->group(function () {
         Route::get('/', [\App\Http\Controllers\ProjectUpdateController::class, 'status'])->middleware('throttle:insights');
@@ -135,7 +140,7 @@ Route::middleware('web')->prefix('agency')->group(function () {
     Route::middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->prefix('hours-requests')->whereNumber('id')->group(function () {
         Route::get('/', [HoursRequestController::class, 'agencyIndex']);
         Route::post('/{id}/approve', [HoursRequestController::class, 'approve'])->middleware('throttle:hours-request');
-        Route::post('/{id}/decline', [HoursRequestController::class, 'decline'])->middleware('throttle:hours-request');
+        Route::post('/{id}/decline', [HoursRequestController::class, 'decline'])->middleware('throttle:hours-request')->middleware('contacts.guard');
     });
     // The GHL service types and their fields, for the create-project, create-ticket and request forms.
     Route::get('/service-catalog', [AgencyRequestController::class, 'catalog'])
@@ -190,11 +195,11 @@ Route::middleware('web')->prefix('agency')->group(function () {
     // Urgent requests the agency can pay for. Anyone raises one; only the owner accepts or declines a quote.
     Route::middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->prefix('rush-requests')->whereNumber('id')->group(function () {
         Route::get('/', [AgencyRushRequestController::class, 'index']);
-        Route::post('/', [AgencyRushRequestController::class, 'store'])->middleware('throttle:rush-create');
+        Route::post('/', [AgencyRushRequestController::class, 'store'])->middleware('throttle:rush-create')->middleware('contacts.guard');
         Route::get('/{id}', [AgencyRushRequestController::class, 'show']);
         Route::patch('/{id}/cancel', [AgencyRushRequestController::class, 'cancel']);
         Route::post('/{id}/accept', [AgencyRushRequestController::class, 'accept'])->middleware('role:agency_owner');
-        Route::post('/{id}/decline', [AgencyRushRequestController::class, 'decline'])->middleware('role:agency_owner');
+        Route::post('/{id}/decline', [AgencyRushRequestController::class, 'decline'])->middleware('role:agency_owner')->middleware('contacts.guard');
     });
     Route::delete('/assignments/{assignment}', [EmployeeAssignmentController::class, 'destroy'])
         ->middleware(['auth', 'role:agency_owner,agency_client']);
@@ -206,27 +211,34 @@ Route::middleware('web')->prefix('agency')->group(function () {
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     Route::get('/projects', [WorkItemController::class, 'agencyIndex'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
+    // The filtered list as a download (?format=csv, default) or as JSON for the printable report (?format=json).
+    Route::get('/projects/export', [WorkItemController::class, 'agencyExport'])
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
     Route::get('/projects/{workItem}', [WorkItemController::class, 'agencyShow'])
+        ->whereNumber('workItem')
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
     Route::post('/projects', [WorkItemController::class, 'store'])
-        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:project-create']);
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:project-create'])->middleware('contacts.guard');
     Route::patch('/projects/{workItem}', [WorkItemController::class, 'update'])
-        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->middleware('contacts.guard');
     Route::patch('/projects/{workItem}/cancel', [WorkItemController::class, 'cancel'])
-        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active'])->middleware('contacts.guard');
     // The project's employee timeline: the same activity data as the admin page, filtered to this project.
     Route::get('/projects/{workItem}/activity', [AdminEmployeeActivityController::class, 'projectActivity'])
         ->middleware(['auth', 'role:agency_owner', 'agency.active']);
     Route::post('/projects/{workItem}/tickets', [TicketController::class, 'store'])
-        ->middleware(['auth', 'role:agency_owner,agency_client']);
+        ->middleware(['auth', 'role:agency_owner,agency_client'])->middleware('contacts.guard');
     Route::get('/projects/{workItem}/tickets', [TicketController::class, 'index'])
         ->middleware(['auth', 'role:agency_owner,agency_client']);
     Route::patch('/projects/{workItem}/tickets/reorder', [TicketController::class, 'reorder'])
         ->middleware(['auth', 'role:agency_owner,agency_client']);
     Route::get('/tickets', [TicketController::class, 'agencyIndex'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active']);
+    // The ticket list as a CSV, with the same filters and scope as the list.
+    Route::get('/tickets/export', [TicketController::class, 'agencyExport'])
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights']);
     Route::patch('/tickets/{ticket}', [TicketController::class, 'update'])
-        ->middleware(['auth', 'role:agency_owner,agency_client']);
+        ->middleware(['auth', 'role:agency_owner,agency_client'])->middleware('contacts.guard');
     Route::delete('/tickets/{ticket}', [TicketController::class, 'cancel'])
         ->middleware(['auth', 'role:agency_owner,agency_client']);
     // Give a ticket to another employee of the agency (moves it to that employee's project).
@@ -252,7 +264,7 @@ Route::middleware('web')->prefix('agency')->group(function () {
     });
     // The detailed GoHighLevel brief, ticket work orders and their templates (agency users write; see the README matrix).
     Route::patch('/projects/{workItem}/brief', [ProjectBriefController::class, 'update'])
-        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
+        ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order'])->middleware('contacts.guard');
     Route::post('/projects/{workItem}/tickets/{ticket}/duplicate', [TicketController::class, 'duplicate'])
         ->middleware(['auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:work-order']);
     Route::get('/ticket-templates', [TicketDetailsController::class, 'templates'])
@@ -463,7 +475,18 @@ Route::middleware(['web', 'auth', 'role:admin'])->prefix('admin')->whereNumber('
 });
 Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active'])->prefix('agency/projects')->whereNumber('workItem')->group(function () {
     Route::get('/{workItem}/timeline', [TimelineController::class, 'agencyShow']);
-    Route::post('/{workItem}/timeline/respond', [TimelineController::class, 'respond'])->middleware('throttle:60,1');
+    Route::post('/{workItem}/timeline/respond', [TimelineController::class, 'respond'])->middleware('throttle:60,1')->middleware('contacts.guard');
+    // A project's "Next action": one click, owner only.
+    Route::get('/automation', [\App\Http\Controllers\ProjectActionController::class, 'automation'])->middleware(['role:agency_owner', 'throttle:insights']);
+    Route::put('/automation', [\App\Http\Controllers\ProjectActionController::class, 'updateAutomation'])->middleware(['role:agency_owner', 'throttle:work-order']);
+    Route::get('/actions/feed', [\App\Http\Controllers\ProjectActionController::class, 'feed'])->middleware(['role:agency_owner', 'throttle:insights']);
+    Route::post('/actions/{action}/undo', [\App\Http\Controllers\ProjectActionController::class, 'undo'])->middleware(['role:agency_owner', 'throttle:work-order']);
+    Route::post('/{workItem}/actions/draft', [\App\Http\Controllers\ProjectActionController::class, 'draft'])->whereNumber('workItem')->middleware(['role:agency_owner', 'throttle:work-order']);
+    Route::post('/{workItem}/actions', [\App\Http\Controllers\ProjectActionController::class, 'store'])->middleware(['role:agency_owner', 'throttle:work-order']);
+    // One project's status report: open and print (owner and clients); AI summary and share links (owner only).
+    Route::get('/{workItem}/report', [\App\Http\Controllers\ProjectReportController::class, 'show'])->middleware('throttle:insights');
+    Route::post('/{workItem}/report/summary', [\App\Http\Controllers\ProjectReportController::class, 'summarize'])->middleware(['role:agency_owner', 'throttle:work-order']);
+    Route::post('/{workItem}/report/shares', [\App\Http\Controllers\ProjectReportController::class, 'share'])->middleware(['role:agency_owner', 'throttle:work-order']);
 });
 
 Route::middleware(['web', 'throttle:public-branding'])->get('/public/agencies/{slug}/branding', [PublicBrandingController::class, 'show'])
@@ -472,6 +495,23 @@ Route::middleware(['web', 'throttle:public-branding'])->get('/public/agencies/{s
 Route::middleware(['web', 'auth', 'role:admin'])->get('/admin/reports/{type}', [ReportController::class, 'admin'])
     ->whereIn('type', ['overview', 'employees', 'agencies', 'projects', 'tickets', 'assignments']);
 Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active'])->get('/agency/reports/{type}', [ReportController::class, 'agency'])
+    ->whereIn('type', ['overview', 'employees', 'projects', 'tickets']);
+// The monthly client report: the owner for any client (AI summary, share links), a client for themselves only.
+Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights'])->prefix('agency/client-reports')->group(function () {
+    Route::get('/', [\App\Http\Controllers\ClientReportController::class, 'index']);
+    Route::get('/{client}', [\App\Http\Controllers\ClientReportController::class, 'show'])->whereNumber('client');
+});
+Route::middleware(['web', 'auth', 'role:agency_owner', 'agency.active', 'throttle:work-order'])->prefix('agency/client-reports')->group(function () {
+    Route::post('/{client}/summary', [\App\Http\Controllers\ClientReportController::class, 'summarize'])->whereNumber('client');
+    Route::post('/{client}/shares', [\App\Http\Controllers\ClientReportController::class, 'share'])->whereNumber('client');
+    Route::post('/shares/{share}/revoke', [\App\Http\Controllers\ClientReportController::class, 'revoke'])->whereNumber('share');
+});
+Route::middleware(['web', 'throttle:public-branding'])->get('/public/client-reports/{token}', [\App\Http\Controllers\ClientReportController::class, 'shared'])
+    ->where('token', '[A-Za-z0-9]{48}');
+// What a report means: against the period before, forecasts and facts (free); "Summarize with AI" (owner, one use).
+Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active', 'throttle:insights'])->get('/agency/reports/{type}/insights', [\App\Http\Controllers\ReportInsightsController::class, 'show'])
+    ->whereIn('type', ['overview', 'employees', 'projects', 'tickets']);
+Route::middleware(['web', 'auth', 'role:agency_owner', 'agency.active', 'throttle:work-order'])->post('/agency/reports/{type}/insights/summary', [\App\Http\Controllers\ReportInsightsController::class, 'summarize'])
     ->whereIn('type', ['overview', 'employees', 'projects', 'tickets']);
 
 // Manager screen: the people of the agencies someone is account manager of. Everyone else gets "not found".
@@ -544,6 +584,9 @@ Route::middleware(['web', 'auth', 'role:admin'])->group(function () {
     Route::get('/admin/assignments', [EmployeeAssignmentController::class, 'adminIndex']);
     Route::delete('/admin/assignments/{assignment}', [EmployeeAssignmentController::class, 'adminDestroy']);
     Route::get('/admin/tickets', [TicketController::class, 'adminIndex']);
+    Route::get('/admin/tickets/summary', [\App\Http\Controllers\AdminTicketOverviewController::class, 'summary']);
+    Route::get('/admin/tickets/export', [\App\Http\Controllers\AdminTicketOverviewController::class, 'export']);
+    Route::get('/admin/tickets/assignees', [\App\Http\Controllers\AdminTicketOverviewController::class, 'assignees']);
     Route::get('/admin/employees/{id}/activity', [AdminEmployeeActivityController::class, 'activity'])->whereNumber('id');
     Route::get('/admin/employees/{id}/performance', [AdminEmployeeActivityController::class, 'performance'])->whereNumber('id');
 
@@ -606,6 +649,10 @@ Route::middleware('web')->group(function () {
         ->middleware(['auth', 'role:agency_owner,agency_client,employee,admin']);
     Route::post('/tickets/{ticket}/comments', [TicketController::class, 'comment'])
         ->middleware(['auth', 'role:agency_owner,agency_client,employee,admin']);
+    // Share access: logins the agency gives for one ticket.
+    Route::get('/tickets/{ticket}/access', [\App\Http\Controllers\TicketAccessEntryController::class, 'index'])->whereNumber('ticket')->middleware(['auth']);
+    Route::post('/tickets/{ticket}/access', [\App\Http\Controllers\TicketAccessEntryController::class, 'store'])->whereNumber('ticket')->middleware(['auth', 'throttle:work-order']);
+    Route::delete('/tickets/{ticket}/access/{entry}', [\App\Http\Controllers\TicketAccessEntryController::class, 'destroy'])->whereNumber(['ticket', 'entry'])->middleware(['auth']);
     // Client conversations: the admin and account managers read them and check held messages.
     Route::get('/client-conversations', [\App\Http\Controllers\ClientConversationController::class, 'index'])->middleware(['auth', 'role:admin,employee']);
     Route::post('/client-conversations/{check}/approve', [\App\Http\Controllers\ClientConversationController::class, 'approve'])->whereNumber('check')->middleware(['auth', 'role:admin,employee']);
@@ -676,6 +723,9 @@ Route::middleware('web')->group(function () {
 
 // Employee feedback: the agency owner writes (and edits for a few days), clients read, the employee reads and replies once, admins read and may remove.
 Route::middleware(['web', 'auth', 'role:agency_owner,agency_client', 'agency.active'])->prefix('agency')->group(function () {
+    // A ticket's "Next action": one click, owner only (undo and the activity feed are the projects').
+    Route::post('/tickets/{ticket}/actions/draft', [\App\Http\Controllers\TicketActionController::class, 'draft'])->whereNumber('ticket')->middleware(['role:agency_owner', 'throttle:work-order']);
+    Route::post('/tickets/{ticket}/actions', [\App\Http\Controllers\TicketActionController::class, 'store'])->whereNumber('ticket')->middleware(['role:agency_owner', 'throttle:work-order']);
     Route::get('/feedback/form', [\App\Http\Controllers\EmployeeFeedbackController::class, 'form']);
     Route::get('/feedback/summary', [\App\Http\Controllers\EmployeeFeedbackController::class, 'agencySummary']);
     Route::get('/employees/{employee}/feedback', [\App\Http\Controllers\EmployeeFeedbackController::class, 'agencyIndex'])->whereNumber('employee');

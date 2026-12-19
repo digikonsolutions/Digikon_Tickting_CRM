@@ -22,6 +22,31 @@ export function getErrorMessage(error) {
   return error instanceof Error ? error.message : SAFE_ERROR_MESSAGE
 }
 
+// Query string for the admin ticket directory, its summary and its report (all share the same filters).
+function insightQuery(params) {
+  const keep = ['from', 'to', 'employee_id', 'client_id']
+  const query = new URLSearchParams(Object.entries(params).filter(([key, value]) => keep.includes(key) && value !== undefined && value !== null && value !== '')).toString()
+  return query ? `?${query}` : ''
+}
+
+function adminTicketQuery({ status, priority, agencyId, employeeId, managerId, waitingOn, search, overdue, dueSoon, period, createdFrom, createdTo, sort } = {}) {
+  const query = new URLSearchParams()
+  if (status) query.set('status', status)
+  if (priority) query.set('priority', priority)
+  if (agencyId) query.set('agency_id', String(agencyId))
+  if (employeeId) query.set('employee_id', String(employeeId))
+  if (waitingOn) query.set('waiting_on', waitingOn)
+  if (search) query.set('search', search)
+  if (overdue) query.set('overdue', '1')
+  if (dueSoon) query.set('due_soon', '1')
+  if (managerId) query.set('manager_id', String(managerId))
+  if (period) query.set('period', period)
+  if (createdFrom) query.set('created_from', createdFrom)
+  if (createdTo) query.set('created_to', createdTo)
+  if (sort) query.set('sort', sort)
+  return query
+}
+
 function xsrfToken() {
   const cookie = document.cookie.split('; ').find((value) => value.startsWith('XSRF-TOKEN='))
   return cookie ? decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) : null
@@ -421,11 +446,13 @@ export const authService = {
     return request(`/agency/users/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
   // The owner's Clients tab. Filters: search, status (active|inactive), page, perPage.
-  async listAgencyClients({ search = '', status = '', page = 1, perPage = 25 } = {}) {
+  async listAgencyClients({ search = '', status = '', hasProjects = '', invited = '', page = 1, perPage = 25 } = {}) {
     if (AUTH_MODE === 'mock') return { clients: [], pagination: { current_page: 1, last_page: 1, per_page: perPage, total: 0 }, limit: { used: 0, allowed: null, reached: false } }
     const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
     if (search) query.set('search', search)
     if (status) query.set('status', status)
+    if (hasProjects) query.set('has_projects', hasProjects)
+    if (invited) query.set('invited', invited)
     return request(`/agency/clients?${query.toString()}`)
   },
   async getAgencyClient(id) {
@@ -560,7 +587,7 @@ export const authService = {
     return request(`/admin/assignments/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
   // Paginated; resolves to { projects, pagination, summary } where summary counts the whole agency.
-  async listAgencyProjects({ page = 1, perPage = 25, status, assignmentId, search, mine } = {}) {
+  async listAgencyProjects({ page = 1, perPage = 25, ...filters } = {}) {
     if (AUTH_MODE === 'mock') {
       return {
         projects: [],
@@ -568,11 +595,9 @@ export const authService = {
         summary: { total: 0, scheduled: 0, in_progress: 0, completed: 0, cancelled: 0 },
       }
     }
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    if (status) query.set('status', status)
-    if (assignmentId) query.set('assignment_id', String(assignmentId))
-    if (search) query.set('search', search)
-    if (mine) query.set('mine', '1')
+    const query = agencyProjectQuery(filters)
+    query.set('page', String(page))
+    query.set('per_page', String(perPage))
     return request(`/agency/projects?${query.toString()}`)
   },
   async getCapacity({ assignmentId, from, to }) {
@@ -1021,7 +1046,11 @@ export const authService = {
   async approveManagerTicket(ticketId) { return request(`/manager/tickets/${encodeURIComponent(ticketId)}/approve`, { method: 'POST' }) },
   async takeBackLoan(loanId) { return request(`/manager/loans/${encodeURIComponent(loanId)}`, { method: 'DELETE' }) },
   async getAdminManagerFigures(date) { return request(`/admin/managers/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
-  async getAdminManagers(date) { return request(`/admin/managers/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
+  async getAdminManagers(options = {}) {
+    const values = typeof options === 'string' ? { date: options } : options
+    const query = new URLSearchParams(Object.entries(values).filter(([, value]) => value !== '' && value !== undefined && value !== false).map(([key, value]) => [key, String(value)])).toString()
+    return request(`/admin/managers/day${query ? `?${query}` : ''}`)
+  },
   async getAdminManagerDay(id, date) { return request(`/admin/managers/${encodeURIComponent(id)}/day${date ? `?date=${encodeURIComponent(date)}` : ''}`) },
   async getAdminManagerWeek(id, date) { return request(`/admin/managers/${encodeURIComponent(id)}/week${date ? `?date=${encodeURIComponent(date)}` : ''}`) },  // Admin: the Agencies list and one agency's detail (contract fields are null until contracts exist).
   async listAdminAgencies({ page = 1, search = '', perPage = 25 } = {}) {
@@ -1108,6 +1137,18 @@ export const authService = {
   async listAgencyTickets(query = new URLSearchParams()) {
     if (AUTH_MODE === 'mock') return { tickets: [], pagination: { current_page: 1, last_page: 1, per_page: 25, total: 0 } }
     return request(`/agency/tickets?${query.toString()}`)
+  },
+  // The filtered ticket list as a download (CSV for Excel), or as JSON for the printable report.
+  async downloadAgencyTickets(query = new URLSearchParams()) {
+    const next = new URLSearchParams(query)
+    next.set('format', 'csv')
+    return this.downloadFile(`/agency/tickets/export?${next.toString()}`, 'tickets.csv')
+  },
+  async getAgencyTicketsReport(query = new URLSearchParams()) {
+    if (AUTH_MODE === 'mock') return { agency: { name: 'Agency' }, tickets: [], summary: {}, names: {}, truncated: false, generated_at: new Date().toISOString() }
+    const next = new URLSearchParams(query)
+    next.set('format', 'json')
+    return request(`/agency/tickets/export?${next.toString()}`)
   },
   async getAgencyEmployeesSummary() {
     if (AUTH_MODE === 'mock') return { seats: null, can_add: false, requests: [] }
@@ -1424,6 +1465,18 @@ export const authService = {
       method: 'POST',
       body: JSON.stringify({ body, ...(isInternal ? { is_internal: true } : {}), ...(topic ? { topic } : {}) }),
     })
+  },
+  async listTicketAccess(id) {
+    if (AUTH_MODE === 'mock') return { entries: [], can_edit: false }
+    return request(`/tickets/${encodeURIComponent(id)}/access`)
+  },
+  async addTicketAccess(id, data) {
+    if (AUTH_MODE === 'mock') return { entry: { id: Date.now(), ...data } }
+    return request(`/tickets/${encodeURIComponent(id)}/access`, { method: 'POST', body: JSON.stringify(data) })
+  },
+  async removeTicketAccess(id, entryId) {
+    if (AUTH_MODE === 'mock') return { deleted: true }
+    return request(`/tickets/${encodeURIComponent(id)}/access/${encodeURIComponent(entryId)}`, { method: 'DELETE' })
   },
   async getClientConversations() {
     if (AUTH_MODE === 'mock') return { threads: [], held: [], blocked: [] }
@@ -1974,6 +2027,14 @@ export const authService = {
     if (AUTH_MODE === 'mock') return { total: 0, headline: 'All clear: nothing needs you right now.', sections: [] }
     return request('/agency/daily-summary')
   },
+  // "Today's brief" for the owner: the day's facts by rules (free), and the AI's wording, written once a day.
+  async getAgencyBrief() {
+    if (AUTH_MODE === 'mock') return { brief: { date: '', headline: 'All on track today.', facts: [], ai: { available: false, brief: null, message: null } } }
+    return request('/agency/brief')
+  },
+  async writeAgencyBrief({ refresh = false } = {}) {
+    return request('/agency/brief', { method: 'POST', body: JSON.stringify({ refresh }) })
+  },
   // "Write the update for my client": whether it is offered, and a draft from a project's real facts. Sends nothing.
   async getProjectUpdateStatus() {
     if (AUTH_MODE === 'mock') return { available: false }
@@ -2068,15 +2129,31 @@ export const authService = {
     return request('/agency/attention')
   },
   // Filters are applied by the server: status, agencyId, employeeId, waitingOn (client|employee|team), search (key or title).
-  async listAdminTickets({ page = 1, perPage = 25, status, agencyId, employeeId, waitingOn, search } = {}) {
+  async listAdminTickets({ page = 1, perPage = 25, ...filters } = {}) {
     if (AUTH_MODE === 'mock') return { tickets: [], pagination: { current_page: 1, last_page: 1, per_page: perPage, total: 0 } }
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    if (status) query.set('status', status)
-    if (agencyId) query.set('agency_id', String(agencyId))
-    if (employeeId) query.set('employee_id', String(employeeId))
-    if (waitingOn) query.set('waiting_on', waitingOn)
-    if (search) query.set('search', search)
+    const query = adminTicketQuery(filters)
+    query.set('page', String(page))
+    query.set('per_page', String(perPage))
     return request(`/admin/tickets?${query.toString()}`)
+  },
+  // Headline counts, priority mix and per-person load for the admin ticket screen (same filters as the list).
+  async getAdminTicketSummary(filters = {}, { signal } = {}) {
+    if (AUTH_MODE === 'mock') {
+      return { as_of: new Date().toISOString(), totals: { all: 0, open: 0, overdue: 0, due_this_week: 0, blocked: 0, waiting_on_client: 0, in_progress: 0, unassigned: 0, done_this_week: 0 }, by_status: [], by_priority: [], by_assignee: [] }
+    }
+    return request(`/admin/tickets/summary?${adminTicketQuery(filters).toString()}`, { signal })
+  },
+  // Everyone with open tickets in view, busiest first, 20 a page, searchable by name (copes with any team size).
+  async listAdminTicketAssignees(filters = {}, { name = '', page = 1 } = {}) {
+    if (AUTH_MODE === 'mock') return { people: [], pagination: { current_page: 1, last_page: 1, total: 0 } }
+    const query = adminTicketQuery(filters)
+    if (name) query.set('name', name)
+    query.set('people_page', String(page))
+    return request(`/admin/tickets/assignees?${query.toString()}`)
+  },
+  // A CSV of the tickets in view; opened as a normal link so the browser downloads it with the session cookie.
+  adminTicketReportUrl(filters = {}) {
+    return `${API_URL}/admin/tickets/export?${adminTicketQuery(filters).toString()}`
   },
   async listAdminAssignments({ page = 1, perPage = 25 } = {}) {
     if (AUTH_MODE === 'mock') return { assignments: [], pagination: { current_page: 1, last_page: 1, per_page: perPage, total: 0 } }
@@ -2295,23 +2372,106 @@ export const authService = {
     const query = new URLSearchParams(cleanParams).toString()
     return request(`/${scope}/reports/${encodeURIComponent(type)}${query ? `?${query}` : ''}`)
   },
+  // What a report means: numbers against the period before, forecasts and facts (free), plus "Summarize with AI".
+  // Only the date range and the person filters matter here, so paging and sorting are left out (same answer, same cache).
+  async getReportInsights(type, params = {}) {
+    if (AUTH_MODE === 'mock') return { insights: { tab: type, comparison: [], forecasts: { hours: null, projects: [], next_week: { people: [] } }, facts: [], ai: { available: false, summary: null } } }
+    return request(`/agency/reports/${encodeURIComponent(type)}/insights${insightQuery(params)}`)
+  },
+  async summarizeReport(type, params = {}) {
+    return request(`/agency/reports/${encodeURIComponent(type)}/insights/summary${insightQuery(params)}`, { method: 'POST' })
+  },
+  // The monthly client report: the owner for any client (AI summary, share links), a client for themselves.
+  async getClientReportOptions() {
+    return request('/agency/client-reports')
+  },
+  async getClientReport(clientId, month) {
+    return request(`/agency/client-reports/${Number(clientId)}?month=${encodeURIComponent(month)}`)
+  },
+  async summarizeClientReport(clientId, month) {
+    return request(`/agency/client-reports/${Number(clientId)}/summary?month=${encodeURIComponent(month)}`, { method: 'POST' })
+  },
+  async shareClientReport(clientId, month) {
+    return request(`/agency/client-reports/${Number(clientId)}/shares?month=${encodeURIComponent(month)}`, { method: 'POST' })
+  },
+  async revokeClientReportShare(shareId) {
+    return request(`/agency/client-reports/shares/${Number(shareId)}/revoke`, { method: 'POST' })
+  },
+  // One project's status report (owner and clients); AI summary and share links are the owner's.
+  async getProjectReport(projectId) {
+    return request(`/agency/projects/${Number(projectId)}/report`)
+  },
+  async summarizeProjectReport(projectId) {
+    return request(`/agency/projects/${Number(projectId)}/report/summary`, { method: 'POST' })
+  },
+  async shareProjectReport(projectId) {
+    return request(`/agency/projects/${Number(projectId)}/report/shares`, { method: 'POST' })
+  },
+  // A shared link: no sign-in needed.
+  async getSharedClientReport(token) {
+    return request(`/public/client-reports/${encodeURIComponent(token)}`)
+  },
   async downloadReport(scope, type, params = {}) {
     const cleanParams = Object.fromEntries(
       Object.entries({ ...params, format: 'csv' }).filter(([, v]) => v !== undefined && v !== null && v !== '')
     )
     const query = new URLSearchParams(cleanParams).toString()
-    const path = `/${scope}/reports/${encodeURIComponent(type)}${query ? `?${query}` : ''}`
-
+    return this.downloadFile(`/${scope}/reports/${encodeURIComponent(type)}${query ? `?${query}` : ''}`, `report-${type}.csv`)
+  },
+  // The owner's or a client's project list, with the same filters as the screen: a CSV, or the rows for the printable report.
+  async downloadAgencyProjects(filters = {}) {
+    const query = agencyProjectQuery(filters)
+    query.set('format', 'csv')
+    return this.downloadFile(`/agency/projects/export?${query.toString()}`, 'projects.csv')
+  },
+  // One click on a project's "Next action" (owner only); returns { applied, at, to, note, channels }.
+  // `note` is what the owner read and approved; it is sent exactly as written.
+  async applyProjectAction(projectId, action, note) {
+    if (AUTH_MODE === 'mock') return { applied: true, at: new Date().toISOString(), to: 'the employee', note: note ?? '', channels: ['database'] }
+    return request(`/agency/projects/${Number(projectId)}/actions`, { method: 'POST', body: JSON.stringify({ action, ...(note ? { note } : {}) }) })
+  },
+  // The same one click on a ticket's "Next action" (owner only); returns { applied, at, to, note, channels }.
+  async applyTicketAction(ticketId, action, note) {
+    if (AUTH_MODE === 'mock') return { applied: true, at: new Date().toISOString(), to: 'the employee', note: note ?? '', channels: ['database'] }
+    return request(`/agency/tickets/${Number(ticketId)}/actions`, { method: 'POST', body: JSON.stringify({ action, ...(note ? { note } : {}) }) })
+  },
+  // The note for a ticket, to read and change before sending: AI's if the owner chose AI wording, else the plain one.
+  async draftTicketNote(ticketId) {
+    if (AUTH_MODE === 'mock') return { note: '', ai: false }
+    return request(`/agency/tickets/${Number(ticketId)}/actions/draft`, { method: 'POST' })
+  },
+  // AI's draft of the note if the owner chose AI wording, else the plain one; nothing is sent.
+  async draftProjectNote(projectId) {
+    if (AUTH_MODE === 'mock') return { note: '', ai: false }
+    return request(`/agency/projects/${Number(projectId)}/actions/draft`, { method: 'POST' })
+  },
+  // What needs the owner's decision, plus the latest applied actions (owner only).
+  // scope is 'projects' (default) or 'tickets': which of the two the decisions list is about. The activity covers both.
+  async getProjectActionFeed(scope = 'projects') {
+    if (AUTH_MODE === 'mock') return { decisions: [], activity: [] }
+    return request(`/agency/projects/actions/feed?scope=${scope}`)
+  },
+  async getProjectAutomation() {
+    if (AUTH_MODE === 'mock') return { ask_update: 'ask', ai_notes: false, ai_available: false, max_per_run: 10 }
+    return request('/agency/projects/automation')
+  },
+  async updateProjectAutomation(changes) {
+    if (AUTH_MODE === 'mock') return changes
+    return request('/agency/projects/automation', { method: 'PUT', body: JSON.stringify(changes) })
+  },
+  async undoProjectAction(id) {
+    if (AUTH_MODE === 'mock') return { undone: true }
+    return request(`/agency/projects/actions/${Number(id)}/undo`, { method: 'POST' })
+  },
+  async getAgencyProjectsReport(filters = {}) {
+    const query = agencyProjectQuery(filters)
+    query.set('format', 'json')
+    return request(`/agency/projects/export?${query.toString()}`)
+  },
+  // Fetches a file with the session cookie and saves it under the server's file name.
+  async downloadFile(path, fallbackName = 'download.csv') {
     if (AUTH_MODE === 'mock') {
-      const blob = new Blob(['Metric,Value\nMock,1'], { type: 'text/csv;charset=utf-8;' })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `report-${type}.csv`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
+      saveBlob(new Blob(['Metric,Value\nMock,1'], { type: 'text/csv;charset=utf-8;' }), fallbackName)
       return
     }
 
@@ -2324,7 +2484,7 @@ export const authService = {
 
     if (!response.ok) {
       if (response.status === 401) notifyUnauthorized(path)
-      let message = 'Failed to download report.'
+      let message = 'Failed to download the file.'
       try {
         const json = await response.json()
         if (json?.message) message = json.message
@@ -2334,8 +2494,7 @@ export const authService = {
       throw new ApiError(message, { status: response.status })
     }
 
-    const blob = await response.blob()
-    let filename = `report-${type}.csv`
+    let filename = fallbackName
     const disposition = response.headers.get('content-disposition')
     if (disposition && disposition.includes('filename=')) {
       const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
@@ -2343,18 +2502,39 @@ export const authService = {
         filename = match[1].replace(/['"]/g, '').trim()
       }
     }
-
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.URL.revokeObjectURL(url)
+    saveBlob(await response.blob(), filename)
   },
 }
 
+function saveBlob(blob, filename) {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
+}
+
+// The Projects screen's filters as API parameters (list, download and printable report share them).
+function agencyProjectQuery({ status, assignmentId, search, mine, clientId, employeeId, deadline, dueFrom, dueTo, createdFrom, createdTo, health, sort } = {}) {
+  const query = new URLSearchParams()
+  if (status) query.set('status', status)
+  if (assignmentId) query.set('assignment_id', String(assignmentId))
+  if (search) query.set('search', search)
+  if (mine) query.set('mine', '1')
+  if (clientId) query.set('client_id', String(clientId))
+  if (employeeId) query.set('employee_id', String(employeeId))
+  if (deadline) query.set('deadline', deadline)
+  if (dueFrom) query.set('due_from', dueFrom)
+  if (dueTo) query.set('due_to', dueTo)
+  if (createdFrom) query.set('created_from', createdFrom)
+  if (createdTo) query.set('created_to', createdTo)
+  if (health) query.set('health', health)
+  if (sort && sort !== 'newest') query.set('sort', sort)
+  return query
+}
 export { isKnownRole }
 
   

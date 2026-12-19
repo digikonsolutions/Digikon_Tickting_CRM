@@ -26,7 +26,7 @@ class ClientConversation
 {
     public const TOPICS = ['need_information', 'need_access', 'need_file', 'clarify', 'problem', 'delay'];
 
-    public const BLOCKED_MESSAGE = 'Not sent. Please remove contact details such as an email address, phone number, or chat or meeting link. Keep the conversation here.';
+    public const BLOCKED_MESSAGE = 'Not sent. Please remove contact details such as an email address, phone number, or chat or meeting link. Keep the conversation here; logins go in Share access.';
 
     public const REWORD_MESSAGE = 'This may contain contact details, so it cannot be sent with this step. Reword it, or send it as a message and the account manager will check it first.';
 
@@ -147,6 +147,12 @@ class ClientConversation
                 'actor_name' => $actor?->name,
             ]);
         }
+    }
+
+    /** A form field that was refused, kept for the account manager. */
+    public function logStopped(User $author, Ticket $ticket, string $body, array $reasons, string $source): void
+    {
+        $this->record($author, $ticket, $body, 'blocked', $reasons, $source);
     }
 
     private function record(User $author, Ticket $ticket, string $body, string $outcome, array $reasons, string $source, ?string $topic = null): void

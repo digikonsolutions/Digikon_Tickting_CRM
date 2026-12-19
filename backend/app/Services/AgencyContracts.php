@@ -57,6 +57,62 @@ class AgencyContracts
         return $result;
     }
 
+    /**
+     * Where the agency pays to renew. The contract's own link first (set by an admin, for custom contracts or to
+     * override); then the plan it was made from, by id or by name; then an active plan with the same price, currency
+     * and billing cycle, so a contract whose plan was renamed or copied still finds its checkout. Null when none fits:
+     * the dashboard then offers "Request renewal" instead.
+     */
+    public static function payLink(AgencyContract $contract): ?string
+    {
+        if (filled($contract->payment_url)) {
+            return $contract->payment_url;
+        }
+        $plans = Plan::query()->whereNotNull('payment_url')->where('payment_url', '<>', '');
+        if ($contract->plan_id || $contract->plan_name) {
+            $byPlan = (clone $plans)->where(fn ($q) => $q->when($contract->plan_id, fn ($q) => $q->orWhere('id', $contract->plan_id))
+                ->when($contract->plan_name, fn ($q) => $q->orWhere('name', $contract->plan_name)))->value('payment_url');
+            if ($byPlan !== null) {
+                return $byPlan;
+            }
+        }
+        if ($contract->price === null) {
+            return null;
+        }
+
+        return (clone $plans)->where('is_active', true)->where('is_custom', false)
+            ->where('price', $contract->price)->where('currency', $contract->currency ?? 'USD')
+            ->when($contract->billing_cycle, fn ($q) => $q->where('billing_cycle', $contract->billing_cycle))
+            ->orderBy('id')->value('payment_url');
+    }
+
+    /**
+     * The cheapest active catalogue plan that costs more than the agency's plan and has a checkout link.
+     *
+     * @return array{name: string, price: float, currency: string|null, billing_cycle: string|null, employees: int|null, hours_per_month: float|null, payment_url: string}|null
+     */
+    public static function nextPlan(AgencyContract $contract): ?array
+    {
+        $current = $contract->plan_name ? Plan::query()->where('name', $contract->plan_name)->first() : null;
+        // Only a contract made from a catalogue plan has a clear "next" plan; a custom deal is upgraded by talking.
+        if ($current === null || $current->is_custom || $current->price === null) {
+            return null;
+        }
+        $next = Plan::query()->where('is_active', true)->where('is_custom', false)
+            ->whereNotNull('payment_url')->where('price', '>', $current->price)
+            ->orderBy('price')->first();
+
+        return $next === null ? null : [
+            'name' => $next->name,
+            'price' => (float) $next->price,
+            'currency' => $next->currency,
+            'billing_cycle' => $next->billing_cycle,
+            'employees' => $next->employees,
+            'hours_per_month' => $next->hours_per_month !== null ? (float) $next->hours_per_month : null,
+            'payment_url' => $next->payment_url,
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function present(AgencyContract $contract, bool $hasDocument = false): array
     {
@@ -83,8 +139,9 @@ class AgencyContracts
             'discount' => $contract->discount_percent !== null ? rtrim(rtrim((string) $contract->discount_percent, '0'), '.').'%' : null,
             'overage_rate' => $contract->overage_rate !== null ? (float) $contract->overage_rate : null,
             'notice_period_days' => $contract->notice_period_days,
-            // Where the agency pays to renew: the checkout link of the plan the contract was made from.
-            'payment_url' => $contract->plan_name ? Plan::query()->where('name', $contract->plan_name)->value('payment_url') : null,
+            'payment_url' => self::payLink($contract),
+            // The next plan up that the agency can buy itself, for "Upgrade" buttons; null at the top or on a custom plan.
+            'upgrade' => self::nextPlan($contract),
             'document_available' => $hasDocument,
             'seats_allowed' => $limitsApply ? $contract->employees : null,
             'hours_included' => ($limitsApply || $usedUp) && $contract->hours_per_month !== null ? (float) $contract->hours_per_month : null,

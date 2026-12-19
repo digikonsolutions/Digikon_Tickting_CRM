@@ -10,4 +10,4 @@ export const MESSAGE_TOPICS = [
 
 export const topicLabel = (topic) => MESSAGE_TOPICS.find((item) => item.value === topic)?.label ?? null
 
-export const CONVERSATION_RULE = 'Keep the conversation here. Email addresses, phone numbers and chat or meeting links are not allowed.'
+export const CONVERSATION_RULE = 'Keep the conversation here. Email addresses, phone numbers and chat or meeting links are not allowed. Logins go in Share access.'

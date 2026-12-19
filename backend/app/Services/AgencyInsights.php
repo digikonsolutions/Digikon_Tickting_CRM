@@ -245,9 +245,9 @@ class AgencyInsights
         }
         $days = AgencyContracts::daysRemaining($contract, $today);
         if ($days !== null && $days >= 0 && $days <= 7) {
-            $items[] = ['type' => 'contract_ends_soon', 'severity' => 'danger', 'count' => 1, 'label' => 'Your contract ends in '.$days.' day'.($days === 1 ? '' : 's'), 'link' => '/agency/dashboard'];
+            $items[] = ['type' => 'contract_ends_soon', 'severity' => 'danger', 'count' => 1, 'label' => 'Your contract ends in '.$days.' day'.($days === 1 ? '' : 's'), 'link' => '/agency/dashboard#plan'];
         } elseif ($days !== null && $days > 7 && $days <= 30) {
-            $items[] = ['type' => 'contract_ends_soon', 'severity' => 'warning', 'count' => 1, 'label' => 'Your contract ends in '.$days.' days', 'link' => '/agency/dashboard'];
+            $items[] = ['type' => 'contract_ends_soon', 'severity' => 'warning', 'count' => 1, 'label' => 'Your contract ends in '.$days.' days', 'link' => '/agency/dashboard#plan'];
         }
 
         return $items;

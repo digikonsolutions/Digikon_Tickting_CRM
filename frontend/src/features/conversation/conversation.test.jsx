@@ -6,6 +6,7 @@ import { ToastProvider } from '../../components/ui'
 
 const api = vi.hoisted(() => ({
   listTicketComments: vi.fn(), createTicketComment: vi.fn(), getClientConversations: vi.fn(), decideClientMessage: vi.fn(),
+  listTicketAccess: vi.fn(), addTicketAccess: vi.fn(), removeTicketAccess: vi.fn(), attachmentUrl: vi.fn(),
 }))
 vi.mock('../../auth/authService', () => ({ authService: api, getErrorMessage: (error) => error.message }))
 const auth = vi.hoisted(() => ({ user: { id: 5, role: 'employee' } }))
@@ -13,6 +14,7 @@ vi.mock('../../auth/useAuth', () => ({ useAuth: () => auth }))
 
 const { TicketComments } = await import('../comments/TicketComments')
 const { ClientMessagesPage } = await import('./ClientMessagesPage')
+const { AccessBox } = await import('./AccessBox')
 
 const show = (element) => render(<MemoryRouter><ToastProvider>{element}</ToastProvider></MemoryRouter>)
 
@@ -51,5 +53,23 @@ describe('the conversation with the client', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Send it' }))
     await waitFor(() => expect(api.decideClientMessage).toHaveBeenCalledWith(3, true))
+  })
+
+  it('adds a login in set fields and keeps the password hidden until asked', async () => {
+    api.listTicketAccess.mockResolvedValue({ can_edit: true, entries: [{ id: 1, service: 'Hosting', login: 'site@example.com', secret: 'not-a-real-secret' }] })
+    api.addTicketAccess.mockResolvedValue({})
+    const user = userEvent.setup()
+    show(<AccessBox ticketId={7} />)
+
+    expect(await screen.findByText('site@example.com')).toBeInTheDocument()
+    expect(screen.queryByText('not-a-real-secret')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show' }))
+    expect(screen.getByText('not-a-real-secret')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add login' }))
+    await user.type(screen.getByRole('textbox', { name: /Service/ }), 'Website')
+    await user.type(screen.getByRole('textbox', { name: /Login/ }), 'admin')
+    await user.click(screen.getByRole('button', { name: 'Save login' }))
+    await waitFor(() => expect(api.addTicketAccess).toHaveBeenCalledWith(7, { service: 'Website', login: 'admin', secret: '', url: '' }))
   })
 })

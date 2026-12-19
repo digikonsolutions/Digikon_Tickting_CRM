@@ -1,9 +1,9 @@
+import { jumpTo } from './jumpTo'
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { authService } from '../../../../../auth/authService'
 import { useAsync } from '../../../../../hooks/useAsync'
-import { Button } from '../../../../../components/ui'
-import { Panel } from './DashboardParts'
+import { Button, Panel } from '../../../../../components/ui'
 import './todayCard.css'
 
 // "Today": the tickets that need this person, those waiting on them opened first. The server reads them from the
@@ -33,7 +33,7 @@ export function TodayCard() {
             {start.map((item) => (
               <li key={item.link + item.title}>
                 <span>{item.title}<small>{item.section}{item.detail ? ` · ${item.detail}` : ''}</small></span>
-                <Link className="ui-button ui-button-secondary ui-button-sm" to={item.link} aria-label={`Open ${item.ref ? `${item.ref}: ` : ''}${item.title}`}>Open</Link>
+                <Link className="ui-button ui-button-secondary ui-button-sm" to={item.link} onClick={() => jumpTo(item.link)} aria-label={`Open ${item.ref ? `${item.ref}: ` : ''}${item.title}`}>Open</Link>
               </li>
             ))}
           </ol>

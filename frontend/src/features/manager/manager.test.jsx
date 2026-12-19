@@ -61,12 +61,10 @@ describe('manager screens', () => {
     })
     open(<AdminManagersPage />)
 
-    expect((await screen.findAllByRole('link', { name: /Mona/ }))[0]).toHaveAttribute('href', '/admin/managers/2')
-    expect(screen.getByRole('link', { name: 'Open their day' })).toHaveAttribute('href', '/admin/managers/2')
-    expect(screen.getByText('1 of 2 people need attention today.')).toBeInTheDocument()
-    expect(screen.getByText(/3 h with nothing booked/)).toBeInTheDocument()
-    expect(screen.getByText('3 h of 6 h booked · 1.5 h worked')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Set a manager' })).toHaveAttribute('href', '/admin/agencies/4')
+    expect(await screen.findByRole('link', { name: 'View details' })).toHaveAttribute('href', '/admin/managers/2')
+    expect(screen.getByRole('region', { name: 'Manager directory' })).toHaveTextContent('Mona')
+    expect(screen.getByRole('region', { name: 'Manager directory' })).toHaveTextContent('3 h')
+    expect(screen.getByRole('link', { name: /Set manager/ })).toHaveAttribute('href', '/admin/agencies/4')
   })
 
   it('lists what needs the manager and adds a ticket for time that has none', async () => {
@@ -171,7 +169,7 @@ describe('manager screens', () => {
     expect(screen.getByText('20 h of 30 h')).toBeInTheDocument()
     expect(screen.getByText('3 of 6 working days had empty hours or hours without a ticket, and 1 ticket is overdue.')).toBeInTheDocument()
     expect(screen.getByText(/3 of 6 days short · 18 h booked of 36 h/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Employees' })).toHaveAttribute('href', '/admin/employees')
+    expect(screen.getByRole('link', { name: 'Add manager' })).toHaveAttribute('href', '/admin/employees/new')
     expect(api.getAdminManagers).not.toHaveBeenCalled()
   })
 

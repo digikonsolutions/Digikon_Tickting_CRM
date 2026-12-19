@@ -121,7 +121,7 @@ export function ReportFilterBar({
                 Reset
               </Button>
             )}
-            <Button
+            {onExport && <Button
               type="button"
               variant="secondary"
               size="sm"
@@ -140,7 +140,7 @@ export function ReportFilterBar({
                   <span>Export CSV</span>
                 </>
               )}
-            </Button>
+            </Button>}
           </div>
         </div>
 
@@ -245,7 +245,7 @@ export function ReportFilterBar({
           >
             Filters{hasActiveFilters ? ' •' : ''}
           </Button>
-          <Button
+          {onExport && <Button
             type="button"
             variant="ghost"
             size="sm"
@@ -254,7 +254,7 @@ export function ReportFilterBar({
             aria-label="Export CSV"
           >
             {isExporting ? <Spinner size={14} /> : <Icon name="download" size={16} />}
-          </Button>
+          </Button>}
         </div>
       </div>
 

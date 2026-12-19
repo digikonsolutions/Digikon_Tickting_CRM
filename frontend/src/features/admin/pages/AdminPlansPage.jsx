@@ -6,9 +6,10 @@ import { Alert, Badge, Button, Card, EmptyState, FieldRow, FormActions, FormSect
 import { Icon } from '../../../components/ui/Icon'
 import { BILLING_CYCLES, CURRENCIES, labelOf } from '../agency-onboarding/onboardingForm'
 import '../agency-onboarding/onboarding.css'
+import { formatMoney } from '../../../lib/format'
 
 const loadPlans = () => authService.listPlans()
-const EMPTY = { name: '', tagline: '', description: '', best_for: '', features: '', sort_order: 0, is_custom: false, employees: '', hours_per_month: '', max_open_projects: '', max_client_accounts: '', price: '', currency: 'USD', billing_cycle: 'monthly', overage_rate: '', is_active: true }
+const EMPTY = { name: '', tagline: '', description: '', best_for: '', features: '', sort_order: 0, is_custom: false, employees: '', hours_per_month: '', max_open_projects: '', max_client_accounts: '', price: '', currency: 'USD', billing_cycle: 'monthly', overage_rate: '', payment_url: '', is_active: true }
 const NUMBER_FIELDS = ['employees', 'hours_per_month', 'max_open_projects', 'max_client_accounts', 'price', 'overage_rate']
 
 const toForm = (plan) => ({
@@ -29,6 +30,7 @@ function toPayload(form) {
     description: form.description.trim() || null,
     currency: form.currency,
     billing_cycle: form.billing_cycle,
+    payment_url: String(form.payment_url ?? '').trim() || null,
     is_active: form.is_active,
   }
   for (const field of NUMBER_FIELDS) payload[field] = form[field] === '' ? null : Number(form[field])
@@ -81,7 +83,7 @@ export function AdminPlansPage() {
     { key: 'hours_per_month', label: 'Hours / month', render: (value) => value ?? <span className="adm-muted">No limit</span> },
     { key: 'max_open_projects', label: 'Open projects', render: (value) => value ?? <span className="adm-muted">No limit</span> },
     { key: 'features', label: 'Included', render: (_v, plan) => `${(plan.features ?? []).length} items` },
-    { key: 'price', label: 'Price', render: (_v, plan) => (plan.price != null ? `${plan.currency} ${Number(plan.price).toLocaleString()} / ${labelOf(BILLING_CYCLES, plan.billing_cycle).toLowerCase()}` : <span className="adm-muted">Not set</span>) },
+    { key: 'price', label: 'Price', render: (_v, plan) => (plan.price != null ? `${formatMoney(plan.price, plan.currency)} / ${labelOf(BILLING_CYCLES, plan.billing_cycle).toLowerCase()}` : <span className="adm-muted">Not set</span>) },
     { key: 'is_active', label: 'Status', render: (value) => <Badge variant={value ? 'success' : 'slate'}>{value ? 'Active' : 'Retired'}</Badge> },
     { key: 'actions', label: 'Actions', render: (_v, plan) => <Button type="button" size="sm" variant="secondary" aria-label={`Edit ${plan.name}`} onClick={() => open(plan)}>Edit</Button> },
   ]
@@ -120,6 +122,7 @@ export function AdminPlansPage() {
               <Select id="plan-cycle" label="Billing cycle" {...field('billing_cycle')}>{BILLING_CYCLES.map((cycle) => <option key={cycle.value} value={cycle.value}>{cycle.label}</option>)}</Select>
               <Input id="plan-overage" label="Overage rate (per extra hour)" type="number" min="0" step="0.01" {...field('overage_rate')} />
             </FieldRow>
+            <Input id="plan-pay-link" label="Pay link" type="url" placeholder="https://whop.com/checkout/…" helperText="Agencies on this plan pay here to renew, and others pay here to upgrade to it. Leave empty to have them send a request instead." {...field('payment_url')} />
             <FieldRow>
               <Input id="plan-order" label="Order in lists" type="number" min="0" max="999" {...field('sort_order')} />
               <label className="onb-check"><input type="checkbox" checked={form.is_custom} onChange={(event) => setForm((current) => ({ ...current, is_custom: event.target.checked }))} /><span><strong>Custom plan</strong><small>No fixed price or limits; filled in per agency.</small></span></label>

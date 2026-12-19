@@ -4,7 +4,7 @@ import { useAuth } from '../../../auth/useAuth'
 import { authService } from '../../../auth/authService'
 import { useAsync } from '../../../hooks/useAsync'
 import {
-  Alert, Avatar, Badge, Button, CapacityBar, Card, Drawer,
+  Alert, Avatar, Badge, Button, CapacityBar, Card, Drawer, Icon,
   EmptyState, Input, Modal, PageHeader, Skeleton, Tabs, useToast,
 } from '../../../components/ui'
 import { RushRequestModal } from '../../queue/components/RushRequestModal'
@@ -16,9 +16,13 @@ import '../../queue/queue.css'
 import { AVAILABILITY, AVAILABILITY_VARIANT, labelOf } from '../../admin/employee/employeeForm'
 import { EmployeeProfileDrawer } from '../components/EmployeeProfileDrawer'
 import { RequestModal } from '../components/RequestModal'
+import { Kpi } from '../components/ProjectsOverview'
+import { FilterBarShell, OptionList } from '../components/ProjectFilterBar'
 import { DEFAULT_CAPACITY, WORKING_WEEKDAYS } from '../../../lib/constants'
 import { addDays, formatDateRange, formatShortDate, mondayOf, pluralize, toDateStr, todayStr } from '../../../lib/format'
 import { getAgencyLabels } from '../../../lib/labels'
+import './agencyProjects.css'
+import '../../admin/pages/adminTickets.css'
 
 /* helpers */
 
@@ -44,6 +48,10 @@ export function AgencyEmployeesPage() {
   // The dashboard's "Hold employee" opens this page with the list already showing (?hold=1).
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = ['rush', 'week'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'team'
+  const employeeFilter = searchParams.get('filter') ?? ''
+  const employeeSearch = searchParams.get('q') ?? ''
+  const [employeeSearchInput, setEmployeeSearchInput] = useState(employeeSearch)
+  const [barOpen, setBarOpen] = useState(null)
   const [taskForm, setTaskForm] = useState(null)
   const [rush, setRush] = useState(null)
   const [drawerOpen, setDrawerOpen] = useState(() => searchParams.get('hold') === '1')
@@ -51,6 +59,19 @@ export function AgencyEmployeesPage() {
   const [impactData, setImpactData] = useState(null)
   const [profileId, setProfileId] = useState(null)
   const [requesting, setRequesting] = useState(false)
+
+  useEffect(() => {
+    if (employeeSearchInput === employeeSearch) return undefined
+    const timer = window.setTimeout(() => {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current)
+        if (employeeSearchInput.trim()) next.set('q', employeeSearchInput.trim())
+        else next.delete('q')
+        return next
+      }, { replace: true })
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [employeeSearchInput, employeeSearch, setSearchParams])
 
   /* auto-dismiss the error alert */
   useEffect(() => {
@@ -82,6 +103,21 @@ export function AgencyEmployeesPage() {
   const assignments = queueData?.assignments ?? []
   const requests = queueData?.requests ?? []
   const openRequests = requests.filter((request) => request.status === 'pending' || request.status === 'quoted')
+  const workingNow = assignments.filter((assignment) => queueData?.queues[assignment.id]?.now).length
+  const waiting = assignments.reduce((total, assignment) => total + (queueData?.queues[assignment.id]?.up_next?.length ?? 0), 0)
+  const availableToday = assignments.filter((assignment) => {
+    const freeFrom = queueData?.queues[assignment.id]?.capacity?.free_from?.date
+    return freeFrom && freeFrom <= todayStr()
+  }).length
+  const filteredAssignments = assignments.filter((assignment) => {
+    const queue = queueData?.queues[assignment.id]
+    const matchesSearch = !employeeSearch.trim() || assignment.employee.name.toLowerCase().includes(employeeSearch.trim().toLowerCase())
+    const matchesFilter = !employeeFilter
+      || (employeeFilter === 'working' && queue?.now)
+      || (employeeFilter === 'waiting' && (queue?.up_next?.length ?? 0) > 0)
+      || (employeeFilter === 'available' && queue?.capacity?.free_from?.date <= todayStr())
+    return matchesSearch && Boolean(matchesFilter)
+  })
   // Keep the sidebar badge in step with what this page just changed.
   useEffect(() => { if (queueData) window.dispatchEvent(new Event(RUSH_CHANGED_EVENT)) }, [queueData])
 
@@ -181,7 +217,48 @@ export function AgencyEmployeesPage() {
     { id: 'rush', label: 'Rush requests', count: openRequests.length },
     { id: 'week', label: 'Week view' },
   ]
-  const setTab = (id) => setSearchParams(id === 'team' ? {} : { tab: id }, { replace: true })
+  const setTab = (id) => setSearchParams((current) => {
+    const next = new URLSearchParams(current)
+    if (id === 'team') next.delete('tab')
+    else next.set('tab', id)
+    return next
+  }, { replace: true })
+
+  function setEmployeeFilter(value) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      if (value) next.set('filter', value)
+      else next.delete('filter')
+      next.delete('tab')
+      return next
+    }, { replace: true })
+  }
+
+  const filterFields = [{ id: 'state', label: 'State', icon: 'queue' }]
+  const filterApplied = employeeFilter ? [{
+    field: 'state',
+    label: 'State',
+    value: { working: 'Working now', waiting: 'Waiting', available: 'Available today' }[employeeFilter] ?? employeeFilter,
+    remove: { filter: '' },
+  }] : []
+
+  function filterValues(_field, apply) {
+    return <OptionList options={[
+      { id: 'working', label: 'Working now' },
+      { id: 'waiting', label: 'Waiting' },
+      { id: 'available', label: 'Available today' },
+    ]} selected={employeeFilter} onPick={(choice) => apply({ filter: choice.id })} />
+  }
+
+  function clearEmployeeFilters() {
+    setEmployeeSearchInput('')
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('q')
+      next.delete('filter')
+      return next
+    }, { replace: true })
+  }
 
   function openRush(assignmentId, defaults) {
     setTaskForm(null)
@@ -222,6 +299,29 @@ export function AgencyEmployeesPage() {
           {(addBlockedReason || (isOwner && !ownerManaged)) && (
             <span className="ae-seats">{addBlockedReason ?? 'Employees are assigned by your account manager.'}</span>
           )}
+        </div>
+      )}
+
+      <section className="pov pov-no-outline agency-kpi-section" aria-label="Employee overview">
+        <ul className="pov-kpis" aria-label="Key numbers">
+          <Kpi label="Team members" icon="users" value={assignments.length} hint="On your team" active={!employeeFilter} onClick={() => setEmployeeFilter('')} />
+          <Kpi label="Working now" icon="play" value={workingNow} hint="Employees with work in progress" active={employeeFilter === 'working'} onClick={() => setEmployeeFilter(employeeFilter === 'working' ? '' : 'working')} />
+          <Kpi label="Waiting" icon="clock" value={waiting} hint="Tasks in employee queues" active={employeeFilter === 'waiting'} onClick={() => setEmployeeFilter(employeeFilter === 'waiting' ? '' : 'waiting')} />
+          <Kpi label="Available today" icon="check" value={availableToday} hint="Free from work today" tone={availableToday > 0 ? 'teal' : 'warning'} active={employeeFilter === 'available'} onClick={() => setEmployeeFilter(employeeFilter === 'available' ? '' : 'available')} />
+          <Kpi label="Open rush requests" icon="alert" value={openRequests.length} hint="Waiting for a quote or decision" tone={openRequests.length > 0 ? 'warning' : undefined} active={tab === 'rush'} onClick={() => setTab('rush')} />
+        </ul>
+      </section>
+
+      {tab === 'team' && (
+        <div className="atk-filter-top agency-filter-bar">
+          <FilterBarShell fields={filterFields} applied={filterApplied} values={filterValues} onChange={(changes) => setEmployeeFilter(changes.filter)} onClear={clearEmployeeFilters} open={barOpen} onOpen={setBarOpen} />
+          <div className="atk-filter-right">
+            <label className="atk-search" role="search">
+              <Icon name="search" size={15} />
+              <span className="sr-only">Search employees</span>
+              <input type="search" placeholder="Search employees" value={employeeSearchInput} onChange={(event) => setEmployeeSearchInput(event.target.value)} />
+            </label>
+          </div>
         </div>
       )}
 
@@ -311,10 +411,10 @@ export function AgencyEmployeesPage() {
           </>
         ) : queuesLoading && !queueData ? (
           <div className="queue-grid"><Skeleton variant="card" /><Skeleton variant="card" /><Skeleton variant="card" /></div>
-        ) : assignments.length > 0 ? (
+        ) : filteredAssignments.length > 0 ? (
           <TeamTable
             feedback={feedbackSummaries}
-            rows={assignments.filter((assignment) => queueData.queues[assignment.id]).map((assignment) => ({ id: assignment.id, assignment, queue: queueData.queues[assignment.id] }))}
+            rows={filteredAssignments.filter((assignment) => queueData.queues[assignment.id]).map((assignment) => ({ id: assignment.id, assignment, queue: queueData.queues[assignment.id] }))}
             onAddTask={(assignmentId) => setTaskForm({ assignmentId })}
             menuItemsFor={(assignment) => [
               { label: 'Open employee', to: `/agency/employees/${assignment.id}` },
